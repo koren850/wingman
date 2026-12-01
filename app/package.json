@@ -78,29 +78,29 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.96",
-    "@deepgram/sdk": "^5.18.0",
-    "ai": "^7.0.162",
+    "@ai-sdk/anthropic": "^4.0.111",
+    "@deepgram/sdk": "^5.20.0",
+    "ai": "^7.0.184",
     "audiotee": "^0.0.7",
     "ulid": "^3.0.2",
-    "ws": "8.22.1",
+    "ws": "8.23.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@types/ws": "^8.18.2",
     "@typescript/native": "npm:typescript@^7.0.2",
-    "electron": "^45.2.2",
+    "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
-    "eslint": "^10.14.0",
+    "eslint": "^10.16.0",
     "globals": "^17.14.0",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.72.1"
+    "typescript-eslint": "^8.74.0"
   },
   "//": "Compilers: ESLint (typescript-eslint) needs the TypeScript 6 JS API, so 'typescript' is aliased to @typescript/typescript6. '@typescript/native' is TypeScript 7 and provides the 'tsc' binary used for type checking."
 }
