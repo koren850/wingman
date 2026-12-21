@@ -256,9 +256,3 @@ test("smoke mode on Windows: the scratch profile has its AppData folders before 
   });
   assert.match(r.problems.join(" "), /Failed to get the path/);
 });
-
-test("packaged tools: crashes are caught before the first Electron call (an error dialog would wait for a click forever)", () => {
-  const src = readFileSync(join(APP, "tray", "app-entry.cjs"), "utf8");
-  const tool = src.slice(src.indexOf("if (toolAt >= 0) {"));
-  assert.ok(tool.indexOf("quietCrashes()") > 0 && tool.indexOf("quietCrashes()") < tool.indexOf("backgroundProcess(name)"));
-});

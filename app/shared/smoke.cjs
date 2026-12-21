@@ -102,7 +102,7 @@ async function runSmoke(d) {
   const scratch = fs.mkdtempSync(nodePath.join((d.os || nodeOs).tmpdir(), "wingman-smoke-"));
   try {
     // The tool gets the scratch folder as its user profile. Electron on Windows throws when the profile has no AppData folders.
-    if (platform === "win32") for (const d2 of ["Roaming", "Local"]) fs.mkdirSync(nodePath.join(scratch, "AppData", d2), { recursive: true });
+    if (platform === "win32") for (const d2 of ["Roaming", "Local"]) fs.mkdirSync(nodePath.join(scratch, "AppData", d2), { recursive: true, mode: 0o700 });
     // The key store is tried in a scratch file, never with the user's own keys. null = this platform has nothing to try (macOS: the real Keychain).
     const keychain = d.makeKeychain(scratch);
     const ks = keychain ? keystoreProblem({ keychain }) : "";
