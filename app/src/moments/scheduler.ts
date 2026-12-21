@@ -1,7 +1,7 @@
 // Scheduler: what to do with a moment the model returned. Pure: decide() reads a state object and returns a decision; recordShown() and
 // recordFeedback() return the next state. No clock of its own (the state carries `now`), no globals. The model says what helps; this file
 // says whether it is shown (a full card), kept as a small chip, or dropped, so a busy call never turns into a wall of cards.
-import type { Moment, MomentMeta, MomentTag } from "./types.ts";
+import type { Moment, MomentMeta, MomentSource, MomentTag } from "./types.ts";
 import { modeProfile } from "./modes.ts";
 import type { MemoryKind } from "../session/types.ts";
 
@@ -70,6 +70,8 @@ export type ShownRecord = {
   key?: string;
   /** The question it answered, for a direct question. */
   asked?: string;
+  /** Which path showed it. A card of the direct path is the reply to the question. */
+  source?: MomentSource;
   rank: number;
   exempt: boolean;
 };
@@ -209,6 +211,7 @@ export function recordShown(state: SchedulerState, m: ScheduledMoment, id: strin
     ...(m.topic ? { topic: m.topic.toLowerCase() } : {}),
     ...(textKey(m.say) ? { key: textKey(m.say) } : {}),
     ...(m.asked ? { asked: m.asked.slice(0, 300) } : {}),
+    ...(m.source ? { source: m.source } : {}),
     memVer: state.memVer,
     rank: decision.rank,
     exempt: isExempt(m),

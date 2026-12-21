@@ -45,7 +45,7 @@ import { CALLS, USER_DATA } from "../env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEmptyMemory } from "../session/types.ts";
-import { guard, guardGrounded } from "../guards.ts";
+import { guardGrounded } from "../guards.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
 import { frameText } from "../frame.ts";
@@ -257,7 +257,9 @@ export function momentCard(
   // WHY and MORE follow the language of the card. A line in the other language (an English caution under a Hebrew card) is dropped, not shown.
   const ref = langOf(m.say) ?? langOf(o.question) ?? st.m.lang;
   const same = (t: string) => !ref || !wrongTextLanguage(ref, t);
-  const more = m.more.map(clean).filter((t) => t && same(t));
+  // The detail of a line to say is read out too: the same rule as for the line. A detail that is not backed is left out, the card stays.
+  const spoken = m.tag === "ANS" || m.tag === "REPLY";
+  const more = m.more.map(clean).filter((t) => t && same(t) && (!spoken || guardGrounded(t, ownMaterial(), `${o.question}\n${m.say}`).ok));
   const why = m.why && same(m.why) ? clean(m.why) : "";
   const label = pickLabel({ label: m.label, bankTitle: o.bankTitle, topic: st.m.mem.topic.now });
   const val = KIND[m.tag] === "fact" ? (m.val ?? valOfRef(m.ref)) : undefined;
@@ -329,11 +331,9 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
   const ref = langOf(question) ?? callLang;
   if (m.tag !== "ANS" && m.say && ref && wrongTextLanguage(ref, m.say)) return { ok: false, why: "language" };
   if (!spoken) return { ok: true };
-  const g = guard(m.say);
-  if (g.ok) return { ok: true };
-  // A figure, date or promise the user's own material states word for word may stay. Anything else is still a stall.
-  const own = guardGrounded(m.say, ownMaterial());
-  return own.ok ? { ok: true } : { ok: false, why: `guard:${g.rule}` };
+  // A figure, date or promise may stay only when the user's own material states it about the same thing (grounding.ts). Anything else is still a stall.
+  const own = guardGrounded(m.say, ownMaterial(), question);
+  return own.ok ? { ok: true } : { ok: false, why: `guard:${own.rule}` };
 }
 /** The user's own text for this call: typed notes, the brief, background files, the facts the user or the brief gave, the prepared cards and what the user said in this call. Never what the other side said. */
 export function ownMaterial(): string {
@@ -350,7 +350,8 @@ export function ownMaterial(): string {
     background ?? "",
     ...m.facts.filter((f) => f.src === "brief" || f.src === "user").map((f) => f.text),
     ...m.mustCover.map((x) => x.text),
-    ...(bank ?? []).flatMap((c) => [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])]),
+    // the title says what a card is about ("Hosting: from $50 per month")
+    ...(bank ?? []).flatMap((c) => [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])].filter(Boolean).map((t) => (c.title ? `${c.title}: ${t}` : t))),
     ...mine,
   ].join("\n");
 }

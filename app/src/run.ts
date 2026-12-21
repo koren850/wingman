@@ -17,6 +17,8 @@ import { notesRound, reminderTick } from "./engine/side.ts";
 import { tipsTick } from "./engine/coach.ts";
 import { onResult } from "./engine/ingest.ts";
 import { flowTick } from "./engine/flowmode.ts";
+import { ownMaterial } from "./engine/moments.ts";
+import { readAhead } from "./grounding.ts";
 import { startConsent } from "./engine/consent.ts";
 import { startControlReader, setupControl, setupKeys } from "./engine/control.ts";
 import { startFileSource, startLiveSources } from "./engine/audio-sources.ts";
@@ -78,6 +80,7 @@ async function main() {
   wireChannels(onResult, tickHealth); // before opening: a terminal failure of the first channel while the second is still opening must reach the retry loop
   await resolveReflexModels();
   if (st.call.shuttingDown) return; // Stop came during startup: shutdown() is closing the call, so start nothing (no timers, no health rows)
+  readAhead(ownMaterial()); // before the call: reading long background files takes a moment
   await openBothChannels();
   if (st.call.shuttingDown) return; // same, after the slow part
   startTimers();

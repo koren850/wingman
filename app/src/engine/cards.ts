@@ -45,7 +45,8 @@ export const noteModel = (turnId: string, model: string) => {
   capSize(turnModel);
 };
 const decided = new Map<string, { hidden: boolean; reason?: string }>(); // card id -> was it hidden from the overlay (a card keeps its first decision when it is updated, so it never flips)
-/** Answers (a prepared card or a model answer) that the user can see, with the time each one appeared. A withdrawn card leaves. */
+/** Answers (a prepared card or a model answer) that the user can see, with the time each one appeared. A withdrawn card leaves.
+ *  A prepared "I will come back to you" card (`priority`) only buys time: it is not here, so the observer may still find the real answer. */
 const onScreen = new Map<string, number>();
 /** An answer appeared at or after `at` and is still there. A stall line, a check or a note is not an answer. */
 export const answerSince = (at: number): boolean => [...onScreen.values()].some((t) => t >= at);
@@ -114,7 +115,7 @@ export function emitCard(c: Card): Emitted {
   });
   const out: Emitted = { id: c.id, visible: !hidden && !c.withdraw && !c.closes };
   if (c.withdraw) onScreen.delete(c.id);
-  else if (out.visible && (c.badge === "bank" || c.badge === "ai") && !onScreen.has(c.id)) {
+  else if (out.visible && !c.priority && (c.badge === "bank" || c.badge === "ai") && !onScreen.has(c.id)) {
     onScreen.set(c.id, Date.now());
     capSize(onScreen);
   }

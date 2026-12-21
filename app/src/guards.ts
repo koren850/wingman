@@ -13,6 +13,7 @@
 //   SALARY / SALARY_FIGURE / CLAIMABLE   practice-mode only: no salary figure ("25k", "שלושים אלף") and no tool the user's own profile does not name
 
 import { escapeRe } from "./text-util.ts";
+import { contradicted, unbacked } from "./grounding.ts";
 import { LANGUAGES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
 
 // The patterns live in src/lang/ (he.ts, en.ts, shared.ts). Order inside a family does not matter: only the family name is reported.
@@ -135,9 +136,9 @@ function widen(text: string, start: number, end: number): string {
 }
 const FIGURE_TOKEN = /(?:\p{Sc}\s?)?\p{Nd}[\p{Nd}.,]*(?:\s?[\p{Sc}%％٪])?/gu;
 /** Like `guard`, but a hit passes when the user's own text holds the matched text. A hit with digits: the same text, or (with a currency or percent sign) every figure of it with its sign. A hit with words only: two words or more, or a part of a hit that passed (so "tomorrow" alone never passes). Every number in `text` must also be in `own`. A near miss ($45 for a note with $49) still fails. */
-export function guardGrounded(text: string, own: string): GuardResult {
+export function guardGrounded(text: string, own: string, asked = ""): GuardResult {
   const first = guard(text);
-  if (first.ok) return first;
+  if (first.ok) return contradicted(text, own, asked) ? { ok: false, rule: "number" } : first;
   const ownSq = squash(own);
   const families: [string, RegExp[]][] = [
     ["price", PRICE],
@@ -173,5 +174,8 @@ export function guardGrounded(text: string, own: string): GuardResult {
     if (!inside) return { ok: false, rule: h.rule };
   }
   if (unsupportedNumbers(text, own).length) return { ok: false, rule: first.rule };
-  return { ok: true };
+  // The words are there. Now: are they said about the same thing, and do they still count? (grounding.ts)
+  const bad = unbacked(text, own, asked);
+  if (bad) return { ok: false, rule: bad.family === "dates" ? "date" : "price" };
+  return contradicted(text, own, asked) ? { ok: false, rule: "number" } : { ok: true };
 }

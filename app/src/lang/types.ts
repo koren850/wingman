@@ -16,6 +16,24 @@ export type GuardPatterns = {
   salaryFigure: RegExp[];
 };
 
+/** Words that tell what a price or a date is about, and whether it still counts (grounding.ts). */
+export type ClaimWords = {
+  /** Words that are never the subject: function words, and words for "price" or "correction". */
+  stop: ReadonlySet<string>;
+  /** The unit of a price. The keys are shared by all languages: hour, day, week, month, year, once. */
+  units: Readonly<Record<string, RegExp>>;
+  /** Before a figure: it is denied, old or replaced ("do not offer the old price of"). */
+  withdrawnBefore: RegExp;
+  /** After a figure: it does not count any more ("is no longer valid"). */
+  withdrawnAfter: RegExp;
+  /** Not decided yet. */
+  open: RegExp;
+  /** Marks the newest statement ("correction", "now"). */
+  current: RegExp;
+  /** Where one sentence goes on to the next thing. */
+  joins: RegExp;
+};
+
 export type Language = {
   id: "he" | "en";
   /** Number words as a regex alternation ("one|two|..."), used inside the language's own patterns. */
@@ -48,4 +66,5 @@ export type Language = {
 
   // ---- guards ----
   guards: GuardPatterns;
+  claims: ClaimWords;
 };

@@ -167,8 +167,8 @@ function dispatch(w: ObserverWindow) {
     // The question to the user got no answer in 2 s. If a card was shown since that line, the direct call did its job: nothing to add.
     const askedAt = w.lines.findLast((l) => l.asked)?.at ?? 0;
     // A direct call that is still on its way (a slow model) will answer: a second call would give a duplicate card and cost.
-    // Only an answer counts, and only one the user can see: a check or a note that came up meanwhile, or a card that was blocked, did not answer the question.
-    if (st.m.directBusy > 0 || answerSince(askedAt) || st.m.sched.shown.some((r) => r.at >= askedAt && r.tag === "STALL")) {
+    // Only what the user can see counts: an answer, or any card the direct call gave for the question. A check or a note of the observer that came up meanwhile did not answer it.
+    if (st.m.directBusy > 0 || answerSince(askedAt) || st.m.sched.shown.some((r) => r.at >= askedAt && r.source === "direct")) {
       log.write("events", { type: "moment.observer-drop", why: st.m.directBusy > 0 ? "answering" : "answered", trigger: w.trigger, lines: w.lines.length });
       // A silence window gives its slot and lines back and waits. Any other trigger just ends: giving the lines back would fire the same window again at once.
       if (w.trigger === "silence") {

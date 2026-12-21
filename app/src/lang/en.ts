@@ -256,4 +256,26 @@ export const en: Language = {
     salaryWords: /(salary|compensation|gross|net pay)/i,
     salaryFigure: SALARY_FIGURE,
   },
+  claims: {
+    stop: new Set(
+      "the an is are was were be been being it its this that these those of for to from in on at by with our your my their we you he she they will would can could should do does did has have had not no yes and or but as so if then than about around only just also all any each every per plus up over under more less most very there here what which who when where why how much many now new old again cost costs costing price prices priced pricing fee fees rate rates total amount pay paying paid charge charges run runs correction corrected update updated actually changed previous former longer never offer include includes including included".split(
+        " ",
+      ),
+    ),
+    units: {
+      once: /\bone[- ]?(?:time|off)\b|\bonce\b/iu,
+      hour: /(?:\b(?:per|an|a|each|every)\s|\/\s?)(?:hour|hr)\b|\bhourly\b/iu,
+      day: /(?:\b(?:per|a|each|every)\s|\/\s?)day\b|\bdaily\b/iu,
+      week: /(?:\b(?:per|a|each|every)\s|\/\s?)week\b|\bweekly\b/iu,
+      month: /(?:\b(?:per|a|each|every)\s|\/\s?)(?:month|mo)\b|\bmonthly\b/iu,
+      year: /(?:\b(?:per|a|each|every)\s|\/\s?)(?:year|yr)\b|\b(?:yearly|annual|annually)\b/iu,
+    },
+    withdrawnBefore:
+      /\b(?:not|never|no|don't|doesn't|isn't|won't|was|were|used to|instead of|rather than|previous|former|outdated|cancell?ed)\b(?!\s+(?:includ|count|more than|less than))|\bold\s+(?:\w+\s+){0,2}(?:price|rate|fee|offer|quote|plan)\b/iu,
+    withdrawnAfter:
+      /\b(?:no longer|not valid|not any ?more|cancell?ed|outdated|expired|withdrawn|is wrong|was wrong|is the old|was the old|last year|before the change)\b/iu,
+    open: /\b(?:undecided|tbd|to be decided|not (?:yet )?(?:been )?(?:decided|agreed|final|set|known|confirmed)|pending|unknown|still open)\b/iu,
+    current: /\b(?:correction|corrected|updated?|actually|changed to|now|new price)\b/iu,
+    joins: /\s+(?:and|but|while)\s+|\s+(?=(?:instead of|rather than)\s)/iu,
+  },
 };
