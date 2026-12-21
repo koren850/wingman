@@ -377,7 +377,9 @@ Used for UX checks and for the images in `docs/ux/`. They need the Electron runt
 
 ## Building the app (.dmg and Windows installer)
 
-`pnpm dist` builds the app of the system you run it on. It carries its own engine and needs no Node, no pnpm and no checkout. On macOS it writes `app/dist/Wingman-<version>-arm64.dmg` and the app itself in `app/dist/mac-arm64/`. On Windows it writes `app/dist/Wingman-Setup-<version>-x64.exe` (an NSIS installer: one click, current user only, no administrator rights) and the app folder in `app/dist/win-unpacked/`. A foreign build is refused (`scripts/build-target.cjs`); `pnpm dist --win --stage-only` (or `--mac`) only fills `app/.stage` and works anywhere. On Windows run `pnpm install` with `WINGMAN_SKIP_APP=1` first; electron-builder downloads the Windows Electron files itself. It needs a normal `pnpm install` first (esbuild and electron-builder are dev dependencies). The dev setup above (`pnpm`, `tsx`, `install.sh`, `make-app.sh`) does not change.
+`pnpm dist` builds the app of the system you run it on. It carries its own engine and needs no Node, no pnpm and no checkout. On macOS it writes `app/dist/Wingman-<version>-arm64.dmg` and the app itself in `app/dist/mac-arm64/`. On Windows it writes `app/dist/Wingman-Setup-<version>-x64.exe` (an NSIS installer: one click, current user only, no administrator rights) and the app folder in `app/dist/win-unpacked/`. A foreign build is refused (`scripts/build-target.cjs`); `pnpm dist --win --stage-only` (or `--mac`) only fills `app/.stage` and works anywhere. On Windows run `pnpm install` with `WINGMAN_SKIP_APP=1` first; The `.cmd` names matter: a default PowerShell refuses to run the `npm.ps1` and `pnpm.ps1` scripts ("running scripts is disabled on this system").
+
+electron-builder downloads the Windows Electron files itself. It needs a normal `pnpm install` first (esbuild and electron-builder are dev dependencies). The dev setup above (`pnpm`, `tsx`, `install.sh`, `make-app.sh`) does not change.
 
 - **Why electron-builder.** It makes the .dmg, handles signing and notarizing, and writes the files an updater needs, all from one config (`electron-builder.cjs`). Electron Forge would need a separate maker for each of these.
 - **The engine.** `scripts/package-app.cjs` bundles `src/*.ts` with esbuild into `src/*.mjs` (the call, the readiness check, the summary and the small settings tools) and copies the menu-bar code, the windows, the example pack, the practice-call data and the `audiotee` binary into `app/.stage/`. electron-builder packs that folder without an asar archive (the engine runs child processes from it).
@@ -408,11 +410,11 @@ Install Node 24 (nodejs.org or `winget install OpenJS.NodeJS`) and git. Then, in
 ```powershell
 git clone https://github.com/koren850/wingman.git
 cd wingman\app
-npm install -g pnpm@11.22.0   # pnpm without administrator rights (the version in app/package.json)
+npm.cmd install -g pnpm@11.22.0   # pnpm without administrator rights (the version in app/package.json)
 $env:WINGMAN_SKIP_APP = "1"; $env:ELECTRON_SKIP_BINARY_DOWNLOAD = "1"
-pnpm install --frozen-lockfile
-pnpm test:unit        # the unit tests
-pnpm dist             # builds dist\Wingman-Setup-<version>-x64.exe and dist\win-unpacked\
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd test:unit        # the unit tests
+pnpm.cmd dist             # builds dist\Wingman-Setup-<version>-x64.exe and dist\win-unpacked\
 dist\Wingman-Setup-0.0.1-x64.exe   # run the installer
 ```
 

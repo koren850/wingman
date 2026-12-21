@@ -418,6 +418,7 @@ app.whenReady().then(() => {
     img.setTemplateImage(TRAY.template);
     tray = new Tray(img);
     if (img.isEmpty()) tray.setTitle("Wingman");
+    if (process.platform === "win32") tray.on("click", () => openWindow({ view: "home" })); // Windows opens the menu on a right click only
     refresh();
     registerKeys();
     // 1 s tick: updates the live timer, and picks up prepared meetings written, used or expired outside the app (e.g. by the CLI).

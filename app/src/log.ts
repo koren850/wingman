@@ -49,10 +49,12 @@ export class CallLog {
     this.meta = { id: this.id, startedAt: new Date().toISOString(), ...meta };
     this.writeMeta();
     // calls/latest -> this call, for the answer window. A symlink to the bare id, so the whole calls/ folder can move.
+    // Windows allows symlinks only with Developer Mode or administrator rights; a directory junction needs neither (its target must be a full path).
     const latest = join(CALLS, "latest");
     try {
       rmSync(latest, { force: true });
-      symlinkSync(this.id, latest);
+      if (process.platform === "win32") symlinkSync(this.dir, latest, "junction");
+      else symlinkSync(this.id, latest);
     } catch {
       /* best effort */
     }

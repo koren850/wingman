@@ -400,11 +400,13 @@ else {
       ? ok(`client audio hears this computer (peak ${peak.toFixed(2)})`)
       : bad(
           "client audio is silent",
-          S.audio.system.source === "audiotee"
-            ? IS_APP
-              ? "volume up, or System Settings → Privacy & Security → allow System Audio Recording for Wingman, then restart Wingman"
-              : "volume up, or grant System Audio Recording to your terminal, restart it"
-            : `route the Mac output to ${S.audio.system.device}`,
+          process.platform !== "darwin"
+            ? "play a sound while the check runs, and turn the volume up"
+            : S.audio.system.source === "audiotee"
+              ? IS_APP
+                ? "volume up, or System Settings → Privacy & Security → allow System Audio Recording for Wingman, then restart Wingman"
+                : "volume up, or grant System Audio Recording to your terminal, restart it"
+              : `route the Mac output to ${S.audio.system.device}`,
         );
   } catch (e) {
     bad(`system source failed: ${(e as Error).message || err}`);
