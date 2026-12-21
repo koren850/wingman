@@ -548,6 +548,14 @@ async function keyAct(provider, fn, okMsg) {
   redrawKeySheet();
   if (state.view === "home" && typeof suRedraw === "function") suRedraw();
 }
+/** Saves a key, then asks the service about it. The key stays saved when the check fails (no internet, for example); the message says so. */
+async function saveAndTestKey(p, value) {
+  const r = await api.keysSet(p, value);
+  if (!r || !r.ok) return r;
+  const t = await api.keysTest(p).catch(() => null);
+  const ok = !!(t && t.ok && t.result === "ok");
+  return { ...r, ok, message: ok ? T("key.msg.saved") + " " + testText(t) : T("key.msg.savedBut", { why: testText(t) }) };
+}
 function testText(r) {
   if (!r || !r.ok) return (r && r.message) || T("key.t.fail");
   return (
@@ -584,7 +592,7 @@ function keyRow(p, idPrefix = "key-") {
     WingmanSetup.keyDraft.clear(p);
     inp.value = ""; // cleared before anything else happens
     if (!v) return;
-    keyAct(p, () => api.keysSet(p, v), T("key.msg.saved"));
+    keyAct(p, () => saveAndTestKey(p, v), T("key.msg.saved"));
   };
   inp.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {

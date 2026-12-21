@@ -78,6 +78,68 @@ test("the Start flow runs once for a double click and the buttons stay off until
   assert.equal(calls.start, 2, "a later start works");
 });
 
+test("a refused Start names the real reason, not a word from the meeting title (#12)", async () => {
+  const shown: string[] = [];
+  const { d } = home({
+    api: { start: async () => ({ ok: false }) },
+    globals: { showError: (e: string) => shown.push(e), T: (k: string, v?: any) => (v ? `Start ${v.name}` : k) },
+  });
+  d.run('H.plans = [{ id: "mabc123", title: "Network review" }]');
+  d.run('startFlow({ planId: "mabc123", reviewed: true }, true)');
+  await tick();
+  await tick();
+  assert.deepEqual(shown, ["call-start"]);
+  d.run("H.check = HL.checkBegin(HL.CHECK_IDLE, 'full')");
+  d.run('startFlow({ planId: "mabc123", reviewed: true }, true)');
+  await tick();
+  await tick();
+  assert.deepEqual(shown, ["call-start", "check-running"]);
+  const E = req("../dashboard/errors.js");
+  for (const c of shown) assert.equal(E.classify(c).code, c, "a known code with its own text");
+});
+
+test("a key saved in Settings is checked at once; a failed check keeps the key and says why (#12)", async () => {
+  const run = async (test: () => Promise<any>, set: any = { ok: true, state: { ok: true } }) => {
+    const seen: string[] = [];
+    const d = loadDash(["settings.js"], {
+      api: { keysSet: async (p: string) => (seen.push("set " + p), set), keysTest: async (p: string) => (seen.push("test " + p), test()) },
+      T: (k: string, v?: any) => (v && v.why ? `${k}(${v.why})` : k),
+      state: { view: "x" },
+    });
+    return { r: await d.run('saveAndTestKey("deepgram", "k")'), seen };
+  };
+  const good = await run(async () => ({ ok: true, result: "ok" }));
+  assert.deepEqual([good.r.ok, good.r.message, good.seen], [true, "key.msg.saved key.t.ok", ["set deepgram", "test deepgram"]]);
+  const bad = await run(async () => ({ ok: true, result: "invalid" }));
+  assert.deepEqual([bad.r.ok, bad.r.message, bad.r.state.ok], [false, "key.msg.savedBut(key.t.invalid)", true]);
+  const offline = await run(async () => Promise.reject(new Error("no")));
+  assert.equal(offline.r.message, "key.msg.savedBut(key.t.fail)");
+  const refused = await run(async () => ({ ok: true, result: "ok" }), { ok: false, message: "bad format" });
+  assert.deepEqual([refused.r.message, refused.seen], ["bad format", ["set deepgram"]], "a key that was not saved is not tested");
+});
+
+test("the setup card asks for System Audio Recording on macOS only (#12)", () => {
+  const texts = (platform: string) => {
+    const seen: string[] = [];
+    const walk = (x: any) => (Array.isArray(x) ? x.forEach(walk) : typeof x === "string" && seen.push(x));
+    const d = loadDash(["setup.js"], {
+      h: (_t: string, _a: any, ...kids: any[]) => (walk(kids), {}),
+      btn: (l: string) => (seen.push(l), {}),
+      ico: () => null,
+      chip: () => null,
+    });
+    d.run(`SU.status = { platform: "${platform}", mic: "granted", displays: 2 }`);
+    d.run("permsPanel()");
+    return { seen: seen.join("|"), done: d.run('REQUIRED_STEPS.find((s) => s.id === "allow").done({})') };
+  };
+  const mac = texts("darwin"),
+    win = texts("win32");
+  assert.match(mac.seen, /System Audio Recording/);
+  assert.equal(mac.done, false);
+  assert.doesNotMatch(win.seen, /System Audio|macOS|su\.restartHint/);
+  assert.equal(win.done, true, "nothing is left to allow");
+});
+
 test("a failed check leaves the Start flow at the gate, and Start anyway goes on from there (D-3)", async () => {
   const failing = { ok: false, verdict: "NOT READY", warnings: [], failing: [{ text: "Deepgram did not answer", fix: "" }], at: 5 };
   const { d, state, calls } = home();

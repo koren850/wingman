@@ -45,6 +45,7 @@
     { code: "digest-failed", match: /digest|prepare.*(failed|timed out)|could not read your text/i, action: "retry" },
     { code: "memory-edit", match: /memory edit|too many memory edits|notes (could not|not) (be )?saved/i, action: "retry" },
     { code: "plan-save", match: /could not save|not saved|did not start/i, action: "retry" },
+    { code: "check-running", match: /readiness check is (still )?running/i, action: "dismiss" }, // a call and the readiness check use the same microphone
     { code: "call-start", match: /did not work right now|could not start|could not be started/i, action: "check" },
     { code: "call-problem", match: /ended with a problem|crash/i, action: "calls" },
     { code: "preview", match: /\bpreview\b/i, action: "dismiss" },
