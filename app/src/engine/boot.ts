@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { KEY_ENV_VARS } from "../keychain.ts";
 import { requireKeys, CALLS, resolveUserPath, type KeyName } from "../env.ts";
 import { EntitySpotter, loadSnapshot } from "../entities.ts";
-import { loadBrief, confirmBrief, briefNotes, isInterview, briefCardsFile, briefTerms, type Brief } from "../brief.ts";
+import { loadBrief, confirmBrief, briefNotes, isInterview, briefCardsFile, type Brief } from "../brief.ts";
 import { readPack } from "../pack.ts";
 import { getProfile, checkProfile, userName, hebrewAddressRule } from "../profile.ts";
 import { loadBank, stallCard, type BankCard } from "../bank.ts";
@@ -19,7 +19,7 @@ import { SpeakerBook, lineLabel, attendeeNames, type SpeakerInfo } from "../spea
 import { FlowTracker } from "../flow.ts";
 import { buildPrefix } from "../reflex.ts";
 import type { Channel } from "../providers/stt/types.ts";
-import { loadKeyterms } from "../providers/stt/index.ts";
+import { effectiveKeyterms } from "../providers/stt/index.ts";
 import { ModelRegistry, parseModelRef } from "../providers/llm.ts";
 import { CardPipe } from "../relay.ts";
 import { CallLog, sweepLive } from "../log.ts";
@@ -102,7 +102,7 @@ try {
 export const stall = stallCard(bank);
 export const houseStyle = readPack("house-style.md");
 // Names from the plan go first (the cap cuts the end of the list): "Dana Levi (Acme HR)" -> Dana, Levi, Acme.
-export const keyterms = [...new Set([...briefTerms(brief), ...loadKeyterms(S)])].slice(0, Math.max(S.stt.keyterms.max, 1));
+export const keyterms = effectiveKeyterms(S, brief);
 // Background files from the plan: read, not deleted (a plan can start the next call too). A replay / --no-brief never uses them.
 export const attachFiles = noAi || noBrief ? [] : loadAttachments(S.attachments.maxChars);
 /** Call is live and its first memory write worked: the single-Plan brief and files that were loaded are retired. A replay (--file) retires nothing. */

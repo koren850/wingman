@@ -103,7 +103,7 @@ export const sttAddonSeconds = () => {
     for (const [k, v] of Object.entries(c?.audioSecondsByProvider() ?? {})) {
       const o = (out[k] ??= { diarize: 0, keyterms: 0 });
       if ((name === "them" && S.stt.speakers) || (PHONE && name === "me")) o.diarize += v;
-      if (S.stt.keyterms.enabled !== "off" && keyterms.length > 0) o.keyterms += v;
+      if (keyterms.length > 0) o.keyterms += v;
     }
   return out;
 };
