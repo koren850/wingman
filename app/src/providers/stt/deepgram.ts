@@ -142,6 +142,7 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
           code: ev?.code,
           reason: ev?.reason,
           error: classifySttError("deepgram", Object.assign(new Error(ev?.reason ?? ""), { code: ev?.code })),
+          final: ev?.code === 1000, // the SDK reconnects every close except a clean one (1000): the channel must open a new socket
         });
       this.emit("close");
     });
