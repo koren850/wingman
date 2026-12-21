@@ -71,10 +71,11 @@ function toolProblem({ execFile, execPath, env, tool = "settings-cli", expect = 
         if (err) {
           // Say how it ended (exit code, killed by the time limit, how long it ran) and the last words of its output: a GUI program on Windows has no console.
           const how = `${err.killed ? "killed after the time limit" : "exit " + (err.code ?? err.signal ?? "?")}, ${Math.round((Date.now() - t0) / 1000)} s`;
-          const tail = (x) =>
-            String(x || "")
-              .trim()
-              .slice(-300);
+          // The first words too: a stack trace starts with the message.
+          const tail = (x) => {
+            const s = String(x || "").trim();
+            return s.length > 600 ? `${s.slice(0, 300)} ... ${s.slice(-300)}` : s;
+          };
           return resolve(`${tool} failed (${how}): stderr "${tail(errOut)}" stdout "${tail(out)}"`);
         }
         if (!expect.test(String(out))) return resolve(`${tool} printed something unexpected`);
@@ -100,6 +101,8 @@ async function runSmoke(d) {
   if (missing.length) problems.push(`missing files: ${missing.slice(0, 6).join(", ")}${missing.length > 6 ? ", ..." : ""}`);
   const scratch = fs.mkdtempSync(nodePath.join((d.os || nodeOs).tmpdir(), "wingman-smoke-"));
   try {
+    // The tool gets the scratch folder as its user profile. Electron on Windows throws when the profile has no AppData folders.
+    if (platform === "win32") for (const d2 of ["Roaming", "Local"]) fs.mkdirSync(nodePath.join(scratch, "AppData", d2), { recursive: true });
     // The key store is tried in a scratch file, never with the user's own keys. null = this platform has nothing to try (macOS: the real Keychain).
     const keychain = d.makeKeychain(scratch);
     const ks = keychain ? keystoreProblem({ keychain }) : "";
