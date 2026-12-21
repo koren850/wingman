@@ -4,13 +4,14 @@
 //   pnpm run doctor              everything (mic, system audio, STT sockets, 1-2 small LLM calls per model: costs a few cents)
 //   pnpm run doctor --offline    no audio, no network, no paid calls: settings, keys, packages, files, resources
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { readFileSync, statSync, existsSync, readdirSync } from "node:fs";
+import { statSync, lstatSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadKeysWithSources, KEYS_FILE, KEY_VARS, CALLS, type KeyName } from "./env.ts";
 import { peakOf } from "./audio.ts";
 import { backendFor, type AudioSource } from "./audio-platform.ts";
 import { loadBank } from "./bank.ts";
-import { readPack, packPath, packMixedIn, packDirs, EXAMPLE_PACK } from "./pack.ts";
+import { monthSpend } from "./spend.ts";
+import { readPack, packPath, packMissing, packDirs, EXAMPLE_PACK } from "./pack.ts";
 import { checkProfile, profileFile } from "./profile.ts";
 import { buildPrefix, runReflex } from "./reflex.ts";
 import { loadSettings, SettingsError, formatSettingsError, expandHome, USER_SETTINGS_FILE, type Settings } from "./settings.ts";
@@ -137,7 +138,12 @@ try {
 } catch (e) {
   bad(`profile: ${(e as Error).message}`, "wingman profile set ... or fix the file");
 }
-for (const f of packMixedIn()) warn(`your pack has no ${f}: the example pack's ${f} is used instead (invented content)`, `add ${f} to ${packDirs()[0]}`);
+const NO_PACK_FILE: Record<string, string> = {
+  "house-style.md": "answers follow no house style",
+  "keyterms.txt": "only names from the plan help the speech service",
+  "topics.txt": "nothing counts as about your services",
+};
+for (const f of packMissing()) warn(`your pack has no ${f}: ${NO_PACK_FILE[f] ?? "that part is empty"}`, `add ${f} to ${packDirs()[0]} (docs/PACK-FORMAT.md)`);
 const terms = loadKeyterms(S);
 S.stt.keyterms.enabled === "off"
   ? ok("keyterms off by setting")
@@ -212,31 +218,16 @@ else if (S.overlay.enabled) {
 
 section("Budget and data hygiene");
 {
-  // Month-to-date spend = sum of each call's last totals row (role "summary") written this calendar month.
-  let month = 0;
-  const now = new Date();
+  const month = monthSpend(CALLS);
   let old = 0;
   if (existsSync(CALLS))
     for (const d of readdirSync(CALLS)) {
-      const dir = join(CALLS, d);
-      let st;
       try {
-        st = statSync(dir);
+        const st = lstatSync(join(CALLS, d)); // lstat: calls/latest is a link to a call that is already counted
+        if (st.isDirectory() && Date.now() - st.mtimeMs > S.privacy.retentionDays * 86400_000) old++;
       } catch {
-        continue;
+        /* gone meanwhile */
       }
-      if (!st.isDirectory()) continue;
-      if (Date.now() - st.mtimeMs > S.privacy.retentionDays * 86400_000) old++;
-      const uf = join(dir, "usage.jsonl");
-      if (existsSync(uf))
-        for (const line of readFileSync(uf, "utf8").split("\n").filter(Boolean)) {
-          try {
-            const r = JSON.parse(line);
-            if (r.role === "summary" && new Date(r.t).getMonth() === now.getMonth()) month += Number(r.totalUsd) || 0;
-          } catch {
-            /* a log row that is not valid JSON is skipped */
-          }
-        }
     }
   S.budget.maxUsdPerMonth === null
     ? ok(`month-to-date $${month.toFixed(2)} (no monthly cap set)`)

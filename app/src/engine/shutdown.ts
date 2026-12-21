@@ -325,7 +325,7 @@ export async function shutdown() {
     if (!summaryDone && !summarySkipped && !st.call.crashed && !noAi && S.summary.enabled) {
       summaryAbort.abort();
       try {
-        const t = bin.binCommand("tsx", backgroundSummaryArgs(ROOT, log.id, profile), ROOT);
+        const t = bin.binCommand("tsx", backgroundSummaryArgs(ROOT, log.id, profile, process.argv.slice(2)), ROOT);
         spawn(t.cmd, t.args, { cwd: ROOT, detached: true, stdio: "ignore", env: childEnv() })
           .on("error", () => {})
           .unref();
