@@ -47,6 +47,8 @@ function makeChannel(ch: Channel): SttChannel {
  *  (permanent) does not end the call: the other side's channel goes to rung 4 (transcript-only: your own questions still get answers), the red bar stays,
  *  and the reopen is retried slowly (every 30 s, so a top-up mid-call is picked up). "unknown" errors count as transient. */
 const retries = new SttRetryRegistry();
+/** How often each channel has reconnected in this call. A retry loop uses it to see that the old socket healed by itself while the loop slept. */
+const reconnects = new Map<string, number>();
 const SLOW_RETRY_MS = Number(process.env.WINGMAN_STT_SLOW_RETRY_MS) || 30_000; // (the env override exists for tests)
 function sttMarkPermanent(ch: string, e: ProviderError) {
   health(`stt-${ch}`, "red", ht(UI_LANG, "stt.refused", { ch: chHe(ch), err: describe(e), sec: Math.round(SLOW_RETRY_MS / 1000) }), e.message);
@@ -54,10 +56,15 @@ function sttMarkPermanent(ch: string, e: ProviderError) {
   log.write("events", { type: "stt.permanent", ch, kind: e.kind });
 }
 export function sttRetryLoop(s: SttChannel, ch: string, permanent = false, firstDelayMs?: number, skipIfOpen = false) {
+  const before = reconnects.get(ch) ?? 0;
   return retries.run(
     ch,
     {
-      reopen: () => s.reopen(),
+      // A socket that came back meanwhile is kept: replacing it would lose the finals still in flight. `isOpen` alone is not enough, a dead socket can look open.
+      reopen: async () => {
+        if (s.isOpen && (reconnects.get(ch) ?? 0) > before) return;
+        await s.reopen();
+      },
       healthy: skipIfOpen ? () => s.isOpen : undefined,
       stopped: () => st.call.shuttingDown,
       slowMs: SLOW_RETRY_MS,
@@ -153,6 +160,7 @@ export function wireChannels(onResult: (r: SttResult) => void, tickHealth: () =>
     s.on(
       "reconnected",
       safe(`reconnected ${ch}`, () => {
+        reconnects.set(ch, (reconnects.get(ch) ?? 0) + 1);
         rebaseSpeakers(ch, "reconnect");
         healthClear(`stt-${ch}`);
         if (ch === "them") sup.set({ themSttDown: false });

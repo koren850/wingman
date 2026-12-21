@@ -363,7 +363,7 @@ export const CRASH_EXIT_MS = 17_000;
 export function crash(kind: string, e: unknown) {
   if (kind === "main" && (e as ProviderError)?.kind)
     console.error(
-      `\n🔴 ${describe(e as ProviderError)} – ${(e as Error).message}\n   (providers: stt ${sttChain(S).join(" -> ")}; fix the key/credit or set stt.fallback; pnpm run doctor checks all of them)`,
+      `\n🔴 ${describe(e as ProviderError)} – ${(e as Error).message}\n   ${process.env.WINGMAN_APP === "1" ? "Check the key or the credit in Wingman Settings → Keys, then run the readiness check." : `(providers: stt ${sttChain(S).join(" -> ")}; fix the key/credit or set stt.fallback; pnpm run doctor checks all of them)`}`,
     );
   else console.error(`\n🔴 ${kind}: ${errBrief(e)}`);
   try {
