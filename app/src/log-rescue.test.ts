@@ -2,16 +2,28 @@
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rmSync, readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, chmodSync, statSync, mkdtempSync, symlinkSync } from "node:fs";
+import { rmSync, readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, chmodSync, statSync, mkdtempSync, symlinkSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CallLog, rescueBases } from "./log.ts";
+import { CALLS } from "./env.ts";
 
 const rows = (log: CallLog, stream: string) =>
   readFileSync(join(log.dir, `${stream}.jsonl`), "utf8")
     .trim()
     .split("\n")
     .map((l) => JSON.parse(l));
+
+test("calls/latest leads to the newest call (a junction on Windows, which needs no Developer Mode)", () => {
+  const latest = join(CALLS, "latest");
+  const first = new CallLog({ a: 1 });
+  assert.equal(realpathSync(latest), realpathSync(first.dir));
+  const second = new CallLog({ a: 2 });
+  assert.equal(realpathSync(latest), realpathSync(second.dir), "the next call replaces the link");
+  assert.ok(existsSync(join(first.dir, "call.json")), "replacing the link leaves the older call alone");
+  second.write("transcript", { text: "hello" });
+  assert.match(readFileSync(join(latest, "transcript.jsonl"), "utf8"), /hello/, "rows are readable through the link");
+});
 
 test("a vanished call folder is created again and later rows are saved", () => {
   const log = new CallLog({ a: 1 });
