@@ -89,12 +89,34 @@ function createController(o) {
       if (!state.endedCleanly) set({ ev: "stderr", text: `The call engine was killed (${signal}).` });
     }
     set({ ev: "exit", code });
+    finishDelete(c);
     if (code && code !== 0 && !state.endedCleanly && !state.offReason)
       notify(
         "Wingman stopped unexpectedly",
         `${state.lastError ? state.lastError.slice(0, 120) : `Exit code ${code}`}. Start a new call when you are ready; Show log in the menu bar has the details.`,
       );
     change();
+  }
+
+  /** "Stop and delete" was pressed, but the engine did not report that the call is gone (it was killed, or a file was locked): the app finishes the job once the process ended. */
+  function finishDelete(c) {
+    if (!o.deleteCall || !state.deleting || state.deleted || !state.callId) return;
+    const id = state.callId;
+    const run = () => {
+      let r;
+      try {
+        r = o.deleteCall(id);
+      } catch (e) {
+        r = { ok: false, failed: [{ what: "call", why: e.message }] };
+      }
+      logLine(`delete after exit: ${r.ok ? "ok" : r.failed.map((f) => f.what + " " + f.why).join(", ")}`);
+      if (state.callId !== id) return; // a new call owns the state
+      set({ ev: "deleted", ok: r.ok, failed: r.failed.map((f) => f.what) });
+      change();
+    };
+    if (c.exitCode === null && c.signalCode === null)
+      c.once("exit", run); // it still lingers and may write
+    else run();
   }
 
   /** A start while the controller is busy (a call, or the readiness check that uses the same mic) is refused and logged. */

@@ -59,12 +59,19 @@ export class CallLog {
       /* best effort */
     }
   }
+  private closed = false;
+  /** The call is being deleted: nothing is written from here on. A late row would create the folder again (see tryAppend). */
+  close() {
+    this.closed = true;
+    this.unsaved = [];
+  }
   private writeMeta() {
     writeFileSync(join(this.dir, "call.json"), JSON.stringify(this.meta, null, 2), { mode: 0o600 });
   }
   /** Merge fields into call.json (e.g. endedAt, and run.ts's phase/liveAt: the answer window polls this file). Whole-file rewrite, best effort. */
   update(fields: Record<string, unknown>) {
     Object.assign(this.meta, fields);
+    if (this.closed) return;
     try {
       this.writeMeta();
     } catch (e) {
@@ -108,6 +115,7 @@ export class CallLog {
   }
   /** Appends one JSON line (with a `t` epoch-ms timestamp) to <stream>.jsonl. Never throws. */
   write(stream: "events" | "transcript" | "cards" | "latency" | "usage" | "live", row: Record<string, unknown>) {
+    if (this.closed) return;
     const full: Record<string, unknown> = { t: Date.now(), ...row };
     if (stream === "usage") this.enrichUsage(full);
     if (stream === "cards" && this.onCardRow) {

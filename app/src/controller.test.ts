@@ -176,6 +176,38 @@ test("stop and delete sends stop-delete and remembers the call was deleted", () 
   assert.equal(s.phase, "idle");
 });
 
+test("stop and delete: when the engine dies before it deleted, the app does it after the process ended, and a failure is not called deleted", () => {
+  for (const ok of [true, false]) {
+    const asked: string[] = [];
+    const { ctl, spawned } = fake({
+      deleteCall: (id: string) => (asked.push(id), { ok, found: true, failed: ok ? [] : [{ what: "rescue", why: "EACCES" }] }),
+    });
+    ctl.start({});
+    const c = spawned[0];
+    c.exitCode = c.signalCode = null;
+    c.say("waiting", { id: "X" });
+    c.say("consented");
+    ctl.stopDelete();
+    c.say("ended", { id: "X", deleted: false, deleteFailed: ["call"] });
+    assert.deepEqual(asked, [], "the engine still runs and could write");
+    c.signalCode = "SIGKILL";
+    c.emit("exit", null, "SIGKILL");
+    assert.deepEqual(asked, ["X"]);
+    assert.equal(ctl.getState().deleted, ok);
+    assert.deepEqual(ctl.getState().deleteFailed, ok ? [] : ["rescue"]);
+  }
+});
+
+test("a call that was only stopped is never deleted by the app", () => {
+  const asked: string[] = [];
+  const { ctl, spawned } = fake({ deleteCall: (id: string) => asked.push(id) });
+  ctl.start({});
+  spawned[0].say("waiting", { id: "X" });
+  ctl.stop();
+  spawned[0].emit("exit", null, "SIGKILL");
+  assert.deepEqual(asked, []);
+});
+
 test("a finished call keeps its id and summary flag for the 'summary ready' card", () => {
   const { ctl, spawned } = fake();
   ctl.start({});

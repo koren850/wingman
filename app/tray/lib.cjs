@@ -28,7 +28,9 @@ function initialState() {
     endedCleanly: false,
     lastError: "",
     callId: "",
-    deleted: false,
+    deleted: false, // the call and every copy of it are gone (the engine checked)
+    deleting: false, // "Stop and delete" was pressed
+    deleteFailed: [], // what could not be removed: call | rescue | people
     summaryOk: false,
     summaryState: "none",
     practice: false,
@@ -140,9 +142,10 @@ function reduce(s, m) {
       n.phase = "stopping";
       if (m.id) n.callId = String(m.id);
       if (m.deleted) n.deleted = true;
+      if (Array.isArray(m.deleteFailed)) n.deleteFailed = m.deleteFailed.map(String).slice(0, 5);
       break;
     case "stopdelete":
-      n.deleted = true;
+      n.deleting = true;
       break;
     case "summary":
       n.summaryOk = !!m.ok;
@@ -168,6 +171,10 @@ function reduce(s, m) {
       if (t) n.lastError = t;
       break;
     } // macOS Electron chatter (ApplePersistenceIgnoreState...) is not an error
+    case "deleted": // the app removed what the engine left (it was killed, or could not)
+      n.deleted = !!m.ok;
+      n.deleteFailed = m.ok ? [] : (m.failed || []).map(String).slice(0, 5);
+      break;
     case "exit":
       n.phase = "idle";
       n.stopPhase = "";

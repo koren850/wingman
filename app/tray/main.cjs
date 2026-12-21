@@ -363,6 +363,7 @@ app.whenReady().then(() => {
   }
   ctl = createController({
     captureEnv: () => (captureBridge ? captureBridge.env() : {}),
+    deleteCall: (id) => require("../shared/delete-call.cjs").deleteCall(CALLS_DIR, id),
     canStart: () => appPhase !== "quitting", // no new call while the app stops the call to quit
     uiLanguage,
     // Snapshot mode can never start anything: the spawn function itself refuses.

@@ -1,10 +1,13 @@
 // The one exit path: stop, post-call summary, deletion question, and the crash / stray-error handling that leads into it.
-import { rmSync, existsSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { errStack, eventError } from "../errtext.ts";
 import bin from "../../shared/bin.cjs";
+import del, { type DeleteResult } from "../../shared/delete-call.cjs";
 import { join } from "node:path";
-import { childEnv, CALLS, ROOT } from "../env.ts";
+import { childEnv, CALLS, ROOT, USER_DATA } from "../env.ts";
+import { PEOPLE_FILE } from "../session/people.ts";
+import { rescueBases } from "../log.ts";
 import type { Channel } from "../providers/stt/types.ts";
 import { sttChain } from "../providers/stt/index.ts";
 import { describe, type ProviderError } from "../providers/errors.ts";
@@ -291,14 +294,15 @@ export async function shutdown() {
     /* best effort: the call files were already written above */
   }
   markEnded(); // never throws
-  let del = discard || st.call.discardNow;
-  if (!del && !st.call.crashed && process.stdin.isTTY) {
+  let drop = discard || st.call.discardNow;
+  let deletion: DeleteResult | undefined;
+  if (!drop && !st.call.crashed && process.stdin.isTTY) {
     process.stdout.write("\nDelete this call's saved text now? y = delete, any other key (or 10 s) = keep: ");
-    del = (await askKey(10_000)).toLowerCase() === "y";
+    drop = (await askKey(10_000)).toLowerCase() === "y";
   }
   // The call folder lost rows (vanished, disk full): keep the whole transcript from memory in a rescue folder and say so.
   let rescued: string | undefined;
-  if (!del && log.degraded) {
+  if (!drop && log.degraded) {
     const text =
       transcript.map((l) => `${l.who ? (speakers.name(l.who.spk) ?? `Speaker ${l.who.spk}`) : l.ch === "me" ? "me" : "them"}: ${l.text}`).join("\n") + "\n";
     rescued = log.rescue(text);
@@ -309,14 +313,10 @@ export async function shutdown() {
         : "\n⚠️ Some of this call could not be saved, and no rescue copy could be written either.",
     );
   }
-  if (del) {
-    try {
-      rmSync(log.dir, { recursive: true, force: true });
-      if (!existsSync(join(CALLS, "latest"))) rmSync(join(CALLS, "latest"), { force: true });
-    } catch {
-      /* best effort: a folder that cannot be deleted is left for `pnpm purge` */
-    }
-    console.log(`\nDeleted ${log.dir}`);
+  if (drop) {
+    log.close(); // first: a late row would bring the folder back
+    deletion = del.deleteCall(CALLS, log.id, { peopleFile: join(USER_DATA, PEOPLE_FILE), rescueBases: rescueBases() });
+    console.log(deletion.ok ? `\nDeleted ${log.dir}` : `\n⚠️ ${del.failText(deletion)} (pnpm purge ${log.id})`);
   } else {
     // `pnpm demo` runs in a temporary folder that it deletes, so the hint would point nowhere.
     if (process.env.WINGMAN_DEMO !== "1") console.log(`\nSaved ${log.dir}\nRate the cards: pnpm tag · delete later: pnpm purge ${log.id}`);
@@ -336,7 +336,7 @@ export async function shutdown() {
       }
     }
   }
-  if (!del)
+  if (!drop)
     try {
       rmSync(join(log.dir, "live.jsonl"), { force: true });
     } catch {
@@ -346,7 +346,8 @@ export async function shutdown() {
   status("stopphase", { phase: "done" });
   status("ended", {
     id: log.id,
-    deleted: del,
+    deleted: !!deletion?.ok, // done, not only asked for
+    ...(deletion && !deletion.ok ? { deleteFailed: deletion.failed.map((f) => f.what) } : {}),
     crashed: st.call.crashed,
     ...(log.degraded ? { writeFailures: log.writeFailures, saveFailed: true, rescued: rescued ?? null } : {}),
   });

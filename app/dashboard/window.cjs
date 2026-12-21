@@ -318,7 +318,7 @@ function create(ctx) {
   handle("calls:search", (q) => data.searchCalls(CALLS, q));
   handle("calls:setTag", (id, cardId, useful) => data.setTag(CALLS, id, cardId, useful));
   handle("calls:delete", async (id) => {
-    data.callDir(CALLS, id); // validates before the dialog
+    if (!/^[0-9A-Z]{26}$/.test(String(id))) throw new Error("bad call id"); // the folder may be gone already when a copy of it is left
     const refusal = data.deleteRefusal(controller.getState(), id); // the running call has its own path: Stop and delete
     if (refusal) throw new Error(refusal);
     const { response: r } = await dialog.showMessageBox(win, {
