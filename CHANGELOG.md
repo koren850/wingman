@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- "Ask me before listening starts": the speech service is contacted after you press Start listening, not before.
+- `stt.keyterms.enabled: off` also stops the names from your plan.
+- Deleting a call also removes its rescue copies and what `people.json` remembers from it, checks the result, and says when something is left. "Stop and delete" no longer says deleted when it was not.
+- The example pack no longer fills files that your own pack lacks.
+- A price or a date from your notes is accepted in an answer only when the notes state it about the same thing.
+- A card that code sends as a small chip stays a chip. A card that was stopped no longer blocks the next one. Details are not shown twice.
+- The monthly cost in the readiness check counts each call once, and only this year's month.
+- A summary written in the background keeps the call's `--set` settings and its spending cap.
+- Lines are not lost from the call memory when the model's answer cannot be used once.
+
 ## 0.0.1 - 2026-11-10
 
 Initial release. This is an early version.

@@ -16,7 +16,7 @@ In short: audio goes to Deepgram and text goes to Anthropic, only while a call i
 | Data | Goes to | When | Why |
 |---|---|---|---|
 | **Audio** of both channels (your microphone and the system audio, 16 kHz) | **Deepgram** (speech to text) | While a call is listening | Transcription. Also sent during the full Readiness check (a short test tone or silence) and the STT gate. |
-| **Name and term hints**: up to 100 keyterms, made of the people and company names from your Plan (who, title) plus your pack's `keyterms.txt` | **Deepgram** | When a call connects | They improve recognition of names and terms. They travel as `keyterm=` parameters in the connection URL, so they can appear in Deepgram's request logs or in a proxy you use. Leave the Plan's who and title empty, and keep names out of `keyterms.txt`, if you do not want that. |
+| **Name and term hints**: up to 100 keyterms, made of the people and company names from your Plan (who, title) plus your pack's `keyterms.txt` | **Deepgram** | When a call connects. With "Ask me before listening starts" on, that is after you press **Start listening** | They improve recognition of names and terms. They travel as `keyterm=` parameters in the connection URL, so they can appear in Deepgram's request logs or in a proxy you use. Leave the Plan's who and title empty, and keep names out of `keyterms.txt`, or set `stt.keyterms.enabled: off`, if you do not want that. |
 | **Text**: transcript lines, the Plan (who, goal, notes, must-cover items), background files you attach, the answer bank text, house style, your profile (name, "about", business), the call frame, client facts matched in the call | **Anthropic** (the Claude model) | During a call (answers, frame, notes, tips, "is this for me" classifier) and after (summary and follow-up email) | AI answers and the summary |
 | A tiny test request with your key | Deepgram, Anthropic | When you press Test on a key, or run the Readiness check | Checks the key works |
 | **A web address as context** (opt-in) | The host in the address you give (https only; private, loopback and link-local addresses are refused) | When you add the address to a meeting | Wingman reads that one page (8 second limit, 1 MB) as background. Nothing from your Mac is sent except the request itself. |
@@ -46,12 +46,12 @@ Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPD
 | Your profile (name, "about", business, time zone) | `~/.config/wingman/profile.yaml` | Until you delete it | Never in the repo |
 | Your pack (answer cards, house style, word lists) | `~/.config/wingman/pack/` | Until you delete it | Never in the repo |
 | Menu-bar app log | `<data folder>/calls/tray.log` | Until you delete it | Status lines, short error text and the matched client name; no transcript, no keys |
-| Rescue copy (only if a call folder could not be written) | `<data folder>/rescue/<call id>/`, else `<temp folder>/wingman-rescue/<call id>/` | Until you delete it (`pnpm purge --all` removes it) | Folder 700, files 600; a shared or linked temp folder is refused |
+| Rescue copy (only if a call folder could not be written) | `<data folder>/rescue/<call id>/`, else `<temp folder>/wingman-rescue/<call id>/` | Until you delete the call | Folder 700, files 600; a shared or linked temp folder is refused |
 | API keys | macOS: Keychain, service `wingman`. Windows: `<data folder>/secrets/*.dpapi`, encrypted for your Windows account. Other systems: `<data folder>/secrets/*.key`, readable by your user account only | Until you remove them | The system store, or a private file |
 
 The data folder is also where Electron keeps its own files (cache, local storage). Wingman does not put call content there.
 
-Delete a call: **Stop and delete this call** (asks first), `wingman calls purge <id> --yes`, or `pnpm purge <id> | --older-than N | --all`. Deleting a call folder removes its transcript, cards and summary.
+Delete a call: **Stop and delete this call** (asks first), `wingman calls purge <id> --yes`, or `pnpm purge <id> | --older-than N | --all`. Each of them removes the call folder (transcript, cards, summary), its rescue copies and what `people.json` remembers from it, and then looks whether everything is gone. If a part could not be removed, Wingman says so instead of "deleted", and the same action tries again.
 
 Delete everything: `wingman uninstall --purge` removes the data folder, `~/.config/wingman` and the stored keys, after you type `DELETE`. Plain `wingman uninstall` removes only the app and the command link.
 

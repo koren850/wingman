@@ -1102,7 +1102,7 @@ Date: 2026-11-09
 
 **Context.** Until now a user with no pack of their own got the invented web and hosting example pack as a fallback. In the first real-model recording, questions about security reports, price and regions got hosting cards, in calls that had nothing to do with hosting. The example answers were shown as if the user had written them.
 
-**Decision.** The example pack is read only when it is asked for: the practice call and the demo, a test (`WINGMAN_EXAMPLE_PACK=1`), or to fill a file that a user pack is missing when that pack has its own `bank.yaml`. A user with no pack has no prepared cards, no topic words and no example house style. Wingman still reads the call and writes cards from what is said. The readiness check says "No pack" and lists any file that is filled in from the example. The setup guide offers starter packs to copy.
+**Decision.** The example pack is read only when it is asked for: the practice call and the demo, a test (`WINGMAN_EXAMPLE_PACK=1`), or to fill a file that a user pack is missing when that pack has its own `bank.yaml` (the last case was removed on 2026-12-21: see the next note). A user with no pack has no prepared cards, no topic words and no example house style. Wingman still reads the call and writes cards from what is said. The readiness check says "No pack" and lists any file that is filled in from the example. The setup guide offers starter packs to copy.
 
 **Why.** An answer that looks like the user's own but was written for another business is worse than no answer. An empty bank is honest, and the live reading does not need it.
 
@@ -1225,3 +1225,33 @@ Date: 2026-11-09
 **Alternatives.** Let the model mark the source of a figure (the model could be wrong, and code can check text). Turn the guard off when notes exist (too broad). Count what the other side said as allowed (a budget they state is not a price the user may offer).
 
 **Consequences.** Some cards that were stall lines now show the user's own figure. A note written in a different form from the answer ("49 USD" and "$49") still blocks. The dev cassette is stale for the changed prompt, so replay numbers drop until it is recorded again.
+
+## ADR 79: What leaves the computer, what stays, and when we say "deleted"
+
+Date: 2026-12-21
+
+**Context.** A review of the code found four places where the app did not do what it said. With "Ask me before listening starts" on, the speech service was contacted before the yes, and its address carried the names from the plan. With `stt.keyterms.enabled: off` those names were still sent. "Deleted" was shown when the delete was asked for, also when it failed, and rescue copies stayed. Files that a user's pack lacked were filled from the invented example pack.
+
+**Decision.**
+- A call that waits for the user opens the speech channels after the yes. What is said while they connect waits in the reconnect ring (2 seconds).
+- One function decides which words are sent as hints (`effectiveKeyterms`). The connection and the cost use its result. Off or a maximum of 0 sends nothing.
+- One operation deletes a call (`shared/delete-call.cjs`): the folder, the latest link, the rescue copies and the entries in `people.json`. It looks at the result. Only a checked success is called deleted. If the engine is killed first, the app finishes the job after the process ended. A failure shows what to do, and the same action tries again.
+- The example pack is used by the practice call, the demo and tests only. It never fills a gap in a user's pack.
+
+**Why.** These are promises about private data and about whose words an answer holds. They must hold in the failure case too.
+
+**Alternatives.** Connect early without the names (still a connection before the yes). Keep the example fallback with a warning (the warning is in the readiness check, not in the call).
+
+**Consequences.** With "Ask me before listening starts" on, a bad speech key is seen after the yes, not before it: the readiness check finds it earlier. A pack without `topics.txt` or `house-style.md` has no topic words or style until the user adds the file.
+
+## ADR 80: Where a card goes, and what counts as shown
+
+Date: 2026-12-21
+
+**Context.** Code marked a card as a chip, but the answer window used its own rule and could show it large. The scheduler wrote a card into its history when it was planned, so a card that a guard or a race stopped still blocked the next one.
+
+**Decision.** The engine sends an explicit placement (`hero`, `chip`, `quiet`) with a reason, and the window follows it. A user who picks or pins a card wins over it. The scheduler's history and the hero timer change only when a card went out (`commit`). Old saved calls, which have only `chip: true`, are read as before.
+
+**Why.** The policy must be in one place, and the history must describe what happened.
+
+**Consequences.** In the scripted evaluation: precision 79.9% to 89.1%, recall 84.6% to 84.2%, cards per hour 82 to 73, direct questions 100% both times. These are scripted replies, not a real model.
