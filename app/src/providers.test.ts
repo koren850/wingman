@@ -13,7 +13,7 @@ import {
   POLICY,
   type ErrorKind,
 } from "./providers/errors.ts";
-import { parseModelRef, ModelRegistry, ConfigError, providerOptionsFor, cacheOptionsFor, withFallbacks, warmUp } from "./providers/llm.ts";
+import { parseModelRef, ModelRegistry, ConfigError, providerOptionsFor, cacheOptionsFor, withFallbacks, warmUp, generateOnce } from "./providers/llm.ts";
 import { runReflex } from "./reflex.ts";
 import { loadSettings } from "./settings.ts";
 
@@ -110,6 +110,26 @@ test("registry: missing package gives the pnpm add error; missing key gives the 
   const installed = (await new ModelRegistry({ anthropic: "k" }).resolve("anthropic:claude-haiku-5-5")) as any; // real package, no network call
   assert.ok(installed);
   assert.deepEqual(new ModelRegistry({}).capabilities("openai:x"), { cache: false, thinking: false, effort: false, streaming: true });
+});
+
+test("an ANTHROPIC_BASE_URL in the environment does not redirect the model calls", async () => {
+  const before = process.env.ANTHROPIC_BASE_URL,
+    realFetch = globalThis.fetch;
+  const urls: string[] = [];
+  process.env.ANTHROPIC_BASE_URL = "https://proxy.example.com/v1";
+  globalThis.fetch = (async (u: unknown) => {
+    urls.push(String(u));
+    return new Response("{}", { status: 400 });
+  }) as typeof fetch;
+  try {
+    const model = await new ModelRegistry({ anthropic: "k" }).resolve("anthropic:claude-haiku-5-5"); // the real package, a fake network
+    await generateOnce(undefined, { model, maxRetries: 0, prompt: "ok" }).catch(() => {});
+    assert.deepEqual(urls, ["https://api.anthropic.com/v1/messages"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (before === undefined) delete process.env.ANTHROPIC_BASE_URL;
+    else process.env.ANTHROPIC_BASE_URL = before;
+  }
 });
 
 test("Anthropic-only provider options", () => {
