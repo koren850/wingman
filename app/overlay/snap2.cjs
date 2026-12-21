@@ -75,13 +75,10 @@ async function one(spec) {
   const wc = win.webContents;
   await win.loadURL("about:blank"); // a clean page and a fresh preload for every spec
   win.setContentSize(760, 900);
-  if (reduce) {
-    // the same switch the OS flips: the page must run no animation
-    if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
-    await wc.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  } else if (wc.debugger.isAttached()) {
-    await wc.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
-  }
+  // The switch the OS flips, set for every page: "reduce" must run no animation, and without it the page must not follow the setting of this computer
+  // (the Macs of GitHub Actions have Reduce Motion on, so the first page there never had a pulse).
+  if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
+  await wc.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" }] });
   await win.loadFile(path.join(__dirname, "index.html"), { query: { lang: LANG, layout: "focus", theme, size, ...(fit ? { fit: "1" } : {}) } });
   // The pulse is a class on the freshly drawn hero; a slow machine can redraw the hero without it before the sample below. Remember that it was there.
   await wc.executeJavaScript(`(() => {
