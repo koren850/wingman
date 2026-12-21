@@ -497,6 +497,21 @@ test("open loop: the memory's second wording of the same promise is not offered 
     await vc.advance(121_000);
     assert.equal(r.loop.openLoopPrompt(), undefined);
   });
+
+  test("open loop: right after the wrap-up card listed items, no prompt adds another reminder", async () => {
+    await withVClock(async (vc) => {
+      const r = rig(vc);
+      r.pm.reply({ role: "memory" }, JSON.stringify({ add: { openQuestions: [{ asker: "Dana", text: "Who owns the DNS records" }] } }));
+      await talk(r, [{ text: words(30) }], 21);
+      r.loop.addLine({ side: "them", text: "mm hm" });
+      await vc.advance(130_000);
+      r.loop.markShown(["Timeline for the launch"]);
+      await vc.advance(8000);
+      assert.equal(r.loop.openLoopPrompt(), undefined, "8 s after the wrap-up card");
+      await vc.advance(115_000);
+      assert.equal(r.loop.openLoopPrompt()?.id, "q1");
+    });
+  });
 });
 
 test("flush writes the memory; finalPass learns the last lines", async () => {

@@ -44,7 +44,7 @@ import { isEmptyMemory, type SessionMemory } from "../session/types.ts";
 import { briefNotes, briefKind } from "../brief.ts";
 import { setMode } from "../session/patch.ts";
 import { loadCustomModes, type CustomMode } from "../pack.ts";
-import { memoryWrapUpTip, openLoopSay, timeLeftTip, wrapUpItems } from "../tips.ts";
+import { isClosing, memoryWrapUpTip, openLoopSay, timeLeftTip, wrapUpItems } from "../tips.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Moment } from "../moments/types.ts";
@@ -169,6 +169,7 @@ let loop: MemoryLoop | undefined,
   lastTagsAt = 0,
   tagRowsRead = 0,
   v2Nudged = false,
+  closingAt = -Infinity, // last time the call sounded like it was ending (isClosing)
   timeCardShown = false;
 // ---- the call mode: a built-in kind or a custom mode from the pack (modes.yaml), chosen by the user or by the prepared meeting
 let customModes: CustomMode[] | undefined;
@@ -334,8 +335,14 @@ function v2Tick() {
     emitMoment(m, { question: past.who, memV: l.memory.ver, src: "past" });
     log.write("events", { type: "past.card", id: past.id });
   }
-  // Open loop: a question or promise nobody picked up. The code decides when; the text is the memory's own wording.
-  const p = !st.call.quiet ? l.openLoopPrompt() : undefined;
+  const latest = transcript
+    .filter((x) => now - x.at < 20_000)
+    .map((x) => x.text)
+    .join(" ");
+  const elapsedMin = (now - callStart) / 60_000;
+  if (isClosing({ latestText: latest, elapsedMin, plannedMin: S.tips.plannedMin })) closingAt = now;
+  // Open loop: a question or promise nobody picked up, offered only while the call is closing. The text is the memory's own wording.
+  const p = !st.call.quiet && now - closingAt < CLOSING_HOLD_MS ? l.openLoopPrompt() : undefined;
   if (p) {
     const m: Moment & { source: "observer"; lineAt: number } = {
       tag: "PROMPT",
@@ -380,10 +387,6 @@ function v2Tick() {
   // Local cues that need no model: wrap-up from the memory, and the talk ratio.
   if (now - lastLocalTipAt < 5000 || st.call.quiet) return;
   lastLocalTipAt = now;
-  const latest = transcript
-    .filter((x) => now - x.at < 20_000)
-    .map((x) => x.text)
-    .join(" ");
   const lang = callLanguage(
     transcript
       .slice(-40)
@@ -393,8 +396,8 @@ function v2Tick() {
   );
   const wrap = memoryWrapUpTip(l.memory, {
     latestText: latest,
-    elapsedMin: (now - callStart) / 60_000,
-    wrapUpAfterMin: S.tips.wrapUpAfterMin,
+    elapsedMin,
+    plannedMin: S.tips.plannedMin,
     alreadyNudged: v2Nudged,
     lang,
   });
@@ -407,7 +410,7 @@ function v2Tick() {
   // The one time-left card against the planned length (settings tips.plannedMin). The mode decides how early; a standup shows it when the time is up.
   const timeLeft = timeLeftTip({
     plannedMin: S.tips.plannedMin,
-    elapsedMin: (now - callStart) / 60_000,
+    elapsedMin,
     leadMin: modeProfile(callKind()).timeCardLeadMin,
     alreadyShown: timeCardShown,
     lang,
@@ -428,6 +431,8 @@ function v2Tick() {
 const nudger = new Nudger();
 let nudgeSeq = 0;
 const CHECK_HOLD_MS = 30_000;
+/** A goodbye is one phrase and people talk on for a bit: reminders stay allowed this long after it. */
+const CLOSING_HOLD_MS = 60_000;
 /** At most one nudge per 5 minutes, never while a Check is on screen. The row goes to the answer window as a `nudge` row; it is not a card. */
 function nudgeTick(now: number) {
   try {
