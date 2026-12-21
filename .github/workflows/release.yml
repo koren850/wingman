@@ -47,6 +47,8 @@ jobs:
       # (CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID) to the repository and pass them here.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Enable pnpm
         run: corepack enable
@@ -80,6 +82,9 @@ jobs:
       - name: Check the fuses of the built app
         run: node scripts/set-fuses.cjs dist/mac-arm64/Wingman.app --check
 
+      - name: Start the built app (install check, no window)
+        run: '"$PWD/dist/mac-arm64/Wingman.app/Contents/MacOS/Wingman" --wingman-smoke' # the full path: the app compares it with its parent's
+
       - name: Attach the .dmg to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,6 +109,8 @@ jobs:
       # Signing is OFF. SmartScreen warns on the first start of an unsigned installer; the release notes say how to continue.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Enable pnpm
         run: corepack enable

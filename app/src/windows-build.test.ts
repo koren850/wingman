@@ -139,6 +139,8 @@ test("stage for Windows: complete, no audiotee, the smoke check finds nothing mi
   assert.equal(r.status, 0, r.stderr);
   const stage = join(APP, ".stage");
   assert.equal(existsSync(join(stage, "bin")), false);
+  const notices = readFileSync(join(stage, "THIRD-PARTY-NOTICES.txt"), "utf8");
+  for (const p of ["@ai-sdk/anthropic", "@deepgram/sdk", "ai", "ws", "yaml", "zod"]) assert.ok(notices.includes(`\n${p} `), `${p} is in the notices`);
   assert.ok(
     existsSync(join(stage, "src", "keychain.cjs")) && existsSync(join(stage, "shared", "platform.cjs")) && existsSync(join(stage, "shared", "smoke.cjs")),
   );
