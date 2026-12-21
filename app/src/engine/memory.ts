@@ -438,6 +438,8 @@ export class MemoryLoop {
     return "dropped";
   }
 
+  /** The last answer was unusable and its lines went back for one more try. */
+  private droppedOnce = false;
   private async runUpdater(why: string): Promise<void> {
     const now = this.deps.now();
     this.busy = "memory";
@@ -454,6 +456,7 @@ export class MemoryLoop {
     this.stats.runs++;
     const t0 = now;
     let outcome: "applied" | "empty" | "dropped" | "failed" = "failed";
+    let retry = false;
     try {
       const names = this.pendingNames.splice(0);
       if (names.length) this.stats.nameAsked += names.length;
@@ -477,13 +480,16 @@ export class MemoryLoop {
     } finally {
       this.busy = undefined;
     }
-    if (outcome === "failed" && !this.stopped) {
+    // An answer that could not be used: read the lines once more. A second bad answer drops them, so one odd line cannot cost a call every few seconds.
+    if (outcome === "dropped") retry = !this.droppedOnce;
+    this.droppedOnce = outcome === "dropped" && retry;
+    if ((outcome === "failed" || retry) && !this.stopped) {
       // The lines were not learned: put them back in front of what came in meanwhile.
       this.unread = [...batch, ...this.unread].slice(-MAX_UNREAD);
       this.unreadWords = this.unread.reduce((n, l) => n + wordCount(l.text), 0);
       if (hadQuestion && !this.questionAt) this.questionAt = hadQuestion;
     }
-    this.deps.log("events", { type: "memory.run", why, outcome, words: batchWords, ms: this.deps.now() - t0 });
+    this.deps.log("events", { type: "memory.run", why, outcome, words: batchWords, ...(outcome === "dropped" ? { retry } : {}), ms: this.deps.now() - t0 });
   }
 
   private async runCompactor(): Promise<void> {
