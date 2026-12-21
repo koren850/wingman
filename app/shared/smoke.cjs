@@ -74,7 +74,7 @@ function toolProblem({ execFile, execPath, env, tool = "settings-cli", expect = 
           const tail = (x) =>
             String(x || "")
               .trim()
-              .slice(-2500);
+              .slice(-300);
           return resolve(`${tool} failed (${how}): stderr "${tail(errOut)}" stdout "${tail(out)}"`);
         }
         if (!expect.test(String(out))) return resolve(`${tool} printed something unexpected`);

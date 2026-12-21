@@ -51,30 +51,6 @@ process.env.WINGMAN_APP = "1";
 trace("start");
 if (toolAt < 0 && !overlay) process.env.WINGMAN_TOOL_TOKEN = guard.newToken();
 else {
-  // EXPERIMENT (removed before merge): which way of asking Windows for the parent's image name returns?
-  if (process.platform === "win32" && process.env.WINGMAN_TOOL_TRACE) {
-    const cp = require("node:child_process");
-    const sys = (process.env.SystemRoot || "C:\\Windows") + "\\System32\\";
-    const tl = ["/FI", `PID eq ${process.ppid}`, "/FO", "CSV", "/NH"];
-    const o = { encoding: "utf8", timeout: 5000, windowsHide: true };
-    const run = (name, f) => {
-      trace("try " + name);
-      let r;
-      try {
-        r = f();
-      } catch (e) {
-        r = "threw " + e.message;
-      }
-      trace(
-        `${name} -> ${JSON.stringify(typeof r === "string" ? r : { st: r.status, sig: r.signal, err: r.error && r.error.code, out: String(r.stdout), e: String(r.stderr) }).slice(0, 200)}`,
-      );
-    };
-    run("cmd ver", () => cp.spawnSync(sys + "cmd.exe", ["/c", "ver"], { ...o, stdio: ["ignore", "pipe", "ignore"] }));
-    run("cmd ver, all pipes", () => cp.spawnSync(sys + "cmd.exe", ["/c", "ver"], o));
-    run("tasklist, no stdin or stderr", () => cp.spawnSync(sys + "tasklist.exe", tl, { ...o, stdio: ["ignore", "pipe", "ignore"] }));
-    run("tasklist, all pipes", () => cp.spawnSync(sys + "tasklist.exe", tl, o));
-    run("execFileSync tasklist", () => cp.execFileSync(sys + "tasklist.exe", tl, o));
-  }
   const why = guard.callerProblem({
     env: process.env,
     ppid: process.ppid,
@@ -156,8 +132,8 @@ if (toolAt >= 0) {
     console.error(`wingman: unknown tool "${name.slice(0, 40)}"`);
     app.exit(2);
   } else {
+    quietCrashes(); // first: an error in the next line would otherwise open Electron's error dialog, and the tool would wait for a click
     backgroundProcess(name);
-    quietCrashes();
     globalThis.__wmTool = name; // the bundled files that run only when started directly check this
     const file = path.join(ROOT, "src", name + ".mjs");
     process.argv = [process.execPath, file, ...afterDash(argv.slice(toolAt + 2))]; // what the tool would see under node
