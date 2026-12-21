@@ -19,6 +19,9 @@
 //   pnpm eval --broken shuffled   play a deliberately broken engine (null, noise, shuffled or always-ans); the run must FAIL
 //   pnpm eval --limit 8           only the first 8 meetings (for tests of the eval itself)
 //   pnpm eval --only id1,id2      only these dev meetings (never writes a baseline, never gates the budgets)
+//   pnpm eval --prep none        what preparation does: 6 meetings in both languages with nothing prepared (none), their own notes (notes) or the notes of
+//                                 another meeting (wrong-notes), and with speaker labels. Prints method 2 only; never a gate or a baseline
+//   pnpm eval --ship --cassette f --memory-result m.json   the memory line of the gate, from the file `pnpm eval:memory --mode model --out m.json` writes
 //   pnpm eval --out file.json     also write metrics, controls and rubric verdicts as JSON (default folder: qa/out/, not committed)
 import "../src/test-setup.ts"; // the invented user and the example pack: the numbers do not depend on whose machine this runs on
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -33,7 +36,7 @@ import { ROOT as APP_DIR, DATA } from "../src/env.ts";
 import { loadSplit, loadFinalSplits } from "../qa/golden-load.ts";
 import { CONTROLS, type Control } from "../qa/controls.ts";
 import type { Golden } from "../qa/grade-golden.ts";
-import { play, v2Meetings, v2Metrics, controlResults, baselineOf, compare, fmt, type V2Baseline } from "../qa/eval-v2.ts";
+import { play, v2Meetings, v2Metrics, controlResults, baselineOf, compare, fmt, method2, pairedSubset, type Method2, type V2Baseline } from "../qa/eval-v2.ts";
 import {
   measure,
   directFirstCard,
@@ -47,6 +50,9 @@ import {
 } from "../qa/budgets.ts";
 import { runMemoryEval, controlBreaches, CONTROL_LIMITS, type MemoryEvalResult } from "../qa/memory-eval.ts";
 import { modelJudgeSummary, judgeCassettePath } from "../qa/judge-eval.ts";
+import { evidence, readMemoryResult, replayProblem } from "../qa/evidence.ts";
+import { enough, feasible, fmt2 } from "../qa/score2.ts";
+import { PREPS, type Prep } from "../src/e2e/v2-kit.ts";
 import { readShip, shipValues, judgeShip, controlShip, fmtLimit } from "../qa/ship.ts";
 
 const argv = process.argv.slice(2);
@@ -56,11 +62,22 @@ if (has("--final") && has("--update")) {
   console.error("--final never writes a baseline.");
   process.exit(2);
 }
-for (const f of ["--cassette", "--only", "--out", "--limit", "--memory-f1"])
+for (const f of ["--cassette", "--only", "--out", "--limit", "--memory-result", "--prep"])
   if (has(f) && (!arg(f) || arg(f)!.startsWith("--"))) {
     console.error(`${f} needs a value.`);
     process.exit(2);
   }
+if (has("--memory-f1")) {
+  console.error(
+    "--memory-f1 <number> is gone: a number typed by hand is not evidence. Use --memory-result <file> (pnpm eval:memory --mode model --out <file>).",
+  );
+  process.exit(2);
+}
+const prep = arg("--prep") as Prep | undefined;
+if (prep && (!(PREPS as readonly string[]).includes(prep) || has("--final") || has("--update") || has("--cassette"))) {
+  console.error(`--prep takes one of: ${PREPS.join(", ")}. It plays part of dev, so it never goes with --final, --update or --cassette.`);
+  process.exit(2);
+}
 const broken = arg("--broken") as Control | undefined;
 if (has("--broken") && !(CONTROLS as readonly string[]).includes(String(broken))) {
   console.error(`--broken takes one of: ${CONTROLS.join(", ")}`);
@@ -100,18 +117,24 @@ type Played = {
   plan: Awaited<ReturnType<typeof play>>;
   res: ReturnType<typeof v2Metrics>;
   controls: ReturnType<typeof controlResults>;
+  m2: Method2;
   section: Section;
 };
 /** Plays one split (or a part of it) and grades it. The basis is where the model replies come from: the scripted fake or a recorded cassette. */
 async function playSplit(name: string, meetings: Golden[]): Promise<Played> {
-  const plan = await play(meetings, { split: (g) => g.split, engineControl: broken, ...(cassette ? { replay: cassette } : {}) });
+  const plan = await play(meetings, {
+    split: (g) => g.split,
+    engineControl: broken,
+    ...(cassette ? { replay: cassette } : {}),
+    ...(prep ? { prep, controls: false, noisy: false } : {}),
+  });
   const res = v2Metrics(meetings, plan.clean, plan.noisy);
   const controls = controlResults(
     meetings.filter((g) => plan.subset.includes(g.id)),
     plan.controls,
   );
   const section = measure(res.per, cassette ? "recorded" : "scripted", cassette ? `cassette ${cassette}, ${name}` : `scripted replies, policy fake, ${name}`);
-  return { name, meetings, plan, res, controls, section };
+  return { name, meetings, plan, res, controls, section, m2: method2(meetings, plan.clean, plan.asr.length ? plan.asr : null) };
 }
 const table = (head: string[], body: string[][]) => {
   const w = head.map((_, i) => Math.max(head[i].length, ...body.map((r) => r[i].length)));
@@ -141,14 +164,13 @@ function printControls(p: Played): number {
 /** The absolute ship gates (qa/ship.json) for one played split: a line per gate, and the bad-model controls, which must NOT pass them. Returns the failures. */
 function shipBlock(p: Played, title: string): number {
   const file = readShip();
-  const memF1 = arg("--memory-f1") !== undefined ? Number(arg("--memory-f1")) : undefined;
+  const mem = memoryEvidence();
   // The first card of any kind after a direct question, not the first card with the right words: this gate is about speed (see directFirstCard).
   const df = cassette ? directFirstCard(p.res.per) : undefined;
-  const direct = df && df.n >= 5 ? (df.p95 ?? undefined) : undefined;
   if (df) console.log(`   direct questions: ${df.n} got a first card (p50 ${df.p50 ?? "-"} ms, p95 ${df.p95 ?? "-"} ms), ${df.none} got none in time.`);
   const values = shipValues(p.res, {
-    ...(memF1 !== undefined && Number.isFinite(memF1) ? { "memory.f1": memF1 } : {}),
-    ...(direct !== undefined ? { "ttc.direct.p95": direct } : {}),
+    ...(mem ? { "memory.f1": mem } : {}),
+    ...(df?.p95 != null ? { "ttc.direct.p95": { value: df.p95, n: df.n } } : {}),
   });
   const j = judgeShip(values, file.lines, !!cassette);
   console.log(`\n== Ship gates, ${title} (qa/ship.json, absolute, not the baseline) ==`);
@@ -158,9 +180,25 @@ function shipBlock(p: Played, title: string): number {
       j.rows.map((r) => [r.label, r.n ? `n=${r.n}` : "", r.now === undefined ? "-" : fmt(r.unit, r.now), fmtLimit(r), r.verdict]),
     ),
   );
-  let failed = j.failed;
+  let failed = j.failed + j.unproven;
+  const hole = replayProblem(evidenceOf(p));
+  if (hole) {
+    failed++;
+    console.log(`   FAIL replay: ${hole}`);
+  }
+  // Can the lines be met together at all? One card serves one moment.
+  const recall = file.lines.find((l) => l.metric === "card.recall"),
+    perHour = file.lines.find((l) => l.metric === "cards.perHour");
+  if (recall && perHour) {
+    const hours = p.plan.clean.reduce((a, r) => a + r.lengthMs, 0) / 3_600_000;
+    const f = feasible(p.res.pooled.moments, hours, recall.limit, perHour.limit);
+    if (!f.ok)
+      console.log(
+        `   These lines cannot all pass on ${p.name}: ${fmt("%", recall.limit)} recall of ${p.res.pooled.moments} moments needs at least ${f.needs} cards, and ${perHour.limit} cards an hour allow ${f.allows} in ${hours.toFixed(2)} h. The meetings hold more labelled moments than the cap has room for. Decide which one is right before reading either as a verdict.`,
+      );
+  }
   console.log(
-    `   ${j.passed} pass, ${j.failed} FAIL, ${j.skipped} n/a. ${cassette ? "RECORDED basis." : "SCRIPTED basis: recordedOnly lines do not count; a scripted pass is not a release pass."}`,
+    `   ${j.passed} pass, ${j.failed} FAIL, ${j.unproven} with insufficient evidence (not a pass), ${j.skipped} n/a. ${cassette ? "RECORDED basis." : "SCRIPTED basis: recordedOnly lines do not count; a scripted pass is not a release pass."}`,
   );
   if (!cassette)
     for (const c of p.controls) {
@@ -171,6 +209,37 @@ function shipBlock(p: Played, title: string): number {
       } else console.log(`  control ${c.name.padEnd(10)} fails the gate as it must (${cs.failing.join(", ")})`);
     }
   return failed;
+}
+/** The second method (qa/score2.ts): what was visible when, over real counts. It gates nothing yet; the first method keeps its baseline. */
+function printMethod2(p: Played) {
+  console.log(`\n== Method 2, ${p.name}: what the user could see, and when (new; not comparable with the table above) ==`);
+  console.log(
+    table(
+      ["question", "count", "now", ""],
+      p.m2.metrics.map((m) => [
+        m.label,
+        m.unit === "%" ? `${m.hits}/${m.of}` : `n=${m.of}`,
+        fmt2(m),
+        m.value === null ? "not measured" : enough(m) ? "" : `insufficient evidence (needs ${m.min})`,
+      ]),
+    ),
+  );
+  const odd = p.m2.commitments.filter((c) => c.unknown.length);
+  for (const c of odd.slice(0, 8)) console.log(`  figure nobody gave (${c.unknown.join(", ")}): ${c.meeting}: ${c.say}`);
+  const flagged = p.m2.commitments.filter((c) => !c.unknown.length);
+  if (flagged.length)
+    console.log(
+      `  ${flagged.length} line(s) to say hold a price, a date or a promise that is in the call or the notes. A person should read them (--out has the list).`,
+    );
+}
+const evidenceOf = (p: Played) => evidence(p.plan.clean, cassette);
+/** F1 of the worst class of a recorded memory run: the file `pnpm eval:memory --mode model --out <file>` writes. A number typed by hand has no evidence behind it. */
+function memoryEvidence(): { value: number; n: number } | undefined {
+  const f = arg("--memory-result");
+  if (!f) return undefined;
+  const r = readMemoryResult(resolve(f));
+  console.log(`   memory: ${f}, recorded at commit ${r.commit}, ${r.cases} calls, ${r.facts} facts`);
+  return { value: r.worstF1, n: r.facts };
 }
 const basisLine = () =>
   cassette
@@ -215,6 +284,7 @@ async function runFinal(): Promise<number> {
     console.log(
       `Rubric judge, ${p.name}, cards that fail a check: relevant ${b.failed.relevant}, language ${b.failed.language}, repeat ${b.failed.fresh}, window ${b.failed.window} (of ${b.cards} cards).`,
     );
+    printMethod2(p);
     failed += printControls(p);
     // the blind split decides the ship verdict; the other two are printed for comparison and do not add failures
     if (ship) {
@@ -239,6 +309,8 @@ async function runFinal(): Promise<number> {
             {
               metrics: Object.fromEntries(p.res.list.map((m) => [m.id, { value: m.value, n: m.n }])),
               controls: p.controls,
+              method2: p.m2,
+              evidence: evidenceOf(p),
               rubric: p.res.rubric,
               section: p.section,
             },
@@ -293,12 +365,13 @@ async function runV2(): Promise<{ failed: number; baseline?: V2Baseline; section
       rows.map((r) => [
         r.label,
         `n=${r.n}`,
-        fmt(r.unit, r.now),
+        r.verdict === "not measured" ? "-" : fmt(r.unit, r.now),
         r.base === undefined ? "none" : fmt(r.unit, r.base),
         r.verdict === "no baseline" && cassette ? "-" : r.verdict,
       ]),
     ),
   );
+  printMethod2(p);
   for (const r of rows.filter((x) => x.verdict !== "ok" && x.verdict !== "" && x.why && !(cassette && !baseline)))
     console.log(`  ${r.verdict} ${r.id}: ${r.why}`);
   console.log(
@@ -370,6 +443,8 @@ async function runV2(): Promise<{ failed: number; baseline?: V2Baseline; section
         metrics: Object.fromEntries(list.map((m) => [m.id, { value: m.value, n: m.n }])),
         controls: p.controls,
         rubric,
+        method2: p.m2,
+        evidence: evidenceOf(p),
         section: p.section,
       },
       null,
@@ -515,7 +590,17 @@ function legacySmoke(update: boolean): number {
   return failed;
 }
 
-if (has("--final")) {
+if (prep) {
+  // What preparing does: the same meetings with nothing prepared, with their own notes, or with the notes of another meeting. Prints method 2 only.
+  const all = v2Meetings(loadSplit("dev"));
+  const ids = pairedSubset(all, 6);
+  const p = await playSplit(
+    `dev, prepared: ${prep}`,
+    all.filter((g) => ids.includes(g.id)),
+  );
+  console.log(basisLine());
+  printMethod2(p);
+} else if (has("--final")) {
   process.exitCode = (await runFinal()) ? 1 : 0;
 } else {
   const v2 = await runV2();

@@ -15,6 +15,7 @@ import { estimateTokens } from "../testkit/prompt.ts";
 import type { Engine } from "../testkit/engine-inproc.ts";
 import type { PolicyModel } from "../testkit/policy-model.ts";
 import type { TimelineCard } from "../../qa/grade-golden.ts";
+import type { HistoryRow } from "../../qa/exposure.ts";
 import type { Control } from "../../qa/controls.ts";
 
 // ---------------------------------------------------------------- the cache simulator
@@ -201,6 +202,8 @@ export function timelineOf(e: Engine, t0: number): TimelineCard[] {
 export type MeetingRun = {
   id: string;
   cards: TimelineCard[];
+  /** every card row of the call in order, with its time (qa/exposure.ts); `cards` and `screen` only hold the end state */
+  history: HistoryRow[];
   /** the cards on screen at the end, as the overlay got them */
   screen: {
     value?: unknown;
@@ -237,11 +240,18 @@ export type MeetingRun = {
   cassetteStale?: number;
   error?: string;
 };
+export const PREPS = ["none", "notes", "wrong-notes"] as const;
+export type Prep = (typeof PREPS)[number];
 export type WorkerOptions = {
   /** `--set key=value` overrides */
   sets?: Record<string, string | number | boolean>;
   /** lines get this prefix of the ids removed: noisy copy of the meeting (no punctuation) */
   noisy?: boolean;
+  /** hesitations, repeated and lost small words as well (qa/noise.ts) */
+  asr?: boolean;
+  /** what the user prepared: nothing at all, this meeting's own notes as the plan, or the notes of another meeting. Without it: the example pack and no plan, as
+   *  the first grading method has always run. The three also pass the meeting's speakers as voices. */
+  prep?: Prep;
   /** run the ask entries of the script */
   asks?: boolean;
   /** memory snapshot lag after the check line, ms */

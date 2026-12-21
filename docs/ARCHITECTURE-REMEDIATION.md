@@ -9,7 +9,22 @@ Statuses: Pending, Investigating, Confirmed, In Progress, Implemented, Verified,
 - Commands, from `app/`: `pnpm check`, `pnpm test:unit`, `pnpm test:e2e`, `pnpm eval`, `pnpm eval --ship`. Never run two test runs at the same time (they share ports and files).
 - The branch starts with eight squashed commits from the open pull requests #22 to #29. Drop those that were merged into main when you rebase.
 - Never change: thresholds, expected answers, the baseline file, held-out sets.
-- Next step: see "Order of work" at the end.
+- Paused on 2026-12-21. The finished work is on `refactor/wingman-architecture-remediation`. The unfinished evaluation work (G2, E1 to E6) is one WIP commit on the local branch `arch-next`, which is ahead of it. Continue there, then fast-forward the main work branch.
+
+### State of the WIP commit
+
+New: `qa/slots.ts` (quantities and words, not letters), `qa/exposure.ts` (what the window showed, when), `qa/score2.ts` (method 2, printed beside method 1), `qa/noise.ts`, `qa/evidence.ts`, `pnpm eval --prep`, `--memory-result` in place of a typed `--memory-f1`, minimum cases per line in `qa/ship.json`. Tests: `src/qa-slots.test.ts`, `src/qa-score2.test.ts`, `src/ship-gate.test.ts`. No limit, expected answer or baseline was changed. One old test value changed on purpose: in `ship-gate.test.ts` the "limit itself passes" case uses 50 cases, not 5, because 5 is now too few.
+
+Not done, in this order:
+
+1. `src/qa-score2.test.ts`: "a line to say with a figure that neither the notes nor the call holds" fails (27 of 28 pass). The second card is probably never the main card, so its line is never "said". Decide whether the test or the scorer is wrong.
+2. Method 2 says a usable answer to a direct question was visible in its window for only 24 of 56 (43%), while 270 of 292 moments were sent in time (92.5%). Not explained yet: a fault in `exposure.ts` (rows, `at`, placement) or a real one (answers land behind chips). Look at the rows of a few missed questions before believing either.
+3. Noise loss is negative (en -6 of 69, he -2 of 69): more moments were served with noise. Find out why.
+4. `pnpm eval --prep none|notes|wrong-notes` was never run.
+5. The evaluation took 133 s of play on a loaded Mac; `golden.test.ts` allows 150 s in all. Measure on a quiet machine.
+6. Full unit suite: stopped at 1833 passed. Two failures, both in `docs-front.test.ts` (changelog), fixed after the run in e756bb2. Not yet run in full since. End-to-end tests and builds: not run since the first fixes.
+
+Last `pnpm eval --ship` (scripted replies): no regression against the baseline; 11 ship lines pass, 3 fail (answer precision 70.8%, 73 cards per hour, wrong language 0.7%). Recall of 80% (234 cards) and 40 cards an hour (151 cards) cannot both pass on dev.
 
 ## Baseline (before the first fix, with the eight pull requests applied)
 
@@ -44,14 +59,14 @@ Remaining risks: grounding is a text rule, not understanding; a note in other wo
 
 | ID | Severity | Finding | Status |
 |---|---|---|---|
-| D3 | Medium | A mode profile wins over the user's own `moments.minValue`; the log does not say why a card was held | Confirmed |
-| G2 | High | The evaluation checks cards with another guard than the live call | Confirmed |
-| E1 | High | The ship thresholds need more data than the sets hold (cap 151, about 234 confirmed cards needed) | Pending |
-| E2 | High | The final board is graded as if a card was seen at once; an empty class passes | Pending |
-| E3 | High | Token matching by substring: 50 is found in $500, five is not 5, Hebrew prefixes | Pending |
-| E4 | High | The evaluation uses the demo pack, no plan and no speaker numbers | Pending |
-| E5 | Medium | The noisy sample is 8 English and 0 Hebrew; a skipped case counts as no loss | Pending |
-| E6 | Medium | No evidence bundle per run | Pending |
+| D3 | Medium | A mode profile wins over the user's own `moments.minValue`; the log does not say why a card was held | Implemented, 7126d61 |
+| G2 | High | The evaluation checks cards with another guard than the live call | In Progress (WIP) |
+| E1 | High | The ship thresholds need more data than the sets hold (cap 151, about 234 confirmed cards needed) | In Progress (WIP) |
+| E2 | High | The final board is graded as if a card was seen at once; an empty class passes | In Progress (WIP) |
+| E3 | High | Token matching by substring: 50 is found in $500, five is not 5, Hebrew prefixes | In Progress (WIP) |
+| E4 | High | The evaluation uses the demo pack, no plan and no speaker numbers | In Progress (WIP) |
+| E5 | Medium | The noisy sample is 8 English and 0 Hebrew; a skipped case counts as no loss | In Progress (WIP) |
+| E6 | Medium | No evidence bundle per run | In Progress (WIP) |
 | R4 | Medium | Recovery is not tested per channel | Pending |
 | C1 | High | No versioned card event and exposure record; what was visible cannot be rebuilt | Pending |
 | U1 | Medium | Practice before keys; exact screen-share text; "Hide all meeting content"; accessibility | Pending |

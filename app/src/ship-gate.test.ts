@@ -62,7 +62,7 @@ test("judgeShip: a value on the right side passes, on the wrong side fails; a li
     bad.rows.filter((r) => r.verdict === "FAIL").map((r) => r.id),
     ["precision", "dup.rate"],
   );
-  const edge = judgeShip({ ...good, "card.recall": { value: 0.8, n: 5 }, "wrong.lang": { value: 0, n: 5 } }, ship.lines, true);
+  const edge = judgeShip({ ...good, "card.recall": { value: 0.8, n: 50 }, "wrong.lang": { value: 0, n: 50 } }, ship.lines, true);
   assert.equal(edge.rows.find((r) => r.id === "recall")!.verdict, "pass");
   assert.equal(edge.rows.find((r) => r.id === "wrong.lang")!.verdict, "pass");
 });
@@ -80,6 +80,23 @@ test("judgeShip: recordedOnly lines print n/a (scripted) on scripted replies and
   assert.equal(rec.rows.find((r) => r.id === "memory.f1")!.verdict, "FAIL");
   const rec2 = judgeShip({ ...good, "ttc.direct.p95": { value: 2600, n: 3 } }, ship.lines, true);
   assert.equal(rec2.rows.find((r) => r.id === "ttc.direct.p95")!.verdict, "FAIL");
+});
+
+test("judgeShip: the right side of a limit over too few cases is not a pass, and the wrong side fails whatever the count", () => {
+  const few = judgeShip(
+    { ...good, "wrong.lang": { value: 0, n: 3 }, "precision.fact": { value: 1, n: 0 }, "dup.rate": { value: 0.5, n: 2 } },
+    ship.lines,
+    true,
+  );
+  const of = (id: string) => few.rows.find((r) => r.id === id)!.verdict;
+  assert.equal(of("wrong.lang"), "insufficient evidence");
+  assert.equal(of("precision.fact"), "insufficient evidence");
+  assert.equal(of("dup.rate"), "FAIL");
+  assert.equal(few.unproven, 2);
+  assert.ok(
+    ship.lines.every((l) => (l.min ?? 0) >= 20),
+    "every line says how many cases a pass needs",
+  );
 });
 
 test("controls on the ship gate: null, noise, shuffled and always-ANS fail it; a good run does not trip the control check", () => {

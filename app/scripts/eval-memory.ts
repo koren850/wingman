@@ -5,6 +5,7 @@
 //                  Recorded runs are held to RECORDED_FLOORS (F1 per class and per language); the fake and the controls are not.
 //   --record       MANUAL ONLY: plays the 24 calls through the real updater and writes the cassette, then scores it from the cassette. Needs ANTHROPIC_API_KEY in the
 //                  environment and --cap <usd>. Refuses in CI. Prints an estimate first. Used by `pnpm morning`.
+//   --out <file>   with --mode model: writes the result with its commit and recording, for pnpm eval --ship --memory-result <file>
 // What is measured and how: qa/memory-eval.ts.
 import "../src/test-setup.ts";
 import { existsSync, mkdirSync } from "node:fs";
@@ -23,6 +24,7 @@ import {
   type MemoryEvalOpts,
   type MemoryEvalResult,
 } from "../qa/memory-eval.ts";
+import { writeMemoryResult } from "../qa/evidence.ts";
 import { Cassette, llmMode, wrapCassette } from "../src/providers/cassette.ts";
 import { CostMeter } from "../src/cost.ts";
 import { loadSettings } from "../src/settings.ts";
@@ -134,6 +136,10 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, deps: Deps): 
     if (m === "fake" && r.overall.f1 < CONTROL_LIMITS.fakeF1Min)
       fail.push(`fake run F1 ${r.overall.f1.toFixed(2)} is under the floor ${CONTROL_LIMITS.fakeF1Min}`);
   }
+  const out = get("out");
+  const model = results.find((r) => r.mode === "model");
+  if (out && model) writeMemoryResult(out, model, record || argv.includes("--cassette") || existsSync(cassetteFile) ? cassetteFile : undefined);
+  else if (out) return (log("eval-memory: --out needs --mode model: only the real model's answers are evidence for the release gate."), 2);
   if (json) log(JSON.stringify(results, null, 1));
   if (fail.length) {
     log("FAILED:\n" + fail.map((f) => "  " + f).join("\n"));
