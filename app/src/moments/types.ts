@@ -61,6 +61,8 @@ export type MomentMeta = {
   topic?: string;
   /** The hint the legacy gate gave for the line (offline mode needs it). */
   hint?: HintLevel;
+  /** The words of the question this moment answers (a direct question only). Two different questions about one topic are two moments, not a repeat. */
+  asked?: string;
 };
 
 /** Limits in one place. */

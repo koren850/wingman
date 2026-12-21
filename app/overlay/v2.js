@@ -61,6 +61,22 @@
     );
   }
 
+  /** Where the engine put the card: "hero" or "chip". Rows from before the field: `chip: true` is a chip, anything else may be the main card (`dim` alone also meant "you already spoke"). */
+  function placementOf(row) {
+    const p = isObj(row) ? row.placement : "";
+    if (p === "hero" || p === "chip") return p;
+    return isObj(row) && row.chip === true ? "chip" : "hero";
+  }
+  /** Lines of detail: `more`, then the `facts` that say something else. New rows carry the same lines in both fields (one of them may be cut shorter), and a line shows once. */
+  function detailOf(row) {
+    const out = [];
+    for (const x of [...(Array.isArray(row.more) ? row.more : []), ...(Array.isArray(row.facts) ? row.facts : [])]) {
+      const line = str(x).trim();
+      if (line && !out.some((o) => o.startsWith(line) || line.startsWith(o))) out.push(line);
+    }
+    return out.slice(0, MAX_DETAIL);
+  }
+
   const valueOf = (row) => {
     const v = Number(row && row.value);
     return Number.isFinite(v) ? Math.max(0, Math.min(3, Math.round(v))) : 1;
@@ -132,18 +148,14 @@
     const kind = kindOf(row);
     const value = valueOf(row);
     const head = cleanSay(row.say);
-    const detail = (Array.isArray(row.more) ? row.more : [])
-      .map(str)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, MAX_DETAIL);
-    // Legacy supporting facts of a v2 row read as detail too.
-    if (Array.isArray(row.facts)) for (const f of row.facts) if (detail.length < MAX_DETAIL && str(f).trim()) detail.push(str(f).trim());
+    const detail = detailOf(row);
     return {
       id: String(row.id),
       kind,
       value,
       rank: rankOf(kind, value),
+      placement: placementOf(row),
+      picked: false, // the user made this chip the main card
       at: Number(row.at) || now,
       head,
       // longer than 14 words, or the engine says the line had to be cut: the page clamps it to 3 lines and offers More
@@ -172,6 +184,9 @@
   }
   /** True when an answer or prompt is old enough to be only a chip. Checks, facts and pinned cards never collapse. */
   const isCollapsed = (e, now) => (e.kind === "answer" || e.kind === "prompt") && !e.pinned && !e.opened && e.state === "live" && now - e.at >= COLLAPSE_MS;
+
+  /** May hold the main card seat: the engine placed it there, or the user picked or pinned it. A fact never does. */
+  const heroAllowed = (e) => e.kind !== "fact" && (e.placement === "hero" || e.picked || e.pinned);
 
   /** The card board: one hero, the waiting chips, and the history. All times are passed in, so tests need no clock. */
   class Board {
@@ -218,6 +233,8 @@
         e.seen = old.seen;
         e.railAt = old.railAt;
         e.opened = old.opened;
+        e.picked = old.picked;
+        e.placement = old.placement; // an update never moves a card
         if (old.state === "dim") Object.assign(e, { state: "dim", reason: old.reason, dimAt: old.dimAt });
       } else {
         e.rating = this.ratings.get(id) || "";
@@ -244,7 +261,7 @@
     }
     /** Only the newest check can take the hero seat. Any other kind needs a higher rank, or the same rank and a newer time. */
     _place(e) {
-      if (e.kind === "fact" || e.state !== "live" || e.collapsed) return;
+      if (!heroAllowed(e) || e.state !== "live" || e.collapsed) return;
       const hero = this.hero;
       if (!hero || hero.state === "dim") {
         this.heroId = e.id;
@@ -267,7 +284,7 @@
       let best = null;
       const score = (e) => e.rank + (e.pinned ? 100 : 0) + (e.kind === "check" ? e.at / 1e15 : 0);
       for (const e of this.cards.values()) {
-        if (e.kind === "fact" || e.state !== "live" || e.id === this.heroId || e.collapsed) continue;
+        if (!heroAllowed(e) || e.state !== "live" || e.id === this.heroId || e.collapsed) continue;
         if (!best || score(e) > score(best) || (score(e) === score(best) && e.at > best.at)) best = e;
       }
       return best;
@@ -367,6 +384,7 @@
       const e = this.cards.get(String(id));
       if (!e || e.kind === "fact") return false;
       e.opened = true; // a card the user brought back does not collapse again
+      e.picked = true;
       e.collapsed = false;
       this.heroId = e.id;
       e.seen = true;
@@ -388,7 +406,7 @@
       e.collapsed = false;
       this.cards.set(e.id, e);
       const hero = this.hero;
-      if (!hero || hero.state === "dim" || e.kind === "check") this.heroId = e.id;
+      if (heroAllowed(e) && (!hero || hero.state === "dim" || e.kind === "check")) this.heroId = e.id;
       this._trim(now);
       return e;
     }
@@ -521,6 +539,7 @@
     FACT_MS,
     MAX_CHIPS,
     kindOf,
+    placementOf,
     isV2,
     rankOf,
     makeEntry,

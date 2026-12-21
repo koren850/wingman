@@ -135,15 +135,19 @@ export function momentContext(role: MomentRole, trigger: string, lines: RawLine[
 
 // ---------------------------------------------------------------- scheduler
 /** `sibling`: another part of the same final already showed a card; its card is not a hero that holds this one back. */
-export type DecideInput = { source: MomentSource; turnId: number; cardId: string; lineAt: number; hint?: HintLevel; sibling?: boolean };
-/** Runs the scheduler on a moment. A shown card becomes the hero in the scheduler state. */
-export function decideMoment(m: Moment, o: DecideInput): Decision {
+export type DecideInput = { source: MomentSource; turnId: number; cardId: string; lineAt: number; hint?: HintLevel; sibling?: boolean; asked?: string };
+/** The verdict, and the call that makes it history. `commit` runs once, after the card went out, with the id it went out under. Until then nothing counts as shown:
+ *  an unknown prepared card, a blocked answer or a hidden card must not hold the main card, block the next card as a repeat, or pass for an answer. */
+export type Admission = Decision & { commit(cardId?: string, as?: Partial<Moment>): void };
+/** Runs the scheduler on a moment. */
+export function decideMoment(m: Moment, o: DecideInput): Admission {
   const meta: MomentMeta = {
     turnId: o.turnId,
     source: o.source,
     lineAt: o.lineAt,
     topic: st.m.mem.topic.now || undefined,
     ...(o.hint ? { hint: o.hint } : {}),
+    ...(o.asked ? { asked: o.asked } : {}),
   };
   const sm: ScheduledMoment = { ...m, ...meta };
   const base = {
@@ -158,9 +162,18 @@ export function decideMoment(m: Moment, o: DecideInput): Decision {
   // (its card still counts for the observer cards that follow, so a busy minute stays calm).
   const state = o.sibling || o.source === "direct" ? clearHero(base) : base;
   const d = decide(sm, state, o.source === "direct" ? { ...schedCfg, maxPerMinute: 99 } : schedCfg);
-  st.m.sched = d.action === "show" ? recordShown(state, sm, o.cardId, d) : state;
-  if (d.action !== "drop") cardSched.know(o.cardId, m.tag); // a rating on this card (shown or small) finds its kind
-  return d;
+  st.m.sched = base; // the clock, the call kind and the memory version; the hero and the history change only in commit
+  let done = false;
+  return {
+    ...d,
+    commit(cardId = o.cardId, as = {}) {
+      if (done || d.action === "drop") return;
+      done = true;
+      const shown = { ...sm, ...as };
+      cardSched.know(cardId, shown.tag); // a rating on this card (shown or small) finds its kind
+      if (d.action === "show") st.m.sched = recordShown({ ...st.m.sched, now: Date.now() }, shown, cardId, d);
+    },
+  };
 }
 /** The user rated a card (useful, not useful or "fewer like this"). Three "not useful" in a row for one kind raise that kind's minimum VALUE for the rest of the call, for direct,
  *  observer and open-loop cards alike (one scheduler state). A "fewer" rating raises it at once. */
@@ -230,7 +243,16 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 /** The card row for a moment (a text card: ANS, REPLY, CHECK, TERM, PROMPT, NOTE). Bank and stall cards are made by the caller from the bank. */
 export function momentCard(
   m: Moment,
-  o: { id: string; turnId: string; question: string; ctx?: ContextOutput["record"]; dim?: boolean; done?: boolean; bankTitle?: string },
+  o: {
+    id: string;
+    turnId: string;
+    question: string;
+    ctx?: ContextOutput["record"];
+    dim?: boolean;
+    done?: boolean;
+    bankTitle?: string;
+    place?: Pick<Card, "placement" | "placementWhy">;
+  },
 ): Card {
   // WHY and MORE follow the language of the card. A line in the other language (an English caution under a Hebrew card) is dropped, not shown.
   const ref = langOf(m.say) ?? langOf(o.question) ?? st.m.lang;
@@ -259,6 +281,8 @@ export function momentCard(
     ...(m.fit === false ? { fit: false } : {}),
     ...(srcOfRef(m.ref) ? { src: srcOfRef(m.ref) } : {}),
     ...(o.ctx ? { ctx: { memV: o.ctx.memV, tokens: o.ctx.tokens, parts: o.ctx.parts } } : {}),
+    ...(o.place?.placement ? { placement: o.place.placement } : {}),
+    ...(o.place?.placementWhy ? { placementWhy: o.place.placementWhy } : {}),
     ...(o.dim ? { dim: true } : {}),
     ...(o.done ? { done: true } : {}),
   };
@@ -281,7 +305,11 @@ export function valOfRef(ref: string | undefined): string | undefined {
   return v || undefined;
 }
 /** The same for a card from the bank (the model said BANK <id>, or the local scorer found it). */
-export function bankMomentCard(c: BankCard, m: Moment, o: { id: string; turnId: string; question: string; ctx?: ContextOutput["record"] }): Card {
+export function bankMomentCard(
+  c: BankCard,
+  m: Moment,
+  o: { id: string; turnId: string; question: string; ctx?: ContextOutput["record"]; place?: Pick<Card, "placement" | "placementWhy"> },
+): Card {
   return {
     ...momentCard({ ...m, say: c.say, more: [] }, { ...o, bankTitle: c.title }),
     badge: "bank",

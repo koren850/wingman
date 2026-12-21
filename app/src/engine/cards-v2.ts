@@ -24,11 +24,12 @@ import { learnedOffsets } from "../moments/learn.ts";
 import type { CtxRecord } from "../context/record.ts";
 import { guard, guardDigits, sanitize, type GuardResult } from "../guards.ts";
 
+export type Placement = "hero" | "chip";
 export type CardKind = "answer" | "prompt" | "check" | "fact";
 export type CardCloses = "answered" | "topic" | "time" | "dismissed";
 export type CardBadge = "bank" | "ai" | "stall" | "info" | "warn" | "tip" | "me" | "careful" | "fix";
 
-/** The v2 fields of a row . `chip` is an addition: the scheduler wanted this card small (it is still shown). */
+/** The v2 fields of a row. `chip: true` is the older way to say `placement: "chip"`; it is still written for old readers. */
 export type CardV2Extra = {
   kind?: CardKind;
   value?: 0 | 1 | 2 | 3;
@@ -39,6 +40,10 @@ export type CardV2Extra = {
   ctx?: CtxRecord | { memV: number; tokens: number; parts: Record<string, number> };
   pinned?: boolean;
   chip?: boolean;
+  /** Where the card goes: the main card or a small chip. Decided once by the scheduler. The answer window follows it and never makes a chip the main card by itself. */
+  placement?: Placement;
+  /** The scheduler's reason for a chip ("low-confidence", "per-minute-cap", ...). */
+  placementWhy?: string;
   /** 2 to 4 words, the topic of the card (from the LABEL line). When the model sent none: the bank card title, then the call memory's topic, then nothing (never the first words of the line). */
   label?: string;
   /** At most 8 words: the question or topic this card answers ("PHP version"). */
@@ -136,9 +141,15 @@ export type OfferMeta = {
   allowed?: string;
   /** The prepared stall line, used when a guard rejects the model's text. */
   stall?: { say: string; facts?: string[] };
+  /** The card will be kept but not shown (quiet mode): it is not recorded as shown and does not take the hero seat. */
+  hold?: boolean;
 };
 export type Offered =
   { action: "drop"; decision: Decision; why: string } | { action: "show" | "chip"; decision: Decision; row: CardRow; closes: CardRow[]; guarded?: string };
+
+/** The placement fields of a row, from the scheduler's decision. */
+export const placementOf = (d: Pick<Decision, "action" | "reason">): Pick<CardV2Extra, "placement" | "placementWhy"> =>
+  d.action === "chip" ? { placement: "chip", placementWhy: d.reason } : { placement: "hero" };
 
 const clip = (s: string | undefined, n: number) => sanitize(String(s ?? "")).slice(0, n);
 
@@ -251,6 +262,7 @@ export class CardScheduler {
       ...(kind === "prompt" ? { tipType: "ask" } : {}),
       ...(isExempt(m) || prepared ? { priority: true } : {}),
       scheduled: true,
+      ...placementOf(decision),
       ...(decision.action === "chip" ? { chip: true } : {}),
     };
     const closes: CardRow[] = [];
@@ -259,7 +271,7 @@ export class CardScheduler {
         const c = this.close(decision.replaces, "topic");
         if (c) closes.push(c);
       }
-      this.state = recordShown(this.state, m, id, decision);
+      if (!meta.hold) this.state = recordShown(this.state, m, id, decision);
     }
     this.open.set(id, { row, tag: m.tag, shownAt: this.state.now });
     this.know(id, m.tag);
@@ -486,6 +498,8 @@ export function validateRowV2(row: unknown): string[] {
   if (r.ref !== undefined && !isStr(r.ref)) bad.push("ref");
   if (r.closes !== undefined && !["answered", "topic", "time", "dismissed"].includes(r.closes as string)) bad.push("closes");
   if (r.pinned !== undefined && typeof r.pinned !== "boolean") bad.push("pinned");
+  if (r.placement !== undefined && r.placement !== "hero" && r.placement !== "chip") bad.push("placement");
+  if (r.placementWhy !== undefined && !isStr(r.placementWhy)) bad.push("placementWhy");
   if (r.chip !== undefined && typeof r.chip !== "boolean") bad.push("chip");
   if (r.label !== undefined && (!isStr(r.label) || (r.label as string).length > 40)) bad.push("label");
   if (r.about !== undefined && (!isStr(r.about) || (r.about as string).split(/\s+/).length > 8)) bad.push("about");

@@ -68,6 +68,8 @@ export type ShownRecord = {
   memVer: number;
   /** The text of the card with only letters and digits left (see textKey). A card with the same text is a repeat, whatever its id, ref or topic. */
   key?: string;
+  /** The question it answered, for a direct question. */
+  asked?: string;
   rank: number;
   exempt: boolean;
 };
@@ -99,6 +101,23 @@ export const textKey = (say: string | undefined): string =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "")
     .slice(0, 80);
+
+const askedWords = (q: string) =>
+  new Set(
+    q
+      .normalize("NFKC")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean),
+  );
+/** Two wordings of one question: they share at least 60% of all their words. No word list, so it works the same in every language. */
+export function sameQuestion(a: string, b: string): boolean {
+  const x = askedWords(a);
+  const y = askedWords(b);
+  const both = [...x].filter((w) => y.has(w)).length;
+  const all = x.size + y.size - both;
+  return all > 0 && both / all >= 0.6;
+}
 
 const URGENCY: Record<MomentTag, number> = { SKIP: 0, STALL: 1.3, REPLY: 1.2, ANS: 1.1, BANK: 1.1, CHECK: 1.0, PROMPT: 0.9, TERM: 0.8, NOTE: 0.6 };
 const AIM_FACTOR = { me: 1, all: 1, unclear: 0.7, other: 0 } as const;
@@ -144,13 +163,17 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
   const key = textKey(m.say);
   // The same words again are a repeat, even if the memory moved on. The same ref, bank card or topic is a repeat until the memory changes.
   if (key.length >= 8 && state.shown.some((r) => state.now - r.at < cfg.sameTextMs && r.key === key)) return d("drop", "same-text");
+  // A topic alone says little: "how often is the backup?" and "what does the renewal cost?" are both "hosting". When both questions are known and differ, the topic is no repeat.
+  const otherQuestion = (r: ShownRecord) => !!m.asked && !!r.asked && !sameQuestion(m.asked, r.asked);
   // the NEWEST matching record decides: an older one with an older memory version must not let a repeat through
   const prior = [...state.shown]
     .reverse()
     .find(
       (r) =>
         state.now - r.at < cfg.noveltyMs &&
-        ((m.ref && r.ref === m.ref) || (m.tag === "BANK" && r.tag === "BANK" && r.bankId === m.bankId) || (topic && r.topic === topic && r.tag === m.tag)),
+        ((m.ref && r.ref === m.ref) ||
+          (m.tag === "BANK" && r.tag === "BANK" && r.bankId === m.bankId) ||
+          (topic && r.topic === topic && r.tag === m.tag && !otherQuestion(r))),
     );
   if (prior && state.memVer <= prior.memVer) return d("drop", "not-novel");
 
@@ -174,7 +197,8 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
   return d("show", "ok");
 }
 
-/** The state after a card was shown (not after a chip). `id` is the card id the engine gave it. */
+/** The state after a card was shown (not after a chip). `id` is the card id the engine gave it. Call it only when the card really went out:
+ *  the content was found, the guards passed, and quiet mode did not hide it. A record of a card nobody saw blocks the next good one. */
 export function recordShown(state: SchedulerState, m: ScheduledMoment, id: string, decision: Decision): SchedulerState {
   const rec: ShownRecord = {
     id,
@@ -184,6 +208,7 @@ export function recordShown(state: SchedulerState, m: ScheduledMoment, id: strin
     ...(m.ref ? { ref: m.ref } : {}),
     ...(m.topic ? { topic: m.topic.toLowerCase() } : {}),
     ...(textKey(m.say) ? { key: textKey(m.say) } : {}),
+    ...(m.asked ? { asked: m.asked.slice(0, 300) } : {}),
     memVer: state.memVer,
     rank: decision.rank,
     exempt: isExempt(m),

@@ -1,6 +1,7 @@
 // The observer path of the moment engine (moments.engine = v2): lines without a clear question wait in the observer window; a due window becomes
 // one `observer` model call, and its verdict becomes a card through the same scheduler and guards as the direct path (moments.ts).
-import { emitCard, recordLatency, noteModel, checkBook, closeCards, type Card } from "./cards.ts";
+import { emitCard, recordLatency, noteModel, checkBook, closeCards, answerSince, type Card } from "./cards.ts";
+import { placementOf } from "./cards-v2.ts";
 import { st, callKind } from "./state.ts";
 import { onStop } from "./lifecycle.ts";
 import { S, log, sup, tracker, speakers, interview, registry, bank, observer, notesAbort } from "./boot.ts";
@@ -166,7 +167,8 @@ function dispatch(w: ObserverWindow) {
     // The question to the user got no answer in 2 s. If a card was shown since that line, the direct call did its job: nothing to add.
     const askedAt = w.lines.findLast((l) => l.asked)?.at ?? 0;
     // A direct call that is still on its way (a slow model) will answer: a second call would give a duplicate card and cost.
-    if (st.m.directBusy > 0 || st.m.sched.shown.some((r) => r.at >= askedAt)) {
+    // Only an answer counts, and only one the user can see: a check or a note that came up meanwhile, or a card that was blocked, did not answer the question.
+    if (st.m.directBusy > 0 || answerSince(askedAt) || st.m.sched.shown.some((r) => r.at >= askedAt && r.tag === "STALL")) {
       log.write("events", { type: "moment.observer-drop", why: st.m.directBusy > 0 ? "answering" : "answered", trigger: w.trigger, lines: w.lines.length });
       // A silence window gives its slot and lines back and waits. Any other trigger just ends: giving the lines back would fire the same window again at once.
       if (w.trigger === "silence") {
@@ -347,7 +349,7 @@ function finishObserver(d: MomentDone, e: FinishEnv) {
       ...((d.moment.val ?? done.m.val) ? { val: d.moment.val ?? done.m.val } : {}),
       ...((done.m.conf ?? d.moment.conf) ? { conf: done.m.conf ?? d.moment.conf } : {}),
     },
-    { id: e.cardId, turnId: e.turnId, question: e.question, ctx: e.ctx.record, dim: done.dim, done: true },
+    { id: e.cardId, turnId: e.turnId, question: e.question, ctx: e.ctx.record, dim: done.dim, done: true, place: done.card },
   );
   emitCard({ ...up, say: done.card.say, at: done.card.at });
 }
@@ -373,14 +375,14 @@ function presentObserver(m: Moment, o: ObsPresent) {
     return;
   }
   const chip = d.action === "chip";
+  const place = placementOf(d);
   if (chip) logMomentRow("moment.chip", o.turnId, "observer", d.reason, { tag: m.tag, value: m.value });
   const q = o.question;
   let card: Card | undefined;
   if (m.tag === "BANK") {
     const c = resolveBankId(m.bankId, bank, st.m.lang);
     if (!c) return logMomentRow("moment.drop", o.turnId, "observer", "unknown-bank-id", { bankId: m.bankId });
-    card = bankMomentCard(c, m, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx });
-    st.q.bankShownAt.set(c.id, Date.now());
+    card = bankMomentCard(c, m, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, place });
   } else if (m.tag === "STALL") {
     const gate = agencyGate({
       interview,
@@ -398,7 +400,7 @@ function presentObserver(m: Moment, o: ObsPresent) {
     if (!own) return logMomentRow("moment.drop", o.turnId, "observer", "stall-generic", { tag: m.tag });
     const ok = sayAllowed({ ...m, tag: "REPLY" }, q);
     if (!ok.ok) return logMomentRow("moment.drop", o.turnId, "observer", ok.why ?? "guard", { tag: m.tag });
-    card = { ...momentCard({ ...m, say: own }, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx }), badge: "stall" };
+    card = { ...momentCard({ ...m, say: own }, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, place }), badge: "stall" };
   } else {
     if (m.tag === "ANS" && !S.reflex.allowAns) return logMomentRow("moment.drop", o.turnId, "observer", "ans-off", { tag: m.tag });
     const ok = sayAllowed(m, q);
@@ -406,14 +408,19 @@ function presentObserver(m: Moment, o: ObsPresent) {
       log.write("events", { type: "guard", turnId: o.turnId, rule: ok.why, source: "observer" });
       return logMomentRow("moment.drop", o.turnId, "observer", ok.why ?? "guard", { tag: m.tag });
     }
-    card = momentCard(m, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, dim: chip || undefined });
+    card = momentCard(m, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, dim: chip || undefined, place });
   }
   if (chip && !card.dim) card.dim = true;
   if (st.voice.lastMeVoiced > o.lineAt && m.tag !== "CHECK") card.dim = true; // the user already spoke after that line
   if (d.replaces)
     emitCard({ id: d.replaces, turnId: o.turnId, badge: "ai", question: "", say: "", facts: [], at: Date.now(), withdraw: true, closes: "topic" } as Card);
   o.lat.cardAt = Date.now();
-  emitCard(card);
+  const out = emitCard(card);
+  if (out.visible) {
+    d.commit(out.id);
+    const shownBank = m.tag === "BANK" ? resolveBankId(m.bankId, bank, st.m.lang) : undefined;
+    if (shownBank) st.q.bankShownAt.set(shownBank.id, Date.now());
+  }
   lastShown.set(o.cardId, { m, card, dim: card.dim });
 }
 
