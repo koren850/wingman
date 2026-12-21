@@ -314,3 +314,38 @@ test(
     }
   },
 );
+
+test(
+  "engine (live): a call that waits for Start listening does not open the speech service before the yes, and hears the call after it",
+  { timeout: 60_000, ...FAKE_BIN },
+  async () => {
+    const tmp = mkdtempSync(join(tmpdir(), "wm-wait-"));
+    const calls = join(tmp, "calls");
+    mkdirSync(calls);
+    const { bin, settings } = fakeFfmpeg(tmp);
+    const e = runEngine(["--set", "privacy.requireConsentAck=true"], {
+      WINGMAN_CALLS_DIR: calls,
+      WINGMAN_CONTROL: "1",
+      PATH: `${bin}:${process.env.PATH}`,
+      FAKE_FFMPEG_DIR: tmp,
+      FAKE_MIC_STAYS: "1",
+      WINGMAN_USER_SETTINGS: settings,
+      WINGMAN_STT_SCRIPT: scriptFile(tmp, [Q("them", "האתר שלי נטען ממש לאט, למה זה קורה", 700)]), // the script starts when the service is opened
+    });
+    try {
+      await until(() => /"ev":"waiting"/.test(e.out()), 30_000);
+      await sleep(2500); // opened too early, the line would be played and lost here
+      const dir = callDir(calls);
+      const opened = () => readRows(dir, "events.jsonl").filter((x) => x.type === "stt.open").length;
+      assert.equal(opened(), 0, "no connection while waiting");
+      e.p.stdin.write("consent\n");
+      await until(() => readRows(dir, "transcript.jsonl").some((x) => x.ch === "them" || x.channel === "them"), 10_000);
+      assert.equal(opened(), 2);
+      e.p.stdin.write("stop-no-summary\n");
+      assert.equal(await e.done, 0, e.out());
+    } finally {
+      e.p.kill("SIGKILL");
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  },
+);
