@@ -5,7 +5,7 @@
 //   3. Intake of a finished line (keepFeatures) and the language of the turn.
 // The direct path (a strong hint) is in question-moment.ts, the observer path (lines without a clear question) in moments-observer.ts.
 // The model decides meaning; this file decides timing, budgets, safety and fallbacks. A hint from the old gate never silences a line.
-import { noteModel, cardSched, type Card } from "./cards.ts";
+import { noteModel, cardSched, logDecision, type Card } from "./cards.ts";
 import { st, callKind } from "./state.ts";
 import {
   S,
@@ -163,6 +163,7 @@ export function decideMoment(m: Moment, o: DecideInput): Admission {
   const state = o.sibling || o.source === "direct" ? clearHero(base) : base;
   const d = decide(sm, state, o.source === "direct" ? { ...schedCfg, maxPerMinute: 99 } : schedCfg);
   st.m.sched = base; // the clock, the call kind and the memory version; the hero and the history change only in commit
+  logDecision(sm, d, state.kind, KIND[sm.tag]);
   let done = false;
   return {
     ...d,

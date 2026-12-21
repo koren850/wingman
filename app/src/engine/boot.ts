@@ -37,13 +37,14 @@ import { Intake } from "../moments/intake.ts";
 import { MOMENT_RULES } from "../moments/prompt.ts";
 import { modeInstructions } from "../moments/modes.ts";
 import { Observer } from "../moments/observer.ts";
-import { DEFAULT_SCHEDULER, minValueFrom, type SchedulerConfig } from "../moments/scheduler.ts";
+import { schedulerConfig, type SchedulerConfig } from "../moments/scheduler.ts";
 import { withSettings, DEFAULT_BUDGETS } from "../context/budget.ts";
 import type { SharedContext } from "../context/build.ts";
 import { chunkText } from "../context/retrieve.ts";
 
 export const args = process.argv.slice(2);
-export const { settings: S, profile } = loadSettingsOrExit(args);
+const loaded = loadSettingsOrExit(args);
+export const { settings: S, profile } = loaded;
 try {
   checkProfile();
 } catch (e) {
@@ -77,6 +78,10 @@ export const registry = new ModelRegistry(keys);
 /** S2: consent line. Names the cloud processing and the AI assistant, and offers an opt-out (settings privacy.consentText). */
 export const CONSENT_SAY = S.privacy.consentText;
 export const CONTROL = process.env.WINGMAN_CONTROL === "1";
+if (S.privacy.requireConsentAck && !fileArg && !CONTROL && !process.stdin.isTTY) {
+  console.error('"Ask me before listening starts" is on, and this call has no app window and no terminal to ask you in. It was not started.');
+  process.exit(2);
+}
 
 // Prepared start: a brief saved by `pnpm brief` / the Plan, or --brief <file>; --no-brief skips it.
 // Loading never uses a brief up and it never expires: confirmContext() retires latest.yaml once the call is live and has saved its first memory.
@@ -196,11 +201,7 @@ export const observer = new Observer(() => Date.now(), {
   perMinute: S.moments.observerPerMinute,
   contextMs: S.moments.windowSeconds * 1000,
 });
-export const schedCfg: SchedulerConfig = {
-  ...DEFAULT_SCHEDULER,
-  minValue: minValueFrom(S.moments.minValue),
-  maxPerMinute: S.cards.maxPerMinute,
-};
+export const schedCfg: SchedulerConfig = schedulerConfig(loaded);
 // ctx.rawTailTokens is a ceiling for the moment and observer calls (their own budgets are smaller: 600 and 800 tokens, so a direct call stays cheap and fast);
 // the memory jobs use it as it is.
 const wanted = withSettings({ memoryTokens: S.memory.budgetTokens, rawTailTokens: S.ctx.rawTailTokens });

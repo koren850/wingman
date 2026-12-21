@@ -5,8 +5,19 @@ import { sanitize } from "../guards.ts";
 import { st, callKind } from "./state.ts";
 import { isStopping } from "./phase.ts";
 import { log, tipGate, S, bank, interview, PROMPT_V, schedCfg } from "./boot.ts";
-import { capDecision, CardScheduler, CheckBook, kindOfBadge, type CardV2Extra, type CardRow, type OfferMeta, type Offered } from "./cards-v2.ts";
-import type { ScheduledMoment } from "../moments/scheduler.ts";
+import {
+  capDecision,
+  CardScheduler,
+  CheckBook,
+  kindOfBadge,
+  KIND_OF_TAG,
+  placementOf,
+  type CardV2Extra,
+  type CardRow,
+  type OfferMeta,
+  type Offered,
+} from "./cards-v2.ts";
+import type { Decision, ScheduledMoment } from "../moments/scheduler.ts";
 import { capSize, capTail } from "./capped.ts";
 
 /** Card kinds. "info"/"warn"/"tip" are system cards; "me" is an answer for the user's own question. */
@@ -200,12 +211,32 @@ export const cardSched = new CardScheduler(
   },
   checkBook,
 );
+/** Every verdict of the scheduler in one row: what the model proposed, the kind of card the user would see, the number it was measured against, and where it goes.
+ *  Whether the card went out is in cards.jsonl. */
+export function logDecision(m: ScheduledMoment, d: Decision, mode: string | undefined, kind: string | undefined = KIND_OF_TAG[m.tag]) {
+  log.write("events", {
+    type: "moment.decision",
+    turnId: m.turnId,
+    source: m.source,
+    tag: m.tag,
+    kind,
+    value: m.value,
+    conf: m.conf,
+    mode,
+    threshold: d.threshold,
+    rank: d.rank,
+    action: d.action,
+    reason: d.reason,
+    placement: d.action === "drop" ? "none" : placementOf(d).placement,
+  });
+}
 /** The scheduler's verdict on one moment, then the rows: the card (shown or chip) and the rows that close the cards it replaces. A dropped moment is only logged (with its reason). */
 export function emitMoment(m: ScheduledMoment, meta: OfferMeta & { now?: number; offline?: boolean }): Offered {
   const now = meta.now ?? Date.now();
   cardSched.tick(now, meta.memV, meta.offline ?? false);
   cardSched.state = { ...cardSched.state, kind: callKind() };
   const o = cardSched.offer(m, { ...meta, hold: st.call.quiet });
+  logDecision(m, o.decision, cardSched.state.kind);
   if (o.action === "drop") {
     log.write("events", { type: "moment.dropped", tag: m.tag, value: m.value, reason: o.why, why: m.why, rank: o.decision.rank });
     return o;
