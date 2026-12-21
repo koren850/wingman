@@ -384,49 +384,53 @@ function permsPanel() {
       btn("Check again", { cls: "sm ghost", icon: "refresh", onclick: () => loadSetup().then(suRedraw) }),
     ),
     suMsg("mic"),
-    h(
-      "div",
-      { class: "su-row" },
-      h(
-        "div",
-        { class: "grow" },
-        h("div", { class: "st-t" }, "System Audio Recording"),
-        h(
+    suMac()
+      ? h(
           "div",
-          { class: "faint st-w" },
-          "Lets Wingman hear the other side of the call. macOS does not tell apps whether this is on, so the readiness check tests it for real.",
-        ),
-        h(
-          "div",
-          { class: "st-w" },
-          h("b", {}, "After you allow it, quit and reopen Wingman."),
-          " macOS only applies the new permission to an app that starts again.",
-        ),
-      ),
-      SU.acks.audio ? chip("You said it is on", "good", { dot: true }) : null,
-      btn("Open System Audio Recording settings", {
-        id: "su-audio",
-        cls: "sm",
-        icon: "jump",
-        onclick: () => api.setupOpenPrivacy("audio").catch(() => {}),
-      }),
-      SU.acks.audio
-        ? null
-        : btn("I allowed it", {
-            id: "su-audio-ok",
-            cls: "sm ghost",
-            icon: "check",
-            onclick: () => {
-              SU.acks.audio = true;
-              suSave();
-              suRedraw();
-            },
+          { class: "su-row" },
+          h(
+            "div",
+            { class: "grow" },
+            h("div", { class: "st-t" }, "System Audio Recording"),
+            h(
+              "div",
+              { class: "faint st-w" },
+              "Lets Wingman hear the other side of the call. macOS does not tell apps whether this is on, so the readiness check tests it for real.",
+            ),
+            h(
+              "div",
+              { class: "st-w" },
+              h("b", {}, "After you allow it, quit and reopen Wingman."),
+              " macOS only applies the new permission to an app that starts again.",
+            ),
+          ),
+          SU.acks.audio ? chip("You said it is on", "good", { dot: true }) : null,
+          btn("Open System Audio Recording settings", {
+            id: "su-audio",
+            cls: "sm",
+            icon: "jump",
+            onclick: () => api.setupOpenPrivacy("audio").catch(() => {}),
           }),
-    ),
-    h("p", { class: "su-note" }, ico("warning"), h("span", {}, T("su.restartHint"))),
+          SU.acks.audio
+            ? null
+            : btn("I allowed it", {
+                id: "su-audio-ok",
+                cls: "sm ghost",
+                icon: "check",
+                onclick: () => {
+                  SU.acks.audio = true;
+                  suSave();
+                  suRedraw();
+                },
+              }),
+        )
+      : null,
+    suMac() ? h("p", { class: "su-note" }, ico("warning"), h("span", {}, T("su.restartHint"))) : null,
   );
 }
 
+/** Only macOS has the System Audio Recording permission; Windows and Linux need nothing for the other side's sound. */
+const suMac = () => ((SU.status && SU.status.platform) || "darwin") === "darwin";
 /** Step 3 "Allow": the two permissions, then the screen choice. */
 function allowPanel() {
   const d = permsPanel();
@@ -534,8 +538,8 @@ const REQUIRED_STEPS = [
     get title() {
       return T("su.allow");
     },
-    why: () => T("su.allow.why"),
-    done: (c) => c.hadLive || !!(SU.status && SU.status.mic === "granted" && SU.acks.audio && screensOk()),
+    why: () => T(suMac() ? "su.allow.why" : "su.allow.why.win"),
+    done: (c) => c.hadLive || !!(SU.status && SU.status.mic === "granted" && (SU.acks.audio || !suMac()) && screensOk()),
     panel: () => allowPanel(),
   },
 ];

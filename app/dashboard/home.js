@@ -57,7 +57,8 @@ const hrs = (ms) => {
 };
 
 /** Run a controller command; say plainly when it did not happen. */
-async function act(fn, what) {
+/** failCode: the error to show when the app refuses. Without it the text is matched, which goes wrong when `what` holds a meeting title ("Network review"). */
+async function act(fn, what, failCode) {
   let r;
   try {
     r = await fn();
@@ -67,7 +68,7 @@ async function act(fn, what) {
   }
   if (r && r.cancelled) return false;
   if (r && r.ok === false) {
-    showError(r.error === "preview" ? "preview" : `${what} did not work right now.`);
+    showError(r.error === "preview" ? "preview" : failCode || `${what} did not work right now.`);
     return false;
   }
   return true;
@@ -686,7 +687,7 @@ async function startFlow(t, anyway) {
     if (isRunning()) return; // a call was started from the tray while the review was open
     const m = t.planId ? H.plans.find((x) => x.id === t.planId) : null;
     const what = t.planId ? T("home.startNamed", { name: m ? m.title || m.who || "" : "" }) : t.noAi ? T("home.quickNoAi") : T("home.quickCall");
-    await act(() => (t.noAi ? api.startNoAi(t.planId) : api.start(t.planId)), what);
+    await act(() => (t.noAi ? api.startNoAi(t.planId) : api.start(t.planId)), what, checking() ? "check-running" : "call-start");
   } finally {
     if (H.start.status !== "gate") {
       H.start = HL.START_IDLE;
