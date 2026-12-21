@@ -183,6 +183,13 @@ export const hasWrapCue = (text: string): boolean => WRAP.some((r) => r.test(tex
 export const WRAP_CUE_AFTER_MIN = 3;
 const wrapDue = (latestText: string, elapsedMin: number, wrapUpAfterMin: number) =>
   (hasWrapCue(latestText) && elapsedMin >= WRAP_CUE_AFTER_MIN) || elapsedMin >= wrapUpAfterMin;
+/** Minutes before the planned end that count as the closing. */
+export const CLOSING_LEAD_MIN = 5;
+/** Is the call ending? A closing phrase in the latest lines, or the last minutes of a planned length. A call that has only run long is not closing: in the
+ *  recorded dev meetings the reminders shown in the middle of a call were nearly all judged noise. */
+export const isClosing = (o: { latestText: string; elapsedMin: number; plannedMin: number }): boolean =>
+  (hasWrapCue(o.latestText) && o.elapsedMin >= WRAP_CUE_AFTER_MIN) ||
+  (o.plannedMin > 0 && o.elapsedMin >= o.plannedMin - Math.min(CLOSING_LEAD_MIN, o.plannedMin / 2));
 
 /** One-time nudge for must-cover checklist items still open: at a wrap-up cue in the latest lines, or after wrapUpAfterMin. */
 export function wrapUpTip(
@@ -204,15 +211,15 @@ export function wrapUpTip(
 }
 
 /** The wrap-up nudge of the v2 path: the same one-time reminder, but the unfinished items come from the call memory (agenda items not done, open questions, open promises)
- *  and not from the call frame. Same cue rule: a closing phrase in the latest lines, or the call has run long. */
+ *  and not from the call frame. It shows only when the call is closing (isClosing). */
 export function memoryWrapUpTip(
   mem: Pick<SessionMemory, "mustCover" | "openQuestions" | "commitments">,
-  o: { latestText: string; elapsedMin: number; wrapUpAfterMin: number; alreadyNudged: boolean; lang?: CallLang },
+  o: { latestText: string; elapsedMin: number; plannedMin: number; alreadyNudged: boolean; lang?: CallLang },
 ): Tip | undefined {
   if (o.alreadyNudged) return undefined;
   const list = wrapUpItems(mem);
   if (!list.length) return undefined;
-  if (!wrapDue(o.latestText, o.elapsedMin, o.wrapUpAfterMin)) return undefined;
+  if (!isClosing(o)) return undefined;
   const items = list.map((t) => t.replace(/\s+/g, " ").slice(0, 60)).join(" · ");
   let text = o.lang === "en" ? `Before you finish, still open: ${items}` : `לפני שמסיימים, עדיין פתוח: ${items}`;
   if (text.length > MAX_TIP_CHARS) text = text.slice(0, MAX_TIP_CHARS).replace(/\s+\S*$/, "");
