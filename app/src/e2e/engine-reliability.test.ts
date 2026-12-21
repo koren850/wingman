@@ -349,3 +349,19 @@ test(
     }
   },
 );
+
+test("engine (live): a call that must ask first but has nobody to ask does not start", { timeout: 40_000 }, async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "wm-noask-"));
+  const calls = join(tmp, "calls");
+  mkdirSync(calls);
+  const e = runEngine(["--set", "privacy.requireConsentAck=true"], { WINGMAN_CALLS_DIR: calls, WINGMAN_STT_SCRIPT: scriptFile(tmp, []) });
+  try {
+    e.p.stdin.end();
+    assert.equal(await e.done, 2, e.out());
+    assert.match(e.out(), /was not started/);
+    assert.equal(callDir(calls), "", "no call was made");
+  } finally {
+    e.p.kill("SIGKILL");
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

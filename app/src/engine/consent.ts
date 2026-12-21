@@ -24,7 +24,7 @@ export function stopConsentTimer() {
 
 /** privacy.requireConsentAck ("Ask me before listening starts", default off): the call waits for Start listening. Until then nothing leaves the computer:
  *  no audio, and no connection to the speech service either (its address carries the names from the plan). */
-export const needsConsent = () => S.privacy.requireConsentAck && !fileArg && (process.stdin.isTTY || CONTROL);
+export const needsConsent = () => S.privacy.requireConsentAck && !fileArg; // a call that nobody could answer does not get here (boot.ts)
 
 /** Waits for "Start listening" when privacy.requireConsentAck is on; otherwise listening starts at once. `listen` wires the keyboard or the control
  *  channel (control.ts) to the function it is given; it is passed in so that this file does not import control.ts back (an import cycle).
