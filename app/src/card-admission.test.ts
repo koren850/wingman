@@ -80,7 +80,7 @@ test("decideMoment alone changes no history; commit adds one record with the fin
   );
 });
 
-test("the look after 2 s of silence: a buy-time card leaves room for the real answer, an answer or a check from the direct call does not", async () => {
+test("the look after 2 s of silence: a prepared buy-time card alone leaves room for the real answer, a card from the direct call does not", async () => {
   const looks = async (q: string, direct: string) => {
     await e.reset();
     e.pm.reply({ role: "moment", lastLine: q }, direct, { ms: 300 });
@@ -89,7 +89,8 @@ test("the look after 2 s of silence: a buy-time card leaves room for the real an
     await e.vc.advance(4000);
     return e.pm.calls.filter((c) => c.view.role === "observer").length - before;
   };
-  assert.equal(await looks("How much will the new shop cost?", "BANK stall-price\nVALUE: 3\nAIM: me\nWHY: price"), 1, "buy time");
+  assert.equal(await looks("How much will the new shop cost?", "SKIP\nWHY: nothing to add"), 1, "only the prepared buy-time card is up");
+  assert.equal(await looks("How much will the new shop cost?", "BANK stall-price\nVALUE: 3\nAIM: me\nWHY: price"), 0, "the model agreed: buy time");
   assert.equal(await looks("Do you take a backup of the site every night?", reply("Yes, we take one every night")), 0, "answered");
   assert.equal(await looks("Did we agree on eleven offices?", reply("The list says three offices", "CHECK")), 0, "checked");
 });
