@@ -22,7 +22,7 @@ import {
   profileFile,
   USER_PROFILE_FILE,
 } from "./profile.ts";
-import { packPath, readPack, packDirs, EXAMPLE_PACK, USER_PACK, parseTopics, loadTopics, packMixedIn } from "./pack.ts";
+import { packPath, readPack, packDirs, EXAMPLE_PACK, USER_PACK, parseTopics, loadTopics, packMissing } from "./pack.ts";
 import { main } from "./cli/index.ts";
 import { buildPrefix, reflexUserMessage, interviewBlock, nowText } from "./reflex.ts";
 import { classifySystem, classifyUserMessage } from "./assist.ts";
@@ -477,15 +477,15 @@ test("topics: =term is a whole word in Hebrew too; Latin terms still match whole
   assert.equal(parseTopics("=\n").loose, undefined);
 });
 
-test("pack: a user pack with bank.yaml but missing files is reported by packMixedIn; no user bank means no report", () => {
+test("pack: a user pack with bank.yaml but missing files is reported by packMissing; no user bank means no report", () => {
   const dir = tmp("mixed");
   const env = { WINGMAN_PACK_DIR: dir };
-  assert.deepEqual(packMixedIn(env), [], "no user bank.yaml: the example pack is simply in use");
+  assert.deepEqual(packMissing(env), [], "no user bank.yaml: there is no pack to complete");
   writeFileSync(join(dir, "bank.yaml"), "[]");
-  const missing = packMixedIn(env);
+  const missing = packMissing(env);
   assert.ok(missing.includes("topics.txt") && missing.includes("house-style.md") && !missing.includes("bank.yaml"), missing.join());
   writeFileSync(join(dir, "topics.txt"), "x");
-  assert.ok(!packMixedIn(env).includes("topics.txt"));
+  assert.ok(!packMissing(env).includes("topics.txt"));
 });
 
 test("keyterms file: ~/ and absolute paths are not joined to the app folder", () => {
