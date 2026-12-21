@@ -4,20 +4,6 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
-
-### Fixed
-
-- "Ask me before listening starts": the speech service is contacted after you press Start listening, not before.
-- `stt.keyterms.enabled: off` also stops the names from your plan.
-- Deleting a call also removes its rescue copies and what `people.json` remembers from it, checks the result, and says when something is left. "Stop and delete" no longer says deleted when it was not.
-- The example pack no longer fills files that your own pack lacks.
-- A price or a date from your notes is accepted in an answer only when the notes state it about the same thing.
-- A card that code sends as a small chip stays a chip. A card that was stopped no longer blocks the next one. Details are not shown twice.
-- The monthly cost in the readiness check counts each call once, and only this year's month.
-- A summary written in the background keeps the call's `--set` settings and its spending cap.
-- Lines are not lost from the call memory when the model's answer cannot be used once.
-
 ## 0.0.1 - 2026-11-10
 
 Initial release. This is an early version.
@@ -43,7 +29,7 @@ Highlights: a live agent for meetings that builds context as the call goes and s
 - **Command line and installer.** The `wingman` command drives the running app over an owner-only local socket. `install.sh` has check, dry run, update and uninstall modes and never uses sudo. `pnpm dist` builds an unsigned, self-contained `Wingman.app` and `.dmg` on a Mac, and an unsigned per-user `Wingman-Setup-<version>-x64.exe` on Windows (keys kept with Windows data protection, `Wingman --wingman-smoke` install check). The release workflow builds and attaches both on a `v*` tag. If a release has no file for your system, build from source.
 - **Evaluation tools.** `pnpm eval` with a quality baseline and ship thresholds (`pnpm eval:ship`, which fails today on purpose until a recorded run exists); 32 invented dev meetings and three held-out splits; a memory eval of 24 invented calls; a 120-case judgement set; cassette recording and replay (`pnpm morning`, `pnpm replay`); and a bad-model control that must fail the gate. See [docs/RECORDING-EVALS.md](docs/RECORDING-EVALS.md).
 - **Tests and CI.** About 2,000 unit and end-to-end tests on a virtual clock with fake models and streams, snapshot checks for the windows in English and Hebrew, and a CI workflow. Windows CI runs the type check, the unit tests and a packaging check (build, install, start, uninstall); Linux and macOS also run end-to-end tests and `pnpm eval`.
-- **Documentation.** Step-by-step install for macOS and Windows (including the unsigned-app steps), the two-key setup with costs, languages and how to add one, the call memory design, troubleshooting, architecture, 78 architecture decision records, privacy and security guide, user guide, getting started, development guide, troubleshooting, pack format, examples and the roadmap.
+- **Documentation.** Step-by-step install for macOS and Windows (including the unsigned-app steps), the two-key setup with costs, languages and how to add one, the call memory design, troubleshooting, architecture, 80 architecture decision records, privacy and security guide, user guide, getting started, development guide, troubleshooting, pack format, examples and the roadmap.
 
 ### Changed in the last round before release
 
@@ -80,6 +66,15 @@ Highlights: a live agent for meetings that builds context as the call goes and s
 - **State machines.** The menu-bar controller has one slot (idle, readiness check or call), the call phase moves only along allowed steps, and each capture channel has a state with a start token. This fixes: a call starting during the readiness check, a late "listening" line undoing Stop, an old call's output leaking into the new call, a second readiness check getting no result, the microphone opening after the macOS prompt when the call had already stopped, a background summary reported as a failure (and a second writer allowed), a new call starting while the app quits, `wingman start` reporting success for a call that never started, a hidden capture window left after a failed load, the Start listening key retried every second, an older key check overwriting a newer key, and two audio processes holding the mic together.
 
 - **Stop and the engine state.** The call phase is one forward-only value, so nothing starts after Stop (no late ask or recap card, no health timer after a Stop during startup, no restarted observer or memory timer). An STT channel runs one socket operation at a time, so a reopen, a failback and a provider switch can no longer leave a socket open. A permanent STT error takes over a running wake-up retry. The mic bar shows the worst of "device down", "never heard" and "long silence". A flow topic is dropped when its discussion has ended.
+- "Ask me before listening starts": the speech service is contacted after you press Start listening, not before.
+- `stt.keyterms.enabled: off` also stops the names from your plan.
+- Deleting a call also removes its rescue copies and what `people.json` remembers from it, checks the result, and says when something is left. "Stop and delete" no longer says deleted when it was not.
+- The example pack no longer fills files that your own pack lacks.
+- A price or a date from your notes is accepted in an answer only when the notes state it about the same thing.
+- A card that code sends as a small chip stays a chip. A card that was stopped no longer blocks the next one. Details are not shown twice.
+- The monthly cost in the readiness check counts each call once, and only this year's month.
+- A summary written in the background keeps the call's `--set` settings and its spending cap.
+- Lines are not lost from the call memory when the model's answer cannot be used once.
 
 ### Security and privacy
 
