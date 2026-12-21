@@ -27,6 +27,16 @@ const { PACKED_TOOLS } = require("../shared/bin.cjs");
 const { appPath } = require("../shared/platform.cjs");
 
 const ROOT = path.join(__dirname, "..");
+const T0 = Date.now();
+/** With WINGMAN_TOOL_TRACE set (the smoke check): one line per start-up step, written at once, so a tool that hangs shows how far it came. */
+function trace(step) {
+  if (!process.env.WINGMAN_TOOL_TRACE) return;
+  try {
+    require("node:fs").writeSync(2, `wingman: ${step} (${Date.now() - T0} ms)\n`);
+  } catch {
+    /* no stderr to write to */
+  }
+}
 const argv = process.argv.slice(1);
 const toolAt = argv.indexOf("--wingman-tool");
 const overlay = argv.includes("--wingman-overlay");
@@ -38,6 +48,7 @@ process.env.PATH = appPath(process.env.PATH);
 process.env.WINGMAN_APP = "1";
 // Tools and the answer window run only for the menu-bar app (or a tool it started): see shared/entry-guard.cjs. The menu-bar app makes a secret
 // for this run; its children inherit it.
+trace("start");
 if (toolAt < 0 && !overlay) process.env.WINGMAN_TOOL_TOKEN = guard.newToken();
 else {
   const why = guard.callerProblem({
@@ -127,8 +138,14 @@ if (toolAt >= 0) {
     const file = path.join(ROOT, "src", name + ".mjs");
     process.argv = [process.execPath, file, ...afterDash(argv.slice(toolAt + 2))]; // what the tool would see under node
     const toolArgs = afterDash(argv.slice(toolAt + 2));
+    trace("caller ok, loading " + name);
+    app.whenReady().then(() => trace("electron ready"));
+    setTimeout(() => trace("event loop alive"), 2000).unref();
+    process.on("exit", (code) => trace("exit " + code));
     import(pathToFileURL(file).href).then(
-      () => ONE_SHOT.has(name) && exitWhenIdle(STDIN_ALWAYS.has(name) || (STDIN_TOOLS.has(name) && toolArgs[0] === "write"), ONE_SHOT_CAP_MS[name] || 0),
+      () =>
+        trace("loaded") ||
+        (ONE_SHOT.has(name) && exitWhenIdle(STDIN_ALWAYS.has(name) || (STDIN_TOOLS.has(name) && toolArgs[0] === "write"), ONE_SHOT_CAP_MS[name] || 0)),
       (e) => {
         console.error(`wingman: ${name} failed to start: ${String((e && e.stack) || e).slice(0, 2000)}`);
         finish(1);
