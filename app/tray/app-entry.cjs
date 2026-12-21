@@ -51,6 +51,30 @@ process.env.WINGMAN_APP = "1";
 trace("start");
 if (toolAt < 0 && !overlay) process.env.WINGMAN_TOOL_TOKEN = guard.newToken();
 else {
+  // EXPERIMENT (removed before merge): which way of asking Windows for the parent's image name returns?
+  if (process.platform === "win32" && process.env.WINGMAN_TOOL_TRACE) {
+    const cp = require("node:child_process");
+    const sys = (process.env.SystemRoot || "C:\\Windows") + "\\System32\\";
+    const tl = ["/FI", `PID eq ${process.ppid}`, "/FO", "CSV", "/NH"];
+    const o = { encoding: "utf8", timeout: 5000, windowsHide: true };
+    const run = (name, f) => {
+      trace("try " + name);
+      let r;
+      try {
+        r = f();
+      } catch (e) {
+        r = "threw " + e.message;
+      }
+      trace(
+        `${name} -> ${JSON.stringify(typeof r === "string" ? r : { st: r.status, sig: r.signal, err: r.error && r.error.code, out: String(r.stdout), e: String(r.stderr) }).slice(0, 200)}`,
+      );
+    };
+    run("cmd ver", () => cp.spawnSync(sys + "cmd.exe", ["/c", "ver"], { ...o, stdio: ["ignore", "pipe", "ignore"] }));
+    run("cmd ver, all pipes", () => cp.spawnSync(sys + "cmd.exe", ["/c", "ver"], o));
+    run("tasklist, no stdin or stderr", () => cp.spawnSync(sys + "tasklist.exe", tl, { ...o, stdio: ["ignore", "pipe", "ignore"] }));
+    run("tasklist, all pipes", () => cp.spawnSync(sys + "tasklist.exe", tl, o));
+    run("execFileSync tasklist", () => cp.execFileSync(sys + "tasklist.exe", tl, o));
+  }
   const why = guard.callerProblem({
     env: process.env,
     ppid: process.ppid,
@@ -143,9 +167,10 @@ if (toolAt >= 0) {
     setTimeout(() => trace("event loop alive"), 2000).unref();
     process.on("exit", (code) => trace("exit " + code));
     import(pathToFileURL(file).href).then(
-      () =>
-        trace("loaded") ||
-        (ONE_SHOT.has(name) && exitWhenIdle(STDIN_ALWAYS.has(name) || (STDIN_TOOLS.has(name) && toolArgs[0] === "write"), ONE_SHOT_CAP_MS[name] || 0)),
+      () => {
+        trace("loaded");
+        if (ONE_SHOT.has(name)) exitWhenIdle(STDIN_ALWAYS.has(name) || (STDIN_TOOLS.has(name) && toolArgs[0] === "write"), ONE_SHOT_CAP_MS[name] || 0);
+      },
       (e) => {
         console.error(`wingman: ${name} failed to start: ${String((e && e.stack) || e).slice(0, 2000)}`);
         finish(1);
