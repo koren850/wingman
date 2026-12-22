@@ -71,18 +71,15 @@ const T = {
     "שיחה ארוכה דורשת יותר זמן. הסיכום מסתיים ברקע ויופיע בשיחה כשיהיה מוכן.",
   ],
   nSum: ["Call summary ready", "סיכום השיחה מוכן"],
-  nSumBody: [
-    "Summary, next steps and a draft follow-up email: click here to open the Follow-up tab.",
-    "סיכום, צעדים הבאים וטיוטת מייל המשך: לחץ כאן כדי לפתוח את לשונית ההמשך.",
-  ],
+  nSumBody: ["Summary, next steps and a draft follow-up email: click here to open it.", "סיכום, צעדים הבאים וטיוטת מייל המשך: לחץ כאן כדי לפתוח."],
   nSumNotesBody: [
     "Made from the call notes because the AI was not available. Click here to check it or write it again.",
     "נבנה מהערות השיחה כי ה-AI לא היה זמין. לחץ כאן כדי לבדוק אותו או לכתוב מחדש.",
   ],
   nNoSum: ["No call summary", "אין סיכום לשיחה"],
   nNoSumBody: [
-    "It could not be written. Open the call in Wingman and try again, or run: pnpm summary latest",
-    "לא הצלחנו לכתוב אותו. פתח את השיחה ב-Wingman ונסה שוב, או הרץ: pnpm summary latest",
+    "It could not be written. Open the call in Wingman and press Write summary.",
+    "לא הצלחנו לכתוב אותו. פתח את השיחה ב-Wingman ולחץ על כתיבת הסיכום.",
   ],
   nOff: ["Wingman turned itself off", "Wingman כיבה את עצמו"],
   nOffBody: [

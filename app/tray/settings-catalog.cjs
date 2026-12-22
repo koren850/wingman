@@ -249,7 +249,7 @@ const ITEMS = [
     group: "after",
     label: "Write a summary when the call ends",
     kind: "bool",
-    help: "A summary in the language of the call, next steps and a draft follow-up email appear in the call's Follow-up tab. Costs about half a cent.",
+    help: "A summary in the language of the call, next steps and a draft follow-up email appear in the call's Summary tab. Costs about half a cent.",
   },
 
   {

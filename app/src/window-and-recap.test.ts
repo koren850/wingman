@@ -3,10 +3,8 @@ import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import vm from "node:vm";
-import { ROOT } from "./env.ts";
+import { runScript } from "./dash-harness.ts";
 
 const require = createRequire(import.meta.url);
 /** Stands for anything that can be read, called or constructed. */
@@ -91,7 +89,7 @@ test("answer window: a recap asked from the menu opens the sheet once; an old ro
     clearInterval: () => {},
     Date,
   });
-  const createV2View = vm.runInContext(readFileSync(join(ROOT, "overlay", "v2view.js"), "utf8") + ";createV2View", sandbox);
+  const createV2View = runScript("overlay/v2view.js", sandbox, "createV2View");
   const view = createV2View({
     tr: (k: string) => k,
     mixed: () => {},

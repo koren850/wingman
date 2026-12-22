@@ -403,7 +403,7 @@
     "wait.toRate": " to rate",
     "wait.toRateAria": "{n} to rate, open Rate",
     "wait.followReady": "Follow-up ready",
-    "wait.followAria": "Follow-up ready: summary and email, open the Follow-up tab",
+    "wait.followAria": "Follow-up ready: summary and email, open the Summary tab",
     "err.dismiss": "Dismiss",
     "ctx.title": "Meeting context",
     "ctx.optional": "Optional",
@@ -744,7 +744,7 @@
     "set.attachments.maxChars.help": "Files and pasted text from your Plan are used as background. This is the most text used in total; 0 means ignore them.",
     "set.summary.enabled.label": "Write a summary when the call ends",
     "set.summary.enabled.help":
-      "A summary in the language of the call, next steps and a draft follow-up email appear in the call's Follow-up tab. Costs about half a cent.",
+      "A summary in the language of the call, next steps and a draft follow-up email appear in the call's Summary tab. Costs about half a cent.",
     "set.budget.maxUsdPerCall.label": "Spend cap per call",
     "set.budget.maxUsdPerCall.help":
       'At the cap the AI stops and only Prepared cards are used for the rest of the call. Speech recognition cost is only warned about. 0 is not "no cap": the AI stops after its first request.',
@@ -873,7 +873,7 @@
     "calls.toRate": "to rate",
     "calls.toRateOpen": "{n} to rate, open on Rate",
     "calls.followReady": "Follow-up ready",
-    "calls.followReadyOpen": "Follow-up ready: summary and email, open the Follow-up tab",
+    "calls.followReadyOpen": "Follow-up ready: summary and email, open the Summary tab",
     "calls.nextUp": "Next up",
     "calls.caughtUp": "You're all caught up",
     "calls.caughtUpNote": "No unrated cards and no summaries waiting.",

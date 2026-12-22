@@ -761,7 +761,7 @@ test("moment report: the counts match the moment.* rows of the fixture call, wit
     r.dropped.reasons.map((x: { reason: string }) => x.reason),
     ["guard:price", "not-novel", "stale-turn"],
   );
-  assert.equal(r.dropped.reasons.find((x: { reason: string }) => x.reason === "guard:price").label, "Held back by a safety check (price)");
+  assert.equal(r.dropped.reasons.find((x: { reason: string }) => x.reason === "guard:price").label, "Held back: a price your notes do not back");
   assert.deepEqual(
     r.chipped.reasons.map((x: { reason: string }) => x.reason),
     ["hero-holds", "per-minute-cap"],

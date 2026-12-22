@@ -12,7 +12,7 @@ const lib = require("../tray/lib.cjs"),
   { ITEMS } = require("../tray/settings-catalog.cjs");
 const HEB = /[\u0590-\u05ff]/;
 /** Three English words in a row, after the names and commands that stay in English are taken out. */
-const english = (s: string) => /[A-Za-z]{2,} [a-z]{2,} [a-z]{2,}/.test(s.replace(/pnpm summary latest|Wingman|Ctrl\+Opt\+Return/g, ""));
+const english = (s: string) => /[A-Za-z]{2,} [a-z]{2,} [a-z]{2,}/.test(s.replace(/Wingman|Ctrl\+Opt\+Return/g, ""));
 
 test("menu texts: Hebrew and English for every key, with the same placeholders", () => {
   for (const [k, [en, he]] of Object.entries(T as Record<string, [string, string]>)) {

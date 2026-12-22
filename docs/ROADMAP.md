@@ -106,7 +106,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - The 40-sentence Hebrew gate on a real recording (so far only the synthetic voice).
 - Hide all while really sharing a screen, the sound check after a real update, and a real transcription outage.
 - The installer and the guided setup on a clean Mac (real macOS permission prompts, a real Electron download).
-- The .dmg on a clean Mac, and the release workflow (it has not run yet).
+- The .dmg on a clean Mac, and the new release workflow (0.0.3 is its first run).
 - `pack from-notes` with a real model and a real notes file (tests use a scripted double).
 - Audio restart after a real device change (AirPods off, a USB mic unplugged) and after a real lid close.
 

@@ -5,9 +5,12 @@
 import { existsSync, readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import { arch, platform, release, version as osVersion } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import type { Settings } from "./settings.ts";
 
 export const REPORT_VERSION = 1;
+/** The reasons the call page knows (codes, not speech). */
+const { REASONS } = createRequire(import.meta.url)("../dashboard/reviewlib.js") as { REASONS: Record<string, string> };
 
 // ---------------------------------------------------------------- scrubbing
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
@@ -204,21 +207,25 @@ const DENY_FIELDS = new Set([
 ]);
 const DEVICE_FIELDS = new Set(["device", "using", "configured", "output", "dev"]);
 // Error text may quote what was parsed (a JSON.parse message holds the start of the model output). Cut the first line at the first quote; drop JSON parser detail.
-const ERROR_FIELD = /error|message|stack|reason|note/i;
+const ERROR_FIELD = /error|message|stack|reason/i;
+const NOTE_FIELD = /note/i;
 function safeErrorText(v: string): string {
   const [first = "", ...rest] = v.split("\n");
   const head = /\bJSON\b/.test(first) ? first.replace(/\bJSON\b.*$/s, "JSON").replace(/\s*["'`‘’“”].*$/s, "") : first.replace(/\s*["'`‘’“”].*$/s, "");
   return [head, ...rest.filter((l) => /^\s+at /.test(l))].join("\n");
 }
 // The rows that say why a card did not show. Only these fields are copied: the rows also hold what was said.
+const TURN = ["turnId", "source"];
+const CARD = ["tag", "value", "rank"];
+const RULE = ["mode", "threshold", "action", "placement"];
 const DECISION_FIELDS: Record<string, string[]> = {
-  "moment.decision": ["turnId", "source", "tag", "kind", "value", "conf", "mode", "threshold", "rank", "action", "reason", "placement"],
+  "moment.decision": [...TURN, ...CARD, ...RULE, "kind", "conf", "reason"],
   "moment.skip": ["turnId", "source", "why", "latencyMs"],
   "moment.drop": ["turnId", "source", "why"],
   "moment.chip": ["turnId", "source", "why"],
   "moment.invalid": ["turnId", "source", "why"],
   "moment.retry": ["turnId", "source", "why"],
-  "moment.dropped": ["tag", "value", "reason", "why", "rank"],
+  "moment.dropped": [...CARD, "reason", "why"],
   "moment.observer-drop": ["why", "trigger", "lines"],
   "moment.guarded": ["rule", "tag"],
   "moment.error": ["turnId", "source", "kind", "error"],
@@ -243,7 +250,7 @@ const DECISION_FIELDS: Record<string, string[]> = {
   quiet: ["on"],
 };
 // A `why` can be the model's own sentence: only something shaped like a code of ours is kept.
-const WHY_CODE = /^(guard:[\w-]+|[a-z]+([-.:_][a-z0-9]+)+|skip|late|offline|language|truncated|answering|answered)$/;
+const WHY_CODE = /^(guard:[\w-]+|[a-z]+([-.:_][a-z0-9]+)+|answering|answered)$/;
 function safeDecision(e: Row, type: string): Row {
   const out: Row = { type };
   if (typeof e.t === "number") out.t = e.t;
@@ -251,7 +258,7 @@ function safeDecision(e: Row, type: string): Row {
     const v = e[k];
     if (typeof v === "number" || typeof v === "boolean") out[k] = v;
     else if (typeof v !== "string") continue;
-    else if (k === "why" && type !== "memory.error") out[k] = WHY_CODE.test(v) ? v : `<${v.length} chars>`;
+    else if (k === "why" && type !== "memory.error") out[k] = WHY_CODE.test(v) || Object.hasOwn(REASONS, v) ? v : `<${v.length} chars>`;
     else if (type === "detect" || type === "focus.skip" || type === "flow.hold")
       out[k] = v.split(":")[0]; // after ":" is the matched word of the line
     else out[k] = k === "error" ? clip(scrub(safeErrorText(v)), 300) : clip(scrub(v), 80);
@@ -271,7 +278,11 @@ export function safeEvent(e: Row): Row | undefined {
     if (DENY_FIELDS.has(k)) continue; // a health bar text too: it can name a device, and the id and level say which bar it was
     if (typeof v === "number" || typeof v === "boolean" || v === null) out[k] = v;
     else if (typeof v === "string")
-      out[k] = DEVICE_FIELDS.has(k) ? clip(scrubDevice(v), 120) : ERROR_FIELD.test(k) ? clip(scrub(safeErrorText(v)), 600) : clip(scrub(v), 300);
+      out[k] = DEVICE_FIELDS.has(k)
+        ? clip(scrubDevice(v), 120)
+        : ERROR_FIELD.test(k) || NOTE_FIELD.test(k)
+          ? clip(scrub(safeErrorText(v)), 600)
+          : clip(scrub(v), 300);
     else if (Array.isArray(v) && v.length <= 12 && v.every((x) => typeof x === "string" || typeof x === "number"))
       out[k] = v.map((x) => (typeof x === "string" ? clip(scrub(x), 120) : x));
   }
