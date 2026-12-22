@@ -182,6 +182,27 @@ function create(ctx) {
   }
 
   /** Open (or focus) the window. Only called from a user action: a menu click, a second launch, or `pnpm dashboard`. */
+  /** A page that dies or hangs must leave a line in the log, and a dead one is loaded again once. Never call text: names, codes and places only. */
+  function watch(w) {
+    const log = (s) => controller.logLine?.(`ERR window: ${s}`);
+    let reloaded = false;
+    w.webContents.on("render-process-gone", (_e, d) => {
+      if (d.reason === "clean-exit" || w.isDestroyed()) return;
+      log(`the page process ended (${d.reason})`);
+      if (!reloaded) {
+        reloaded = true;
+        w.webContents.reload();
+      } else w.destroy(); // the next open starts fresh
+    });
+    w.webContents.on("did-fail-load", (_e, code, description) => log(`the page did not load (${code} ${description})`));
+    w.on("unresponsive", () => log("the page stopped answering"));
+    w.webContents.on("console-message", (e) => {
+      if (e.level !== "error") return;
+      const kind = /^Uncaught (?:\(in promise\) )?(\w*(?:Error|Exception))\b/.exec(String(e.message))?.[1] || "error";
+      log(`script ${kind} at ${path.basename(String(e.sourceId || "?"))}:${e.lineNumber || 0}`);
+    });
+  }
+
   function open(o = {}) {
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();
@@ -221,6 +242,7 @@ function create(ctx) {
     // The window only ever shows the local page: no popups, no navigation away (a stray link cannot load remote content).
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
+    watch(win);
     win.on("closed", () => {
       win = undefined;
       if (!SNAP && app.dock) {

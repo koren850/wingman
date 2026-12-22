@@ -7,6 +7,7 @@ const path = require("node:path");
 const { askClock } = require("../shared/ask.js");
 const { tt } = require("./menu-text.cjs");
 const { globalKey } = require("../shared/platform.cjs");
+const { DEFAULT_HOTKEYS: OVERLAY_HOTKEYS } = require("../overlay/window.cjs");
 const Plans = require("../shared/plans.js");
 const PREFIX = "@@wingman ";
 const STOP_PHASES = ["saving", "summary", "done"];
@@ -464,18 +465,10 @@ const KEYS = {
   consent: globalKey("Control+Alt+Return"),
   note: globalKey("Control+Alt+N"),
   ask: globalKey("Control+Alt+A"),
-  recap: globalKey("Control+Alt+U"),
 };
-const OVERLAY_KEYS = [
-  "Control+Alt+C",
-  "Control+Alt+P",
-  "Control+Alt+R",
-  "Control+Alt+K",
-  "Control+Alt+L",
-  "Control+Alt+1",
-  "Control+Alt+2",
-  "Control+Alt+3",
-].map((k) => globalKey(k));
+/** "Catch me up" belongs to the answer window, which shows the recap: the menu only names the key. */
+const RECAP_KEY = globalKey(OVERLAY_HOTKEYS.recap);
+const OVERLAY_KEYS = [...Object.values(OVERLAY_HOTKEYS), "Control+Alt+1", "Control+Alt+2", "Control+Alt+3"].map((k) => globalKey(k));
 
 /**
  * The Start listening key exists only while a call is waiting. sync(true/false) registers or unregisters it; it never throws.
@@ -735,6 +728,7 @@ module.exports = {
   PHASE_EDGES,
   canMove,
   KEYS,
+  RECAP_KEY,
   OVERLAY_KEYS,
   createStartKey,
   confirmStopDelete,

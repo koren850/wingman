@@ -141,7 +141,7 @@ ipcMain.handle("prompt:submit", (e, kind, data) => {
   return true;
 });
 
-// Global keys while a call runs. The answer window owns Ctrl+Opt+C/P/R/K/L and Ctrl+Opt+1-3 (lib.OVERLAY_KEYS); the menu-bar app never takes those.
+// Global keys while a call runs. The answer window owns its own (lib.OVERLAY_KEYS, Catch me up among them); the menu-bar app never takes those.
 // Ctrl+Opt+A = ask Wingman (the next sentence, within the answer window time, is a question for it).
 const KEYS = lib.KEYS;
 /** Registers the note and ask global keys. A key another app already owns just gets logged, not fatal. */
@@ -154,7 +154,6 @@ function registerKeys() {
   )
     bad.push(KEYS.note);
   if (!globalShortcut.register(KEYS.ask, () => ctl.askWingman())) bad.push(KEYS.ask);
-  if (!globalShortcut.register(KEYS.recap, () => ctl.recap())) bad.push(KEYS.recap);
   if (bad.length) logLine(`could not register ${bad.join(", ")}`);
 }
 
@@ -277,7 +276,7 @@ function refresh() {
     });
     items.push({
       label: t("recap"),
-      accelerator: KEYS.recap,
+      accelerator: lib.RECAP_KEY,
       registerAccelerator: false,
       enabled: s.phase === "live",
       click: () => ctl.recap(),
