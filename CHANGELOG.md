@@ -12,6 +12,7 @@ Highlights: a live agent for meetings that builds context as the call goes and s
 
 ### Added
 
+- **Hide all meeting content.** One switch in the window and in the menu: it closes the answer window, covers the Wingman window (Stop stays) and keeps names out of the menu and notifications, until you turn it off.
 - **Practice before keys.** The first window offers a practice call before it asks for any key, and comes back after the call.
 - **No ffmpeg for users.** The app records the microphone itself in a hidden window and hands 16 kHz audio to the engine over a private local socket. On Windows the other side's audio is captured with Electron's loopback audio. macOS system audio is still the bundled AudioTee. ffmpeg stays only as a developer fallback (`WINGMAN_MIC_ENGINE=ffmpeg`, terminal runs, file replay). A blocked microphone or a microphone used by another program now shows its own bar, in English and Hebrew.
 - **Live call loop.** Two audio channels (microphone for you, system audio for the other side through a Core Audio tap on macOS or loopback on Windows) go to two Deepgram Nova-3 streams, so the speaker is always known. A reconnect buffer replays the last two seconds after a dropped connection, and speaker numbers restart with each connection so one person never gets another person's label.

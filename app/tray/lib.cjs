@@ -17,6 +17,7 @@ function initialState() {
     startedAt: 0,
     liveAt: 0,
     quiet: false,
+    hideAll: false, // "Hide all meeting content": kept over the end of the call and into the next one
     proposed: "",
     client: "",
     notes: 0,
@@ -89,6 +90,7 @@ function reduce(s, m) {
         startedAt: Date.now(),
         briefReady: s.briefReady,
         plansKey: s.plansKey,
+        hideAll: s.hideAll,
         planId: typeof m.planId === "string" ? m.planId : "",
         doctor: s.doctor,
         practice: !!m.practice,
@@ -109,6 +111,9 @@ function reduce(s, m) {
       break;
     case "client":
       n.client = String(m.title || "");
+      break;
+    case "hideAll":
+      n.hideAll = !!m.on;
       break;
     case "quiet":
       n.quiet = !!m.on;
@@ -209,7 +214,10 @@ function notifications(before, after, m) {
       body: "Waiting for you to start listening. Press Ctrl+Opt+Return or choose Start listening in the menu bar. Nothing is sent before that.",
     });
   if (m.ev === "propose" && !before.proposed)
-    out.push({ title: "Client spotted", body: `Looks like ${after.proposed}. Confirm it in the Wingman window or the menu bar.` });
+    out.push({
+      title: "Client spotted",
+      body: after.hideAll ? "Confirm it in the Wingman window." : `Looks like ${after.proposed}. Confirm it in the Wingman window or the menu bar.`,
+    });
   if (m.ev === "overlay" && !m.restarting)
     out.push({
       title: "Answer window is not showing",
@@ -264,7 +272,7 @@ function view(s, now) {
   const askT = s.askArmed ? askClock(s.askUntil, now) : null;
   if (s.phase === "live") {
     title = ` ${mark}${s.practice ? "◌ practice " : "● "}${mmss(now - s.liveAt)}${s.quiet ? " quiet" : ""}${s.askArmed ? " ask" + (askT ? " " + askT.replace(" s", "s") : "") : ""}`;
-    status = `${s.askArmed ? "Listening for your question" + (askT ? ` · ${askT} left` : "") + " · " : ""}${s.practice ? "Practice call (pretend caller) · " : ""}Listening${s.client ? ` · ${s.client}` : ""}${s.notes ? ` · ${s.notes} notes` : ""}`;
+    status = `${s.askArmed ? "Listening for your question" + (askT ? ` · ${askT} left` : "") + " · " : ""}${s.practice ? "Practice call (pretend caller) · " : ""}Listening${s.client && !s.hideAll ? ` · ${s.client}` : ""}${s.notes ? ` · ${s.notes} notes` : ""}`;
   }
   if (s.phase === "stopping") {
     title = " saving…";
@@ -404,6 +412,7 @@ function menuKey(s, running, now = 0) {
     s.proposed,
     s.client,
     s.quiet,
+    s.hideAll,
     s.askArmed,
     s.briefReady,
     s.plansKey,

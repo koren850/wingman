@@ -110,6 +110,24 @@ function setPause(on, callId) {
   pauseState.callId = callId;
   sendPause();
 }
+// "Hide all meeting content": the window is off the screen until the person shows it again. Every way to show it goes through reveal().
+let hideAll = process.env.WINGMAN_HIDE_ALL === "1",
+  replaying = false,
+  replayedHide;
+function reveal() {
+  if (!hideAll) win.showInactive();
+}
+function setHideAll(on) {
+  if (replaying) {
+    replayedHide = on; // only the last one counts: a replay must not flash the window
+    return;
+  }
+  if (on === hideAll) return;
+  hideAll = on;
+  if (SNAP || !win || win.isDestroyed()) return;
+  if (on) win.hide();
+  else if (!(follow && follow.hidden)) reveal();
+}
 let keyNote = ""; // the note about hotkeys that did not register; shown again when the page reloads
 let win,
   timer,
@@ -186,7 +204,7 @@ function create() {
         win: {
           isDestroyed: () => !win || win.isDestroyed(),
           hide: () => win.hide(),
-          showInactive: () => win.showInactive(),
+          showInactive: reveal,
           setBounds: (b) => win.setBounds(b),
           getBounds: () => win.getBounds(),
           isVisible: () => win.isVisible(),
@@ -247,7 +265,7 @@ function create() {
       cardsShown,
       fit: !SNAP,
     });
-    if (!SNAP && win && !win.isVisible() && !(follow && follow.hidden)) win.showInactive(); // shown once the page is ready, never focused
+    if (!SNAP && win && !win.isVisible() && !(follow && follow.hidden)) reveal(); // shown once the page is ready, never focused
     tails.cards = { file: undefined, offset: 0 };
     tails.transcript = { file: undefined, offset: 0 };
     tails.live = { file: undefined, offset: 0 };
@@ -324,7 +342,7 @@ function create() {
   ipcMain.on("size", (_e, h) => {
     if (typeof h !== "number" || !Number.isFinite(h) || !follow) return;
     follow.fit(h);
-    if (!follow.hidden && win && !win.isDestroyed() && !win.isVisible()) win.showInactive();
+    if (!follow.hidden && win && !win.isDestroyed() && !win.isVisible()) reveal();
   });
   // Ctrl+Opt+1..3 copy chip N (newest first). Tray registers Return/N/A only, so no collision.
   captureKeys.push(...registerCaptureKeys(globalShortcut, () => capList, copyValue, Object.values(CFG.hotkeys)));
@@ -406,7 +424,11 @@ function replay() {
   order.clear();
   const disk = [];
   for (let rows = readNewRows(tails.cards); rows.length; rows = readNewRows(tails.cards)) disk.push(...rows);
+  replaying = true;
+  replayedHide = undefined;
   for (const c of mergeRows(disk, backlog.all())) showRow(c);
+  replaying = false;
+  if (replayedHide !== undefined) setHideAll(replayedHide);
 }
 /** Sends one cards.jsonl row to the page. */
 function handleCardRow(c) {
@@ -414,7 +436,8 @@ function handleCardRow(c) {
     lastCapture = c.value;
     capList = pushCapture(capList, c.value);
     win.webContents.send("capture", c);
-  } else if (c.type === "ask") win.webContents.send("ask", { on: !!c.on, until: Number(c.until) || 0 });
+  } else if (c.type === "hide") setHideAll(c.on === true);
+  else if (c.type === "ask") win.webContents.send("ask", { on: !!c.on, until: Number(c.until) || 0 });
   else if (c.type === "speaker") {
     if (Number.isInteger(c.spk)) win.webContents.send("speaker", { spk: c.spk, name: typeof c.name === "string" ? c.name.slice(0, 40) : "" });
   } else if (c.type === "flow")
