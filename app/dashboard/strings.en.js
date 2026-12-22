@@ -1177,6 +1177,8 @@
     "wiz.skip": "Set up later",
     "wiz.back": "Back",
     "wiz.continue": "Continue",
+    "wiz.first.practice": "Try a practice call first",
+    "wiz.first.note": "Free: no keys, no internet. This page comes back after the call.",
     "wiz.keys.intro": "Wingman uses two online services. You pay them directly, and only for what you use. Your keys stay on this computer.",
     "wiz.dg.what": "Turns the call into text while people speak.",
     "wiz.dg.cost": "About $1.40 per hour of call. New accounts get free credit.",
