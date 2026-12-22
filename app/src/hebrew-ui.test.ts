@@ -1,10 +1,9 @@
 // The Hebrew interface: no English sentence in the setup page, the menu status, the notifications or the native questions (issue 11), and settings that show once (issue 12).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
-import { ROOT } from "./env.ts";
+import "./test-setup.ts";
+import { loadDash } from "./dash-harness.ts";
 const require = createRequire(import.meta.url);
 const lib = require("../tray/lib.cjs"),
   { T } = require("../tray/menu-text.cjs"),
@@ -62,10 +61,46 @@ test("menu status, notifications and questions follow the interface language", a
   }
 });
 
-test("setup page: every sentence comes from the string catalogs", () => {
-  const src = readFileSync(join(ROOT, "dashboard", "setup.js"), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
-  const left = (src.match(/["`][A-Z][^"`\n]*? [^"`\n]*["`]/g) ?? []).filter((x) => /[a-z]{2,} [a-z]{2,}/.test(x));
-  assert.deepEqual(left, []);
+test("setup page: every panel is in Hebrew, on a Mac and on Windows", () => {
+  const he = require("../dashboard/strings.he.js") as Record<string, string>;
+  const i18n = require("../dashboard/i18n.js");
+  for (const platform of ["darwin", "win32"])
+    for (const [mic, displays] of [
+      ["not-determined", 1],
+      ["denied", 2],
+    ] as const) {
+      const seen: string[] = [];
+      const walk = (x: unknown): void => void (Array.isArray(x) ? x.forEach(walk) : typeof x === "string" && seen.push(x));
+      const el = () => ({ addEventListener() {}, insertBefore() {}, querySelector: () => null, append() {}, value: "" });
+      const d = loadDash(["setup.js"], {
+        T: (k: string, v?: object) => (assert.ok(k in he, `no Hebrew text for ${k}`), i18n.t("he", k, v)),
+        h: (_t: string, a: Record<string, unknown>, ...kids: unknown[]) => (walk(kids), walk([a?.placeholder, a?.["aria-label"]]), el()),
+        btn: (l: string) => (seen.push(l), el()),
+        chip: (l: string) => (seen.push(l), el()),
+        ico: () => null,
+      });
+      d.run(
+        `SU.status = { platform: "${platform}", mic: "${mic}", displays: ${displays}, micDevice: "Desk", requireConsent: true, mipOptOut: false, pack: { using: "none", canCopy: true, userFiles: [], userDir: "/x" } }`,
+      );
+      d.run(
+        'SU.mics = { devices: [], defaultInput: "" }; SU.profile = { name: "", spellings: [], address: "male", about: "", business: "" }; SU.draft = { ...SU.profile, spellings: "" }',
+      );
+      for (const panel of [
+        "tryPanel()",
+        "consentNotice()",
+        "privacyPanel()",
+        "permsPanel()",
+        "micPanel()",
+        "screenPanel()",
+        "packPanel()",
+        'aboutForm("su")',
+      ]) {
+        const from = seen.length;
+        d.run(panel);
+        assert.ok(seen.length > from, `${panel} shows text`);
+        for (const t of seen.slice(from)) assert.ok(!english(t), `${panel}: ${t}`);
+      }
+    }
 });
 
 test("bidi: a currency sign and a percent sign stay with their number in a Hebrew line", () => {

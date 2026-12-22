@@ -134,9 +134,9 @@ test("the setup card asks for System Audio Recording on macOS only (#12)", () =>
   };
   const mac = texts("darwin"),
     win = texts("win32");
-  assert.match(mac.seen, /System Audio Recording/);
+  assert.match(mac.seen, /su\.a\.sys\|/);
   assert.equal(mac.done, false);
-  assert.doesNotMatch(win.seen, /System Audio|macOS|su\.restartHint/);
+  assert.doesNotMatch(win.seen, /su\.a\.(?:sys|openSys|reopen)|su\.restartHint/);
   assert.equal(win.done, true, "nothing is left to allow");
 });
 
