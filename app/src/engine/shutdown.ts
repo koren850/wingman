@@ -227,6 +227,7 @@ export async function shutdown() {
   for (const t of meTimers2) clearTimeout(t);
   meTimers2.clear();
   st.me.current?.abort();
+  st.me.forced?.abort();
   clearTimeout(st.ask.timer);
   for (const ch of ["me", "them"] as Channel[]) {
     clearTimeout(pending[ch]?.timer);

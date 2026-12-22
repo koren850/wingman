@@ -28,7 +28,7 @@ import { LangWatch } from "../langwatch.ts";
 import { ht } from "../htext.ts";
 import { onQuestion, openScope } from "./question.ts";
 import { MAX_PARTS } from "./turn.ts";
-import { handleMe } from "./me.ts";
+import { handleMe, askHeard } from "./me.ts";
 import { v2Active, currentPause } from "./degrade.ts";
 import { keepFeatures, routeThem } from "./moments.ts";
 import { noteLine, noteMeLine, speedOf, speedCtx } from "./moments-observer.ts";
@@ -306,6 +306,7 @@ function watchLanguage(r: SttResult) {
 }
 function onResultCore(r: SttResult) {
   if (!r.isFinal) {
+    if (r.channel === "me" && r.text) askHeard();
     livePartial(r);
     earlyPartial(r);
     return;

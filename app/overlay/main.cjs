@@ -461,7 +461,7 @@ function handleCardRow(c) {
     capList = pushCapture(capList, c.value);
     win.webContents.send("capture", c);
   } else if (c.type === "hide") setHideAll(c.on === true);
-  else if (c.type === "ask") win.webContents.send("ask", { on: !!c.on, until: Number(c.until) || 0 });
+  else if (c.type === "ask") win.webContents.send("ask", { on: !!c.on, looking: c.looking === true, until: Number(c.until) || 0 });
   else if (c.type === "speaker") {
     if (Number.isInteger(c.spk)) win.webContents.send("speaker", { spk: c.spk, name: typeof c.name === "string" ? c.name.slice(0, 40) : "" });
   } else if (c.type === "flow")

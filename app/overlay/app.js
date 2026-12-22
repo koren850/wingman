@@ -1146,7 +1146,8 @@ onMain("onConfig", (c) => {
 // "Listening for your question…" indicator: shown from the ask key until the user has spoken or `until` passes.
 const askEl = document.getElementById("ask");
 let askTimer,
-  askUntil = 0;
+  askUntil = 0,
+  askLooking = false;
 // seconds left come from the real armed window (run.ts askUntil), redrawn every second
 const drawAsk = () => {
   const s = WingmanAsk.askSecondsLeft(askUntil, Date.now());
@@ -1156,11 +1157,13 @@ const drawAsk = () => {
     return;
   }
   askEl.style.display = "flex";
+  if (askLooking) return void (askEl.textContent = tr("ask.looking"));
   askEl.textContent = tr("ask.listening", { left: s < 60 ? tr("ask.seconds", { n: s }) : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") });
 };
 onMain("onAsk", (a) => {
   clearInterval(askTimer);
   askUntil = a && a.on ? a.until || 0 : 0;
+  askLooking = !!(a && a.looking);
   // a row replayed from an old call (window reloaded) has `until` in the past: no indicator
   drawAsk();
   if (askUntil) askTimer = setInterval(drawAsk, 500);

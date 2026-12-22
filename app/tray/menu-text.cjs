@@ -88,6 +88,8 @@ const T = {
   ],
   nProblem: ["Wingman problem", "בעיה ב-Wingman"],
   nCrash: ["Wingman stopped unexpectedly", "Wingman נעצר במפתיע"],
+  nNotLive: ["Wingman is not listening yet", "Wingman עוד לא מקשיב"],
+  nNotLiveBody: ["Start listening first, then press the key again.", "התחילו להאזין ואז לחצו שוב על המקש."],
   nHideFailed: ["Cannot confirm the answer window is hidden", "אי אפשר לוודא שחלון התשובות מוסתר"],
   nHideFailedBody: ["Stop sharing your screen, or stop the call to close the window.", "הפסיקו את שיתוף המסך, או עצרו את השיחה כדי לסגור את החלון."],
   nCrashBody: [

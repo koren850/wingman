@@ -148,6 +148,8 @@ function strandedPreposition(raw: string): boolean {
     w.slice(1, -1).some((x) => /^(you|we|they|i|he|she|it|this|that)$/.test(x))
   );
 }
+/** Nothing but fillers ("um so", "אממ") or no word at all: not a sentence yet. */
+export const fillerOnly = (text: string) => tokens(text.trim()).every(isFiller);
 export function detect(text: string, ctx: DetectCtx = {}): Detection {
   const raw = text.trim();
   const t = tokens(raw);

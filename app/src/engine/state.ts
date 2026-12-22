@@ -69,9 +69,17 @@ export const st = {
     themHeard: (() => {}) as () => void,
   }, // clears the "I only hear you" banner when the other side's audio or text returns
   /** The ask window (Ctrl+Opt+A / the "ask" command). */
-  ask: { until: 0, timer: undefined as NodeJS.Timeout | undefined },
+  ask: { until: 0, since: 0, timer: undefined as NodeJS.Timeout | undefined },
   /** Answers for the user's own questions. */
-  me: { seq: 0, shown: 0, current: undefined as AbortController | undefined, lat: [] as { total: number; source: string }[] },
+  /** `current` = the unasked answer (`claimed` = its turn number), `forced` = the one the user asked for: only a newer ask cancels it. */
+  me: {
+    seq: 0,
+    shown: 0,
+    claimed: 0,
+    current: undefined as AbortController | undefined,
+    forced: undefined as AbortController | undefined,
+    lat: [] as { total: number; source: string }[],
+  },
   stt: { foreignDropped: 0, gaps: [] as { ch: "me" | "them"; from: number; to: number }[] },
   /** Speakers mode: mic gate + echo text filter (echo.ts). */
   echo: {

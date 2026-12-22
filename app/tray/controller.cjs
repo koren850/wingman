@@ -344,6 +344,17 @@ function createController(o) {
     return ok;
   }
 
+  let notLiveAt = -Infinity;
+  /** A key that needs a live call: without one it says so (once in a while) instead of doing nothing. */
+  function liveKey(cmd) {
+    if (slot.child && state.phase === "live") return send(cmd);
+    if (clock() - notLiveAt > 10_000) {
+      notLiveAt = clock();
+      notify(tt(lang(), "nNotLive"), tt(lang(), "nNotLiveBody"));
+    }
+    return false;
+  }
+
   /** Writes one line to the call's stdin. Only the fixed COMMANDS, or "note"/"ask" plus one clean line of text, are allowed; anything else is refused. */
   function send(cmd) {
     if (!slot.child) return false;
@@ -445,9 +456,9 @@ function createController(o) {
       return ok;
     },
     /** "The next thing I say is for you": Ctrl+Opt+A. Works whenever the call is listening. */
-    askWingman: () => !!slot.child && state.phase === "live" && send("ask"),
+    askWingman: () => liveKey("ask"),
     /** "Catch me up" (Ctrl+Opt+U, `wingman recap`): the engine writes the five-line recap sheet. Only while the call is live. */
-    recap: () => !!slot.child && state.phase === "live" && send("recap"),
+    recap: () => liveKey("recap"),
     /** Confirms the client Wingman has proposed. False when nothing is proposed or one is already confirmed. */
     confirmClient: () => !!slot.child && !!state.proposed && !state.client && send("client"),
     /** Adds a note (cleaned, at most 300 characters) to the live call. */
