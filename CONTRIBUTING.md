@@ -4,10 +4,10 @@ Thank you for helping. Wingman is a small project with one maintainer, so short 
 
 ## Set up
 
-You need Node 24 or newer and git. Node is only for developers; people who just use Wingman download the app. To build and run the full app on a Mac you need macOS 14.2 or newer. The unit tests also run on Windows and Linux. `ffmpeg` is optional (file replay and terminal runs; the app itself does not need it). The app does not need ffmpeg, but the tests do.
+You need Node 24 or newer and git. Node is only for developers; people who just use Wingman download the app. To build and run the full app on a Mac you need macOS 14.2 or newer. The unit tests also run on Windows and Linux. `ffmpeg` is needed only for the tests, file replay and terminal runs.
 
 ```bash
-# clone the repository as shown in the README quick start, then:
+git clone https://github.com/koren850/wingman.git
 cd wingman
 ./install.sh --check        # what is present, what is missing
 ./install.sh                # installs, builds the app
@@ -24,7 +24,7 @@ pnpm 11 comes through corepack (`corepack enable`). The version is fixed in `app
 
 More detail: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-**Good first contributions.** A new language ([how](docs/DEVELOPMENT.md#adding-a-language)), a new speech or AI provider (one line in `app/src/providers/catalog.ts` plus an adapter), a Linux `AudioBackend`, or testing the Windows app on a real machine and reporting what you see. The other steps are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#extending). Run `pnpm check` before you open a pull request.
+**Good first contributions.** A new language ([how](docs/DEVELOPMENT.md#adding-a-language)), a new speech or AI provider ([an adapter and two lines](docs/DEVELOPMENT.md#extending)), a Linux `AudioBackend`, or testing the Windows app on a real machine and reporting what you see. The other steps are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#extending). Run `pnpm check` before you open a pull request.
 
 ## Run the checks
 
@@ -37,7 +37,7 @@ pnpm format:check  # Prettier
 pnpm test:unit     # unit tests, the quick option
 pnpm test:e2e      # end-to-end tests (whole calls in a subprocess), slower
 pnpm test          # unit plus end-to-end; a full run can take about half an hour on a busy machine
-pnpm eval          # detector, bank and guard numbers against qa/eval-baseline.json
+pnpm eval          # the scripted evaluation against qa/eval-baseline.json
 pnpm check         # all of the above except the end-to-end tests
 ```
 
