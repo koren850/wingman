@@ -2,7 +2,7 @@
 
 For people who have installed Wingman and use it on calls. It covers everyday use after it is installed: what Wingman does, the first run, the windows, the review step before a call, call kinds and modes, updating, where your files live, profile and pack, practice and prep mode, group call mode, words used in Wingman and the command line. For install and requirements see the [README](../README.md#install); for a first walk-through see [Getting started](GETTING-STARTED.md); for every setting and hotkey see [app/README.md](../app/README.md).
 
-Contents: [What Wingman does](#what-wingman-does) · [First run](#first-run) · [Tour of the windows](#tour-of-the-windows) · [Before a call: What Wingman knows](#before-a-call-what-wingman-knows) · [Meeting context](#meeting-context-what-you-can-add) · [Call kinds and modes](#call-kinds-and-modes) · [The menu-bar menu](#the-menu-bar-menu) · [Update and uninstall](#update-and-uninstall) · [Where your files live](#where-your-files-live) · [Profile and pack](#profile-and-pack) · [Practice and prep mode](#practice-and-prep-mode) · [Group call mode](#group-call-mode) · [Languages](#languages) · [How Wingman decides and remembers](#how-wingman-decides-and-remembers) · [Mac and Windows](#mac-and-windows) · [Words used in Wingman](#words-used-in-wingman) · [Command line](#command-line)
+Contents: [What Wingman does](#what-wingman-does) · [First run](#first-run) · [Tour of the windows](#tour-of-the-windows) · [Before a call: What Wingman knows](#before-a-call-what-wingman-knows) · [Meeting context](#meeting-context-what-you-can-add) · [Call kinds and modes](#call-kinds-and-modes) · [Long calls and lost connections](#long-calls-and-lost-connections) · [The menu-bar menu](#the-menu-bar-menu) · [Update and uninstall](#update-and-uninstall) · [Where your files live](#where-your-files-live) · [Profile and pack](#profile-and-pack) · [Practice and prep mode](#practice-and-prep-mode) · [Group call mode](#group-call-mode) · [Languages](#languages) · [How Wingman decides and remembers](#how-wingman-decides-and-remembers) · [Mac and Windows](#mac-and-windows) · [Words used in Wingman](#words-used-in-wingman) · [Command line](#command-line)
 
 ## What Wingman does
 
@@ -176,7 +176,7 @@ Wingman guesses the kind of call after about 20 words: client, support, vendor, 
 
 The summary, the export and the follow-up keep every action item, decision and question of a long call. You get a warning after 72 minutes (80 percent of `budget.maxMinutesPerCall`, 90), and the call is never cut while people speak.
 
-If transcription loses its connection, a red bar says so and Wingman keeps trying. The part it did not hear is marked in the transcript and the summary. That audio is not transcribed later. If the AI could not write the summary, Home and the call say so, and you can write it again.
+If transcription loses its connection, a red bar says so and Wingman keeps trying. The part it did not hear is marked in the transcript and the summary. That audio is not transcribed later. If the summary could not be written, Home and the call say so. A summary made from the call notes, without the AI, says so too, and you can write it again.
 
 ## The menu-bar menu
 
