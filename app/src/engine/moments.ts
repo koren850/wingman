@@ -31,13 +31,13 @@ import {
 import { userName } from "../profile.ts";
 import { buildContext, type ContextOutput, type RawLine } from "../context/build.ts";
 import { buildMomentPrompt, type BankCandidate } from "../moments/prompt.ts";
-import { decide, recordShown, clearHero, type Decision, type ScheduledMoment } from "../moments/scheduler.ts";
+import { createAdmission, type Admission, type DecideInput } from "../moments/admission.ts";
 import { normalizeTagRows, parseTags, pickLabel, type CardSrc } from "./cards-v2.ts";
 import { learnedOffsets, noteCallEnd } from "../moments/learn.ts";
 import { modeInstructions } from "../moments/modes.ts";
 import { estimateTokens } from "../context/budget.ts";
 import type { TurnFeatures } from "../moments/intake.ts";
-import type { HintLevel, Moment, MomentMeta, MomentSource, MomentTag } from "../moments/types.ts";
+import type { HintLevel, Moment, MomentSource, MomentTag } from "../moments/types.ts";
 import { type MomentRole } from "../moments/run.ts";
 import { seedForCall } from "../session/callseed.ts";
 import { PEOPLE_FILE } from "../session/people.ts";
@@ -134,48 +134,19 @@ export function momentContext(role: MomentRole, trigger: string, lines: RawLine[
 }
 
 // ---------------------------------------------------------------- scheduler
-/** `sibling`: another part of the same final already showed a card; its card is not a hero that holds this one back. */
-export type DecideInput = { source: MomentSource; turnId: number; cardId: string; lineAt: number; hint?: HintLevel; sibling?: boolean; asked?: string };
-/** The verdict, and the call that makes it history. `commit` runs once, after the card went out, with the id it went out under. Until then nothing counts as shown:
- *  an unknown prepared card, a blocked answer or a hidden card must not hold the main card, block the next card as a repeat, or pass for an answer. */
-export type Admission = Decision & { commit(cardId?: string, as?: Partial<Moment>): void };
+export type { Admission, DecideInput } from "../moments/admission.ts";
+/** The admission of the running call (moments/admission.ts), on the shared state in st.m.sched. */
+const admission = createAdmission({
+  now: () => Date.now(),
+  cfg: schedCfg,
+  state: { get: () => st.m.sched, set: (s) => void (st.m.sched = s) },
+  facts: () => ({ topic: st.m.mem.topic.now, memVer: st.m.mem.ver, kind: callKind(), directTurn: st.m.direct, observerTurn: st.m.obs }),
+  learned: learnedOffsets,
+  decided: (m, d, kind) => logDecision(m, d, kind, KIND[m.tag]),
+  shown: (id, tag) => cardSched.know(id, tag),
+});
 /** Runs the scheduler on a moment. */
-export function decideMoment(m: Moment, o: DecideInput): Admission {
-  const meta: MomentMeta = {
-    turnId: o.turnId,
-    source: o.source,
-    lineAt: o.lineAt,
-    topic: st.m.mem.topic.now || undefined,
-    ...(o.hint ? { hint: o.hint } : {}),
-    ...(o.asked ? { asked: o.asked } : {}),
-  };
-  const sm: ScheduledMoment = { ...m, ...meta };
-  const base = {
-    ...st.m.sched,
-    now: Date.now(),
-    memVer: st.m.mem.ver,
-    kind: callKind(),
-    currentTurnId: o.source === "observer" ? st.m.obs : st.m.direct,
-    ...(st.m.sched.learn ? {} : { learn: learnedOffsets() }), // what earlier calls learned about this user, read once per call
-  };
-  // A direct question (a strong hint) is the job: it may take the screen from an observer card and is not held back by the per-minute cap
-  // (its card still counts for the observer cards that follow, so a busy minute stays calm).
-  const state = o.sibling || o.source === "direct" ? clearHero(base) : base;
-  const d = decide(sm, state, o.source === "direct" ? { ...schedCfg, maxPerMinute: 99 } : schedCfg);
-  st.m.sched = base; // the clock, the call kind and the memory version; the hero and the history change only in commit
-  logDecision(sm, d, state.kind, KIND[sm.tag]);
-  let done = false;
-  return {
-    ...d,
-    commit(cardId = o.cardId, as = {}) {
-      if (done || d.action === "drop") return;
-      done = true;
-      const shown = { ...sm, ...as };
-      cardSched.know(cardId, shown.tag); // a rating on this card (shown or small) finds its kind
-      if (d.action === "show") st.m.sched = recordShown({ ...st.m.sched, now: Date.now() }, shown, cardId, d);
-    },
-  };
-}
+export const decideMoment = (m: Moment, o: DecideInput): Admission => admission.decide(m, o);
 /** The user rated a card (useful, not useful or "fewer like this"). Three "not useful" in a row for one kind raise that kind's minimum VALUE for the rest of the call, for direct,
  *  observer and open-loop cards alike (one scheduler state). A "fewer" rating raises it at once. */
 export function noteFeedback(cardId: string, rating: "useful" | "not-useful" | "fewer"): void {
