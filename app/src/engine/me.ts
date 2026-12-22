@@ -6,8 +6,8 @@ import { detect, fillerOnly } from "../detector.ts";
 import { runReflex, type Tag } from "../reflex.ts";
 import type { SttResult } from "../providers/stt/types.ts";
 import { type ProviderError } from "../providers/errors.ts";
-import { frameText } from "../frame.ts";
-import { log, cost, breakers, S, tracker, contextNotes, lineOf, transcript, prefix, registry, noAi, meGate, sup, PROMPT_V } from "./boot.ts";
+import { memoryForAsk } from "./tail.ts";
+import { log, cost, breakers, S, contextNotes, lineOf, transcript, prefix, registry, noAi, meGate, sup, PROMPT_V } from "./boot.ts";
 import { refreshSignals, llmFailed, usableModels, clearAiBar } from "./degrade.ts";
 import { emitCard, noteModel, askLooking } from "./cards.ts";
 import { capTail } from "./capped.ts";
@@ -167,7 +167,7 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
           cache: S.llm.reflex.cache,
           system: prefix,
           text,
-          frame: frameText(tracker.current) || undefined,
+          frame: memoryForAsk(st.m.mem) || undefined,
           recent: transcript
             .slice(-8)
             .map((l) => `${l.ch}: ${l.text}`)
@@ -307,7 +307,7 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
     question: text,
     context: contextNotes,
     signal: ac.signal,
-    frame: frameText(tracker.current) || undefined,
+    frame: memoryForAsk(st.m.mem) || undefined,
     asker: "me",
     solo,
     maxTokens: Math.min(S.llm.reflex.maxTokens, 100),

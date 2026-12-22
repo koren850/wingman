@@ -227,7 +227,7 @@ function readSummary(dir) {
   // nextSteps[].who: the client, another name (control and bidi characters stripped), or by default the user. Hebrew labels are the stored values.
   const steps = (Array.isArray(o.nextSteps) ? o.nextSteps : [])
     .filter((n) => n && typeof n.what === "string" && n.what)
-    .slice(0, 12)
+    .slice(0, 500)
     .map((n) => ({
       who:
         n.who === "לקוח"
@@ -242,10 +242,10 @@ function readSummary(dir) {
     generatedAt: typeof o.generatedAt === "string" ? o.generatedAt : "",
     model: typeof o.model === "string" ? o.model.slice(0, 80) : "",
     summary: strs(o.summary, 6),
-    decisions: strs(o.decisions, 12),
+    decisions: strs(o.decisions, 500),
     nextSteps: steps,
-    openQuestions: strs(o.openQuestions, 12),
-    followUpEmail: typeof o.followUpEmail === "string" ? o.followUpEmail.slice(0, 3000) : "",
+    openQuestions: strs(o.openQuestions, 500),
+    followUpEmail: typeof o.followUpEmail === "string" ? o.followUpEmail.slice(0, 20000) : "",
     guardReplaced: o.guard && Number.isFinite(o.guard.replaced) ? o.guard.replaced : 0,
     costUsd: Number.isFinite(o.costUsd) ? o.costUsd : 0,
     coaching: review.cleanCoaching(o.coaching),

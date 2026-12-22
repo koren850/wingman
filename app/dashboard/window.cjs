@@ -327,6 +327,11 @@ function create(ctx) {
   handle("calls:get", async (id) => {
     const d = data.getCall(CALLS, id);
     if (d && d.memory) d.memory = memLib.afterCall(CALLS, id, { meNames: await meNames() });
+    // One follow-up draft: the summary's email, else the guarded one the engine code builds from the call notes.
+    if (d && d.memory && !d.callSummary?.followUpEmail && !fake && !SNAP) {
+      const r = await feat("followup", { id: String(id) });
+      d.memory.draft = r.ok && typeof r.text === "string" ? r.text : "";
+    }
     if (d) d.held = features.readHeld(CALLS, id); // ratings of held-back moments (Review), { key: "wanted" | "fine" }
     return d;
   });
@@ -528,6 +533,7 @@ function create(ctx) {
     if (fake || SNAP) return { ok: true, people: require("./snapshot-fixtures.cjs").PAST_PEOPLE };
     return feat("past.list");
   });
+  handle("past:reset", async () => (fake || SNAP ? { ok: false, error: "preview" } : feat("past.reset")));
   handle("past:forget", async (key, callId) => {
     if (typeof key !== "string" || !key || key.length > 100 || (callId && !/^[0-9A-Za-z_-]{1,60}$/.test(callId))) throw new Error("bad argument");
     if (fake || SNAP) return { ok: false, error: "preview" };

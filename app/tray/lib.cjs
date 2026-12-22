@@ -241,7 +241,7 @@ function notifications(before, after, m, lang = "en") {
   if (m.ev === "overlay" && !m.restarting) add("overlay", "nOverlay", tt(lang, m.reason === "one-screen" ? "nOverlayOne" : "nOverlayClosed"));
   if (m.ev === "summary" && !m.skipped) {
     if (m.background) add("summary-later", "nSumLater", tt(lang, "nSumLaterBody"));
-    else if (m.ok) add("summary", "nSum", tt(lang, "nSumBody"));
+    else if (m.ok) add("summary", "nSum", tt(lang, m.fromNotes ? "nSumNotesBody" : "nSumBody"));
     else add("summary-failed", "nNoSum", tt(lang, "nNoSumBody"));
   }
   if (m.ev === "off") add("off", "nOff", tt(lang, "nOffBody", { why: (m.reasons || []).join(", ") || "health" }));

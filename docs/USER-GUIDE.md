@@ -166,7 +166,7 @@ Everything is read on your Mac and treated as untrusted text. By default nothing
 
 ## Call kinds and modes
 
-Wingman guesses the kind of call after about 20 words: client, support, vendor, team, consult, personal, interview (practice) or other. The kind sets how much Wingman says: a practice call gets an answer for every question; a team call gets fewer cards. The guess is shown on the **So far** card, in the review step and on a meeting row, as a guess. Choosing a kind yourself, a picker on Home and in the live view, locking the kind so a later guess cannot change it, and your own modes (up to 6, written in your pack, see [PACK-FORMAT](PACK-FORMAT.md#custom-modes)) are in this build.
+Wingman guesses the kind of call after about 20 words: client, support, vendor, team, consult, personal or other. It never guesses an interview: that is yours to choose, because it turns on practice coaching. The kind sets how much Wingman says: a practice call gets an answer for every question; a team call gets fewer cards. The guess is shown on the **So far** card, in the review step and on a meeting row, as a guess. Choosing a kind yourself, a picker on Home and in the live view, locking the kind so a later guess cannot change it, and your own modes (up to 6, written in your pack, see [PACK-FORMAT](PACK-FORMAT.md#custom-modes)) are in this build.
 
 ## The menu-bar menu
 

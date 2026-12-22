@@ -71,3 +71,22 @@ test("a number is never a person, and takes the name once the voice has one", ()
   assert.equal(saved!.commitments[0].who, "Dana");
   assert.equal(saved!.ver, added.ver + 1);
 });
+
+test("a voice that gets its name late also gets it on the items a long meeting moved to the archive", () => {
+  let mem = emptyMemory(0);
+  for (let i = 1; i <= 25; i++) mem = applyPatch(mem, { add: { commitments: [{ who: "Speaker 2", what: `send part ${i} of the plan` }] } }, { now: i }).mem;
+  assert.ok(mem.archive!.commitments.length > 0);
+  let saved: SessionMemory | undefined;
+  const loop = new MemoryLoop(
+    { now: () => 99, run: async () => ({ text: "{}" }), save: (m) => (saved = m), sendView: () => {}, log: () => {} },
+    DEFAULT_MEMORY_CONFIG,
+    mem,
+  );
+  assert.equal(
+    loop.nameVoices((n) => (n === 2 ? "Dana" : undefined)),
+    true,
+  );
+  const all = [...saved!.commitments, ...saved!.archive!.commitments];
+  assert.equal(all.length, 25);
+  assert.ok(all.every((c) => c.who === "Dana"));
+});

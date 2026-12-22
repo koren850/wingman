@@ -825,11 +825,15 @@ function afterCard(s, kind) {
         ? T("after.followNote")
         : s.summarySkipped
           ? T("after.skipped")
-          : s.endedCleanly
-            ? T("after.noSummary")
-            : s.lastError
-              ? s.lastError.slice(0, 120)
-              : T("after.check"),
+          : s.summaryState === "background"
+            ? T("after.summaryWriting")
+            : s.summaryState === "failed"
+              ? T("after.summaryFailed")
+              : s.endedCleanly
+                ? T("after.noSummary")
+                : s.lastError
+                  ? s.lastError.slice(0, 120)
+                  : T("after.check"),
     ),
     s.summaryOk
       ? btn(T("after.openSummary"), { id: "open-summary", cls: "positive", icon: "follow", onclick: go("followup") })
@@ -1115,7 +1119,7 @@ function patchLive(s) {
   if (st) st.querySelector("span").textContent = ph === "stopping" ? T("live.stopping") : T("live.stop");
   const sv = $("saving");
   if (sv && ph === "stopping") {
-    const k = `${s.stopPhase || ""}|${!!s.summaryOk}|${!!s.endedCleanly}|${!!s.summarySkipped}`;
+    const k = `${s.stopPhase || ""}|${s.summaryState || ""}|${!!s.summaryOk}|${!!s.endedCleanly}|${!!s.summarySkipped}`;
     if (sv.dataset.k !== k) {
       sv.dataset.k = k;
       fillStopSteps(sv, s);

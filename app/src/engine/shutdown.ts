@@ -11,7 +11,7 @@ import { rescueBases } from "../log.ts";
 import type { Channel } from "../providers/stt/types.ts";
 import { sttChain } from "../providers/stt/index.ts";
 import { describe, type ProviderError } from "../providers/errors.ts";
-import { runSummary, formatShort, backgroundSummaryArgs } from "../summary.ts";
+import { runSummary, formatShort, backgroundSummaryArgs, frameFromMemory } from "../summary.ts";
 import { runWrapup } from "../summary-wrapup.ts";
 import { errBrief, status, health, healthClear } from "./out.ts";
 import { ht } from "../htext.ts";
@@ -103,16 +103,17 @@ async function postCallSummary() {
   }
   try {
     log.write("events", { type: "context.snapshot", contextNotes, aiNotes: liveNotes }); // lets `pnpm summary <id>` rebuild the same input later
+    const loop = memoryLoop()?.memory;
     const data = {
       lines: transcript.map((l) => ({ ch: l.ch, text: l.text, ...(l.who ? { who: speakers.name(l.who.spk) ?? `Speaker ${l.who.spk}` } : {}) })),
       contextNotes,
       aiNotes: liveNotes,
-      frame: tracker.current,
+      frame: (loop && frameFromMemory(loop)) ?? tracker.current,
       gaps: st.stt.gaps,
     };
     // v2: the wrap-up reads the call memory (open loops, follow-up) and the last lines, with no second full pass over the transcript. If it cannot run
     // (no memory, discard, crash, AI off) or cannot save, today's transcript summary below takes over.
-    const mem = engineV2(S) ? memoryLoop()?.memory : undefined;
+    const mem = engineV2(S) ? loop : undefined;
     let r: Awaited<ReturnType<typeof runSummary>> | undefined;
     if (mem) {
       r = await runWrapup({
@@ -154,7 +155,8 @@ async function postCallSummary() {
     if (r.skipped) return;
     if (r.ok) console.log(formatShort(r.summary!, UI_LANG));
     else console.log(`\nSummary failed: ${r.error}`);
-    status("summary", { ok: r.ok, id: log.id });
+    // "fromNotes": the model was not available, so the summary is only the call notes
+    status("summary", { ok: r.ok, id: log.id, ...(r.summary?.model === "memory" ? { fromNotes: true } : {}) });
   } catch (e) {
     try {
       log.write("events", { type: "summary.error", error: eventError(e) });

@@ -2,7 +2,7 @@
 // Written by run.ts; read by the answer window (it tails cards.jsonl and call.json via the calls/latest link),
 // the dashboard, the CLI and the summary. Audio is never saved. Files are private to the user (umask 077).
 // Delete with `pnpm purge`.
-import { mkdirSync, appendFileSync, writeFileSync, rmSync, symlinkSync, readdirSync, statSync, existsSync, lstatSync, chmodSync } from "node:fs";
+import { mkdirSync, appendFileSync, writeFileSync, renameSync, rmSync, symlinkSync, readdirSync, statSync, existsSync, lstatSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ulid } from "ulid";
@@ -32,9 +32,12 @@ export class CallLog {
   readonly id = ulid();
   readonly dir = join(CALLS, this.id);
   private meta: Record<string, unknown>;
-  /** Failed appends so far (disk full, folder removed...). The call keeps running; run.ts shows one amber warning via onWriteFail. */
+  /** Failed appends so far (disk full, folder removed...). The call keeps running; run.ts shows a red warning via onWriteFail, once per episode. */
   writeFailures = 0;
   onWriteFail?: (err: Error, count: number) => void;
+  /** Writing works again and every kept row is on disk. */
+  onWriteRecover?: () => void;
+  private failing = false;
   /** Times the folder had vanished and was created again. Rows written before that are gone from disk. */
   recreated = 0;
   /** Rows that could not be written yet (oldest first). They are retried on the next write and, at the end, saved by rescue(). Capped by size. */
@@ -65,8 +68,21 @@ export class CallLog {
     this.closed = true;
     this.unsaved = [];
   }
+  /** Through a temp file, so a kill or a full disk leaves the old call.json whole. */
   private writeMeta() {
-    writeFileSync(join(this.dir, "call.json"), JSON.stringify(this.meta, null, 2), { mode: 0o600 });
+    const file = join(this.dir, "call.json"),
+      tmp = `${file}.${process.pid}.tmp`,
+      data = JSON.stringify(this.meta, null, 2);
+    try {
+      writeFileSync(tmp, data, { mode: 0o600 });
+      try {
+        renameSync(tmp, file);
+      } catch {
+        writeFileSync(file, data, { mode: 0o600 }); // Windows refuses the rename while a reader holds call.json
+      }
+    } finally {
+      rmSync(tmp, { force: true });
+    }
   }
   /** Merge fields into call.json (e.g. endedAt, and run.ts's phase/liveAt: the answer window polls this file). Whole-file rewrite, best effort. */
   update(fields: Record<string, unknown>) {
@@ -145,16 +161,24 @@ export class CallLog {
       this.unsavedBytes -= this.unsaved.shift()!.line.length;
     }
     const err = this.unsaved.length ? new Error("earlier rows are still unsaved") : this.tryAppend(stream, line);
-    if (err === undefined) return;
+    if (err === undefined) {
+      if (this.failing) this.tell(false);
+      return;
+    }
     // Best effort: a full disk or a vanished folder must not end the call.
     this.writeFailures++;
     if (stream !== "live") this.keep(stream, line);
-    if (this.writeFailures === 1) {
-      try {
-        this.onWriteFail?.(err, 1);
-      } catch {
-        /* never throw from the logger */
-      }
+    if (!this.failing) this.tell(true, err);
+  }
+
+  /** Flips the failing state first: the handlers write rows themselves. */
+  private tell(failing: boolean, err?: Error) {
+    this.failing = failing;
+    try {
+      if (failing) this.onWriteFail?.(err!, this.writeFailures);
+      else this.onWriteRecover?.();
+    } catch {
+      /* never throw from the logger */
     }
   }
 

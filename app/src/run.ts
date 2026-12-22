@@ -9,7 +9,7 @@ import { st } from "./engine/state.ts";
 import { fileArg, noAi, CONTROL, log, sup, brief, spotter, snapshot, bank, discard, S, ECHO, UI_LANG, interview } from "./engine/boot.ts";
 import { ht } from "./htext.ts";
 import { transition } from "./engine/phase.ts";
-import { status, health, safe } from "./engine/out.ts";
+import { status, health, healthClear, safe } from "./engine/out.ts";
 import { crash, installProcessHandlers } from "./engine/shutdown.ts";
 import { createChannels, openBothChannels, wireChannels } from "./engine/stt.ts";
 import { resolveReflexModels, startHealthTick, tickHealth, checkDisk, v2Active } from "./engine/degrade.ts";
@@ -26,11 +26,12 @@ import { startFileSource, startLiveSources } from "./engine/audio-sources.ts";
 // A card row that cannot be saved (disk full) still raises the health bar; the call goes on.
 log.onWriteFail = (e) => {
   try {
-    health("disk", "amber", ht(UI_LANG, "disk.write"), String(e?.message ?? e));
+    health("disk", "red", ht(UI_LANG, "disk.write"), String(e?.message ?? e));
   } catch {
     /* best effort: the bar itself needs the log */
   }
 };
+log.onWriteRecover = () => healthClear("disk");
 transition("starting");
 status("mode", { noAi }); // effective AI mode for the app (the setting or --no-ai)
 installProcessHandlers();

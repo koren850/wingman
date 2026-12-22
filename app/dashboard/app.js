@@ -368,10 +368,11 @@ const speakerName = (l, names) =>
   Number.isInteger(l?.spk) && names && Object.hasOwn(names, l.spk)
     ? typeof names[l.spk] === "string" && names[l.spk]
       ? names[l.spk].slice(0, 40)
-      : `Speaker ${l.spk}`
+      : T("cv.speaker", { n: l.spk })
     : speakerLabel(l);
-const speakerLabel = (l) => (typeof l?.name === "string" && l.name ? l.name.slice(0, 40) : Number.isInteger(l?.spk) ? `Speaker ${l.spk}` : "Them");
-const sec = (ms) => (ms == null || isNaN(ms) ? "-" : (ms / 1000).toFixed(2) + " s");
+const speakerLabel = (l) =>
+  typeof l?.name === "string" && l.name ? l.name.slice(0, 40) : Number.isInteger(l?.spk) ? T("cv.speaker", { n: l.spk }) : T("cv.them");
+const sec = (ms) => (ms == null || isNaN(ms) ? "-" : T("cv.sec", { n: (ms / 1000).toFixed(2) }));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 // Nearest-rank percentile of the numbers in arr (nulls/NaN ignored); null when empty.
 const pct = (arr, p) => {
@@ -380,7 +381,7 @@ const pct = (arr, p) => {
   return a[Math.min(a.length - 1, Math.ceil(p * a.length) - 1)];
 };
 const tone = (v, good, ok) => (v == null ? "" : v <= good ? "lat-good" : v <= ok ? "lat-ok" : "lat-bad");
-const toneWord = (v, good, ok) => (v == null ? "" : v <= good ? "fast" : v <= ok ? "ok" : "slow");
+const toneWord = (v, good, ok) => (v == null ? "" : T(v <= good ? "cv.fast" : v <= ok ? "cv.ok" : "cv.slow"));
 const TARGET = 2,
   GATE_CALLS = 5; // gate: 2+ useful cards per hour, decided after 5 rated live calls
 
@@ -1163,9 +1164,9 @@ function copyBtn(label, getText, o = {}) {
       } catch {}
     }
     b.replaceChildren(ico(ok ? "check" : "warning"), lab);
-    lab.textContent = ok ? "Copied" : "Copy failed";
-    if (ok) announce((o.what || "Text") + " copied to the clipboard");
-    else fail("Copy failed");
+    lab.textContent = T(ok ? "cv.copied" : "cv.copyFailed");
+    if (ok) announce(T("cv.copiedWhat", { what: o.what || T("cv.text") }));
+    else fail(T("cv.copyFailed"));
     clearTimeout(timer);
     timer = setTimeout(() => {
       b.replaceChildren(ico("copy"), lab);
@@ -1185,8 +1186,9 @@ function summaryWhy(d) {
   return r.startsWith("short") ? T("why.short") : SKIP_WHY.includes(r) ? T("why." + r) : "";
 }
 // Placeholder the summary writes where it lacks a fact (Hebrew "to fill in"); shown highlighted in the email. One capture group so split() keeps the matches.
-// Next-step owners are stored in Hebrew (summary.json); the window is English.
-const whoLabel = (w) => (w === "אני" ? "Me" : w === "לקוח" ? "Client" : w === "הצד השני" ? "Other side" : w);
+// Next-step owners are stored in Hebrew (summary.json). `lang`: the window's language, or the call's for copied text.
+const WHO_KEY = { אני: "cv.me", לקוח: "cv.client", "הצד השני": "cv.otherSide" };
+const whoLabel = (w, lang = WingmanI18n.lang) => (Object.hasOwn(WHO_KEY, w) ? WingmanI18n.t(lang, WHO_KEY[w]) : w);
 const PH = /(\[(?:להשלים|fill in)[^\]\n]*\])/;
 /** Email draft as one div per line, each with its own direction (mixed Hebrew/English drafts) and placeholders highlighted. */
 function emailLines(text) {
@@ -1213,9 +1215,9 @@ function saveSteps(id, a) {
 }
 
 /** "Write summary" for a call without one: one small AI call on the saved transcript (the same as `wingman calls summary <id> --generate`). */
-function writeSummaryBtn() {
+function writeSummaryBtn(label = "fu.write") {
   const id = state.id,
-    b = btn(T("fu.write"), {
+    b = btn(T(label), {
       id: "write-summary",
       cls: "primary",
       onclick: async () => {
@@ -1233,19 +1235,30 @@ function writeSummaryBtn() {
           return;
         }
         b.disabled = false;
-        b.querySelector("span").textContent = T("fu.write");
-        fail(r && r.error === "preview" ? "This is a preview, nothing was written." : (r && r.error) || "The summary could not be written.");
+        b.querySelector("span").textContent = T(label);
+        fail(r && r.error === "preview" ? T("cv.previewNoWrite") : (r && r.error) || T("cv.writeFailed"));
       },
     });
   return b;
 }
 // Tab renderers below (tFollowup, tRate, tTranscript, tMissed, tDetails) all take (pane, detail, opts) and fill the pane.
+/** While a background process writes the summary, look every few seconds and redraw the tab once it is done. */
+function awaitSummary(id) {
+  setTimeout(async () => {
+    if (state.id !== id || !$("summary-view")) return;
+    const d = await api.getCall(id).catch(() => null);
+    if (state.id !== id || !$("summary-view")) return;
+    if (d && d.summaryPending) awaitSummary(id);
+    else openCall(id, { tab: "followup" });
+  }, 5000);
+}
 function tFollowup(pane, d) {
   const s = d.callSummary,
     box = h("div", { class: "pane", id: "summary-view" });
   pane.append(box);
   if (!s) {
     const why = summaryWhy(d);
+    if (d.summaryPending) awaitSummary(state.id);
     box.append(
       h(
         "div",
@@ -1260,7 +1273,11 @@ function tFollowup(pane, d) {
           T("fu.orTerminal"),
           h("code", {}, "wingman calls summary " + state.id + " --generate"),
           " ",
-          copyBtn(T("fu.copy"), () => "wingman calls summary " + state.id + " --generate", { cls: "ghost sm", what: "Command", aria: "Copy command" }),
+          copyBtn(T("fu.copy"), () => "wingman calls summary " + state.id + " --generate", {
+            cls: "ghost sm",
+            what: T("cv.command"),
+            aria: T("cv.copyCommand"),
+          }),
         ),
       ),
       typeof afterMemory === "function" ? afterMemory(d) : null, // the open loops and a draft from the call notes, even when no summary was written
@@ -1280,7 +1297,7 @@ function tFollowup(pane, d) {
     const progress = h("span", { class: "n" });
     const upd = () => {
       const c = s.nextSteps.filter((_, i) => done[i]).length;
-      progress.textContent = `${c} of ${s.nextSteps.length} done`;
+      progress.textContent = T("cv.stepsDone", { c, n: s.nextSteps.length });
     };
     // n.who holds the stored Hebrew labels for the user and the client; the chips show English names. Other names are shown as stored.
     s.nextSteps.forEach((n, i) => {
@@ -1303,22 +1320,26 @@ function tFollowup(pane, d) {
         saveSteps(state.id, done);
         row.classList.toggle("done", cb.checked);
         upd();
-        announce(`${cb.checked ? "Done" : "Reopened"}: ${n.what.slice(0, 60)}`);
+        announce(T(cb.checked ? "cv.done" : "cv.reopened", { what: n.what.slice(0, 60) }));
       });
       stepsUl.append(h("li", {}, row));
     });
     upd();
-    const stepsText = () => s.nextSteps.map((n) => `- [ ] ${whoLabel(n.who)}: ${n.what}${n.when ? " (" + n.when + ")" : ""}`).join("\n");
+    // Copied text is for the people of the call: its headings are in the call's language, not the window's.
+    const callLang = langOf([...s.summary, ...s.decisions, ...s.openQuestions, ...s.nextSteps.map((n) => n.what)].join(" ")) || "en";
+    const stepsText = () => s.nextSteps.map((n) => `- [ ] ${whoLabel(n.who, callLang)}: ${n.what}${n.when ? " (" + n.when + ")" : ""}`).join("\n");
     const email = s.followUpEmail || "";
     const phN = (email.match(/\[(?:להשלים|fill in)[^\]\n]*\]/g) || []).length || s.guardReplaced || 0;
     const summaryText = () =>
       [
-        s.summary.join("\n"),
-        s.nextSteps.length ? "\n" + stepsText() : "",
-        s.decisions.length ? "\nDecisions:\n" + s.decisions.map((x) => "- " + x).join("\n") : "",
+        ["fu.summary", s.summary.join("\n")],
+        ["fu.decisions", s.decisions.map((x) => "- " + x).join("\n")],
+        ["fu.nextSteps", stepsText()],
+        ["fu.open", s.openQuestions.map((x) => "- " + x).join("\n")],
       ]
-        .join("\n")
-        .trim();
+        .filter(([, body]) => body)
+        .map(([key, body]) => WingmanI18n.t(callLang, key) + ":\n" + body)
+        .join("\n\n");
     const todo = allCards(d)
       .filter((c) => rateable(c) && !d.tags[c.id])
       .slice(0, 3);
@@ -1328,14 +1349,26 @@ function tFollowup(pane, d) {
       h("div", { class: "eh" }, h("h2", {}, T("fu.emailTitle"))),
       phN ? h("div", { class: "warnrow" }, chip(TP("cnt.placeholder", phN), "warn", { icon: "warning" })) : null,
       email ? h("div", { class: "email" }, emailLines(email)) : h("div", { class: "email muted" }, T("fu.noDraft")),
-      h("div", { class: "foot" }, T("fu.aiNote"), s.model ? ltr(s.model) : null, s.costUsd ? [" · ", ltr("$" + s.costUsd.toFixed(4))] : null),
+      s.model === "memory"
+        ? null
+        : h("div", { class: "foot" }, T("fu.aiNote"), s.model ? ltr(s.model) : null, s.costUsd ? [" · ", ltr("$" + s.costUsd.toFixed(4))] : null),
     );
+    if (s.model === "memory")
+      box.append(
+        h(
+          "div",
+          { class: "warnrow", id: "summary-from-notes", role: "status" },
+          ico("warning"),
+          h("span", {}, T("fu.fromNotes")),
+          writeSummaryBtn("fu.writeAgain"),
+        ),
+      );
     box.append(
       h(
         "div",
         { class: "postcall" },
-        email ? copyBtn(T("fu.copyEmail"), () => email, { cls: "primary lg", what: "Email" }) : null,
-        copyBtn(T("fu.copySummary"), summaryText, { cls: "lg", what: "Summary" }),
+        email ? copyBtn(T("fu.copyEmail"), () => email, { cls: "primary lg", what: T("cv.email") }) : null,
+        copyBtn(T("fu.copySummary"), summaryText, { cls: "lg", what: T("cv.summaryWhat") }),
       ),
       h(
         "div",
@@ -1354,7 +1387,7 @@ function tFollowup(pane, d) {
               { class: "rowh" },
               h("h2", {}, T("fu.nextSteps"), s.nextSteps.length ? progress : null),
               h("span", { class: "grow" }),
-              s.nextSteps.length ? copyBtn(T("fu.copySteps"), stepsText, { cls: "ghost sm", what: "Next steps" }) : null,
+              s.nextSteps.length ? copyBtn(T("fu.copySteps"), stepsText, { cls: "ghost sm", what: T("cv.nextStepsWhat") }) : null,
             ),
             s.nextSteps.length ? stepsUl : none(T("fu.noSteps")),
           ),
@@ -1450,7 +1483,7 @@ function capturesSection(d) {
       h(
         "section",
         {},
-        h("h2", {}, "Captured on the call", h("span", { class: "n" }, d.captures.length)),
+        h("h2", {}, T("cv.captured"), h("span", { class: "n" }, d.captures.length)),
         h(
           "div",
           { class: "kv" },
@@ -1460,7 +1493,7 @@ function capturesSection(d) {
               { class: "ln" },
               chip(c.kind),
               h("span", { class: "v mono" }, ltr(c.value)),
-              copyBtn("", () => String(c.value), { cls: "ghost sm icon", aria: "Copy " + c.kind + " " + c.value, what: "Value" }),
+              copyBtn("", () => String(c.value), { cls: "ghost sm icon", aria: T("cv.copyValue", { kind: c.kind, value: c.value }), what: T("cv.value") }),
             ),
           ),
         ),
@@ -1471,7 +1504,7 @@ function capturesSection(d) {
       h(
         "section",
         {},
-        h("h2", {}, "Notes and confirmations", h("span", { class: "n" }, ev.length)),
+        h("h2", {}, T("cv.notes"), h("span", { class: "n" }, ev.length)),
         h(
           "div",
           { class: "kv" },
@@ -1480,7 +1513,7 @@ function capturesSection(d) {
             return h(
               "div",
               { class: "ln" },
-              chip(e.type === "client.confirmed" ? "Confirmed" : "Note", e.type === "client.confirmed" ? "good" : ""),
+              chip(T(e.type === "client.confirmed" ? "cv.confirmed" : "cv.note"), e.type === "client.confirmed" ? "good" : ""),
               textEl("span", "v", t),
             );
           }),
@@ -1492,20 +1525,8 @@ function capturesSection(d) {
 
 /* ---------- Rate ---------- */
 // Card source labels for the Rate and Transcript tabs (BADGE above has the full legend for the main ones).
-const SRC = {
-  me: "For you",
-  bank: "Prepared",
-  ai: "AI · unverified",
-  stall: "Buy time",
-  tip: "Tip",
-  careful: "Careful",
-  fix: "Correction",
-  warn: "Warning",
-  info: "Info",
-  note: "Note",
-  fact: "Fact",
-  reminder: "Reminder",
-};
+const SRC_KINDS = ["me", "bank", "ai", "stall", "tip", "careful", "fix", "warn", "info", "note", "fact", "reminder"];
+const srcLabel = (badge) => (SRC_KINDS.includes(badge) ? T("cv.src." + badge) : undefined);
 /** Cards for the current Rate filter (all / unrated / rated / useful / side), in time order. */
 function filterCards(d) {
   const f = state.filter,
@@ -1575,7 +1596,7 @@ function ratebar(d) {
       h("span", {}, h("kbd", {}, "Y"), T("rate.hintUseful")),
       h("span", {}, h("kbd", {}, "N"), T("rate.hintNot")),
       h("span", {}, h("kbd", {}, "U"), T("rate.hintClear")),
-      h("span", {}, h("kbd", {}, "J"), h("kbd", {}, "K"), " move"),
+      h("span", {}, h("kbd", {}, "J"), h("kbd", {}, "K"), T("cv.move")),
     ),
   );
 }
@@ -1602,7 +1623,7 @@ function tRate(pane, d) {
     );
     return;
   }
-  box.append(ratebar(d), h("div", { class: "cardlist", id: "cardlist", role: "list", "aria-label": "Cards" }));
+  box.append(ratebar(d), h("div", { class: "cardlist", id: "cardlist", role: "list", "aria-label": T("cv.cards") }));
   pane.append(box);
   drawCards();
 }
@@ -1647,7 +1668,7 @@ function cardEl(c, d, idx, total) {
     {
       class: "card " + c.badge + (c.hidden ? " hidden" : ""),
       role: "group",
-      "aria-label": `Card ${idx + 1} of ${total}: ${first}`,
+      "aria-label": T("cv.cardOf", { i: idx + 1, n: total, text: first }),
       tabindex: "-1",
       "data-id": c.id,
       onclick: (e) => {
@@ -1657,17 +1678,17 @@ function cardEl(c, d, idx, total) {
     h(
       "div",
       { class: "ch" },
-      BADGE[c.badge] ? badgeChip(c.badge, SRC[c.badge]) : chip(SRC[c.badge] || c.badge, "", { dot: true }),
-      c.hidden ? chip("Hidden" + (c.hiddenReason ? ": " + c.hiddenReason : ""), "") : null,
-      c.dim ? chip("Dimmed") : null,
+      BADGE[c.badge] ? badgeChip(c.badge, srcLabel(c.badge)) : chip(srcLabel(c.badge) || c.badge, "", { dot: true }),
+      c.hidden ? chip(T("cv.hidden") + (c.hiddenReason ? ": " + c.hiddenReason : ""), "") : null,
+      c.dim ? chip(T("cv.dimmed")) : null,
       c.t && t0
         ? h(
             "button",
             {
               type: "button",
               class: "jump",
-              title: "Show in transcript",
-              "aria-label": `Show in transcript at ${mmss(c.t - t0)}`,
+              title: T("cv.showInTranscript"),
+              "aria-label": T("cv.showAt", { t: mmss(c.t - t0) }),
               onclick: () => jumpToCardTime(c),
             },
             mmss(c.t - t0),
@@ -1767,7 +1788,7 @@ async function doRate(c, v, advance) {
   try {
     s = await api.setTag(id, c.id, next);
   } catch (e) {
-    fail("Could not save the rating: " + e.message);
+    fail(T("cv.saveRatingFailed", { why: e.message }));
     return false;
   }
   d.summary = s;
@@ -1782,9 +1803,9 @@ async function doRate(c, v, advance) {
   refreshSeg();
   const left = pendingOf(s);
   announce(
-    (next === "y" ? "Marked useful" : next === "n" ? "Marked not useful" : "Rating cleared") +
+    T(next === "y" ? "cv.markedUseful" : next === "n" ? "cv.markedNot" : "cv.cleared") +
       ". " +
-      (left ? plural(left, "card") + " left to rate." : "All cards rated."),
+      (left ? T("cv.leftToRate", { cards: TP("cnt.card", left) }) : T("cv.allRated")),
   );
   if (advance && next) {
     const ids = cardEls().map((x) => x.dataset.id),
@@ -1813,8 +1834,8 @@ function tTranscript(pane, d, o) {
         "div",
         { class: "empty-big" },
         h("div", { class: "capy", "aria-hidden": "true" }),
-        h("h2", {}, "No transcript"),
-        h("span", {}, "Nothing was transcribed for this call."),
+        h("h2", {}, T("cv.noTranscript")),
+        h("span", {}, T("cv.nothingTranscribed")),
       ),
     );
   const q = state.hl || "";
@@ -1832,7 +1853,7 @@ function tTranscript(pane, d, o) {
     const i = d.transcript.findIndex((r) => r.ch !== "me" && String(r.text).trim() === String(l.text).trim());
     if (i >= 0 && !qAt.has(i)) qAt.set(i, l);
   }
-  const box = h("div", { class: "chat pane", role: "list", "aria-label": "Transcript" });
+  const box = h("div", { class: "chat pane", role: "list", "aria-label": T("cv.transcript") });
   d.transcript.forEach((r, i) => {
     if (r.gap) {
       box.append(
@@ -1854,10 +1875,10 @@ function tTranscript(pane, d, o) {
         toMissed = () => setTab("missed", {}, true);
       ex.push(
         !firstCard(l)
-          ? linkChip([h("span", { class: "dot" }), "Question · no card"], "bad", toMissed, "Question with no card, open Missed")
+          ? linkChip([h("span", { class: "dot" }), T("cv.qNoCard")], "bad", toMissed, T("cv.qNoCardAria"))
           : cardMs > 3000
-            ? linkChip([h("span", { class: "dot" }), `Question · card after ${sec(cardMs)}`], "warn", toMissed, "Question answered late, open Missed")
-            : chip("Question", "info"),
+            ? linkChip([h("span", { class: "dot" }), T("cv.qLate", { t: sec(cardMs) })], "warn", toMissed, T("cv.qLateAria"))
+            : chip(T("cv.question"), "info"),
       );
     }
     box.append(
@@ -1865,7 +1886,7 @@ function tTranscript(pane, d, o) {
         "div",
         { class: "row " + (me ? "me" : "them"), role: "listitem", id: "tr-" + i, tabindex: "-1" },
         h("span", { class: "ts" }, mmss(r.t - t0)),
-        h("span", {}, chip(me ? "Me" : speakerName(r, d.speakers), me ? "me" : "info")),
+        h("span", {}, chip(me ? T("cv.me") : speakerName(r, d.speakers), me ? "me" : "info")),
         h("div", { class: "tx", dir: dirOf(r.text), lang: langOf(r.text) }, hlNodes(r.text, q)),
         ex.length ? h("div", { class: "ex" }, ex) : null,
       ),
@@ -1880,7 +1901,7 @@ function tTranscript(pane, d, o) {
             {
               type: "button",
               class: "jump",
-              "aria-label": `Card at ${mmss((c.t || t0) - t0)}: ${String(c.say || "").slice(0, 60)}. Open on Rate`,
+              "aria-label": T("cv.cardAt", { t: mmss((c.t || t0) - t0), text: String(c.say || "").slice(0, 60) }),
               onclick: () => {
                 state.sel = c.id;
                 setTab("rate", { filter: "all", keep: true }, true);
@@ -1888,7 +1909,7 @@ function tTranscript(pane, d, o) {
                 if (el) setCur(c.id, true);
               },
             },
-            badgeChip(c.badge, SRC[c.badge]),
+            badgeChip(c.badge, srcLabel(c.badge)),
             h("span", { class: "t", dir: dirOf(c.say), lang: langOf(c.say) }, c.say || c.question || ""),
           ),
         ),
@@ -1921,16 +1942,16 @@ function missedItems(d) {
       cardMs = f && l.speechEnd ? f - l.speechEnd : null,
       key = String(l.text || l.turnId);
     if (!f) {
-      out.push({ t: l.t, text: key, why: "No card", bad: true });
+      out.push({ t: l.t, text: key, why: T("cv.noCard"), bad: true });
       seen.add(key);
     } else if (cardMs != null && cardMs > 3000) {
-      out.push({ t: l.t, text: key, why: `Card came late (${sec(cardMs)})`, bad: false });
+      out.push({ t: l.t, text: key, why: T("cv.cardLate", { t: sec(cardMs) }), bad: false });
       seen.add(key);
     }
   }
   for (const e of d.events)
     if (e.type === "detect" && e.isQuestion && !seen.has(String(e.text)) && !d.latency.some((l) => l.text === e.text && firstCard(l))) {
-      out.push({ t: e.t, text: String(e.text), why: "No card", bad: true, reason: e.reason });
+      out.push({ t: e.t, text: String(e.text), why: T("cv.noCard"), bad: true, reason: e.reason });
       seen.add(String(e.text));
     }
   return out.sort((a, b) => (a.t || 0) - (b.t || 0)).map((x) => ({ ...x, rel: x.t ? x.t - t0 : null }));
@@ -1943,15 +1964,15 @@ function tMissed(pane, d) {
         "div",
         { class: "empty-big" },
         h("div", { class: "capy", "aria-hidden": "true" }),
-        h("h2", {}, d.latency.length || d.events.length ? "Every question got a card" : "No question data"),
-        h("span", {}, d.latency.length ? "No question was missed or answered late." : "This call has no recorded questions."),
+        h("h2", {}, T(d.latency.length || d.events.length ? "cv.everyGot" : "cv.noQData")),
+        h("span", {}, T(d.latency.length ? "cv.noneMissed" : "cv.noRecorded")),
       ),
     );
   pane.append(
     h(
       "div",
       { class: "pane" },
-      h("div", { class: "section-title" }, h("h2", {}, "Questions with no card, or a late one"), h("span", { class: "sub" }, items.length)),
+      h("div", { class: "section-title" }, h("h2", {}, T("cv.missedTitle")), h("span", { class: "sub" }, items.length)),
       h(
         "div",
         { class: "missed", role: "list" },
@@ -1975,8 +1996,8 @@ function tMissed(pane, d) {
                   {
                     type: "button",
                     class: "btn ghost sm mono",
-                    title: "Show in transcript",
-                    "aria-label": `Show in transcript at ${mmss(m.rel)}`,
+                    title: T("cv.showInTranscript"),
+                    "aria-label": T("cv.showAt", { t: mmss(m.rel) }),
                     onclick: go,
                   },
                   mmss(m.rel),
@@ -1988,7 +2009,7 @@ function tMissed(pane, d) {
               textEl("div", "q", m.text),
               h("div", { class: "why" }, chip(m.why, m.bad ? "bad" : "warn", { dot: true }), m.reason ? chip(m.reason, "", { mono: true }) : null),
             ),
-            copyBtn("Copy", () => m.text, { cls: "ghost sm", aria: "Copy question: " + m.text.slice(0, 50), what: "Question" }),
+            copyBtn(T("cv.copy"), () => m.text, { cls: "ghost sm", aria: T("cv.copyQuestion", { text: m.text.slice(0, 50) }), what: T("cv.question") }),
           );
         }),
       ),
@@ -2068,17 +2089,13 @@ function tDetails(pane, d, o) {
   draw(state.sub || "review");
 }
 /** Plain names for the cost rows (the file keeps the internal role names). */
-const ROLE_NAMES = {
-  reflex: "Answers",
-  notes: "Live notes",
-  frame: "About the call",
-  tips: "Tips",
-  tip: "Tips",
-  me: "For you answers",
-  "call-summary": "Call summary",
-};
+const ROLE_KEYS = { reflex: "reflex", notes: "notes", frame: "frame", tips: "tips", tip: "tips", me: "me", "call-summary": "summary" };
 /** The AI's first-line decision, in the answer window's words. Unknown values show as they are. */
-const tagName = (t) => ({ SKIP: "No card", STALL: "Buy time", BANK: "Prepared", ANS: "AI" })[String(t).split(/\s/)[0].toUpperCase()] || String(t);
+const tagName = (t) => {
+  const k = String(t).split(/\s/)[0].toUpperCase();
+  if (k === "ANS") return "AI";
+  return ["SKIP", "STALL", "BANK"].includes(k) ? T("cv.tag." + k) : String(t);
+};
 function subSpeed(out, d) {
   const rows = d.latency.map((l) => ({
     l,
@@ -2086,11 +2103,11 @@ function subSpeed(out, d) {
     card: firstCard(l) && l.speechEnd ? firstCard(l) - l.speechEnd : null,
     tag: l.tagAt && l.speechEnd ? l.tagAt - l.speechEnd : null,
   }));
-  if (!rows.length) return out.append(h("div", { class: "empty" }, "No speed data"));
+  if (!rows.length) return out.append(h("div", { class: "empty" }, T("cv.noSpeed")));
   const def = [
-    ["fin", "Words final after", 600, 1200],
-    ["card", "First card after", 1000, 3000],
-    ["tag", "AI decision after", 3000, 5000],
+    ["fin", T("cv.lat.fin"), 600, 1200],
+    ["card", T("cv.lat.card"), 1000, 3000],
+    ["tag", T("cv.lat.tag"), 3000, 5000],
   ];
   const stat = (k) => {
     const a = rows.map((r) => r[k]);
@@ -2102,16 +2119,16 @@ function subSpeed(out, d) {
       { class: "tblwrap" },
       h(
         "table",
-        { "aria-label": "Time to answer, per question" },
+        { "aria-label": T("cv.speedAria") },
         h(
           "thead",
           {},
           h(
             "tr",
             {},
-            h("th", { scope: "col" }, "Question"),
+            h("th", { scope: "col" }, T("cv.question")),
             def.map(([, label]) => h("th", { scope: "col", class: "num" }, label)),
-            h("th", { scope: "col" }, "AI decision"),
+            h("th", { scope: "col" }, T("cv.aiDecision")),
           ),
         ),
         h(
@@ -2132,7 +2149,7 @@ function subSpeed(out, d) {
                       {
                         type: "button",
                         class: "rowlink q",
-                        title: "Show in transcript",
+                        title: T("cv.showInTranscript"),
                         onclick: (e) => {
                           e.stopPropagation();
                           go();
@@ -2147,8 +2164,8 @@ function subSpeed(out, d) {
                   "td",
                   { class: "num " + (k === "card" && r[k] == null ? "lat-bad" : tone(r[k], g, o)) },
                   k === "card" && r[k] == null
-                    ? "no card"
-                    : [ltr(sec(r[k])), r[k] != null && tone(r[k], g, o) === "lat-bad" ? h("span", { class: "sr" }, " (slow)") : null],
+                    ? T("cv.noCardCell")
+                    : [ltr(sec(r[k])), r[k] != null && tone(r[k], g, o) === "lat-bad" ? h("span", { class: "sr" }, T("cv.slowSr")) : null],
                 ),
               ),
               h("td", {}, r.l.tag ? chip(tagName(r.l.tag), "") : ""),
@@ -2187,7 +2204,7 @@ function subCost(out, d) {
       r.n++;
       r.usd += u.usd || 0;
     }
-  if (!Object.keys(byRole).length && !sum) return out.append(h("div", { class: "empty" }, "No cost data"));
+  if (!Object.keys(byRole).length && !sum) return out.append(h("div", { class: "empty" }, T("cv.noCost")));
   const total = sum ? sum.totalUsd : Object.values(byRole).reduce((a, r) => a + r.usd, 0),
     hrs = Math.max(d.summary.durationMs / 3_600_000, 1 / 60);
   out.append(
@@ -2197,12 +2214,12 @@ function subCost(out, d) {
       h(
         "div",
         { class: "kpi" },
-        h("div", { class: "k" }, "Total"),
+        h("div", { class: "k" }, T("cv.total")),
         h("div", { class: "v" }, ltr(usd(total))),
-        h("div", { class: "s" }, ltr(usd(total / hrs)), " per hour"),
+        h("div", { class: "s" }, ltr(usd(total / hrs)), T("cv.perHour")),
       ),
       sum ? h("div", { class: "kpi" }, h("div", { class: "k" }, "AI"), h("div", { class: "v" }, ltr(usd(sum.llmUsd || 0)))) : null,
-      sum ? h("div", { class: "kpi" }, h("div", { class: "k" }, "Speech to text"), h("div", { class: "v" }, ltr(usd(sum.sttUsd || 0)))) : null,
+      sum ? h("div", { class: "kpi" }, h("div", { class: "k" }, T("cv.stt")), h("div", { class: "v" }, ltr(usd(sum.sttUsd || 0)))) : null,
     ),
   );
   const maxUsd = Math.max(...Object.values(byRole).map((r) => r.usd), 1e-9);
@@ -2212,16 +2229,16 @@ function subCost(out, d) {
       { class: "tblwrap" },
       h(
         "table",
-        { "aria-label": "Cost per part of Wingman" },
+        { "aria-label": T("cv.costAria") },
         h(
           "thead",
           {},
           h(
             "tr",
             {},
-            h("th", { scope: "col" }, "What it did"),
-            h("th", { scope: "col", class: "num w-num" }, "Calls"),
-            h("th", { scope: "col", class: "num" }, "Cost"),
+            h("th", { scope: "col" }, T("cv.whatDid")),
+            h("th", { scope: "col", class: "num w-num" }, T("cv.calls")),
+            h("th", { scope: "col", class: "num" }, T("cv.cost")),
           ),
         ),
         h(
@@ -2231,7 +2248,7 @@ function subCost(out, d) {
             h(
               "tr",
               {},
-              h("td", {}, ROLE_NAMES[k] || h("span", { class: "mono" }, k)),
+              h("td", {}, Object.hasOwn(ROLE_KEYS, k) ? T("cv.role." + ROLE_KEYS[k]) : h("span", { class: "mono" }, k)),
               h("td", { class: "num w-num" }, r.n),
               h("td", { class: "num" }, h("div", { class: "share" }, meter(r.usd / maxUsd), ltr(usd(r.usd)))),
             ),
@@ -2244,9 +2261,9 @@ function subCost(out, d) {
 function subEvents(out, d) {
   const t0 = t0Of(d);
   const evs = d.events.map((e) => ({ e, s: (e.type + " " + JSON.stringify(e)).toLowerCase() })); // precomputed once
-  const f = h("input", { type: "text", placeholder: "Filter by type or text", "aria-label": "Filter events" });
+  const f = h("input", { type: "text", placeholder: T("cv.filterPh"), "aria-label": T("cv.filterAria") });
   const list = h("div", { class: "evs" }),
-    note = h("span", { class: "sub" }, `${d.events.length} events`);
+    note = h("span", { class: "sub" }, T("cv.events", { n: d.events.length }));
   const draw = () => {
     list.textContent = "";
     const q = f.value.trim().toLowerCase();
@@ -2258,9 +2275,9 @@ function subEvents(out, d) {
           h("div", { class: "ev" }, mmss(e.t - t0) + " ", h("b", {}, e.type), " " + JSON.stringify(e, (k, v) => (k === "t" || k === "type" ? undefined : v))),
         ),
       );
-    if (all.length > 1000) list.append(h("div", { class: "empty" }, `Showing 1000 of ${all.length}. Narrow it with the filter.`));
-    if (!all.length) list.append(h("div", { class: "empty" }, "No events"));
-    note.textContent = q ? `${all.length} of ${d.events.length} events` : `${d.events.length} events`;
+    if (all.length > 1000) list.append(h("div", { class: "empty" }, T("cv.showing", { n: all.length })));
+    if (!all.length) list.append(h("div", { class: "empty" }, T("cv.noEvents")));
+    note.textContent = q ? T("cv.eventsOf", { a: all.length, n: d.events.length }) : T("cv.events", { n: d.events.length });
   };
   let timer;
   f.addEventListener("input", () => {

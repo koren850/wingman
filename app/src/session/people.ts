@@ -4,12 +4,12 @@
 //   pastFactsFor(names, o) up to 5 facts for the names, newest first, open promises before topics (src "past" once they are in a memory)
 // The index holds short strings that came from the user's own saved calls. It lives in the data folder (mode 600) and is never sent anywhere
 // except inside the call memory, like any other fact. Turn it off with context.pastCalls.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanText } from "./patch.ts";
 import { loadMemory } from "./store.ts";
 import { voiceNumber } from "../speakers.ts";
-import type { SessionMemory } from "./types.ts";
+import { withArchive, type SessionMemory } from "./types.ts";
 
 export const PEOPLE_FILE = "people.json";
 export const MAX_PAST_FACTS = 5;
@@ -59,11 +59,13 @@ export function sameName(a: string, b: string): boolean {
   return [...small].every((t) => big.has(t));
 }
 
-export function readIndex(file: string): PeopleIndex {
+/** "unreadable": the file is there but is damaged, too big or from a newer version. It holds the list of deleted names, so nothing may write over it. */
+export function loadIndex(file: string): { state: "ok" | "missing" | "unreadable"; idx: PeopleIndex } {
+  const bad = { state: "unreadable" as const, idx: empty() };
   try {
-    if (!existsSync(file) || statSync(file).size > 2_000_000) return empty();
+    if (statSync(file).size > 4_000_000) return bad;
     const j = JSON.parse(readFileSync(file, "utf8")) as Partial<PeopleIndex>;
-    if (!j || j.v !== 1 || typeof j.people !== "object" || !j.people) return empty();
+    if (!j || j.v !== 1 || typeof j.people !== "object" || !j.people) return bad;
     const people: Record<string, PersonRec> = {};
     for (const [k, p] of Object.entries(j.people)) {
       if (!p || typeof p.name !== "string" || !Array.isArray(p.calls)) continue;
@@ -92,15 +94,32 @@ export function readIndex(file: string): PeopleIndex {
       if (name && calls.length) people[k] = { name, calls: calls.slice(0, MAX_CALLS_PER_PERSON) };
     }
     const blocked = (Array.isArray(j.blocked) ? j.blocked : []).filter((x): x is string => typeof x === "string").slice(-MAX_BLOCKED);
-    return {
-      v: 1,
-      people,
-      done: Array.isArray(j.done) ? j.done.filter((x) => typeof x === "string").slice(-MAX_DONE) : [],
-      ...(blocked.length ? { blocked } : {}),
-    };
-  } catch {
-    return empty();
+    const done = Array.isArray(j.done) ? j.done.filter((x) => typeof x === "string").slice(-MAX_DONE) : [];
+    return { state: "ok", idx: { v: 1, people, done, ...(blocked.length ? { blocked } : {}) } };
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT" ? { state: "missing", idx: empty() } : bad;
   }
+}
+export const readIndex = (file: string): PeopleIndex => loadIndex(file).idx;
+
+/**
+ * The user's reset of a list that cannot be read: the file is kept as people.bad and a new list starts. The calls that are already saved count as
+ * read, so nobody the user had deleted comes back from them. Returns false when the list was fine (nothing is changed).
+ */
+export function resetPast(file: string, callsDir: string): boolean {
+  if (loadIndex(file).state !== "unreadable") return false;
+  let done: string[] = [];
+  try {
+    done = readdirSync(callsDir)
+      .filter((n) => n !== "latest")
+      .sort()
+      .slice(-MAX_DONE);
+  } catch {
+    /* no calls yet */
+  }
+  renameSync(file, join(file, "..", "people.bad"));
+  writeIndex(file, { ...empty(), done });
+  return true;
 }
 function writeIndex(file: string, idx: PeopleIndex): void {
   const tmp = `${file}.${process.pid}.tmp`;
@@ -143,6 +162,7 @@ export function summarizeCall(
   at: number,
   mem: SessionMemory,
 ): { names: string[]; call: PastCall; company: (name: string) => string | undefined } | null {
+  mem = withArchive(mem);
   const names = mem.roster.filter((p) => p.side !== "me").map((p) => p.name);
   if (!names.length) return null;
   const topic = cleanText(mem.topic.now || mem.topic.history.at(-1)?.label, 120);
@@ -179,7 +199,8 @@ export type IndexOptions = {
 export function indexFinishedCalls(o: IndexOptions): number {
   try {
     mkdirSync(join(o.file, ".."), { recursive: true, mode: 0o700 });
-    const idx = readIndex(o.file);
+    const { state, idx } = loadIndex(o.file);
+    if (state === "unreadable") return 0;
     const done = new Set(idx.done);
     let ids: string[] = [];
     try {
@@ -198,11 +219,13 @@ export function indexFinishedCalls(o: IndexOptions): number {
         continue; // not a call folder yet: look again next time
       }
       if (!meta.endedAt) continue; // still running, or it crashed: look again next time
+      const loaded = loadMemory(dir, Date.parse(meta.endedAt) || 0);
+      if (loaded.status === "unsupported") continue; // a newer version wrote it: read it after the update
       idx.done.push(id);
       if (meta.mode !== "live") continue;
       const at = Date.parse(meta.endedAt) || Date.parse(meta.startedAt ?? "") || 0;
       if (!at) continue;
-      const s = summarizeCall(id, at, loadMemory(dir, at).mem);
+      const s = summarizeCall(id, at, loaded.mem);
       if (!s) continue;
       const blocked = new Set(idx.blocked ?? []);
       for (const name of s.names) {

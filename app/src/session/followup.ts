@@ -10,7 +10,7 @@ import { loadCallData } from "../summary.ts";
 import type { Commitment } from "./types.ts";
 import { openLoops } from "./loops.ts";
 import { loadMemory } from "./store.ts";
-import { isEmptyMemory, type SessionMemory } from "./types.ts";
+import { isEmptyMemory, withArchive, type SessionMemory } from "./types.ts";
 
 export type Followup = { text: string; lang: CallLang; source: "summary" | "memory" | "none"; replaced: number; rules: string[] };
 
@@ -20,6 +20,7 @@ const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 export function followupFromMemory(mem: SessionMemory, lang?: CallLang, trusted: string = ownText([], mem, [])): Followup {
   const l: CallLang = lang ?? callLanguage([mem.summary, ...mem.decisions.map((d) => d.text), ...mem.commitments.map((c) => c.what)].join("\n"));
   const ui = l as UiLang;
+  mem = withArchive(mem);
   const loops = openLoops(mem);
   const decided = mem.decisions.map((d) => oneLine(d.text));
   // A due date is never copied: the sentence guard would drop the whole line. The user fills the date in.

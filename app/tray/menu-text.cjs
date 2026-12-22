@@ -76,6 +76,10 @@ const T = {
     "Summary, next steps and a draft follow-up email: click here to open the Follow-up tab.",
     "סיכום, צעדים הבאים וטיוטת מייל המשך: לחץ כאן כדי לפתוח את לשונית ההמשך.",
   ],
+  nSumNotesBody: [
+    "Made from the call notes because the AI was not available. Click here to check it or write it again.",
+    "נבנה מהערות השיחה כי ה-AI לא היה זמין. לחץ כאן כדי לבדוק אותו או לכתוב מחדש.",
+  ],
   nNoSum: ["No call summary", "אין סיכום לשיחה"],
   nNoSumBody: [
     "It could not be written. Open the call in Wingman and try again, or run: pnpm summary latest",

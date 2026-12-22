@@ -150,6 +150,14 @@ const isAnchor = (text: string, chunk: number): boolean => {
 /** The tail as one text and, when `chunk` > 0 and the window holds at least two anchors, as pieces: `stable` (closed chunks, each ending in a newline; the first
  *  starts with the open tag) and `rest` (the lines after the last anchor and the close tag). `text` is what is sent: in the chunked case the lines before
  *  the first anchor are left out, so the window only moves when a whole chunk leaves it and between those moments each call extends the same bytes. */
+/** How many of the OLDEST lines fit in `allowance` tokens, at least one (renderTailParts cuts a line that is too long on its own). */
+export function oldestThatFit(lines: RawLine[], allowance: number): number {
+  let used = estimateTokens("<call_transcript>\n\n</call_transcript>"),
+    n = 0;
+  while (n < lines.length && (used += estimateTokens(lineText(lines[n]) + "\n")) <= allowance) n++;
+  return Math.max(n, Math.min(1, lines.length));
+}
+
 /** The newest lines that fit in `allowance` tokens, wrapped in the transcript tag. The newest line is cut when it alone is too long. */
 export function renderTailParts(lines: RawLine[], allowance: number, chunk: number): { text: string; stable: string[]; rest: string } {
   const open = "<call_transcript>\n",

@@ -8,7 +8,9 @@ import { isMeLabel, ME_LABEL } from "./profile.ts";
 import { buildContext } from "./context/build.ts";
 import { DEFAULT_BUDGETS, type Budgets } from "./context/budget.ts";
 import { renderMemory } from "./session/render.ts";
-import { isEmptyMemory, type SessionMemory } from "./session/types.ts";
+import { CAPS } from "./session/caps.ts";
+import { sameName } from "./session/people.ts";
+import { isEmptyMemory, withArchive, type SessionMemory } from "./session/types.ts";
 import { eventError } from "./errtext.ts";
 import { callLanguage, type CallLang } from "./calllang.ts";
 
@@ -41,15 +43,30 @@ const norm = (t: string) =>
     .toLowerCase()
     .replace(/[\s.,!?;:"'()-]+/g, " ")
     .trim();
-const addUnique = (list: string[], item: string, max: number): string[] => {
-  const n = norm(item);
-  if (!n || list.some((x) => norm(x) === n || norm(x).includes(n) || n.includes(norm(x)))) return list;
-  return list.length >= max ? list : [...list, item];
+const contains = (a: string, b: string) => a === b || a.includes(b) || b.includes(a);
+/** The model's list plus the memory's items it does not have yet. A memory item is matched against the model's by containment, and against the
+ *  other memory items only when equal: "use it" and "do not use it" are two decisions. */
+const addUnique = (model: string[], mine: string[], max: number): string[] => {
+  const out = [...model],
+    base = model.map(norm);
+  for (const item of mine) {
+    const n = norm(item);
+    if (n && out.length < max && !base.some((x) => contains(x, n)) && !out.slice(model.length).some((x) => norm(x) === n)) out.push(item);
+  }
+  return out;
 };
 const isMe = (who: string) => /^(me|i|אני|אני\.)$/i.test(who.trim()) || isMeLabel(who);
 
+/** "The other side", unnamed: parseSummary writes "לקוח" for it, and the updater writes "them". */
+const unnamed = (who: string) => who === "לקוח" || who.trim().toLowerCase() === "them";
+const sameOwner = (a: string, b: string): boolean => {
+  if (isMe(a) || isMe(b)) return isMe(a) && isMe(b);
+  return unnamed(a) || unnamed(b) || sameName(a, b);
+};
+
 /** What the memory alone says: decisions, next steps (open promises) and open questions (open questions and agenda items not covered). Code, no model. */
 export function memoryOpenLoops(mem: SessionMemory, lang: CallLang): Pick<Fields, "decisions" | "nextSteps" | "openQuestions"> {
+  mem = withArchive(mem);
   const decisions = mem.decisions.map((d) => d.text);
   const nextSteps: NextStep[] = mem.commitments
     .filter((c) => c.status === "open")
@@ -78,23 +95,19 @@ export function localWrapFields(mem: SessionMemory, lang: CallLang): Fields {
     "",
     en ? "Thank you for the call. A short recap:" : "תודה על השיחה. סיכום קצר:",
     ...bullets.slice(0, 3).map((b) => `- ${b}`),
-    ...(loops.decisions.length ? ["", en ? "Agreed:" : "הוסכם:", ...loops.decisions.slice(0, 4).map((d) => `- ${d}`)] : []),
+    ...(loops.decisions.length ? ["", en ? "Agreed:" : "הוסכם:", ...loops.decisions.map((d) => `- ${d}`)] : []),
     ...(loops.nextSteps.length
-      ? [
-          "",
-          en ? "Next steps:" : "הצעדים הבאים:",
-          ...loops.nextSteps.slice(0, 5).map((n) => `- ${n.who === ME_LABEL ? (en ? "Me" : ME_LABEL) : n.who}: ${n.what}`),
-        ]
+      ? ["", en ? "Next steps:" : "הצעדים הבאים:", ...loops.nextSteps.map((n) => `- ${n.who === ME_LABEL ? (en ? "Me" : ME_LABEL) : n.who}: ${n.what}`)]
       : []),
-    ...(loops.openQuestions.length ? ["", en ? "Still open:" : "עוד פתוח:", ...loops.openQuestions.slice(0, 4).map((q) => `- ${q}`)] : []),
+    ...(loops.openQuestions.length ? ["", en ? "Still open:" : "עוד פתוח:", ...loops.openQuestions.map((q) => `- ${q}`)] : []),
     "",
     en ? "Best regards" : "בברכה",
   ];
   return {
     summary: bullets,
-    decisions: loops.decisions.slice(0, 12),
-    nextSteps: loops.nextSteps.slice(0, 12),
-    openQuestions: loops.openQuestions.slice(0, 12),
+    decisions: loops.decisions.slice(0, CAPS.summaryItems),
+    nextSteps: loops.nextSteps.slice(0, CAPS.summaryItems),
+    openQuestions: loops.openQuestions.slice(0, CAPS.summaryItems),
     followUpEmail: bullets.length || loops.nextSteps.length ? lines.join("\n") : "",
   };
 }
@@ -103,17 +116,19 @@ export function localWrapFields(mem: SessionMemory, lang: CallLang): Fields {
 export function mergeWrapFields(model: Fields | undefined, mem: SessionMemory, lang: CallLang): Fields {
   const base = model ?? localWrapFields(mem, lang);
   const loops = memoryOpenLoops(mem, lang);
-  let decisions = base.decisions,
-    openQuestions = base.openQuestions;
-  for (const d of loops.decisions) decisions = addUnique(decisions, d, 12);
-  for (const q of loops.openQuestions) openQuestions = addUnique(openQuestions, q, 12);
+  const decisions = addUnique(base.decisions, loops.decisions, CAPS.summaryItems),
+    openQuestions = addUnique(base.openQuestions, loops.openQuestions, CAPS.summaryItems);
+  // A memory step is already there only when the same person has the same task. Each model step stands for one memory step at most, so a model
+  // step that names no one ("the client") cannot swallow the tasks of two people.
   const nextSteps = [...base.nextSteps];
-  for (const n of loops.nextSteps)
-    if (
-      nextSteps.length < 12 &&
-      !nextSteps.some((x) => norm(x.what) === norm(n.what) || norm(x.what).includes(norm(n.what)) || norm(n.what).includes(norm(x.what)))
-    )
-      nextSteps.push(n);
+  const free = new Set(base.nextSteps);
+  for (const n of loops.nextSteps) {
+    const what = norm(n.what);
+    const found = [...free].filter((x) => sameOwner(x.who, n.who) && contains(norm(x.what), what));
+    const hit = found.find((x) => norm(x.what) === what) ?? found[0];
+    if (hit) free.delete(hit);
+    else if (nextSteps.length < CAPS.summaryItems) nextSteps.push(n);
+  }
   return { ...base, decisions, nextSteps, openQuestions };
 }
 

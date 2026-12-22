@@ -3,8 +3,9 @@
 import { emitCard, recordLatency, noteModel, checkBook, closeCards, answerSince, type Card } from "./cards.ts";
 import { placementOf } from "./cards-v2.ts";
 import { st, callKind } from "./state.ts";
+import { chosenKind } from "../session/types.ts";
 import { onStop } from "./lifecycle.ts";
-import { S, log, sup, tracker, speakers, interview, registry, bank, observer, notesAbort } from "./boot.ts";
+import { S, log, sup, speakers, interview, registry, bank, observer, notesAbort } from "./boot.ts";
 import { nameRegex } from "../profile.ts";
 import { type ContextOutput } from "../context/build.ts";
 import { SHORTER } from "../moments/prompt.ts";
@@ -385,10 +386,11 @@ function presentObserver(m: Moment, o: ObsPresent) {
     if (!c) return logMomentRow("moment.drop", o.turnId, "observer", "unknown-bank-id", { bankId: m.bankId });
     card = bankMomentCard(c, m, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, place });
   } else if (m.tag === "STALL") {
+    const kind = chosenKind(st.m.mem);
     const gate = agencyGate({
       interview,
-      kind: tracker.kind,
-      kindIsAgency: !!tracker.kind && isAgencyKind(tracker.kind),
+      kind,
+      kindIsAgency: !!kind && isAgencyKind(kind),
       agencyTopic: isAgencyTopic(o.hintText),
       agencyRecent: Date.now() - st.turn.lastAgencyTopicAt < 60_000,
       stallEnabled: S.reflex.stall,
