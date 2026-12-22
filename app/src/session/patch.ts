@@ -1,6 +1,6 @@
 // Strict patch validator and the pure applyPatch. The model proposes a patch; this file decides.
-//   - A bad patch is dropped whole, with a reason. The memory is returned unchanged (the same object).
-//     Two shape slips that real models make all the time are repaired and not punished (in a recorded run: 54 of 73 recorded replies were dropped whole):
+//   - A bad item, field or value is left out with a note; the rest of the patch applies. A patch with nothing usable is rejected with a reason,
+//     and the memory is returned unchanged (the same object). Two shape slips that real models make all the time are repaired (in a recorded run: 54 of 73 recorded replies were dropped whole):
 //     a fact written as a plain string is the fact {text}, and a roster entry that cannot be used (side "unknown") is left out.
 //   - Ids (f1, n1, c1, q1, d1, o1, m1, p1) are assigned here, never by the model, and are never reused.
 //   - Status only moves forward: done stays done, answered stays answered, handled stays handled.
@@ -25,6 +25,7 @@ export type ValidPatch = {
   roster: { name: string; side: "me" | "them"; role?: string; stance?: string }[];
   summary?: string;
   kind?: MemoryKind;
+  skipped: string[];
 };
 
 const PREFIX: Record<AddList | "mustCover" | "roster", string> = {
@@ -107,119 +108,136 @@ export function validatePatch(raw: unknown): PatchCheck {
   }
 }
 
+/** A bad item, field or value is left out and listed in `skipped`; the rest of the patch is kept. A patch with nothing usable is rejected. */
 function check(raw: unknown): PatchCheck {
   if (!isObj(raw)) return { ok: false, reason: "patch is not an object" };
+  const out: ValidPatch = { add: [], resolve: [], update: [], roster: [], skipped: [] };
+  const skip = (why: string) => void out.skipped.push(why);
+  const arr = (v: unknown, name: string): unknown[] => {
+    if (v === undefined || Array.isArray(v)) return v ?? [];
+    skip(`${name} is not an array`);
+    return [];
+  };
+  const some = <T>(a: T[], max: number, name: string): T[] => {
+    if (a.length > max) skip(`${name} has more than ${max} entries, the rest is left out`);
+    return a.slice(0, max);
+  };
   const allowed = new Set(["add", "resolve", "update", "topic", "roster", "summary", "kind"]);
-  for (const k of Object.keys(raw)) if (!allowed.has(k)) return { ok: false, reason: `unknown key "${k}"` };
-  const out: ValidPatch = { add: [], resolve: [], update: [], roster: [] };
+  for (const k of Object.keys(raw)) if (!allowed.has(k)) skip(`unknown key "${k}"`);
 
-  if (raw.add !== undefined) {
-    if (!isObj(raw.add)) return { ok: false, reason: "add is not an object" };
-    for (const [list, items] of Object.entries(raw.add)) {
-      if (!(ADD_LISTS as readonly string[]).includes(list)) return { ok: false, reason: `add: unknown list "${list}"` };
-      if (!Array.isArray(items)) return { ok: false, reason: `add.${list} is not an array` };
-      if (items.length > CAPS.addPerList) return { ok: false, reason: `add.${list} has more than ${CAPS.addPerList} items` };
-      const [req, opt] = ADD_FIELDS[list as AddList];
-      for (const given of items) {
-        // The model often writes facts as plain strings. A string is the text of a fact; for the other lists it is still a bad item.
-        const it = list === "facts" && typeof given === "string" ? { text: given } : given;
-        if (!isObj(it)) return { ok: false, reason: `add.${list}: item is not an object` };
-        const f: Rec = {};
-        for (const [k, v] of Object.entries(it)) {
-          if (IGNORED_ON_ADD.has(k)) continue;
-          if (!req.includes(k) && !opt.includes(k)) return { ok: false, reason: `add.${list}: unknown field "${k}"` };
-          if (k === "src") {
-            if (v !== "call" && v !== "user") return { ok: false, reason: `add.${list}: bad src` };
-            f.src = v;
-            continue;
-          }
-          const c = cleanText(v, fieldMax(k));
-          if (c === undefined) {
-            if (req.includes(k)) return { ok: false, reason: `add.${list}: empty or non-text "${k}"` };
-            continue; // an empty optional field is just left out
-          }
-          f[k] = c;
-        }
-        for (const k of req) if (f[k] === undefined) return { ok: false, reason: `add.${list}: missing "${k}"` };
-        out.add.push({ list: list as AddList, f });
+  if (raw.add !== undefined && !isObj(raw.add)) skip("add is not an object");
+  for (const [list, items] of Object.entries(isObj(raw.add) ? raw.add : {})) {
+    if (!(ADD_LISTS as readonly string[]).includes(list)) {
+      skip(`add: unknown list "${list}"`);
+      continue;
+    }
+    const [req, opt] = ADD_FIELDS[list as AddList];
+    // as many as the list holds: what an earlier item of the same patch pushes out is archived, not lost
+    item: for (const given of some(arr(items, `add.${list}`), CAPS[list as AddList], `add.${list}`)) {
+      // The model often writes facts as plain strings. A string is the text of a fact; for the other lists it is still a bad item.
+      const it = list === "facts" && typeof given === "string" ? { text: given } : given;
+      if (!isObj(it)) {
+        skip(`add.${list}: item is not an object`);
+        continue;
       }
-    }
-  }
-
-  if (raw.resolve !== undefined) {
-    if (!Array.isArray(raw.resolve)) return { ok: false, reason: "resolve is not an array" };
-    if (raw.resolve.length > CAPS.resolvePerPatch) return { ok: false, reason: "resolve has too many ids" };
-    for (const id of raw.resolve) {
-      if (typeof id !== "string" || !ID_RE.test(id)) return { ok: false, reason: "resolve: bad id" };
-      out.resolve.push(id);
-    }
-  }
-
-  if (raw.update !== undefined) {
-    if (!Array.isArray(raw.update)) return { ok: false, reason: "update is not an array" };
-    if (raw.update.length > CAPS.updatePerPatch) return { ok: false, reason: "update has too many entries" };
-    for (const u of raw.update) {
-      if (!isObj(u) || typeof u.id !== "string" || !ID_RE.test(u.id) || !isObj(u.fields)) return { ok: false, reason: "update: bad entry" };
-      if (Object.keys(u).some((k) => k !== "id" && k !== "fields")) return { ok: false, reason: "update: unknown key" };
-      const ok = UPDATE_FIELDS[u.id[0]];
       const f: Rec = {};
-      for (const [k, v] of Object.entries(u.fields)) {
-        if (!ok.includes(k)) return { ok: false, reason: `update ${u.id}: field "${k}" is not allowed` };
-        if (k === "status") {
-          const legal = u.id[0] === "c" ? ["open", "done"] : ["open", "answered", "dropped"];
-          if (typeof v !== "string" || !legal.includes(v)) return { ok: false, reason: `update ${u.id}: bad status` };
-          f[k] = v;
-        } else if (k === "handled" || k === "done") {
-          if (typeof v !== "boolean") return { ok: false, reason: `update ${u.id}: ${k} must be true or false` };
-          f[k] = v;
-        } else if (k === "side") {
-          if (v !== "me" && v !== "them") return { ok: false, reason: `update ${u.id}: bad side` };
-          f[k] = v;
-        } else {
-          const c = cleanText(v, fieldMax(k));
-          if (c === undefined) {
-            if (k === "due" || k === "to" || k === "role" || k === "stance") continue;
-            return { ok: false, reason: `update ${u.id}: empty "${k}"` };
-          }
-          f[k] = c;
+      for (const [k, v] of Object.entries(it)) {
+        if (IGNORED_ON_ADD.has(k)) continue;
+        if (!req.includes(k) && !opt.includes(k)) {
+          skip(`add.${list}: unknown field "${k}"`);
+          continue;
+        }
+        if (k === "src") {
+          if (v === "call" || v === "user") f.src = v;
+          else skip(`add.${list}: bad src`);
+          continue;
+        }
+        const c = cleanText(v, fieldMax(k));
+        if (c !== undefined)
+          f[k] = c; // an empty optional field is just left out
+        else if (req.includes(k)) {
+          skip(`add.${list}: empty or non-text "${k}"`);
+          continue item;
         }
       }
-      out.update.push({ id: u.id, f });
+      const missing = req.find((k) => f[k] === undefined);
+      if (missing) skip(`add.${list}: missing "${missing}"`);
+      else out.add.push({ list: list as AddList, f });
     }
+  }
+
+  for (const id of some(arr(raw.resolve, "resolve"), CAPS.resolvePerPatch, "resolve")) {
+    if (typeof id === "string" && ID_RE.test(id)) out.resolve.push(id);
+    else skip("resolve: bad id");
+  }
+
+  for (const u of some(arr(raw.update, "update"), CAPS.updatePerPatch, "update")) {
+    if (!isObj(u) || typeof u.id !== "string" || !ID_RE.test(u.id) || !isObj(u.fields)) {
+      skip("update: bad entry");
+      continue;
+    }
+    for (const k of Object.keys(u)) if (k !== "id" && k !== "fields") skip("update: unknown key");
+    const ok = UPDATE_FIELDS[u.id[0]];
+    const f: Rec = {};
+    for (const [k, v] of Object.entries(u.fields)) {
+      if (!ok.includes(k)) skip(`update ${u.id}: field "${k}" is not allowed`);
+      else if (k === "status") {
+        const legal = u.id[0] === "c" ? ["open", "done"] : ["open", "answered", "dropped"];
+        if (typeof v === "string" && legal.includes(v)) f[k] = v;
+        else skip(`update ${u.id}: bad status`);
+      } else if (k === "handled" || k === "done") {
+        if (typeof v === "boolean") f[k] = v;
+        else skip(`update ${u.id}: ${k} must be true or false`);
+      } else if (k === "side") {
+        if (v === "me" || v === "them") f[k] = v;
+        else skip(`update ${u.id}: bad side`);
+      } else {
+        const c = cleanText(v, fieldMax(k));
+        if (c !== undefined) f[k] = c;
+        else if (k !== "due" && k !== "to" && k !== "role" && k !== "stance") skip(`update ${u.id}: empty "${k}"`);
+      }
+    }
+    if (Object.keys(f).length) out.update.push({ id: u.id, f });
   }
 
   if (raw.topic !== undefined) {
     const t = typeof raw.topic === "string" ? cleanText(raw.topic, CAPS.short) : undefined;
-    if (t === undefined) return { ok: false, reason: "topic is empty or not text" };
-    out.topic = t;
+    if (t === undefined) skip("topic is empty or not text");
+    else out.topic = t;
   }
   if (raw.kind !== undefined) {
-    if (typeof raw.kind !== "string" || !(KINDS as readonly string[]).includes(raw.kind)) return { ok: false, reason: "bad kind" };
-    out.kind = raw.kind as MemoryKind;
+    if (typeof raw.kind !== "string" || !(KINDS as readonly string[]).includes(raw.kind)) skip("bad kind");
+    else out.kind = raw.kind as MemoryKind;
   }
   if (raw.summary !== undefined) {
-    if (typeof raw.summary !== "string") return { ok: false, reason: "summary is not text" };
-    // The summary keeps its line breaks out, like every other text; an empty summary is ignored (the memory never goes backwards).
-    const s = cleanText(raw.summary, CAPS.summaryChars);
-    if (s !== undefined) out.summary = clipWords(s, CAPS.summaryWords);
-  }
-  if (raw.roster !== undefined) {
-    if (!Array.isArray(raw.roster)) return { ok: false, reason: "roster is not an array" };
-    if (raw.roster.length > CAPS.roster) return { ok: false, reason: "roster is too long" };
-    for (const p of raw.roster) {
-      if (!isObj(p)) return { ok: false, reason: "roster: item is not an object" };
-      for (const k of Object.keys(p)) if (!["name", "side", "role", "stance", "id"].includes(k)) return { ok: false, reason: `roster: unknown field "${k}"` };
-      const name = cleanText(p.name, CAPS.short);
-      if (!name) return { ok: false, reason: "roster: missing name" };
-      if (p.side !== "me" && p.side !== "them") continue; // "unknown" or empty: we cannot place this person, so leave the entry out and keep the rest of the patch
-      const e: ValidPatch["roster"][number] = { name, side: p.side };
-      const role = cleanText(p.role, CAPS.short);
-      if (role) e.role = role;
-      const stance = cleanText(p.stance, CAPS.text);
-      if (stance) e.stance = stance;
-      out.roster.push(e);
+    if (typeof raw.summary !== "string") skip("summary is not text");
+    else {
+      // The summary keeps its line breaks out, like every other text; an empty summary is ignored (the memory never goes backwards).
+      const s = cleanText(raw.summary, CAPS.summaryChars);
+      if (s !== undefined) out.summary = clipWords(s, CAPS.summaryWords);
     }
   }
+  for (const p of some(arr(raw.roster, "roster"), CAPS.roster, "roster")) {
+    if (!isObj(p)) {
+      skip("roster: item is not an object");
+      continue;
+    }
+    for (const k of Object.keys(p)) if (!["name", "side", "role", "stance", "id"].includes(k)) skip(`roster: unknown field "${k}"`);
+    const name = cleanText(p.name, CAPS.short);
+    if (!name) {
+      skip("roster: missing name");
+      continue;
+    }
+    if (p.side !== "me" && p.side !== "them") continue; // "unknown" or empty: we cannot place this person, so leave the entry out and keep the rest of the patch
+    const e: ValidPatch["roster"][number] = { name, side: p.side };
+    const role = cleanText(p.role, CAPS.short);
+    if (role) e.role = role;
+    const stance = cleanText(p.stance, CAPS.text);
+    if (stance) e.stance = stance;
+    out.roster.push(e);
+  }
+  const usable = out.add.length + out.resolve.length + out.update.length + out.roster.length || out.topic || out.summary || out.kind;
+  if (!usable && out.skipped.length) return { ok: false, reason: out.skipped[0] };
   return { ok: true, patch: out };
 }
 
@@ -273,7 +291,7 @@ export function applyPatch(mem: SessionMemory, patch: unknown, ctx: ApplyCtx): A
   const chk = validatePatch(patch);
   if (!chk.ok) return { mem, applied: false, reason: chk.reason, notes: [] };
   const p = chk.patch;
-  const notes: string[] = [];
+  const notes: string[] = p.skipped.map((s) => `skipped: ${s}`);
   const next: SessionMemory = {
     ...mem,
     topic: { now: mem.topic.now, history: mem.topic.history.slice() },
