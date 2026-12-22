@@ -420,7 +420,7 @@ $env:WINGMAN_SKIP_APP = "1"; $env:ELECTRON_SKIP_BINARY_DOWNLOAD = "1"
 pnpm.cmd install --frozen-lockfile
 pnpm.cmd test:unit        # the unit tests
 pnpm.cmd dist             # builds dist\Wingman-Setup-<version>-x64.exe and dist\win-unpacked\
-dist\Wingman-Setup-0.0.1-x64.exe   # run the installer
+dist\Wingman-Setup-<version>-x64.exe   # run the installer
 ```
 
 electron-builder downloads the Windows Electron files itself. `install.sh` is for macOS only. These Windows steps are what CI runs, but they have not been tried by hand on a real Windows machine.

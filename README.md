@@ -7,10 +7,11 @@
 
 <p align="center"><b>A live agent for your meetings. It listens, builds context as the meeting goes, and shows short help cards from what happens.</b></p>
 
-<p align="center"><b>Early version (v0.0.1).</b> It works end to end, but the cards are still hit and miss. See <a href="#how-good-is-it">How good is it?</a></p>
+<p align="center"><b>Early version (v0.1.0).</b> It works end to end, but the cards are still hit and miss. See <a href="#how-good-is-it">How good is it?</a></p>
 
 <p align="center">
-  <img alt="Version 0.0.1, early" src="https://img.shields.io/badge/version-0.0.1%20early-orange.svg">
+  <a href="https://github.com/koren850/wingman/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/koren850/wingman/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="Version 0.1.0, early" src="https://img.shields.io/badge/version-0.1.0%20early-orange.svg">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Platforms: macOS 14.2+ (Apple Silicon) and Windows 10/11 (beta)" src="https://img.shields.io/badge/platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20beta-lightgrey.svg">
 </p>
@@ -39,7 +40,7 @@ A **moment** is a point in the call where a short, private nudge would help: a q
 
 ## Install
 
-**There is no published download yet.** Until the [releases page](https://github.com/koren850/wingman/releases) shows a file for your system, [build from source](#build-from-source). With a download you install nothing else: no Node, no Homebrew, no ffmpeg. The answer window is best on a second screen (with one screen it stays closed until you allow it), and live calls need two API keys (see [The two keys](#the-two-keys)). The practice call needs no keys.
+**Download it from the [latest release](https://github.com/koren850/wingman/releases/latest).** Later versions show an update button in the app. If the release has no file for your system, [build from source](#build-from-source). With a download you install nothing else: no Node, no Homebrew, no ffmpeg. The answer window is best on a second screen (with one screen it stays closed until you allow it), and live calls need two API keys (see [The two keys](#the-two-keys)). The practice call needs no keys.
 
 Both downloads are **not signed yet**, so your system warns you once. This is expected. The steps are below.
 
@@ -117,7 +118,7 @@ Two audio streams keep who said what. A shared call memory (topic, people, numbe
 
 ## How good is it?
 
-This is an early release (v0.0.1). Read this before you rely on it.
+This is an early release (v0.1.0). Read this before you rely on it.
 
 - The plumbing works. In short test calls with the real speech service and the real AI (invented scripts, text-to-speech voices), nothing crashed, questions in English and Hebrew were heard, a prepared card showed in under a second, and an AI card in about 1 to 3.5 seconds (slow cases took up to about 5 seconds).
 - Speech to text was right for about 92 percent of the words in English and 77 to 83 percent in Hebrew, on those synthetic voices.

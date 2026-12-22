@@ -1,6 +1,6 @@
 # Architecture remediation: results
 
-Date: 2026-12-22. Branch: `refactor/wingman-architecture-remediation`, local, from `main` at 59bb2a5. Details per finding: [ARCHITECTURE-REMEDIATION.md](ARCHITECTURE-REMEDIATION.md).
+Date: 2026-12-22. Branch: `refactor/wingman-architecture-remediation`, from `main` at 59bb2a5; released as 0.1.0. Details per finding: [ARCHITECTURE-REMEDIATION.md](ARCHITECTURE-REMEDIATION.md).
 
 Words used here. **Implemented**: the code is there. **Tested**: automated tests cover it. **Verified**: a test failed before the fix and passes after it, or the real program was run. **Unverified**: nobody tried it for real. **Blocked**: needs something that this work may not do or have.
 
@@ -22,7 +22,7 @@ Wingman is **not ready for a supported release**. The quality of the answers wit
 | E2, E3 | Verified |
 | D3, R2, G2, E1, E4, E5, E6, C1 | Implemented and tested |
 | R4 | Already resolved in the code; two missing tests added |
-| K1 | Implemented and tested, except: Windows packaging does not block a merge yet, and the new release check runs first at the next tag |
+| K1 | Implemented and tested. The Windows packaging check now blocks a merge |
 | U1 | Implemented and tested, except: a pass by a person with a screen reader and 200% zoom |
 | S1 | First step only |
 
@@ -71,16 +71,16 @@ Scripted replies on the 32 dev meetings. They prove plumbing and timing. **They 
 
 | Method 1 | Before | After |
 |---|---|---|
-| Recall | 84.6% | @M1R@ |
-| Precision | 79.9% | @M1P@ |
-| Wrong card | 0.5% | @M1W@ |
-| Cards per hour | 82 | @M1C@ |
+| Recall | 84.6% | 84.2% |
+| Precision | 79.9% | 89.1% |
+| Wrong card | 0.5% | 0.0% |
+| Cards per hour | 82 | 73 |
 
-Ship lines: @SHIP@
+Ship lines: 11 pass, 3 fail (answer precision 70.8% against 80%, 73 cards an hour against 40, wrong language 0.7% against 0%), 2 need a recorded run. Six lines failed before; these three are what is left.
 
 | Method 2 (what was visible) | Before N1 | After |
 |---|---|---|
-| Usable answer visible within 2.5 s | 39.3% (22 of 56) | @M2A@ |
+| Usable answer visible within 2.5 s | 39.3% (22 of 56) | 85.7% (48 of 56) |
 
 The "before" of method 2 still counted details behind More; the "after" does not. The two numbers are therefore close to comparable, not exactly.
 
@@ -117,16 +117,15 @@ Also run by hand on this Mac: an app built from the source tree and its install 
 
 1. A recorded run with the real model must pass the ship lines. **Blocked**: it costs money and needs approval.
 2. Two ship lines cannot both pass on the present sets: 80% recall needs about 234 cards, 40 cards an hour allows 151. The owner decides.
-3. Windows: the packaging check must be green and blocking, and someone must install, call and update on a real PC.
+3. Windows: someone must install, call and update on a real PC.
 4. A real call on a Mac: both voices, sleep and wake, second screen removed, stop, delete.
 5. The app is not signed. macOS and Windows warn, and macOS may ask for access again after an update.
 
 ## 13. Next priorities
 
-1. Merge the open pull requests, then the pack fix, then this branch in reviewable parts.
-2. One recorded run, then limits for method 2 from it.
-3. The real calls of blocker 4, with their `exposure.jsonl`.
-4. Memory and cost behind small interfaces, then `boot.ts`.
+1. One recorded run, then limits for method 2 from it.
+2. The real calls of blocker 4, with their `exposure.jsonl`.
+3. Memory and cost behind small interfaces, then `boot.ts`.
 
 ## 14. Production readiness
 

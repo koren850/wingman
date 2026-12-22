@@ -4,6 +4,40 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.1.0 - 2026-12-22
+
+The first version with files to download. It is still an early version: card quality with the real AI is not proven, and nobody has made a real call with this version on Windows yet. The apps are not signed, so macOS and Windows warn at the first start.
+
+### Added
+
+- **Hide all meeting content.** One switch in the window and in the menu: it closes the answer window, covers the Wingman window (Stop stays) and keeps names out of the menu and notifications, until you turn it off.
+- **Practice before keys.** The first window offers a practice call before it asks for any key, and comes back after the call.
+- **Update button.** When a new version is published on GitHub, the window and the menu show a button. A click downloads it, checks it, installs it and restarts Wingman. `updates.check: false` turns the question to GitHub off.
+- **Checked downloads.** Every release has a `SHA256SUMS.txt`, and the files are compared with it before the release goes out. Developer files are no longer inside the app.
+
+### Fixed
+
+- **Closed cards stay closed.** When the answer window had to reload late in a long call, cards that were closed long before could come back as new. Card rows now carry a number and a revision, and the window applies them in order.
+- **Answer window on Windows.** The window now gets the call's id from the engine, so the transcript, pins and call state also work when the `calls/latest` link cannot be made, and a link left from an older call is never shown.
+- **No answer pack.** Without an answer pack (a new user, or the empty starter pack), the AI stopped answering about a minute into every call. It now answers for the whole call.
+- "Ask me before listening starts": the speech service is contacted after you press Start listening, not before.
+- `stt.keyterms.enabled: off` also stops the names from your plan.
+- Deleting a call also removes its rescue copies and what `people.json` remembers from it, checks the result, and says when something is left. "Stop and delete" no longer says deleted when it was not.
+- The example pack no longer fills files that your own pack lacks.
+- A price or a date from your notes is accepted in an answer only when the notes state it about the same thing.
+- A card that code sends as a small chip stays a chip. A card that was stopped no longer blocks the next one. Details are not shown twice.
+- The monthly cost in the readiness check counts each call once, and only this year's month.
+- A summary written in the background keeps the call's `--set` settings and its spending cap.
+- Lines are not lost from the call memory when the model's answer cannot be used once.
+- An old warning no longer keeps the large card when a new question gets its answer. The warning waits as a chip.
+- **Hebrew window.** The setup page, the menu status, the notifications and the questions before a delete are in Hebrew too. A currency sign or a percent sign stays on the right side of its number.
+- **Settings.** "Answer window layout" is under Basics, no setting shows twice, and the "Live tips" switch works in the live reading engine.
+- **Windows.** The app can start its bundled tools without hanging on a hidden error window, notifications carry the app's id, a left click on the tray icon opens the window, and helper files stay in one folder.
+- Speech recovers at once when the service closes the connection cleanly.
+- Reminders of open points come only near the end of a call.
+- `ANTHROPIC_BASE_URL` in your environment is ignored: call text and the key go only to the official address.
+- A refused Start names the real reason, and a key saved in Settings is checked at once.
+
 ## 0.0.1 - 2026-11-10
 
 Initial release. This is an early version.
@@ -12,9 +46,6 @@ Highlights: a live agent for meetings that builds context as the call goes and s
 
 ### Added
 
-- **Hide all meeting content.** One switch in the window and in the menu: it closes the answer window, covers the Wingman window (Stop stays) and keeps names out of the menu and notifications, until you turn it off.
-- **Practice before keys.** The first window offers a practice call before it asks for any key, and comes back after the call.
-- **Update button.** When a new version is published on GitHub, the window and the menu show a button. A click downloads it, checks it, installs it and restarts Wingman. `updates.check: false` turns the question to GitHub off.
 - **No ffmpeg for users.** The app records the microphone itself in a hidden window and hands 16 kHz audio to the engine over a private local socket. On Windows the other side's audio is captured with Electron's loopback audio. macOS system audio is still the bundled AudioTee. ffmpeg stays only as a developer fallback (`WINGMAN_MIC_ENGINE=ffmpeg`, terminal runs, file replay). A blocked microphone or a microphone used by another program now shows its own bar, in English and Hebrew.
 - **Live call loop.** Two audio channels (microphone for you, system audio for the other side through a Core Audio tap on macOS or loopback on Windows) go to two Deepgram Nova-3 streams, so the speaker is always known. A reconnect buffer replays the last two seconds after a dropped connection, and speaker numbers restart with each connection so one person never gets another person's label.
 - **Live reading.** The default engine. The AI reads the call as it grows and decides when a card helps: answers, replies, checks, terms, prompts and notes. A strong question asks the model at once; other lines wait in an observer window. Classic (the older question gate) is kept as a fallback: set `moments: {engine: legacy}` in the settings file.
@@ -49,9 +80,6 @@ Highlights: a live agent for meetings that builds context as the call goes and s
 - **A truer card count in the replay.** The test engine now starts the call clock on its virtual clock, so "Before you finish" reminders no longer fire in the first minute of every replayed meeting, and a replay against a recording uses the shipped `reflex.stall: false` (no generic "I will check" cards). The replay shows 123 cards (32 an hour) where it showed 178 (47 an hour). The app is unchanged. `scripts/card-breakdown.ts` lists the cards by kind, source, VALUE, CONF and silent window with the recorded judge verdict.
 
 ### Fixed
-- **Closed cards stay closed.** When the answer window had to reload late in a long call, cards that were closed long before could come back as new. Card rows now carry a number and a revision, and the window applies them in order.
-- **Answer window on Windows.** The window now gets the call's id from the engine, so the transcript, pins and call state also work when the `calls/latest` link cannot be made, and a link left from an older call is never shown.
-- **No answer pack.** Without an answer pack (a new user, or the empty starter pack), the AI stopped answering about a minute into every call. It now answers for the whole call.
 - **Practice call without ffmpeg.** The practice call and `pnpm demo` stopped with "ffmpeg not runnable" on any computer without ffmpeg (every Windows PC). A plain WAV file is now read directly.
 - **Practice call stays offline.** With an Anthropic key saved, the practice call still sent a few model requests. All its AI roles are now scripted, so nothing leaves the computer.
 - **Downloaded app.** The tray menu, note window and practice call now follow the language setting; Export, the call mode picker, earlier calls, learning and lookup work; opening Wingman again on a Mac brings up the window.
@@ -72,16 +100,6 @@ Highlights: a live agent for meetings that builds context as the call goes and s
 - **State machines.** The menu-bar controller has one slot (idle, readiness check or call), the call phase moves only along allowed steps, and each capture channel has a state with a start token. This fixes: a call starting during the readiness check, a late "listening" line undoing Stop, an old call's output leaking into the new call, a second readiness check getting no result, the microphone opening after the macOS prompt when the call had already stopped, a background summary reported as a failure (and a second writer allowed), a new call starting while the app quits, `wingman start` reporting success for a call that never started, a hidden capture window left after a failed load, the Start listening key retried every second, an older key check overwriting a newer key, and two audio processes holding the mic together.
 
 - **Stop and the engine state.** The call phase is one forward-only value, so nothing starts after Stop (no late ask or recap card, no health timer after a Stop during startup, no restarted observer or memory timer). An STT channel runs one socket operation at a time, so a reopen, a failback and a provider switch can no longer leave a socket open. A permanent STT error takes over a running wake-up retry. The mic bar shows the worst of "device down", "never heard" and "long silence". A flow topic is dropped when its discussion has ended.
-- "Ask me before listening starts": the speech service is contacted after you press Start listening, not before.
-- `stt.keyterms.enabled: off` also stops the names from your plan.
-- Deleting a call also removes its rescue copies and what `people.json` remembers from it, checks the result, and says when something is left. "Stop and delete" no longer says deleted when it was not.
-- The example pack no longer fills files that your own pack lacks.
-- A price or a date from your notes is accepted in an answer only when the notes state it about the same thing.
-- A card that code sends as a small chip stays a chip. A card that was stopped no longer blocks the next one. Details are not shown twice.
-- The monthly cost in the readiness check counts each call once, and only this year's month.
-- A summary written in the background keeps the call's `--set` settings and its spending cap.
-- Lines are not lost from the call memory when the model's answer cannot be used once.
-- An old warning no longer keeps the large card when a new question gets its answer. The warning waits as a chip.
 
 ### Security and privacy
 
