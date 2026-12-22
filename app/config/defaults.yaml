@@ -213,7 +213,7 @@ health:
 
 # ---- Budget (LLM spend is capped, STT is only warned about) ----
 budget:
-  maxUsdPerCall: 2 # LLM spend cap per call: at 100% the ladder drops to Prepared-only
+  maxUsdPerCall: 2 # LLM spend cap per call: at 100% the ladder drops to Prepared-only. 0 is not "no cap": the AI stops after its first request
   warnAt: 0.8 # fraction of a cap that shows an amber warning
   maxMinutesPerCall: 90 # warn at warnAt of this (a long real meeting is never cut)
   idleStopMin: 15 # stop the call when nobody spoke for this many minutes (a session left running). 0 = off

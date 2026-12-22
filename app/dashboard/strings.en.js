@@ -630,7 +630,7 @@
       "A summary in the language of the call, next steps and a draft follow-up email appear in the call's Follow-up tab. Costs about half a cent.",
     "set.budget.maxUsdPerCall.label": "Spend cap per call",
     "set.budget.maxUsdPerCall.help":
-      "At the cap the AI stops and only Prepared cards are used for the rest of the call. Speech recognition cost is only warned about.",
+      'At the cap the AI stops and only Prepared cards are used for the rest of the call. Speech recognition cost is only warned about. 0 is not "no cap": the AI stops after its first request.',
     "set.budget.warnUsdPerCall.label": "Warn when a call costs more than",
     "set.budget.warnUsdPerCall.help": "One amber warning when AI plus speech recognition passes this amount. Nothing is stopped. 0 = no warning.",
     "set.audio.warnBluetooth.label": "Warn me about AirPods and Bluetooth",

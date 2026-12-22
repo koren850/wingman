@@ -619,7 +619,8 @@
     "set.summary.enabled.label": "כתוב סיכום כשהשיחה נגמרת",
     "set.summary.enabled.help": "סיכום בשפת השיחה, צעדים הבאים וטיוטת מייל מעקב מופיעים בלשונית הסיכום של השיחה. עולה בערך חצי סנט.",
     "set.budget.maxUsdPerCall.label": "תקרת הוצאה לשיחה",
-    "set.budget.maxUsdPerCall.help": "בתקרה ה-AI נעצר ורק כרטיסים מוכנים משמשים עד סוף השיחה. על עלות זיהוי הדיבור רק מזהירים.",
+    "set.budget.maxUsdPerCall.help":
+      'בתקרה ה-AI נעצר ורק כרטיסים מוכנים משמשים עד סוף השיחה. על עלות זיהוי הדיבור רק מזהירים. 0 אינו "בלי תקרה": ה-AI נעצר אחרי הבקשה הראשונה.',
     "set.budget.warnUsdPerCall.label": "הזהר כששיחה עולה יותר מ",
     "set.budget.warnUsdPerCall.help": "אזהרה כתומה אחת כש-AI וזיהוי דיבור יחד עוברים את הסכום הזה. שום דבר לא נעצר. 0 = בלי אזהרה.",
     "set.audio.warnBluetooth.label": "הזהר אותי על AirPods ובלוטות'",
