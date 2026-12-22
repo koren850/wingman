@@ -84,7 +84,7 @@ test("the changelog starts with the version of the app, and every version has it
   const text = read("CHANGELOG.md");
   const heads = text.match(/^## .*$/gm) ?? [];
   for (const h of heads) assert.match(h, /^## \d+\.\d+\.\d+ - \d{4}-\d{2}-\d{2}$/);
-  assert.ok(heads[0].startsWith(`## ${JSON.parse(read("app/package.json")).version} - `), heads[0]);
+  assert.ok(heads[0]?.startsWith(`## ${JSON.parse(read("app/package.json")).version} - `), heads[0]);
   assert.ok(!/^## Unreleased$/m.test(text), "no separate Unreleased section");
 });
 
