@@ -339,6 +339,17 @@ const ITEMS = [
     help: "A strip at the top of the answer window with the latest sentence (yours or the other side's, labelled), so you can see which question the card below answers.",
   },
   {
+    key: "overlay.fontPt",
+    group: "audio",
+    label: "Size of the answer text",
+    kind: "int",
+    min: 18,
+    max: 60,
+    step: 1,
+    unit: "pt",
+    help: "The size of the answer on the main card. 30 is the standard size; 45 is one and a half times larger.",
+  },
+  {
     key: "overlay.liveTextPt",
     group: "audio",
     label: "Size of the live text",

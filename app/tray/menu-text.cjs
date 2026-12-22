@@ -100,8 +100,8 @@ const T = {
   ],
   nPractice: ["Practice call", "שיחת תרגול"],
   nPracticeBody: [
-    "A pretend caller is talking{plan}. Watch the answer window on your second screen. Nothing is sent anywhere.",
-    "מתקשר מדומה מדבר{plan}. הסתכל על חלון התשובות במסך השני. שום דבר לא נשלח.",
+    "A pretend caller is talking{plan}. Watch the answer window; on a real call it goes on your second screen. Nothing is sent anywhere.",
+    "מתקשר מדומה מדבר{plan}. הסתכל על חלון התשובות; בשיחה אמיתית הוא במסך השני. שום דבר לא נשלח.",
   ],
   nPracticePlan: [", and your prepared meeting is in use", ", והפגישה המוכנה שלך בשימוש"],
   nMoved: [

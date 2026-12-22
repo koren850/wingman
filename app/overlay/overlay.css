@@ -1195,7 +1195,7 @@ body.focus #keys {
    Size S/M/L is body.size-s/m/l (--ui); theme is <html data-theme="dark|light">. Every font size is at least 12px. */
 body {
   --ui: 1;
-  --hero-pt: 22px;
+  --hero-pt: calc(var(--say-pt) * 22 / 30); /* overlay.fontPt: 30, the default, is 22px on the main card */
   font-variant-numeric: lining-nums;
 }
 body.size-s {

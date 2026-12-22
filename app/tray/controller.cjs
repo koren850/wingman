@@ -323,7 +323,12 @@ function createController(o) {
     lib.writeSilentWav(wav, Math.ceil((lines * gapMs) / 1000) + 12);
     const ok = startCall(
       ["--profile", en ? "demo-en" : "demo", "--file", wav, ...(exp ? ["--brief", exp.briefFile] : ["--no-brief"])],
-      { WINGMAN_STT_SCRIPT: script, WINGMAN_SCRIPT_GAP_MS: String(gapMs), ...(exp ? { WINGMAN_ATTACH_DIR: exp.attachDir } : {}) },
+      {
+        WINGMAN_STT_SCRIPT: script,
+        WINGMAN_SCRIPT_GAP_MS: String(gapMs),
+        WINGMAN_ALLOW_PRIMARY: "1", // practice shows the answer window on a one-screen laptop too; a real call does not
+        ...(exp ? { WINGMAN_ATTACH_DIR: exp.attachDir } : {}),
+      },
       exp ? exp.meeting.id : "",
     );
     const drop = () => {

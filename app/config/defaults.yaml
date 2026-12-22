@@ -254,7 +254,7 @@ overlay:
   allowPrimary: false # true = allow the primary screen when there is only one display. Env: WINGMAN_ALLOW_PRIMARY=1
   contentProtection: true # hide from screen capture (untested with Zoom). Env: WINGMAN_SHOW_IN_CAPTURE=1 turns it off
   layout: focus # focus = the other side's line, one big answer, and a "More" strip; full = every card and panel at once
-  fontPt: 30 # say-line font size
+  fontPt: 30 # size of the answer text (18-60); the main card scales with it, 30 = the standard size
   showLastLine: true # strip above the answers with the latest sentence (both sides, labelled), so you see what the card answers
   liveTextPt: 22 # size of that live strip (14-40)
   hotkeys:

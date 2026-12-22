@@ -656,6 +656,8 @@
     "set.overlay.layout.opt.full": "מלא",
     "set.overlay.showLastLine.label": "הצג מה שהצד השני אמר הרגע",
     "set.overlay.showLastLine.help": "פס בראש חלון התשובות עם המשפט האחרון (שלך או של הצד השני, עם תווית), כדי שתראה על איזו שאלה הכרטיס שמתחתיו עונה.",
+    "set.overlay.fontPt.label": "גודל טקסט התשובה",
+    "set.overlay.fontPt.help": "גודל התשובה בכרטיס הראשי. 30 הוא הגודל הרגיל; 45 גדול פי אחד וחצי.",
     "set.overlay.liveTextPt.label": "גודל הטקסט החי",
     "set.overlay.liveTextPt.help": "גודל הגופן של הפס החי עם המשפט האחרון. 22 קריא היטב במסך שני.",
     "set.overlay.contentProtection.label": "הצג את חלון התשובות בשיתוף מסך",

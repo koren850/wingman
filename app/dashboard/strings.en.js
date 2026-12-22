@@ -666,6 +666,8 @@
     "set.overlay.showLastLine.label": "Show what the other side just said",
     "set.overlay.showLastLine.help":
       "A strip at the top of the answer window with the latest sentence (yours or the other side's, labelled), so you can see which question the card below answers.",
+    "set.overlay.fontPt.label": "Size of the answer text",
+    "set.overlay.fontPt.help": "The size of the answer on the main card. 30 is the standard size; 45 is one and a half times larger.",
     "set.overlay.liveTextPt.label": "Size of the live text",
     "set.overlay.liveTextPt.help": "Font size of the live strip with the latest sentence. 22 reads well on a second screen.",
     "set.overlay.contentProtection.label": "Show answer window in screen share",
