@@ -323,7 +323,7 @@ const ITEMS = [
     group: "audio",
     label: "Answer window language",
     kind: "select",
-    help: "Automatic uses Hebrew, unless the call language is English only. Only the answer window labels change (status, badges, hotkey bar). The Wingman window has its own setting above (Window language). The answers themselves keep the language of the call.",
+    help: "Automatic follows your system language, and uses English when the call language is English only. It sets the answer window, the menu and the warnings. Changing Window language sets this to the same choice. The answers themselves keep the language of the call.",
     options: [
       ["auto", "Automatic"],
       ["he", "Hebrew"],

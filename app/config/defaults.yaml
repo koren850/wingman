@@ -236,8 +236,7 @@ budget:
 privacy:
   requireConsentAck: false # personal use: listening starts with the call. true = the call waits until you press Start listening (Ctrl+Opt+Return) first. In the app: "Ask me before listening starts"
   askBeforeCliStart: true # a call started from the command line (wingman start) first asks you in a window in the app; --practice never asks. In the app: "Ask before a call started from the command line starts listening"
-  # Spoken-style consent line shown as the first card when requireConsentAck is on (Hebrew; min 10 chars).
-  consentText: "אני משתמש בכלי תמלול ועוזר AI שמעבדים את השיחה בענן, רק בשבילי כדי לסכם ולהזכיר לי נקודות. זה בסדר מבחינתך? אם לא, אכבה אותו."
+  consentText: "" # the line to say at the start when requireConsentAck is on. Empty = the built-in one, in the call language (Hebrew or English); your own text is used as written
   retentionDays: 30 # the readiness check lists saved calls older than this
 
 # ---- Updates ----
@@ -246,7 +245,7 @@ updates:
 
 # ---- Interface language ----
 ui:
-  language: auto # language of the answer window labels: auto | he | en. auto = Hebrew unless stt.language is en (a profile can set that). Card text from the engine is not translated. Hebrew stays the default for existing users
+  language: auto # interface language: auto | he | en. auto = the system language, and English when stt.language is en (a profile can set that). Installs from 0.0.2 that showed Hebrew are set to he once
 
 # ---- Answer window (Electron overlay) ----
 overlay:

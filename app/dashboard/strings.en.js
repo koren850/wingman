@@ -417,7 +417,7 @@
     "kb.close": "Close",
     "kb.changeKeys": "The answer-window keys can be changed in settings.yaml under overlay.hotkeys.",
     "lang.title": "Window language",
-    "lang.help": "The language of this window. The answer window and the cards have their own setting.",
+    "lang.help": "The language of this window. Changing it also sets the answer window language.",
     "lang.auto": "Same as the system",
     "lang.en": "English",
     "lang.he": "עברית",
@@ -646,7 +646,7 @@
     "set.overlay.display.opt.primary": "Main screen",
     "set.ui.language.label": "Answer window language",
     "set.ui.language.help":
-      "Automatic uses Hebrew, unless the call language is English only. Only the answer window labels change (status, badges, hotkey bar). The Wingman window has its own setting above (Window language). The answers themselves keep the language of the call.",
+      "Automatic follows your system language, and uses English when the call language is English only. It sets the answer window, the menu and the warnings. Changing Window language sets this to the same choice. The answers themselves keep the language of the call.",
     "set.ui.language.opt.auto": "Automatic",
     "set.ui.language.opt.he": "Hebrew",
     "set.ui.language.opt.en": "English",

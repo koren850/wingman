@@ -904,6 +904,7 @@ function create(ctx) {
   return {
     open,
     push,
+    setSetting,
     pushUpdate,
     live,
     get win() {

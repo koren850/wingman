@@ -33,6 +33,7 @@ const { createPlanStore } = require("./plans.cjs");
 const { createCaptureHost } = require("./capture-host.cjs");
 const { createCaptureBridge } = require("./capture-bridge.cjs");
 const { createUpdater, confirmStart } = require("./updates.cjs");
+const upgrade = require("./upgrade.cjs");
 const { isPackaged } = require("../shared/bin.cjs");
 const { tt } = require("./menu-text.cjs");
 const { pt } = require("./prompt-text.js");
@@ -330,6 +331,8 @@ app.on("activate", () => {
 
 app.whenReady().then(() => {
   if (!gotLock) return;
+  // Every process started from here resolves ui.language=auto from the same system language (shared/uilang.cjs).
+  process.env.WINGMAN_SYSTEM_LOCALE ||= app.getPreferredSystemLanguages?.()[0] || app.getLocale?.() || "";
   if (!SNAPSHOT) {
     // One-time copy of data from the old in-repo folders; the old folders stay (you can delete them). Never in snapshot mode.
     const mig = ensureUserData({
@@ -350,8 +353,10 @@ app.whenReady().then(() => {
     fs.mkdirSync(CALLS_DIR, { recursive: true, mode: 0o700 });
   }
   plans = createPlanStore({ dir: BRIEFS_DIR, readOnly: SNAPSHOT }); // snapshot mode never converts, sweeps or writes
+  const settingsFile = process.env.WINGMAN_USER_SETTINGS || path.join(require("node:os").homedir(), ".config", "wingman", "settings.yaml");
+  const marker = SNAPSHOT ? null : upgrade.startMarker(userPaths.dataDir(), settingsFile);
   // Interface language for the practice call: read from the settings in the background (at most every 5 s), the last known value is used now.
-  let uiLang = "he",
+  let uiLang = marker && marker.used && !marker.languageKept ? "he" : lib.uiLanguageOf({}),
     uiLangAt = 0;
   const readSettings = lib.settingsReader({ execFile: require("node:child_process").execFile, root: ROOT });
   uiLanguage = () => {
@@ -441,6 +446,10 @@ app.whenReady().then(() => {
     plans,
   });
   ctl.refreshPlans();
+  if (!SNAPSHOT)
+    upgrade
+      .keepHebrew({ dataDir: userPaths.dataDir(), read: readSettings, write: host.setSetting })
+      .catch((e) => logLine("ERR keeping the language " + e.message));
   uiLanguage();
   // Local control channel for the `wingman` CLI: owner-only Unix socket, fixed command list (tray/control-socket.cjs). Never in snapshot mode.
   if (!SNAPSHOT) {

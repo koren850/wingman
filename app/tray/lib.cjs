@@ -8,6 +8,7 @@ const { askClock } = require("../shared/ask.js");
 const { tt } = require("./menu-text.cjs");
 const { globalKey } = require("../shared/platform.cjs");
 const Plans = require("../shared/plans.js");
+const { autoLanguage } = require("../shared/uilang.cjs");
 const PREFIX = "@@wingman ";
 const STOP_PHASES = ["saving", "summary", "done"];
 
@@ -661,11 +662,11 @@ async function askBeforeCliStart(o) {
   }
 }
 
-/** Interface language ("he" or "en") from the flat settings values; "auto" is Hebrew unless the call language is English only (same rule as resolveUiLanguage in settings.ts). */
+/** Interface language ("he" or "en") from the flat settings values; same rule as resolveUiLanguage in settings.ts. */
 function uiLanguageOf(values) {
   const v = values || {};
   if (v["ui.language"] === "en" || v["ui.language"] === "he") return v["ui.language"];
-  return v["stt.language"] === "en" ? "en" : "he";
+  return autoLanguage(v["stt.language"]);
 }
 
 /** Poll until pred() is true or ms passed. Resolves true when pred became true. */
