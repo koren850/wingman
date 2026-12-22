@@ -32,7 +32,7 @@ const { createControlServer } = require("./control-socket.cjs");
 const { createPlanStore } = require("./plans.cjs");
 const { createCaptureHost } = require("./capture-host.cjs");
 const { createCaptureBridge } = require("./capture-bridge.cjs");
-const { createUpdater } = require("./updates.cjs");
+const { createUpdater, confirmStart } = require("./updates.cjs");
 const { isPackaged } = require("../shared/bin.cjs");
 const { tt } = require("./menu-text.cjs");
 const { pt } = require("./prompt-text.js");
@@ -398,6 +398,8 @@ app.whenReady().then(() => {
   if (!SNAPSHOT) {
     const { execFile } = require("node:child_process");
     const readForUpdates = lib.settingsReader({ execFile, root: ROOT });
+    // The menu is up and the window host is about to be: after a few seconds of running, an update that replaced this app may delete the old copy.
+    setTimeout(() => confirmStart({ platform: process.platform, execPath: process.execPath, fs, log: logLine }), 5000);
     updates = createUpdater({
       version: app.getVersion(),
       platform: process.platform,

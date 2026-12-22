@@ -55,6 +55,8 @@ export interface Turn {
   allowAns: boolean;
   lang?: "he" | "en";
   shown?: Card;
+  /** `shown` reached the screen (not hidden by quiet mode or the limit per minute). */
+  shownVisible?: boolean;
   modelIgnored: boolean;
   stallTimer?: NodeJS.Timeout;
   stallId: string;

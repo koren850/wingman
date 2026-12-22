@@ -249,11 +249,20 @@ function showBank(t: Turn, hit: BankHit) {
     say: hit.card.say,
     facts: hit.card.facts,
     dim: t.weak || undefined,
+    // The same fields as every other card of this engine, so each window reads it the same way. A weak match waits as a chip until the model agrees.
+    ...(t.v2
+      ? {
+          kind: "answer" as const,
+          value: 2 as const,
+          placement: t.weak ? ("chip" as const) : ("hero" as const),
+          ...(hit.card.title ? { label: hit.card.title } : {}),
+        }
+      : {}),
     priority: hit.card.id.startsWith("stall-") || undefined,
     at: Date.now(),
   };
-  emitCard(t.shown);
+  t.shownVisible = emitCard(t.shown).visible;
   t.lat.bankAt = Date.now();
   t.lat.bankId = hit.card.id;
-  st.q.bankShownAt.set(hit.card.id, Date.now());
+  if (t.shownVisible) st.q.bankShownAt.set(hit.card.id, Date.now()); // hidden (quiet mode, the limit per minute): the next time it is asked is still the first
 }

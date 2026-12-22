@@ -18,12 +18,14 @@ test("release check: complete is fine; missing, cut, extra or different files ar
   const body = Buffer.alloc(100, 7);
   const digest = `sha256:${createHash("sha256").update(body).digest("hex")}`;
   for (const n of assetName) writeFileSync(join(dir, n), body);
-  const list = assetName.map((name) => ({ name, size: 100, digest }));
+  const list = assetName.map((name) => ({ name, size: 100, digest, state: "uploaded" }));
   const ok = check("v1.2.3", dir, list, 50);
   assert.deepEqual(ok.problems, []);
   assert.equal(ok.sums[0], `${digest.slice(7)}  ${assetName[0]}`);
   assert.equal(check("v1.2.3", dir, list, 500).problems.length, 2, "cut files");
   assert.match(check("v1.2.3", dir, [{ ...list[0], digest: "sha256:00" }, list[1]], 50).problems[0], /differs/);
+  for (const bad of [{ digest: "" }, { state: "starter" }])
+    assert.deepEqual(check("v1.2.3", dir, [{ ...list[0], ...bad }, list[1]], 50).problems, ["darwin arm64: the update button would not offer this release"]);
   writeFileSync(join(dir, "Wingman-1.2.2-arm64.dmg"), body);
   rmSync(join(dir, assetName[1]!));
   assert.deepEqual(check("v1.2.3", dir, list, 50).problems, ["Wingman-1.2.2-arm64.dmg: not a file of v1.2.3", "Wingman-Setup-1.2.3-x64.exe: missing"]);

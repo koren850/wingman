@@ -2,9 +2,11 @@
 // can be checked later, and a release gate never rests on a number that somebody typed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { ROOT } from "../src/env.ts";
 import { METHOD } from "./score2.ts";
+import { METHOD3 } from "./score3.ts";
 import { CLASSES, type MemoryEvalResult } from "./memory-eval.ts";
 
 const git = (...a: string[]) => {
@@ -35,7 +37,7 @@ export function evidence(runs: Run[], cassette?: string): Evidence {
   const sum = (f: (r: Run) => number | undefined) => runs.reduce((a, r) => a + (f(r) ?? 0), 0);
   return {
     commit: commitNow(),
-    methods: [1, METHOD],
+    methods: [1, METHOD, METHOD3],
     basis: cassette ? "recorded" : "scripted",
     cassettes: (cassette?.split(",") ?? []).map((file) => ({ file, sha256: fileSha(file) })),
     calls,
@@ -62,24 +64,48 @@ export type MemoryResult = {
   kind: "memory-eval";
   mode: "model";
   commit: string;
+  /** what the result depends on: the calls, the grader and the memory code with its prompts */
+  inputs: string;
   cassette?: { file: string; sha256: string };
   cases: number;
   facts: number;
   worstF1: number;
   byClass: MemoryEvalResult["byClass"];
 };
+const CASES = join(ROOT, "data", "memory-eval");
+const caseFiles = () =>
+  readdirSync(CASES)
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .map((f) => join(CASES, f));
+/** One hash over everything that can change the result. Another hash later: the result is about other code or other calls. */
+export function memoryInputs(): string {
+  const code = ["qa/memory-eval.ts", "src/engine/memory.ts", "src/session/patch.ts", "src/session/types.ts"].map((f) => join(ROOT, f));
+  return createHash("sha256")
+    .update([...code, ...caseFiles()].map(fileSha).join("\n"))
+    .digest("hex");
+}
+/** The worst class and the smallest one, counted again from the raw counts. A class without labels says nothing. */
+function worstOf(byClass: MemoryEvalResult["byClass"]) {
+  const used = CLASSES.filter((c) => byClass[c]?.expected > 0).map((c) => {
+    const { tp, extracted, expected } = byClass[c];
+    if (![tp, extracted, expected].every(Number.isInteger) || tp < 0 || tp > extracted || tp > expected) throw new Error(`the counts of ${c} are not possible`);
+    return { expected, f1: tp ? (2 * tp) / (extracted + expected) : 0 };
+  });
+  if (!used.length) throw new Error("no class has labels");
+  return { facts: Math.min(...used.map((u) => u.expected)), worstF1: Math.min(...used.map((u) => u.f1)) }; // the worst class decides, so the smallest class is the evidence
+}
 export function writeMemoryResult(file: string, r: MemoryEvalResult, cassette?: string): MemoryResult {
   if (r.mode !== "model") throw new Error("only a run with the real model's answers (--mode model) is evidence");
-  const used = CLASSES.filter((c) => r.byClass[c].expected > 0);
   const out: MemoryResult = {
     v: 1,
     kind: "memory-eval",
     mode: "model",
     commit: commitNow(),
+    inputs: memoryInputs(),
     ...(cassette && existsSync(cassette) ? { cassette: { file: cassette, sha256: fileSha(cassette) } } : {}),
     cases: r.cases.length,
-    facts: Math.min(...used.map((c) => r.byClass[c].expected)), // the worst class decides, so the smallest class is the evidence
-    worstF1: Math.min(...used.map((c) => r.byClass[c].f1)),
+    ...worstOf(r.byClass),
     byClass: r.byClass,
   };
   writeFileSync(file, JSON.stringify(out, null, 1) + "\n");
@@ -89,7 +115,11 @@ export function readMemoryResult(file: string): MemoryResult {
   const r = JSON.parse(readFileSync(file, "utf8")) as MemoryResult;
   if (r.v !== 1 || r.kind !== "memory-eval" || r.mode !== "model" || !Number.isFinite(r.worstF1))
     throw new Error(`${file} is not a memory result of the real model`);
-  if (r.cassette && existsSync(r.cassette.file) && fileSha(r.cassette.file) !== r.cassette.sha256)
-    throw new Error(`${file}: its recording ${r.cassette.file} has changed since. Run eval:memory again.`);
-  return r;
+  const again = (why: string) => new Error(`${file}: ${why}. It proves nothing about this version; run eval:memory again.`);
+  if (!r.cassette) throw again("it names no recording");
+  if (!existsSync(r.cassette.file)) throw again(`its recording ${r.cassette.file} is not here, so it cannot be checked`);
+  if (fileSha(r.cassette.file) !== r.cassette.sha256) throw again(`its recording ${r.cassette.file} has changed since`);
+  if (r.inputs !== memoryInputs()) throw again("the memory code, the grader or the calls changed since");
+  if (r.cases !== caseFiles().length) throw again(`it covers ${r.cases} of ${caseFiles().length} calls`);
+  return { ...r, ...worstOf(r.byClass) }; // the summary in the file is not trusted
 }

@@ -271,11 +271,24 @@ export const en: Language = {
       year: /(?:\b(?:per|a|each|every)\s|\/\s?)(?:year|yr)\b|\b(?:yearly|annual|annually)\b/iu,
     },
     withdrawnBefore:
-      /\b(?:not|never|no|don't|doesn't|isn't|won't|was|were|used to|instead of|rather than|previous|former|outdated|cancell?ed)\b(?!\s+(?:includ|count|more than|less than))|\bold\s+(?:\w+\s+){0,2}(?:price|rate|fee|offer|quote|plan)\b/iu,
+      /\b(?:not|never|no|don't|doesn't|isn't|won't|was|were|used to|instead of|rather than|previous|former|outdated|expired|cancell?ed)\b(?!\s+(?:includ|count|more than|less than))|\bold\s+(?:\w+\s+){0,2}(?:price|rate|fee|offer|quote|plan)\b/iu,
     withdrawnAfter:
       /\b(?:no longer|not valid|not any ?more|cancell?ed|outdated|expired|withdrawn|is wrong|was wrong|is the old|was the old|last year|before the change)\b/iu,
     open: /\b(?:undecided|tbd|to be decided|not (?:yet )?(?:been )?(?:decided|agreed|final|set|known|confirmed)|pending|unknown|still open)\b/iu,
     current: /\b(?:correction|corrected|updated?|actually|changed to|now|new price)\b/iu,
     joins: /\s+(?:and|but|while)\s+|\s+(?=(?:instead of|rather than)\s)/iu,
+    link: new Set("the a an of for to with our your my their this that".split(" ")),
+    generic: new Set(
+      "plan plans package packages service services product products option options website websites site sites client clients customer customers company business team project thing deal offer price quote monthly yearly annual annually weekly daily standing current starts start starting goes comes begins set full".split(
+        " ",
+      ),
+    ),
+    events:
+      /^(?:call|calls|meeting|meetings|planning|review|reviews|demo|kickoff|workshop|training|session|proposal|draft|estimate|invoice|interview|discussion|signing|approval|survey|audit)$/iu,
+    atLeast: /\b(?:from|starting (?:at|from)|starts? (?:at|from)|at least|as low as|minimum(?: of)?|no less than)\s*$/iu,
+    atMost: /\b(?:up to|at most|no more than|maximum(?: of)?|capped at)\s*$/iu,
+    given: /\b(?:for|with|if|at|your|those|these|you have|you need|you want)\s+(?:(?:the|your|all|about|around)\s+){0,2}$/iu,
+    time: /^(?:second|minute|hour|day|week|month|year|quarter)s?$/iu,
+    digits: { two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" },
   },
 };

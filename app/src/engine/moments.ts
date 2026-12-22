@@ -45,6 +45,7 @@ import { CALLS, USER_DATA } from "../env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEmptyMemory } from "../session/types.ts";
+import { evidence } from "../grounding.ts";
 import { guardGrounded } from "../guards.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
@@ -309,23 +310,44 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
 }
 /** The user's own text for this call: typed notes, the brief, background files, the facts the user or the brief gave, the prepared cards and what the user said in this call. Never what the other side said. */
 export function ownMaterial(): string {
+  return ownSources()
+    .map((s) => s.text)
+    .join("\n");
+}
+/** The same, with where each part comes from. */
+function ownSources(): { from: string; text: string }[] {
   const m = st.m.mem;
   const mine = transcript
     .slice(-80)
     .filter((l) => l.ch === "me")
     .map((l) => l.text);
+  const as = (from: string, texts: readonly string[]) => texts.filter(Boolean).map((text) => ({ from, text }));
   return [
-    ...contextNotes,
-    brief?.goal ?? "",
-    ...(brief?.notes ?? []),
-    ...(brief?.mustCover ?? []),
-    background ?? "",
-    ...m.facts.filter((f) => f.src === "brief" || f.src === "user").map((f) => f.text),
-    ...m.mustCover.map((x) => x.text),
+    ...as("notes", contextNotes),
+    ...as("plan", [brief?.goal ?? "", ...(brief?.notes ?? []), ...(brief?.mustCover ?? [])]),
+    ...as("background", [background ?? ""]),
+    ...m.facts.filter((f) => f.src === "brief" || f.src === "user").map((f) => ({ from: `memory:${f.id}`, text: f.text })),
+    ...as(
+      "plan",
+      m.mustCover.map((x) => x.text),
+    ),
     // the title says what a card is about ("Hosting: from $50 per month")
-    ...(bank ?? []).flatMap((c) => [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])].filter(Boolean).map((t) => (c.title ? `${c.title}: ${t}` : t))),
-    ...mine,
-  ].join("\n");
+    ...(bank ?? []).flatMap((c) =>
+      as(`prepared:${c.id}`, [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])]).map((s) => (c.title ? { ...s, text: `${c.title}: ${s.text}` } : s)),
+    ),
+    ...as("you", mine),
+  ];
+}
+/** Which of the user's own lines back the figures of a line to say. Written to events.jsonl, so a wrong figure can be traced to its source. */
+export function logEvidence(turnId: string, say: string, question: string) {
+  if (!/\p{Nd}/u.test(say)) return;
+  const sources = ownSources();
+  const found = evidence(say, ownMaterial(), question).map((e) => ({
+    ...e,
+    line: e.line.slice(0, 200),
+    from: sources.find((s) => s.text.includes(e.line))?.from ?? "",
+  }));
+  if (found.length) log.write("events", { type: "claim.backed", turnId, found });
 }
 
 // ---------------------------------------------------------------- logs and cost

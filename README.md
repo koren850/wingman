@@ -54,6 +54,8 @@ Both downloads are **not signed yet**, so your system warns you once. This is ex
 
 On macOS 15 and newer, right-click, **Open** no longer works for this. If the steps above do not work, run this in Terminal once, then open the app again: `xattr -dr com.apple.quarantine /Applications/Wingman.app`.
 
+If an update does not start, Wingman puts the version before it back by itself within about a minute. If that did not happen, download the older `.dmg` from the [releases page](https://github.com/koren850/wingman/releases) and drag it onto Applications again. Your calls and settings are kept somewhere else (`~/Library/Application Support/Wingman`) and stay.
+
 ### Windows (10 or 11, 64-bit) - beta
 
 Windows is a **beta**. The installer is built by CI, but it has not been run on a real Windows PC yet, and the sound capture is untested there. There may be no Windows download yet; then build from source (see [DEVELOPMENT.md](docs/DEVELOPMENT.md#building-from-source-on-windows)). It may fail; please report what you see.
@@ -62,6 +64,8 @@ Windows is a **beta**. The installer is built by CI, but it has not been run on 
 2. If Windows shows "Windows protected your PC" (SmartScreen), press **More info**, then **Run anyway**.
 3. The installer asks for no administrator rights. It installs for your user, adds a Start menu shortcut and starts Wingman.
 4. The Wingman icon lives in the notification area (the system tray, bottom right; it may be under the small arrow).
+
+If an update does not start, run the installer of the version before it from the [releases page](https://github.com/koren850/wingman/releases). Your calls and settings stay.
 
 To remove it, use Settings, Apps, Wingman. Your calls and notes stay in `%APPDATA%\Wingman` until you delete that folder.
 

@@ -7,6 +7,9 @@ import type { ClaimWords } from "./lang/index.ts";
 const DATE = [...SHARED_DATE, ...LANGUAGES.flatMap((l) => l.guards.date)].map((r) => new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"));
 const CLAIMS: ClaimWords[] = LANGUAGES.map((l) => l.claims);
 const STOP = new Set(CLAIMS.flatMap((c) => [...c.stop]));
+const LINK = new Set(CLAIMS.flatMap((c) => [...c.link]));
+const GENERIC = new Set(CLAIMS.flatMap((c) => [...c.generic]));
+const DIGITS = new Map(CLAIMS.flatMap((c) => Object.entries(c.digits)));
 const any = (pick: (c: ClaimWords) => RegExp) => {
   const res = CLAIMS.map(pick);
   return (s: string) => res.some((r) => r.test(s));
@@ -15,6 +18,11 @@ const isWithdrawnBefore = any((c) => c.withdrawnBefore);
 const isWithdrawnAfter = any((c) => c.withdrawnAfter);
 const isOpen = any((c) => c.open);
 const isCurrent = any((c) => c.current);
+const isEvent = any((c) => c.events);
+const isAtLeast = any((c) => c.atLeast);
+const isAtMost = any((c) => c.atMost);
+const isGiven = any((c) => c.given);
+const isTime = any((c) => c.time);
 const JOIN = new RegExp(`,\\s+|\\s+[–—]\\s+|${CLAIMS.map((c) => c.joins.source).join("|")}`, "iu");
 const UNITS = CLAIMS.flatMap((c) => Object.entries(c.units));
 
@@ -26,8 +34,14 @@ type Statement = {
   text: string;
   /** What it is about: the content words, without figures, units and filler. */
   words: string[];
+  /** The names in it, word by word ("premium hosting", "hosting for Acme" = hosting acme). */
+  names: string[][];
   money: string[];
+  /** "from $50" is a lowest price, "up to $50" a highest one. */
+  bound?: "least" | "most";
   numbers: string[];
+  /** One-digit counts ("3 users"). Only a contradiction is looked for: most of them mean nothing ("2 options"). */
+  small: string[];
   dates: string[];
   unit?: string;
   withdrawn: boolean;
@@ -36,12 +50,33 @@ type Statement = {
 };
 
 const unitOf = (s: string): string | undefined => UNITS.find(([, re]) => re.test(s))?.[0];
-const tokens = (s: string) =>
+const wordsOf = (s: string) =>
   s
     .toLowerCase()
     .split(/[^\p{L}\p{N}'’]+/u)
     .map((w) => w.replace(/['’]s?$|^['’]/gu, ""))
-    .filter((w) => w.length > 1 && !/^\p{Nd}+$/u.test(w) && !STOP.has(w));
+    .filter(Boolean);
+const isContent = (w: string) => w.length > 1 && !/^\p{Nd}+$/u.test(w) && !STOP.has(w);
+const tokens = (s: string) => wordsOf(s).filter(isContent);
+/** Runs of content words. A filler word, a figure or punctuation ends a run; a joining word ("for", "of") does not. */
+function namesOf(s: string): string[][] {
+  const out: string[][] = [];
+  for (const part of s.split(/[^\p{L}\p{N}'’\s\-־]+/u)) {
+    let run: string[] = [];
+    for (const w of wordsOf(part)) {
+      if (LINK.has(w)) continue;
+      if (isContent(w)) run.push(w);
+      else {
+        if (run.length) out.push(run);
+        run = [];
+      }
+    }
+    if (run.length) out.push(run);
+  }
+  return out;
+}
+/** "five users" -> "5 users", so a number word can be compared. */
+const digitWords = (s: string) => s.replace(/(?<!\p{L})\p{L}{2,5}(?=\s+\p{L})/gu, (w) => DIGITS.get(w.toLowerCase()) ?? w);
 
 function parsePiece(text: string): Statement {
   const spans: [number, number][] = [];
@@ -61,15 +96,23 @@ function parsePiece(text: string): Statement {
     }
   const money: string[] = [];
   const numbers: string[] = [];
+  const small: string[] = [];
+  let bound: Statement["bound"];
   let first = text.length;
   let last = 0;
   for (const m of text.matchAll(NUMBER)) {
     const fig = trimFig(m[0]);
     const sign = MONEY.test(fig);
     if (!sign && spans.some(([x, y]) => x <= m.index && y >= m.index + fig.length)) continue; // a part of a date
-    if (sign) money.push(fig);
-    else if (fig.length >= 2) numbers.push(fig);
-    else continue;
+    if (sign) {
+      money.push(fig);
+      const before = text.slice(0, m.index);
+      bound = isAtLeast(before) ? "least" : isAtMost(before) ? "most" : bound;
+    } else if (fig.length >= 2) numbers.push(fig);
+    else {
+      small.push(fig);
+      continue;
+    }
     first = Math.min(first, m.index);
     last = Math.max(last, m.index + m[0].length);
   }
@@ -79,13 +122,16 @@ function parsePiece(text: string): Statement {
   }
   let bare = text;
   for (const [a, b] of spans) bare = bare.slice(0, a) + " ".repeat(b - a) + bare.slice(b);
-  bare = bare.replace(NUMBER, " ");
-  for (const [, re] of UNITS) bare = bare.replace(re, " ");
+  bare = bare.replace(NUMBER, " | ");
+  for (const [, re] of UNITS) bare = bare.replace(re, " | ");
   return {
     text,
     words: [...new Set(tokens(bare))],
+    names: namesOf(bare),
     money,
+    ...(bound ? { bound } : {}),
     numbers,
+    small,
     dates,
     unit: unitOf(text),
     withdrawn: isWithdrawnBefore(text.slice(0, first)) || (last > 0 && isWithdrawnAfter(text.slice(last))),
@@ -98,7 +144,7 @@ const hasFigure = (s: Statement) => s.money.length + s.numbers.length + s.dates.
 /** Splits a text into statements: one figure (or one set of figures about one thing) each. A part with a figure and no subject takes the subject of the parts before it. */
 export function statementsOf(text: string): Statement[] {
   const out: Statement[] = [];
-  for (const sentence of text.split(/[\n;!?]+|\.(?=\s|$)/)) {
+  for (const sentence of digitWords(text).split(/[\n;!?]+|\.(?=\s|$)/)) {
     if (!sentence.trim()) continue;
     let lead: Statement[] = [];
     let prev: Statement | undefined;
@@ -118,6 +164,7 @@ export function statementsOf(text: string): Statement[] {
       if (!s.words.length) {
         const from = lead.length ? lead : prev ? [prev] : [];
         s.words = [...new Set(from.flatMap((x) => x.words))];
+        s.names = from.flatMap((x) => x.names);
         if (lead.some((x) => x.withdrawn || isWithdrawnBefore(x.text))) s.withdrawn = true;
       }
       out.push(s);
@@ -141,6 +188,8 @@ const alike = (a: string, b: string): boolean => {
   return n >= 4 && n >= 0.6 * Math.max(a.length, b.length);
 };
 const sameWord = (a: string, b: string) => forms(a).some((x) => forms(b).some((y) => alike(x, y)));
+/** Do the two lists have a word in common, in any of its forms? */
+export const shareWord = (a: readonly string[], b: readonly string[]): boolean => a.some((x) => b.some((y) => sameWord(x, y)));
 const shared = (subject: readonly string[], s: Statement) => subject.filter((w) => s.words.some((x) => sameWord(w, x))).length;
 
 const figKey = (f: string) =>
@@ -154,25 +203,51 @@ const amount = (f: string) => {
 };
 
 type Family = "money" | "dates" | "numbers";
-const holds = (s: Statement, family: Family, fig: string) => s[family].some((x) => (family === "dates" ? sameDate(x, fig) : amount(x) === amount(fig)));
+const figures = (s: Statement, family: Family) => (family === "numbers" ? [...s.numbers, ...s.small] : s[family]);
+const holds = (s: Statement, family: Family, fig: string) =>
+  figures(s, family).some((x) => (family === "dates" ? sameDate(x, fig) : amount(x) === amount(fig)));
 const sameDate = (a: string, b: string) => {
   const x = figKey(a);
   const y = figKey(b);
   return x === y || x.includes(y) || y.includes(x);
 };
 
-function backed(claim: Statement, family: Family, fig: string, own: readonly Statement[], asked: Statement[]): boolean {
+/** The words next to `w` in the names that hold it, without those that `known` also has. */
+function qualifiers(names: readonly string[][], w: string, known: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const run of names)
+    run.forEach((x, i) => {
+      if (sameWord(x, w)) for (const n of [run[i - 1], run[i + 1]]) if (n && !GENERIC.has(n) && !known.some((k) => sameWord(k, n))) out.push(n);
+    });
+  return out;
+}
+/**
+ * The two are about different things: the same word with another client, plan or service next to it ("Acme hosting" / "Globex hosting"), or a call or a review of the thing
+ * where the claim is about the thing itself. A source that names nobody is a general statement and still counts.
+ */
+function otherScope(claimNames: readonly string[][], claimWords: readonly string[], s: Statement): boolean {
+  if (s.names.some((run) => run.some((x) => claimWords.some((w) => sameWord(w, x))) && run.some((x) => isEvent(x) && !claimWords.some((w) => sameWord(w, x)))))
+    return true;
+  return claimWords.some(
+    (w) => s.words.some((x) => sameWord(w, x)) && qualifiers(claimNames, w, s.words).length > 0 && qualifiers(s.names, w, claimWords).length > 0,
+  );
+}
+
+function backed(claim: Statement, family: Family, fig: string, own: readonly Statement[], asked: Statement[]): Statement | undefined {
   const askedWords = [...new Set(asked.flatMap((a) => a.words))];
   const subject = claim.words.length ? claim.words : askedWords;
   const all = [...new Set([...subject, ...askedWords])];
   const unit = family === "money" ? (claim.unit ?? asked.map((a) => a.unit).find(Boolean)) : undefined;
   const valid = own.filter((s) => !s.withdrawn && !s.open);
-  const fits = valid.filter((s) => holds(s, family, fig) && (!unit || s.unit === unit));
-  if (!fits.length) return false;
-  const rivals = valid.filter((s) => s[family].length && !holds(s, family, fig) && !(unit && s.unit && s.unit !== unit));
-  if (!subject.length) return !rivals.length;
+  const names = [...claim.names, ...asked.flatMap((a) => a.names)];
+  const fits = valid.filter(
+    (s) => holds(s, family, fig) && (!unit || s.unit === unit) && (family !== "money" || !s.bound || s.bound === claim.bound) && !otherScope(names, all, s),
+  );
+  if (!fits.length) return undefined;
+  const rivals = valid.filter((s) => figures(s, family).length && !holds(s, family, fig) && !(unit && s.unit && s.unit !== unit));
+  if (!subject.length) return rivals.length ? undefined : fits[0];
   const cover = (s: Statement) => shared(all, s) / Math.max(1, s.words.length);
-  return fits.some((s) => {
+  return fits.find((s) => {
     if (!shared(subject, s)) return false;
     const mine = shared(all, s);
     const beaten = rivals.some((r) => {
@@ -215,18 +290,50 @@ export function unbacked(text: string, own: string, asked = ""): { family: Famil
   return undefined;
 }
 
-/** A count that contradicts the user's own material: it states another number of the same thing. A count the material says nothing about is not judged here. */
+/** The lines of the user's own material that back the figures of `text`, for the call's log. */
+export function evidence(text: string, own: string, asked = ""): { figure: string; line: string }[] {
+  const mine = parsedOwn(own);
+  const q = asked ? statementsOf(asked) : [];
+  return statementsOf(text).flatMap((claim) =>
+    (["money", "dates", "numbers"] as const).flatMap((family) =>
+      claim[family].flatMap((figure) => {
+        const s = claim.withdrawn ? undefined : backed(claim, family, figure, mine, q);
+        return s ? [{ figure, line: s.text }] : [];
+      }),
+    ),
+  );
+}
+
+/**
+ * A count that contradicts the user's own material: it states another number of the same thing. A count the material says nothing about is not judged here.
+ * A number the other side said is no support ("does it include 60?"), but a number only taken as given ("for 60 people") is not a claim.
+ */
 export function contradicted(text: string, own: string, asked = ""): string | undefined {
   const mine = parsedOwn(own);
   const q = asked ? statementsOf(asked) : [];
-  const said = new Set(q.flatMap((s) => s.numbers.map(amount)));
-  for (const claim of statementsOf(text))
-    for (const figure of claim.numbers) {
-      if (said.has(amount(figure))) continue; // the number came from the question
-      const after = tokens(claim.text.slice(claim.text.indexOf(figure) + figure.length))[0];
-      if (!after) continue;
-      const other = mine.some((s) => !s.withdrawn && s.numbers.length && !holds(s, "numbers", figure) && shared([after], s) > 0);
+  const said = new Set(q.flatMap((s) => figures(s, "numbers").map(amount)));
+  const counted = (s: Statement, figure: string) => {
+    const at = s.text.search(new RegExp(`(?<![\\p{Nd}.,])${figure.replace(/[.,]/g, "\\$&")}(?![\\p{Nd}])`, "u"));
+    return at < 0 ? undefined : { before: s.text.slice(0, at), noun: tokens(s.text.slice(at + figure.length))[0] };
+  };
+  for (const claim of statementsOf(text)) {
+    if (claim.withdrawn) continue; // "40, not 60" does not state 60
+    for (const figure of figures(claim, "numbers")) {
+      const c = counted(claim, figure);
+      if (!c || (said.has(amount(figure)) && isGiven(c.before))) continue;
+      // "Yes, it includes 60": the question says 60 of what
+      const noun = c.noun ?? (said.has(amount(figure)) ? q.map((s) => counted(s, figure)?.noun).find(Boolean) : undefined);
+      if (!noun) continue;
+      const rest = claim.words.filter((w) => !sameWord(w, noun));
+      const other = mine.some(
+        (s) =>
+          !s.withdrawn &&
+          figures(s, "numbers").some((f) => shared([noun], { ...s, words: [counted(s, f)?.noun ?? ""] }) > 0) &&
+          !holds(s, "numbers", figure) &&
+          (!isTime(noun) || shared(rest, s) > 0),
+      );
       if (other && !backed(claim, "numbers", figure, mine, q)) return figure;
     }
+  }
   return undefined;
 }

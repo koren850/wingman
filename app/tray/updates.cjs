@@ -5,7 +5,7 @@
 //              version, with an intact signature (and from the same developer when this copy has one), and pass its own install check, before anything is touched.
 // The builds are not signed by a known developer yet, so electron-updater cannot be used on a Mac (it needs a signature). What the checks prove is that the
 // file is the one on the project's release page. They cannot prove who put it there.
-// The running app is never changed: a small script waits until it has ended, swaps the two apps, and puts the old one back if that fails.
+// The running app is never changed: a small script waits until it has ended, swaps the two apps, and puts the old one back if that fails, or if the new one does not start.
 // Everything with an effect comes in through `d`, so the tests run on any system without a network.
 const path = require("node:path");
 const { createHash, randomBytes } = require("node:crypto");
@@ -63,12 +63,47 @@ while kill -0 "$1" 2>/dev/null; do
   sleep 0.2
 done
 rm -rf "$4"
+rm -f "$4.ok"
+moved=
 if mv "$3" "$4"; then
-  if mv "$2" "$3"; then rm -rf "$4"; else mv "$4" "$3"; fi
+  if mv "$2" "$3"; then moved=1; else mv "$4" "$3"; fi
 fi
 rm -rf "$2"
 open "$3"
+[ -n "$moved" ] || exit 0
+# The old app is deleted only after the new one said that it started (confirmStart). When it did not, and it does not run, the old one comes back.
+n=0
+while [ ! -e "$4.ok" ] && [ "$n" -lt "\${WINGMAN_SWAP_WAIT:-300}" ]; do n=$((n+1)); sleep 0.2; done
+if [ -e "$4.ok" ]; then rm -rf "$4" "$4.ok"; exit 0; fi
+pgrep -f "$3/Contents/MacOS/" >/dev/null && exit 0
+mv "$3" "$2" && mv "$4" "$3" && rm -rf "$2" && open "$3"
 `;
+
+/** The new app runs: tells the waiting swap script (a file next to the old app), and removes what an earlier update could not. Mac only. */
+function confirmStart(o) {
+  const mine = o.platform === "darwin" ? macBundle(o.execPath) : "";
+  if (!mine) return;
+  const dir = path.posix.dirname(mine);
+  let names = [];
+  try {
+    names = o.fs.readdirSync(dir).filter((n) => /^\.Wingman-\d+\.\d+\.\d+-[0-9a-f]{8}\.app\.old$/.test(n));
+  } catch {
+    return;
+  }
+  for (const n of names) {
+    const old = path.posix.join(dir, n);
+    try {
+      o.fs.writeFileSync(`${old}.ok`, "", { mode: 0o600 });
+    } catch (e) {
+      o.log(`update: could not confirm the start: ${short(e)}`);
+    }
+    // The script normally does this. It may be gone (the computer was restarted).
+    const t = (o.setTimeout || setTimeout)(() => {
+      for (const f of [old, `${old}.ok`]) o.fs.rmSync(f, { recursive: true, force: true });
+    }, 90_000);
+    if (t && t.unref) t.unref();
+  }
+}
 
 class Refused extends Error {
   /** @param {string} code download | verify | place | install */
@@ -251,4 +286,4 @@ const short = (e) =>
     .replace(/\s+/g, " ")
     .slice(0, 300);
 
-module.exports = { createUpdater, pickRelease, newer, assetName, macBundle, SWAP, API, RECHECK_MS };
+module.exports = { createUpdater, confirmStart, pickRelease, newer, assetName, macBundle, SWAP, API, RECHECK_MS };

@@ -175,7 +175,7 @@ jobs:
           gh release view "$GITHUB_REF_NAME" --json assets > assets.json
           node .github/scripts/check-release.cjs "$GITHUB_REF_NAME" files assets.json > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          { echo "### Files of $GITHUB_REF_NAME"; echo '```'; cat SHA256SUMS.txt; echo '```'; echo "Commit: $GITHUB_SHA. The unit tests and the install checks passed on macOS and Windows runners. Not checked here: a call on a real computer."; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Files of $GITHUB_REF_NAME"; echo '```'; cat SHA256SUMS.txt; echo '```'; echo "Commit: $GITHUB_SHA. This run passed: unit tests, fuses and a start of the built app on macOS; type check, install, start and uninstall on Windows (the Windows unit tests run in the CI workflow, not here); names, sizes and hashes of both files, and that the update button would offer them. Not checked here: a call on a real computer."; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attach the checksums
         run: gh release upload "$GITHUB_REF_NAME" --clobber SHA256SUMS.txt

@@ -8,6 +8,7 @@ import { runMeeting, pool, type MeetingRun, type WorkerOptions } from "../src/e2
 import { gradeGolden, gradeMemory, poolGrades, controlProblems, type Golden, type GoldenGrade, type PooledGrade, type ControlName } from "./grade-golden.ts";
 import { CONTROLS, type Control } from "./controls.ts";
 import { METHOD, pool2, score2, type Commitment, type M2, type Score2 } from "./score2.ts";
+import { METHOD3, pool3, score3, type Score3 } from "./score3.ts";
 import { poolRubric, rubricJudge, type RubricSummary } from "./judge.ts";
 
 /** Meeting types the v2 engine does not play yet in this build. Practice interviews keep the classic engine until the moments package lands. */
@@ -231,6 +232,20 @@ export function method2(meetings: Golden[], runs: MeetingRun[], asr: MeetingRun[
     return { id: `asr.loss.${l}`, label: `  ${l}: moments lost to speech-to-text noise`, hits: lost, of, unit: "%", value: of ? lost / of : null, min: 20 };
   };
   return { method: METHOD, commitments: p.commitments, per, metrics: [...p.metrics, loss("en"), loss("he")] };
+}
+
+// ---------------------------------------------------------------- the third method
+export type Method3 = { method: number; metrics: M2[]; per: Score3[] };
+/** Right answers in time, the figure check, and cards nobody asked for: three numbers, not one (qa/score3.ts). */
+export function method3(meetings: Golden[], runs: MeetingRun[]): Method3 {
+  const per = runs.map((r) =>
+    score3(
+      meetings.find((g) => g.id === r.id)!,
+      r.history,
+      r.lengthMs,
+    ),
+  );
+  return { method: METHOD3, per, metrics: pool3(per) };
 }
 
 // ---------------------------------------------------------------- controls

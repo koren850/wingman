@@ -66,10 +66,7 @@ function latestCardPanel() {
 function liveLatestRender() {
   const b = $("latest-body");
   if (!b) return;
-  const c = LV.feed
-    .snapshot()
-    .cards.filter((x) => x.say && !x.dim && x.badge !== "side")
-    .sort((x, y) => y.t - x.t)[0];
+  const c = LV.feed.latest();
   const sig = c ? c.id + "|" + c.badge + "|" + c.say : "";
   if (b._sig === sig && b.firstChild) return;
   b._sig = sig;

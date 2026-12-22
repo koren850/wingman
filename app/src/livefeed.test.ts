@@ -237,3 +237,42 @@ test("speaker rows: names map, rename wins over the written name, cleared falls 
   f.clear();
   assert.deepEqual(f.names, {});
 });
+
+test("Latest: a warning that closes does not come back as the newest answer", () => {
+  const f = F.create();
+  const check = { type: "card", id: "first", turnId: "o1", badge: "careful", kind: "check", say: "Check this", t: 10_000 };
+  f.addCards([check, { type: "card", id: "new", turnId: "q2", badge: "ai", kind: "answer", say: "The new answer", t: 11_000 }]);
+  assert.equal(f.latest().id, "new");
+  for (const closes of ["answered", "dismissed", "time", "topic"]) {
+    f.addCards([{ ...check, t: 12_000, closes }]);
+    assert.equal(f.latest().id, "new", closes);
+  }
+  const old = f.snapshot().cards.find((c: { id: string }) => c.id === "first");
+  assert.deepEqual([old.t, old.closes], [10_000, "topic"], "it stays in the history, at its own time");
+  f.addCards([{ ...check, t: 13_000, pinned: true }]);
+  assert.equal(f.latest().id, "new", "a pin is no new answer either, and over stays over");
+});
+
+test("Latest: a chip never leads, a withdrawn card is not brought back by a late close, new words do count as newer", () => {
+  const f = F.create();
+  const row = (id: string, t: number, more: object = {}) => ({
+    type: "card",
+    id,
+    turnId: "q" + id,
+    badge: "ai",
+    kind: "answer",
+    say: "Answer " + id,
+    t,
+    ...more,
+  });
+  f.addCards([row("a", 1000, { placement: "hero", dim: true }), row("b", 2000, { placement: "chip" })]);
+  assert.equal(f.latest().id, "a", "dim with a main place only means that you already spoke");
+  f.addCards([{ type: "card", id: "a", withdraw: true }, row("a", 3000, { closes: "answered" })]);
+  assert.equal(f.latest(), null);
+  assert.deepEqual(
+    f.snapshot().cards.map((c: { id: string }) => c.id),
+    ["b"],
+  );
+  f.addCards([row("c", 4000), row("d", 5000), row("c", 6000, { say: "Answer c, whole" })]);
+  assert.equal(f.latest().id, "c");
+});

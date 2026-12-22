@@ -2,6 +2,7 @@
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { evidence } from "./grounding.ts";
 import { guardGrounded } from "./guards.ts";
 
 type Case = [name: string, own: string, say: string, ok: boolean, asked?: string];
@@ -79,4 +80,62 @@ test("a quantity that contradicts the user's own material is blocked; a number i
     ["same", "The contract covers 40 licences.", "The contract covers 40 licences.", true],
     ["nothing known", "Hosting is $50.", "Most sites run 20 plugins.", true],
   ]);
+});
+
+test("the only note is about another client, plan, service or event: no support", () => {
+  run([
+    ["other client", "Globex hosting is $500 per month.", "Acme hosting is $500 per month.", false],
+    ["right client", "Globex hosting is $500 per month.", "Globex hosting is $500 per month.", true],
+    ["other client, other word order", "Hosting for Globex is $500 per month.", "Acme hosting is $500 per month.", false],
+    ["right client, other word order", "Hosting for Acme is $500 per month.", "Acme's hosting is $500 per month.", true],
+    ["the question names the client", "Acme hosting is $500 per month.", "Hosting is $500 per month.", false, "How much is Globex hosting?"],
+    ["the question names the same client", "Acme hosting is $500 per month.", "Hosting is $500 per month.", true, "How much is Acme hosting?"],
+    ["other service", "Acme design is $500 per month.", "Acme hosting is $500 per month.", false],
+    ["other tier", "Premium hosting is $500 per month.", "Standard hosting is $500 per month.", false],
+    ["same tier", "Premium hosting is $500 per month.", "The premium hosting plan is $500 per month.", true],
+    ["a price for everyone", "Hosting is $500 per month.", "Acme hosting is $500 per month.", true],
+    ["he other tier", "חבילת אחסון מורחבת עולה 500 ₪ לחודש.", "חבילת אחסון בסיסית עולה 500 ₪ לחודש.", false],
+    ["he same tier", "חבילת אחסון מורחבת עולה 500 ₪ לחודש.", "האחסון המורחבת עולה 500 ₪ לחודש.", true],
+    ["he other client", "האחסון של גלובקס עולה 500 ₪ לחודש.", "האחסון של אקמי עולה 500 ₪ לחודש.", false],
+    ["he price for everyone", "אחסון עולה 500 ₪ לחודש.", "האחסון של אקמי עולה 500 ₪ לחודש.", true],
+    ["other event", "The delivery planning call is by Friday.", "Delivery is by Friday.", false],
+    ["same event", "The delivery planning call is by Friday.", "The delivery planning call is by Friday.", true],
+    ["expired offer", "The expired hosting offer: $400 per month.", "Hosting is $400 per month.", false],
+  ]);
+});
+
+test("a lowest price is not the price", () => {
+  run([
+    ["from", "Hosting: from $50 per month.", "Hosting is $50 per month.", false],
+    ["from, said so", "Hosting: from $50 per month.", "Hosting starts at $50 per month.", true],
+    ["up to", "Discount for Acme: up to 20%.", "The discount for Acme is 20%.", false],
+    ["he from", "אחסון החל מ-50 ₪ לחודש.", "אחסון עולה 50 ₪ לחודש.", false],
+    ["he from, said so", "אחסון החל מ-50 ₪ לחודש.", "האחסון מתחיל ב-50 ₪ לחודש.", true],
+  ]);
+});
+
+test("small counts, and a number the other side put in the question", () => {
+  const Q = "Does the plan include 60 licenses?";
+  run([
+    ["small", "We include 3 users.", "We include 5 users.", false],
+    ["small right", "We include 3 users.", "We include 3 users.", true],
+    ["small, in words", "We include 3 users.", "We include five users.", false],
+    ["small, in words, right", "We include three users.", "We include 3 users.", true],
+    ["he small", "החבילה כוללת 3 משתמשים.", "החבילה כוללת 5 משתמשים.", false],
+    ["he small, in words", "החבילה כוללת 3 משתמשים.", "החבילה כוללת חמישה משתמשים.", false],
+    ["he small right", "החבילה כוללת שלושה משתמשים.", "החבילה כוללת 3 משתמשים.", true],
+    ["two plans", "Basic includes 3 users. Pro includes 5 users.", "Pro includes 5 users.", true],
+    ["two plans, swapped", "Basic includes 3 users. Pro includes 5 users.", "Basic includes 5 users.", false],
+    ["number from the question", "The plan includes 40 licenses.", "The plan includes 60 licenses.", false, Q],
+    ["short yes", "The plan includes 40 licenses.", "Yes, it includes 60.", false, Q],
+    ["correction", "The plan includes 40 licenses.", "It includes 40 licenses, not 60.", true, Q],
+    ["taken as given", "The plan includes 40 licenses.", "For 60 licenses we would add a second plan.", true, Q],
+    ["another thing", "The plan includes 40 licenses.", "There are 2 options.", true],
+    ["time is not a count", "Setup takes 5 days.", "Give me 2 minutes to check.", true],
+  ]);
+});
+
+test("the line that backs a figure can be named", () => {
+  assert.deepEqual(evidence("Hosting is $50 per month.", EN), [{ figure: "$50", line: "Hosting is $50 per month" }]);
+  assert.deepEqual(evidence("Acme hosting is $500 per month.", "Globex hosting is $500 per month."), []);
 });

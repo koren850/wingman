@@ -38,6 +38,7 @@ import {
   noteMomentFail,
   noteMomentSwitch,
   sayAllowed,
+  logEvidence,
   bankMomentCard,
 } from "./moments.ts";
 
@@ -408,6 +409,7 @@ function presentObserver(m: Moment, o: ObsPresent) {
       log.write("events", { type: "guard", turnId: o.turnId, rule: ok.why, source: "observer" });
       return logMomentRow("moment.drop", o.turnId, "observer", ok.why ?? "guard", { tag: m.tag });
     }
+    if (m.tag === "ANS" || m.tag === "REPLY") logEvidence(o.turnId, m.say, q);
     card = momentCard(m, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, dim: chip || undefined, place });
   }
   if (chip && !card.dim) card.dim = true;

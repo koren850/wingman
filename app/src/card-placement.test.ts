@@ -77,3 +77,24 @@ test("the row schema knows the field", () => {
   assert.deepEqual(validateRowV2(row("x", { placement: "chip", placementWhy: "value-1" })), []);
   assert.deepEqual(validateRowV2(row("x", { placement: "side" })), ["placement"]);
 });
+
+test("details: two amounts both stay, in either order; a repeated line and a line marked as cut show once", () => {
+  const detail = (more: string[], facts: string[] = []) => {
+    const b = new Board();
+    b.apply({ id: "a", kind: "answer", value: 2, say: "Review both", more, facts }, 1000);
+    return b.hero.detail;
+  };
+  for (const pair of [
+    ["Cost $50", "Cost $500"],
+    ["Order 5", "Order 50"],
+    ["Rate 4.5", "Rate 4.55"],
+    ["Due 1 May", "Due 1 May 2027"],
+    ["אחסון 50 ₪", "אחסון 50 ₪ לחודש"],
+  ]) {
+    assert.deepEqual(detail(pair), pair);
+    assert.deepEqual(detail([...pair].reverse()), [...pair].reverse());
+  }
+  assert.deepEqual(detail(["Cost  $50"], ["cost $50", "Cost $500"]), ["Cost  $50".replace("  ", " "), "Cost $500"]);
+  assert.deepEqual(detail(["Backups run every…"], ["Backups run every night"]), ["Backups run every night"]);
+  assert.deepEqual(detail(["Backups run every night"], ["Backups run every…"]), ["Backups run every night"]);
+});

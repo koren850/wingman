@@ -14,6 +14,7 @@ import {
   momentCard,
   bankMomentCard,
   sayAllowed,
+  logEvidence,
   logMomentRow,
   bookMomentUsage,
   noteMomentOk,
@@ -174,19 +175,21 @@ function presentMoment(t: Turn, m0: Moment) {
 
   if (m.tag === "BANK") {
     const card = resolveBankId(m.bankId, bank, t.lang);
-    if (card && t.hit?.card.id === card.id) {
-      if (t.shown) d.commit(t.shown.id); // the model agrees with the card on screen
+    if (card && t.hit?.card.id === card.id && t.shown && t.shownVisible && t.shown.placement !== "chip") {
+      d.commit(t.shown.id); // the model agrees with the card on screen
       return;
-    }
+    } // agreed, but it was hidden or only a chip: it goes out again as the answer
     if (!card) return momentSkip(t, "unknown-bank-id", "moment.drop", { bankId: m.bankId });
     if (t.shown?.badge === "bank") emitCard({ ...t.shown, withdraw: true });
     if (t.shown?.id === t.stallId) emitCard({ ...t.shown, withdraw: true });
     t.shown = bankMomentCard(card, m, { id: `${t.id}-bank2`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place });
     if (chip) t.shown.dim = true;
-    admit(d, emitCard(t.shown));
+    const out = emitCard(t.shown);
+    t.shownVisible = out.visible;
+    admit(d, out);
     t.lat.bankAt ??= Date.now();
     t.lat.cardAt = Date.now();
-    st.q.bankShownAt.set(card.id, Date.now());
+    if (out.visible) st.q.bankShownAt.set(card.id, Date.now()); // a hidden card does not count as said
     return;
   }
   if (m.tag === "STALL") {
@@ -195,9 +198,11 @@ function presentMoment(t: Turn, m0: Moment) {
         ...momentCard({ ...m, say: stallSay(stall, st.q.turnSeq, t.lang) }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place }),
         badge: "stall",
       };
-      admit(d, emitCard(t.shown));
+      const out = emitCard(t.shown);
+      t.shownVisible = out.visible;
+      admit(d, out);
       t.lat.stallAt = Date.now();
-    } else if (t.shown?.id === t.stallId) d.commit(t.stallId); // the line is already up
+    } else if (t.shown?.id === t.stallId && t.shownVisible) d.commit(t.stallId); // the line is already up
     return;
   }
   // A text card. ANS and REPLY are lines the user may say aloud: they pass the guards (price, date, promise) and the language check.
@@ -221,6 +226,7 @@ function presentMoment(t: Turn, m0: Moment) {
     emitCard({ ...t.shown, withdraw: true }); // the model card replaces the local card
     log.write("events", { type: "withdraw", turnId: t.id, why: "model-card-replaces" });
   }
+  if (m.tag === "ANS" || m.tag === "REPLY") logEvidence(t.id, m.say, t.r.text);
   const card = momentCard(m, { id: `${t.id}-m`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: chip || meSpokeSince(t) || undefined, place });
   if (overrides) t.shown = card;
   t.mcard = card;
