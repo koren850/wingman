@@ -146,7 +146,7 @@ test("ladder: transcript-only (rung 4) pauses cards for the other side but still
   assert.equal(capabilities(4).detect, false);
   assert.equal(capabilities(4).llm, false);
   assert.equal(capabilities(5).meAns, false);
-  assert.match(describeRung(4, ["other side not heard"])!.text, /Ctrl\+Opt\+A/);
+  assert.match(describeRung(4, ["other side not heard"])!.text, /Ctrl\+(?:Opt|Alt\+Shift)\+A/); // the key as this system names it
 });
 
 test("solo call: second-person phrasing is addressed to Wingman; with the other side talking it stays 'other'", () => {
