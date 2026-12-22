@@ -20,7 +20,8 @@ export async function setupEngine(sets: Record<string, string | number | boolean
   const observer = await import("../engine/moments-observer.ts");
   const question = await import("../engine/question.ts");
   const sched = await import("../moments/scheduler.ts");
-  const vc: VClock = createVClock({ start: 1_800_000_000_000 });
+  const vcStart = 1_800_000_000_000;
+  const vc: VClock = createVClock({ start: vcStart });
   vc.install();
   boot.restartCallClock(); // callStart was read from the real clock at import
   // So were these two: left alone, "the other side was last heard N s ago" mixes both clocks, differs in every run, and is negative once the real date passes the virtual one.
@@ -54,7 +55,12 @@ export async function setupEngine(sets: Record<string, string | number | boolean
     say(side: "me" | "them", text: string, voice?: number): number {
       const now = Date.now();
       // `voice`: the number the speech service gives this voice (speaker labels)
-      const words = voice === undefined ? [] : text.split(/\s+/).map((word, i) => ({ word, start: i * 0.3, end: i * 0.3 + 0.3, speaker: voice }));
+      const heard = text.split(/\s+/);
+      const end = (now - vcStart) / 1000; // the audio clock of the connection: it never goes back
+      const words =
+        voice === undefined
+          ? []
+          : heard.map((word, i) => ({ word, start: end - (heard.length - i) * 0.3, end: end - (heard.length - i - 1) * 0.3, speaker: voice }));
       ingest.onResult({ channel: side, text, isFinal: true, speechFinal: true, words, arrivedAt: now, speechEndWall: now } as SttResult);
       return now;
     },
