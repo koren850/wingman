@@ -123,11 +123,17 @@ function setHideAll(on) {
     replayedHide = on; // only the last one counts: a replay must not flash the window
     return;
   }
-  if (on === hideAll) return;
+  const same = on === hideAll;
   hideAll = on;
   if (SNAP || !win || win.isDestroyed()) return;
   if (on) win.hide();
-  else if (!(follow && follow.hidden)) reveal();
+  else if (!same && !(follow && follow.hidden)) reveal();
+  tellVisible();
+}
+/** Tells the menu-bar app what is really on the screen ("@@wingman" line, read by tray/controller.cjs). "Hide all" counts as done only after this says "hidden". */
+function tellVisible() {
+  if (SNAP || process.env.WINGMAN_CONTROL !== "1" || !win || win.isDestroyed()) return;
+  process.stdout.write(`\n@@wingman ${JSON.stringify({ ev: "window", state: hideAll && !win.isVisible() ? "hidden" : "shown" })}\n`);
 }
 let keyNote = ""; // the note about hotkeys that did not register; shown again when the page reloads
 let win,
@@ -142,6 +148,7 @@ let win,
   capList = [];
 const captureKeys = []; // Ctrl+Opt+1..3 held while the window runs
 // Orphan guard: when the engine (call.ts) that opened this window dies, even by SIGKILL, its stdin pipe closes and its pid disappears: quit.
+process.stdout.on("error", () => {}); // the app that reads the lines may be gone
 if (process.env.WINGMAN_WATCH_PARENT === "1") {
   const parent = process.ppid,
     bye = makeBye({
@@ -240,7 +247,11 @@ function create() {
     icon: BRAND_ICON,
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  win.on("show", () => exposure([{ window: "shown" }]));
+  tellVisible(); // created off the screen: with "Hide all" on, that is already the answer
+  win.on("show", () => {
+    exposure([{ window: "shown" }]);
+    tellVisible();
+  });
   win.on("hide", () => exposure([{ window: "hidden" }]));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());

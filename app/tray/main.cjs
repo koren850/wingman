@@ -300,6 +300,7 @@ function refresh() {
   }
   if (running || s.hideAll) {
     items.push({ type: "separator" });
+    if (lib.hideState(s) === "failed") items.push({ label: t("nHideFailed"), enabled: false });
     items.push({ label: t("hideAll"), type: "checkbox", checked: !!s.hideAll, click: (mi) => ctl.setHideAll(mi.checked) });
   }
   items.push({ type: "separator" });

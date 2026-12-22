@@ -46,6 +46,7 @@ function createController(o) {
   const logPath = o.logPath,
     tmpDir = o.tmpDir || require("node:os").tmpdir();
   const st = o.setTimeout || setTimeout,
+    ct = o.clearTimeout || clearTimeout,
     killProc = o.kill || ((pid, sig) => process.kill(pid, sig));
   const logLine = (s) => {
     if (!logPath) return;
@@ -61,6 +62,8 @@ function createController(o) {
   const lang = () => (o.uiLanguage ? o.uiLanguage() : "en"); // notifications and questions use the interface language
   const clock = o.now || Date.now;
   let stopSentAt = 0; // when the "stop" command last went to the engine (0 = never)
+  const HIDE_MS = o.hideMs || 3000; // the answer window must confirm "Hide all" in this time
+  const HIDE_START_MS = o.hideStartMs || 20_000; // the same while it is still starting
   const DOCTOR_TIMEOUT_MS = o.doctorTimeoutMs || 90_000;
   const STDOUT_DRAIN_MS = 300; // how long a finished child may still be delivering its last stdout lines
   // What the controller is busy with: idle | doctor | call (tray/slot.cjs). `child`, `lingering` and the doctor are read from it.
@@ -77,9 +80,32 @@ function createController(o) {
   const set = (ev) => {
     const before = state;
     state = lib.reduce(state, ev);
-    if (state === before) logLine(`state: ignored "${ev.ev}" in phase ${before.phase}`); // the reducer returns the same object for an event it refuses
+    if (state === before)
+      logLine(`state: ignored "${ev.ev}" in phase ${before.phase}`); // the reducer returns the same object for an event it refuses
+    else watchHide();
     return before;
   };
+
+  // "Hide all" is done when the answer window says so. No answer in time (a dead pipe, a hung window): the state says "failed" and the person is warned.
+  let hideTimer;
+  function watchHide() {
+    const pending = lib.hideState(state) === "pending";
+    if (!pending) {
+      ct(hideTimer);
+      hideTimer = undefined;
+    } else if (!hideTimer && !state.hideFailed) {
+      hideTimer = st(hideTimedOut, state.window ? HIDE_MS : HIDE_START_MS); // no window yet: Electron needs a few seconds to start
+      if (hideTimer && hideTimer.unref) hideTimer.unref();
+    }
+  }
+  function hideTimedOut() {
+    ct(hideTimer);
+    hideTimer = undefined;
+    const before = set({ ev: "hide.timeout" });
+    if (state === before) return;
+    notify(tt(lang(), "nHideFailed"), tt(lang(), "nHideFailedBody"));
+    change();
+  }
 
   /** The engine is done and call.ts only lingers to keep the answer window up: a new call replaces it (its overlay is closed now). */
   function dropLingering() {
@@ -163,6 +189,7 @@ function createController(o) {
       set({ ev: "stderr", text: e.message });
       if (c) finished.add(c);
       set({ ev: "exit", code: 1 });
+      set({ ev: "window", state: "gone" });
       change();
     };
     try {
@@ -233,6 +260,7 @@ function createController(o) {
     c.on("exit", (code, signal) => {
       const end = () => {
         finish(c, code, signal);
+        if (!slot.child) set({ ev: "window", state: "gone" }); // call.ts closes its window before it exits
         if (slot.lingering === c) slot.lingering = undefined; // (after finish: an exited process is not lingering)
       };
       // Node can report "exit" before the last stdout bytes (the "ended" line) are read. Wait for the pipe to end, but not for long:
@@ -409,9 +437,12 @@ function createController(o) {
     /** "Hide all meeting content" on or off, with or without a call. The running answer window is told through the engine; a later one starts hidden. */
     setHideAll: (on) => {
       set({ ev: "hideAll", on: !!on });
-      if (slot.child) send(on ? "hide on" : "hide off");
+      let ok = true;
+      if (slot.child) ok = send(on ? "hide on" : "hide off");
+      else if (on) dropLingering(); // the last call is over and only its answer window is still up: close it
+      if (on && !ok) hideTimedOut(); // the engine cannot be told
       change();
-      return true;
+      return ok;
     },
     /** "The next thing I say is for you": Ctrl+Opt+A. Works whenever the call is listening. */
     askWingman: () => !!slot.child && state.phase === "live" && send("ask"),

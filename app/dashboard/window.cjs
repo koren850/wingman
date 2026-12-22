@@ -121,7 +121,14 @@ function create(ctx) {
   // State sent to the page: controller state + the readiness result + a clock. `now` is the main-process clock at send time.
   const view = () => {
     const s = fake || controller.getState();
-    return { ...s, hideAll: fake ? process.env.WINGMAN_DASHBOARD_FAKE_HIDE === "1" : s.hideAll, doctor: fakeDoc || s.doctor, now: Date.now(), fake: !!fake };
+    return {
+      ...s,
+      hideAll: fake ? process.env.WINGMAN_DASHBOARD_FAKE_HIDE === "1" : s.hideAll,
+      hideState: fake ? "hidden" : lib.hideState(s),
+      doctor: fakeDoc || s.doctor,
+      now: Date.now(),
+      fake: !!fake,
+    };
   };
 
   // Live conversation: tails the running call's transcript.jsonl / cards.jsonl (never the @@wingman status lines). Not used for fake/snapshot states.

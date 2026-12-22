@@ -104,12 +104,12 @@ function onControlClosed() {
   health("control", "amber", ht(UI_LANG, "orphan", { min: ORPHAN_IDLE_MIN }));
 }
 /** Commands that must act at once, also during startup (before the consent card exists). Everything else waits in a queue until setupControl(). */
-const IMMEDIATE = new Set(["stop", "stop-no-summary", "skip-summary", "stop-delete"]);
+const IMMEDIATE = new Set(["stop", "stop-no-summary", "skip-summary", "stop-delete", "hide"]);
 let controlReader: ReturnType<typeof createInterface> | undefined;
 let controlHandler: ((line: string) => void) | undefined;
 const controlQueue: string[] = [];
 
-/** Reads the tray's stdin commands from the very start of the process. "stop" and its variants are handled at once, so Stop during the
+/** Reads the tray's stdin commands from the very start of the process. "stop" and its variants are handled at once, so Stop (and Hide all) during the
  *  (possibly 30 s) STT startup works without waiting for the SIGINT escalation; other commands are queued and run when setupControl() is called. */
 export function startControlReader() {
   if (controlReader) return;

@@ -20,6 +20,8 @@ function initialState() {
     liveAt: 0,
     quiet: false,
     hideAll: false, // "Hide all meeting content": kept over the end of the call and into the next one
+    hideFailed: false, // the answer window did not say in time that it is hidden
+    window: "gone", // the answer window, as it reported itself: "" (starting, unknown) | shown | hidden | gone
     proposed: "",
     client: "",
     notes: 0,
@@ -76,6 +78,16 @@ const canMove = (from, to) => from === to || (PHASE_EDGES[from] || []).includes(
 /** The phase an event moves the call to, or "" for an event that does not change the phase. */
 const EVENT_PHASE = Object.freeze({ waiting: "waiting", consented: "live", stopping: "stopping", ended: "stopping", exit: "idle" });
 
+/**
+ * Where "Hide all" stands for the answer window: "" (off), "pending" (asked, no answer yet), "hidden" (the window said so, or there is none), "failed" (no answer in time).
+ * Only "hidden" may be shown as done.
+ */
+function hideState(s) {
+  if (!s.hideAll) return "";
+  if (s.window === "hidden" || s.window === "gone") return "hidden";
+  return s.hideFailed ? "failed" : "pending";
+}
+
 /** Pure state reducer: (state, event m from run.ts or the controller) -> new state. Unknown events leave the state unchanged. */
 function reduce(s, m) {
   const to = EVENT_PHASE[m.ev];
@@ -93,6 +105,7 @@ function reduce(s, m) {
         briefReady: s.briefReady,
         plansKey: s.plansKey,
         hideAll: s.hideAll,
+        window: "",
         planId: typeof m.planId === "string" ? m.planId : "",
         doctor: s.doctor,
         practice: !!m.practice,
@@ -116,6 +129,16 @@ function reduce(s, m) {
       break;
     case "hideAll":
       n.hideAll = !!m.on;
+      n.hideFailed = false;
+      break;
+    case "window": // the answer window reports what is on the screen: shown | hidden | gone
+      if (!["shown", "hidden", "gone"].includes(m.state)) return s;
+      n.window = m.state;
+      if (m.state !== "shown") n.hideFailed = false;
+      break;
+    case "hide.timeout":
+      if (hideState(s) !== "pending") return s;
+      n.hideFailed = true;
       break;
     case "quiet":
       n.quiet = !!m.on;
@@ -398,7 +421,7 @@ function menuKey(s, running, now = 0) {
     s.proposed,
     s.client,
     s.quiet,
-    s.hideAll,
+    hideState(s),
     s.askArmed,
     s.briefReady,
     s.plansKey,
@@ -703,6 +726,7 @@ module.exports = {
   requestQuit,
   writeSilentWav,
   menuKey,
+  hideState,
   PREFIX,
   initialState,
   parseStatus,

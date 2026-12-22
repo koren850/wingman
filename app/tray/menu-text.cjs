@@ -88,6 +88,8 @@ const T = {
   ],
   nProblem: ["Wingman problem", "בעיה ב-Wingman"],
   nCrash: ["Wingman stopped unexpectedly", "Wingman נעצר במפתיע"],
+  nHideFailed: ["Cannot confirm the answer window is hidden", "אי אפשר לוודא שחלון התשובות מוסתר"],
+  nHideFailedBody: ["Stop sharing your screen, or stop the call to close the window.", "הפסיקו את שיתוף המסך, או עצרו את השיחה כדי לסגור את החלון."],
   nCrashBody: [
     "{why}. Start a new call when you are ready; Show log in the menu bar has the details.",
     "{why}. התחל שיחה חדשה כשתהיה מוכן; הפרטים בתפריט, ״הצג יומן״.",

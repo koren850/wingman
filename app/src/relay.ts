@@ -34,6 +34,7 @@ export class LineSplitter {
 }
 
 const CALL_ROW = /^\{"type":"call",/;
+const HIDE_ROW = /^\{"type":"hide","on":(true|false)/;
 
 /** Forwards lines to whatever window is current and remembers the last `keep` lines for a window that restarts. */
 export class RowRelay {
@@ -42,6 +43,7 @@ export class RowRelay {
   private lines = new LineSplitter();
   private call?: string; // the engine's {type:"call", id} row: every new window gets it first, so it never depends on calls/latest
   private lastMemory?: string; // the newest memory view row: kept apart from the ring so a flood of card rows cannot push it out
+  hidden?: boolean; // the last "Hide all" row, undefined before the first one
   constructor(private keep = 300) {}
   /** A (new) window: it receives the remembered lines first. */
   attach(sink: Pick<Writable, "write" | "writable" | "destroyed">) {
@@ -56,6 +58,8 @@ export class RowRelay {
   /** Bytes from the engine's pipe. */
   feed(chunk: Buffer | string) {
     for (const l of this.lines.push(chunk)) {
+      const hide = HIDE_ROW.exec(l);
+      if (hide) this.hidden = hide[1] === "true";
       if (CALL_ROW.test(l)) {
         this.call = l;
         this.send(l);

@@ -2253,7 +2253,7 @@ function subEvents(out, d) {
 // Global keys: only inside the view (never from the header nav, WCAG 2.1.4) and never while typing. Uses e.code so they work on a Hebrew layout.
 const typingIn = (t) => t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
 document.addEventListener("keydown", (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || document.body.classList.contains("covered")) return; // covered ("Hide all"): the page below takes no keys
   const t = e.target;
   if (e.key === "Escape") {
     if (typingIn(t) || (t.classList && t.classList.contains("tip"))) {
