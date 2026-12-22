@@ -23,7 +23,8 @@ const DRAFT = "_draft";
 const KIND_PREFIX = "Call kind: ",
   TOPIC_PREFIX = "Topic: ";
 const FLAT_FILE_RE = /^(a[0-9a-z]{6,12})__(.{1,80})\.txt$/;
-const CHUNKS_RE = attachments.CHUNKS_RE;
+const CHUNKS_RE = attachments.CHUNKS_RE,
+  THEIRS_RE = attachments.THEIRS_RE;
 const DRAFT_KEEP_MS = 24 * 3600_000;
 const LIMITS = { title: 80, who: 120, goal: 200, topic: 120, item: 200, items: 12 };
 
@@ -457,7 +458,7 @@ function createPlanStore(o) {
       to = path.join(dirOf(id), "files");
     let names = [];
     try {
-      names = fs.readdirSync(from).filter((n) => FLAT_FILE_RE.test(n) || CHUNKS_RE.test(n));
+      names = fs.readdirSync(from).filter((n) => FLAT_FILE_RE.test(n) || CHUNKS_RE.test(n) || THEIRS_RE.test(n));
     } catch {
       return 0;
     }
@@ -466,7 +467,7 @@ function createPlanStore(o) {
     for (const f of names) {
       try {
         fs.renameSync(path.join(from, f), path.join(to, f));
-        n++;
+        if (FLAT_FILE_RE.test(f)) n++;
       } catch {
         /* skipped */
       }

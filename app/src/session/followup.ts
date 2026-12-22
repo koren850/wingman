@@ -5,7 +5,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { callLanguage, type CallLang } from "../calllang.ts";
 import { ht, type UiLang } from "../htext.ts";
-import { guardEmail, placeholders } from "../summary-email.ts";
+import { guardEmail, ownText, placeholders } from "../summary-email.ts";
+import { loadCallData } from "../summary.ts";
 import type { Commitment } from "./types.ts";
 import { openLoops } from "./loops.ts";
 import { loadMemory } from "./store.ts";
@@ -16,7 +17,7 @@ export type Followup = { text: string; lang: CallLang; source: "summary" | "memo
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /** The draft from memory. Empty text when the memory holds nothing worth writing. */
-export function followupFromMemory(mem: SessionMemory, lang?: CallLang): Followup {
+export function followupFromMemory(mem: SessionMemory, lang?: CallLang, trusted: string = ownText([], mem, [])): Followup {
   const l: CallLang = lang ?? callLanguage([mem.summary, ...mem.decisions.map((d) => d.text), ...mem.commitments.map((c) => c.what)].join("\n"));
   const ui = l as UiLang;
   const loops = openLoops(mem);
@@ -32,26 +33,28 @@ export function followupFromMemory(mem: SessionMemory, lang?: CallLang): Followu
   if (steps.length) out.push(ht(ui, "fu.next"), ...steps, "");
   if (open.length) out.push(ht(ui, "fu.open"), ...open.map((q) => `- ${oneLine(q.text)}`), "");
   out.push(ht(ui, "fu.bye"));
-  const g = guardEmail(out.join("\n"), undefined, l);
+  const g = guardEmail(out.join("\n"), trusted, l);
   return { text: g.text, lang: l, source: "memory", replaced: g.replaced, rules: g.rules };
 }
 
 /** The draft of a saved call folder: summary.json's email when there is one, else the memory draft (session.json). */
 export function followupForCall(dir: string, lang?: CallLang): Followup {
   const sum = join(dir, "summary.json");
+  const mem = loadMemory(dir).mem;
+  const call = loadCallData(dir);
+  const trusted = ownText(call.contextNotes, mem, call.lines);
   if (existsSync(sum)) {
     try {
       const j = JSON.parse(readFileSync(sum, "utf8")) as { followUpEmail?: unknown };
       const email = typeof j.followUpEmail === "string" ? j.followUpEmail.trim() : "";
       if (email) {
         const l: CallLang = lang ?? callLanguage(email);
-        const g = guardEmail(email, undefined, l);
+        const g = guardEmail(email, trusted, l);
         return { text: g.text, lang: l, source: "summary", replaced: g.replaced, rules: g.rules };
       }
     } catch {
       /* a broken summary file: fall back to the memory */
     }
   }
-  const mem = loadMemory(dir).mem;
-  return followupFromMemory(mem, lang);
+  return followupFromMemory(mem, lang, trusted);
 }

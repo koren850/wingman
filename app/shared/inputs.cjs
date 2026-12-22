@@ -617,7 +617,14 @@ async function readCalendarUrl(rawUrl, o = {}) {
   const ev = nearestEvent(evs, o.now || Date.now());
   if (!ev) throw fail("noevent", "No meeting found in that calendar.");
   const plan = ics.eventToPlan(ev);
-  return { text: safeText(plan.text), label: (ev.title || "meeting").slice(0, 60), fields: plan.fields, events: evs.length, when: ev.startMs };
+  return {
+    text: safeText(plan.text),
+    label: (ev.title || "meeting").slice(0, 60),
+    fields: plan.fields,
+    events: evs.length,
+    when: ev.startMs,
+    about: safeText(ev.description || "").slice(0, 600), // shown before the user says yes
+  };
 }
 
 // ---------------------------------------------------------------- one entry

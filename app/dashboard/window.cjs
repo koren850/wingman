@@ -722,6 +722,15 @@ function create(ctx) {
     controller.refreshPlans();
     return { ok: !!r.ok, error: r.error, truncated: !!r.truncated, state: attState(id) };
   });
+  handle("attach:owner", (id, fileId, theirs) => {
+    planId(id);
+    if (typeof fileId !== "string" || fileId.length > 30 || typeof theirs !== "boolean") throw new Error("bad id");
+    if (!fake && !SNAP) {
+      plans.files(id)?.setOwner(fileId, theirs);
+      controller.refreshPlans();
+    }
+    return attState(id);
+  });
   handle("attach:remove", (id, fileId) => {
     planId(id);
     if (typeof fileId !== "string" || fileId.length > 30) throw new Error("bad id");
@@ -762,7 +771,7 @@ function create(ctx) {
     try {
       const r = await inputs.readCalendarUrl(url, {});
       calCache = { text: r.text, label: r.label, fields: r.fields, when: r.when, at: Date.now() };
-      return { ok: true, title: r.label, when: r.when, who: r.fields.who, events: r.events };
+      return { ok: true, title: r.label, when: r.when, who: r.fields.who, about: r.about, events: r.events };
     } catch (e) {
       calCache = null;
       return { ok: false, error: plain(e) };

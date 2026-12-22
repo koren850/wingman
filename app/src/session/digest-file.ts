@@ -31,12 +31,13 @@ export function cleanDigest(raw: unknown): Digest | null {
   const agenda = arr(r.agenda).flatMap((x) => str(typeof x === "string" ? x : (x as { text?: unknown } | null)?.text, 200) ?? []);
   // A fact keeps the line of the pasted text it came from (digest.ts checked that it is really there). Shown next to the fact in the window.
   const facts = arr(r.facts).flatMap((x) => {
-    const o = (x && typeof x === "object" ? x : {}) as { text?: unknown; source?: unknown; who?: unknown };
+    const o = (x && typeof x === "object" ? x : {}) as { text?: unknown; source?: unknown; who?: unknown; theirs?: unknown };
     const t = str(typeof x === "string" ? x : o.text, 300);
     if (!t) return [];
     const source = typeof x === "string" ? undefined : str(o.source, 300),
       who = typeof x === "string" ? undefined : str(o.who, 80);
-    return [source || who ? { text: t, ...(who ? { who } : {}), ...(source ? { source } : {}) } : t];
+    const theirs = typeof x !== "string" && o.theirs === true;
+    return [source || who || theirs ? { text: t, ...(who ? { who } : {}), ...(source ? { source } : {}), ...(theirs ? { theirs } : {}) } : t];
   });
   // "Last time" facts (session/people.ts): plain strings and numbers only, at most 5.
   const past = arr(r.past).flatMap((x) => {

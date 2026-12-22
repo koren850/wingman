@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 
-const FILE_RE = /^a[0-9a-z]{6,12}__.{1,80}\.txt$/;
+const FILE_RE = /^a[0-9a-z]{6,12}(__.{1,80}\.txt|\.theirs)$/; // the files, and whose they are
 
 /** @param {string} briefText @param {string} filesDir */
 function inputsKey(briefText, filesDir) {

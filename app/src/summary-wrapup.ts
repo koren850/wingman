@@ -26,7 +26,7 @@ import {
   parseSummary,
   summarySystem,
 } from "./summary.ts";
-import { guardEmail } from "./summary-email.ts";
+import { guardEmail, ownText } from "./summary-email.ts";
 
 // ---------- wrap-up from the call memory ----------
 // The memory (calls/<id>/session.json) already holds what the call was about, who promised what and what is still open. The wrap-up reads that, with
@@ -197,7 +197,7 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
   if (modelFailed) o.write("events", { type: "wrapup.model-failed", reason: modelFailed });
   const merged = mergeWrapFields(fields, o.mem, lang);
   const notes = o.contextNotes ?? [];
-  const trusted = [...notes, memText].join("\n");
+  const trusted = ownText(notes, o.mem, o.lines);
   const tailText = tail.map((l) => l.text).join("\n");
   merged.followUpEmail = fixGreeting(merged.followUpEmail, tailText + "\n" + o.mem.roster.map((p) => `${p.name} ${p.name}`).join("\n"), [
     ...notes,

@@ -89,7 +89,10 @@ export function applyUserEdit(mem: SessionMemory, raw: unknown, now: number): Us
         next.vetoed = [...(mem.vetoed ?? []).filter((x) => x !== k), k].slice(-MAX_VETO);
       }
       arr[i][field] = e.text;
-      if (prefix === "f") arr[i].src = "user";
+      if (prefix === "f") {
+        arr[i].src = "user";
+        delete arr[i].theirs;
+      }
     } else {
       const [gone] = arr.splice(i, 1);
       if (["f", "d", "c", "q", "o", "n"].includes(prefix)) {

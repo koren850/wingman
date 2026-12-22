@@ -21,6 +21,9 @@ const CONTEXT_NAME = "meeting context";
 const MIN_USEFUL = 200; // less room than this left: refuse instead of storing a stub
 const NAME_RE = /^(a[0-9a-z]{6,12})__(.{1,80})\.txt$/;
 const CHUNKS_RE = /^a[0-9a-z]{6,12}\.chunks\.json$/;
+// An empty <id>.theirs beside a file: it is the other side's material (their mail, their invite, a web page), not the user's own words.
+// Such a file is read like any other, but its figures are never put in the user's mouth.
+const THEIRS_RE = /^a[0-9a-z]{6,12}\.theirs$/;
 const ics = require("../shared/ics.cjs");
 const inputs = require("../shared/inputs.cjs");
 
@@ -303,6 +306,16 @@ function createStore(o) {
   };
 
   const chunkFile = (e) => path.join(dir, `${e.id}.chunks.json`);
+  const theirsFile = (e) => path.join(dir, `${e.id}.theirs`);
+  const isTheirs = (e) => fs.existsSync(theirsFile(e));
+  /** Says whose material a file is. */
+  function setOwner(id, theirs) {
+    if (typeof id !== "string" || !/^a[0-9a-z]{6,12}$/.test(id) || id === CONTEXT_ID) throw new Error("bad attachment id");
+    if (!entries().some((e) => e.id === id)) return false;
+    if (theirs) fs.writeFileSync(theirsFile({ id }), "", { mode: 0o600 });
+    else fs.rmSync(theirsFile({ id }), { force: true });
+    return true;
+  }
   /** Chunks of one attachment: the stored chunk list, else the whole text as one chunk (small files have no chunk file). */
   function chunksOf(e) {
     try {
@@ -323,7 +336,7 @@ function createStore(o) {
   function list() {
     const es = entries().filter((e) => e.id !== CONTEXT_ID); // the pasted context is shown in its own box, not in the file list
     return {
-      files: es.map((e) => ({ id: e.id, name: e.name, chars: chars(e), chunks: chunkCount(e) })),
+      files: es.map((e) => ({ id: e.id, name: e.name, chars: chars(e), chunks: chunkCount(e), theirs: isTheirs(e) })),
       maxChars,
       pdf: !!pdftotext,
     };
@@ -333,7 +346,7 @@ function createStore(o) {
   }
 
   /** Cleans, caps to the remaining room and writes one attachment (mode 600, "wx" so an id clash fails instead of overwriting). fixedId: the reserved context id. */
-  function store(name, text, fixedId) {
+  function store(name, text, fixedId, theirs) {
     const es = entries();
     if (!fixedId && es.filter((e) => e.id !== CONTEXT_ID).length >= MAX_FILES) return { ok: false, error: `At most ${MAX_FILES} background files.` }; // the pasted context is not one of the files
     const room = maxChars - es.reduce((a, e) => a + chars(e), 0);
@@ -357,6 +370,7 @@ function createStore(o) {
     } catch {
       /* best effort */
     }
+    if (theirs) fs.writeFileSync(theirsFile({ id }), "", { mode: 0o600 });
     // A long text is also stored in chunks of about 500 tokens (the call picks the useful ones; nothing is sent twice).
     let chunks = 1;
     if (estimateTokens(body) > CHUNK_TOKENS) {
@@ -382,14 +396,14 @@ function createStore(o) {
       const ev = ics.pickEvent(evs, now());
       if (!ev) return { ok: false, error: "No meeting found in that calendar file. Paste the text instead." };
       const plan = ics.eventToPlan(ev);
-      const r = store(ev.title || name, plan.text);
+      const r = store(ev.title || name, plan.text, undefined, true);
       return r.ok ? { ...r, fields: plan.fields, events: evs.length } : r;
     }
     if (ext === "docx" || ext === "eml") {
       // Word text comes from the system `unzip` (no dependency); a mail file is parsed here. Both return plain, untagged text.
       try {
         const r = await inputs.readSource({ type: "file", name, bytes: buf });
-        return store(name, r.text);
+        return store(name, r.text, undefined, ext === "eml");
       } catch (e) {
         return { ok: false, error: String((e && e.message) || "Could not read that file.") };
       }
@@ -434,7 +448,7 @@ function createStore(o) {
   function addText(name, text) {
     if (typeof name !== "string" || typeof text !== "string") return { ok: false, error: "Bad text." };
     if (text.length > 200_000) return { ok: false, error: "That is too much text." };
-    return store(name, text);
+    return store(name, text, undefined, true);
   }
   /** The pasted Meeting context text ("" when none). */
   function getContext() {
@@ -472,6 +486,7 @@ function createStore(o) {
       if (e.id === id) {
         fs.rmSync(e.file, { force: true });
         fs.rmSync(chunkFile(e), { force: true });
+        fs.rmSync(theirsFile(e), { force: true });
       }
     return true;
   }
@@ -479,6 +494,7 @@ function createStore(o) {
     for (const e of entries()) {
       fs.rmSync(e.file, { force: true });
       fs.rmSync(chunkFile(e), { force: true });
+      fs.rmSync(theirsFile(e), { force: true });
     }
   }
   /** All chunks in file order: [{ file (name), id, i (index in the file), text }]. The call ranks them (BM25) and uses the best. */
@@ -502,12 +518,12 @@ function createStore(o) {
       }
       t = t.slice(0, left);
       left -= t.length;
-      out.push({ name: e.name, text: t });
+      out.push({ name: e.name, text: t, ...(isTheirs(e) ? { theirs: true } : {}) });
     }
     if (opts.consume) clear();
     return out;
   }
-  return { list, addFile, addPaste, addText, remove, clear, readAll, readChunks, getContext, setContext, used, pdfAvailable: !!pdftotext };
+  return { list, addFile, addPaste, addText, setOwner, remove, clear, readAll, readChunks, getContext, setContext, used, pdfAvailable: !!pdftotext };
 }
 
 module.exports = {
@@ -518,6 +534,7 @@ module.exports = {
   findPdftotext,
   chunkText,
   estimateTokens,
+  THEIRS_RE,
   unsupportedMessage,
   CHUNKS_RE,
   CONTEXT_ID,

@@ -18,7 +18,8 @@ import {
   brief,
   briefArg,
   contextNotes,
-  background,
+  ownBackground,
+  prepared,
   bank,
   intake,
   schedCfg,
@@ -325,11 +326,12 @@ function ownSources(): { from: string; text: string }[] {
   return [
     ...as("notes", contextNotes),
     ...as("plan", [brief?.goal ?? "", ...(brief?.notes ?? []), ...(brief?.mustCover ?? [])]),
-    ...as("background", [background ?? ""]),
-    ...m.facts.filter((f) => f.src === "brief" || f.src === "user").map((f) => ({ from: `memory:${f.id}`, text: f.text })),
+    ...as("background", [ownBackground]),
+    ...m.facts.filter((f) => f.src === "user" || (f.src === "brief" && !f.theirs)).map((f) => ({ from: `memory:${f.id}`, text: f.text })),
     ...as(
       "plan",
-      m.mustCover.map((x) => x.text),
+      // the agenda Prepare's model wrote is not the user's words
+      m.mustCover.map((x) => x.text).filter((t) => !prepared?.agenda.includes(t)),
     ),
     // the title says what a card is about ("Hosting: from $50 per month")
     ...(bank ?? []).flatMap((c) =>

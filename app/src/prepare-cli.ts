@@ -22,7 +22,7 @@ const out = (o: unknown) => process.stdout.write(JSON.stringify(o) + "\n");
 const MAX_CHARS = 60_000;
 type Plan = { title?: string; who?: string; goal?: string; notes?: string; mustCover?: string };
 type Input = { text: string; lang: "he" | "en"; mustCover: string; who: string; goal: string };
-type Parts = { text: string; files: { name: string; text: string }[] };
+type Parts = { text: string; files: { name: string; text: string; theirs?: boolean }[] };
 
 /** The real digest: one model call through runDigest. No key or a down model gives a raw digest (chunks only), which is reported as "raw". */
 async function realDigest(i: Parts): Promise<unknown> {

@@ -117,6 +117,10 @@ export function confirmContext(): void {
   confirmAttachments();
 }
 export const background = backgroundBlock(attachFiles);
+/** Only the user's own files: what a line to say may take a price, a date or a promise from. */
+export const ownBackground = backgroundBlock(attachFiles.filter((f) => !f.theirs));
+// from Prepare, read once before the first model call
+export const prepared = readDigestNear(noBrief ? undefined : briefArg);
 export const prefix = buildPrefix(houseStyle, bank, "", background, interview);
 /** Short id of the system prompt text sent to the model (first 8 hex of its sha256). Logged on model cards and usage rows so a bad card can be reproduced. */
 export const PROMPT_V = createHash("sha256")
@@ -234,7 +238,7 @@ export const sharedCtx: SharedContext = {
     agenda: [],
     facts: [],
     // from Prepare. Read once, before the first model call, so block A keeps the same bytes. Drafts are never proof of a figure (ownMaterial skips them).
-    likelyQuestions: readDigestNear(noBrief ? undefined : briefArg)?.likelyQuestions ?? [],
+    likelyQuestions: prepared?.likelyQuestions ?? [],
     chunks: backgroundChunks(attachFiles),
   },
 };

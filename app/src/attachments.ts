@@ -10,7 +10,8 @@ import { indexFiles } from "./context/retrieve.ts";
 
 const store = createRequire(import.meta.url)("../tray/attachments.cjs");
 export const ATTACH_DIR = join(BRIEFS, "attachments");
-export type Attachment = { name: string; text: string };
+/** theirs = the other side's material (their mail or invite, a web page): read by the model, never proof of what the user may say. */
+export type Attachment = { name: string; text: string; theirs?: boolean };
 
 /** The files read from the old single-Plan folder by loadAttachments, so confirmAttachments removes exactly those. */
 let loadedFlat: { dir: string; ids: string[] } | undefined;
@@ -61,4 +62,5 @@ export function backgroundBlock(files: Attachment[]): string {
 }
 
 /** The same files as searchable chunks for the v2 calls: cut file by file, so every chunk names its file and none mixes two. */
-export const backgroundChunks = (files: Attachment[]) => indexFiles(files.map((f) => ({ source: f.name, text: stripTag(f.text, "background_files") }))).chunks;
+export const backgroundChunks = (files: Attachment[]) =>
+  indexFiles(files.map((f) => ({ source: f.theirs ? `from them: ${f.name}` : f.name, text: stripTag(f.text, "background_files") }))).chunks;

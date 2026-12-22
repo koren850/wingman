@@ -36,7 +36,7 @@ export type DigestInput = {
   /** pasted text */
   text?: string;
   /** read files (the caller reads them; see tray/attachments.cjs) */
-  files?: { name: string; text: string }[];
+  files?: { name: string; text: string; theirs?: boolean }[];
   /** the kind of call, when the user already said */
   kind?: MemoryKind;
 };
@@ -73,7 +73,7 @@ export type DigestResult = {
   ms: number;
 };
 
-type Part = { name: string; text: string };
+type Part = { name: string; text: string; theirs?: boolean };
 /** The input as clean parts: control characters out, each file and the total capped. */
 export function inputParts(input: DigestInput): Part[] {
   const strip = (t: string) =>
@@ -92,6 +92,7 @@ export function inputParts(input: DigestInput): Part[] {
           .replace(/[\][\r\n<>]/g, " ")
           .slice(0, 80),
         text: x,
+        ...(f.theirs ? { theirs: true } : {}),
       });
   }
   let left = MAX_INPUT_CHARS;
@@ -136,7 +137,12 @@ const str = (v: unknown, max: number) => cleanText(v, max);
  * Model text -> digest, or undefined when it is not usable. Every list is capped and every string cleaned. `haystack` is the squashed input:
  * a fact needs a source line that really is in it. Returns how many facts were dropped for that.
  */
-export function parseDigest(text: string, haystack: string, fallbackKind?: MemoryKind): { digest: Digest; dropped: number } | undefined {
+export function parseDigest(
+  text: string,
+  haystack: string,
+  fallbackKind?: MemoryKind,
+  own: string = haystack,
+): { digest: Digest; dropped: number } | undefined {
   const a = text.indexOf("{"),
     b = text.lastIndexOf("}");
   if (a < 0 || b <= a) return undefined;
@@ -174,7 +180,7 @@ export function parseDigest(text: string, haystack: string, fallbackKind?: Memor
       dropped++;
       continue;
     }
-    if (d.facts.length < 20) d.facts.push({ text: t, source: src });
+    if (d.facts.length < 20) d.facts.push({ text: t, source: src, ...(own.includes(squash(src)) ? {} : { theirs: true }) });
   }
   d.likelyQuestions = cleanQa(r.likelyQuestions, 8);
   return { digest: d, dropped };
@@ -233,7 +239,13 @@ export async function runDigest(input: DigestInput, env: DigestEnv): Promise<Dig
     );
     const usage = { usage: r.out.usage ?? r.out.totalUsage, providerMetadata: r.out.providerMetadata, model: r.ref };
     const hay = squash(parts.map((p) => p.text).join(" "));
-    const p = parseDigest(String(r.out.text ?? ""), hay, input.kind);
+    const own = squash(
+      parts
+        .filter((p) => !p.theirs)
+        .map((p) => p.text)
+        .join(" "),
+    );
+    const p = parseDigest(String(r.out.text ?? ""), hay, input.kind, own);
     if (!p) return raw("garbage", { usage, record: ctx.record });
     const digest: Digest = { ...p.digest, chunks: rawChunks(parts) };
     return {

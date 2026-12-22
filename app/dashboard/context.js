@@ -46,6 +46,24 @@ function drawContextFiles(st, list, meter) {
             : T("ctx.fileChars", { n: a.chars.toLocaleString(UI_LOCALE()) }),
         ),
         h(
+          "label",
+          { class: "faint att-theirs", title: T("ctx.theirs.tip") },
+          h("input", {
+            type: "checkbox",
+            ...(a.theirs ? { checked: "" } : {}),
+            "aria-label": T("ctx.theirs.aria", { name: a.name }),
+            onchange: async (e) => {
+              try {
+                drawContextFiles(await api.attachOwner(H.editId, a.id, e.target.checked), list, meter);
+              } catch (x) {
+                showError(String(x.message || x));
+              }
+            },
+          }),
+          " ",
+          T("ctx.theirs"),
+        ),
+        h(
           "button",
           {
             type: "button",
@@ -414,6 +432,7 @@ function editorCard() {
     const when = new Date(r.when).toLocaleString(UI_LOCALE(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     calSay(
       h("p", { class: "sub", dir: "auto" }, T("ctx.cal.found", { title: r.title, when }), r.who ? " " + T("ctx.cal.who", { who: r.who }) : ""),
+      r.about ? h("p", { class: "sub ctx-cal-about", dir: "auto" }, r.about) : null,
       h("p", { class: "sub" }, T("ctx.cal.ask")),
       h(
         "div",
