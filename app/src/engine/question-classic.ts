@@ -14,7 +14,7 @@ import { st } from "./state.ts";
 
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
-import { type Turn, askKind, fresh, meSpokeSince, onReflexError, countReflexFailure } from "./turn.ts";
+import { type Turn, askKind, fresh, meSpokeSince, onReflexError, countReflexFailure, takeOver } from "./turn.ts";
 
 /** Streams the model's answer for this question. */
 export function askModel(t: Turn, usable: string[]): Promise<void> {
@@ -79,6 +79,7 @@ function onTag(t: Turn, tagIn: Tag) {
   const { id: turnId, lat, hit, ai, ac } = t;
   let tag = tagIn;
   if (ac.signal.aborted) return;
+  if (tag.kind !== "SKIP") takeOver(t);
   lat.tagAt = Date.now();
   lat.tag = tag.kind + (tag.bankId ? ` ${tag.bankId}` : "");
   sup.recordTag(Number(lat.tagAt) - Number(lat.reqAt));

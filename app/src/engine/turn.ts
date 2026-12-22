@@ -26,6 +26,8 @@ export interface QScope {
   parts: number;
   /** Several parts share this scope: one part finishing early (arithmetic) must not detach the scope from `st.turn.current`. */
   shared: boolean;
+  /** The answer to an earlier line is still running: this short line takes over only when it gets an answer of its own (takeOver). */
+  held?: boolean;
   /** v2: the id of the moment call round of this final. Parts of one final share it, so a part never counts a sibling's call as newer. */
   mid?: number;
   /** v2: how many parts of this final showed a card (a later part is not held back by a sibling's card). */
@@ -70,6 +72,21 @@ export interface Turn {
   mshown?: Moment;
   mcard?: Card;
   mskip?: boolean;
+}
+/** This question has an answer: the earlier ones that were left running (see openScope) are cancelled. Without a turn: cancel them all. */
+export function takeOver(t?: Turn) {
+  if (t && !t.scope.held) return;
+  for (const ac of st.turn.held.splice(0)) ac.abort();
+  if (!t) return;
+  t.scope.held = false;
+  if (t.mid !== undefined) st.m.direct = t.mid;
+}
+/** Withdraws the "buy time" line of a question that will get no answer any more. */
+export function dropStall(t: Turn) {
+  if (t.shown?.id !== t.stallId || st.call.shuttingDown) return;
+  emitCard({ ...t.shown, withdraw: true });
+  log.write("events", { type: "withdraw", turnId: t.id, why: "superseded" });
+  t.shown = undefined;
 }
 /** Answers older than reflex.dropStaleMs are never shown. */
 export const fresh = (t: Turn) => isFresh(t.speechEnd, Date.now(), S.reflex.dropStaleMs);

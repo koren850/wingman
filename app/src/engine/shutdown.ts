@@ -201,6 +201,7 @@ export async function shutdown() {
   transition("closing");
   runStopHooks(); // timers and observers of the modules stop and are not started again
   st.turn.current?.abort();
+  for (const ac of st.turn.held.splice(0)) ac.abort();
   notesAbort.abort();
   void flushMemory(); // session.json is on disk before anything slow starts (also on the crash path: crash() calls shutdown())
   endCallLearning(); // the ratings of this call go to learn.json (counts only)

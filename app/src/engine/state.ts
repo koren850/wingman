@@ -37,8 +37,8 @@ export const st = {
   },
   /** Last time a card for the other side appeared: answers for the user must not push it off the screen. */
   cards: { lastThemCardAt: 0 },
-  /** The running answer for the other side; a new question aborts it. */
-  turn: { current: undefined as AbortController | undefined, lastAgencyTopicAt: 0 },
+  /** The running answer for the other side; a new question aborts it (`held`: left running under a short line that has no answer yet). */
+  turn: { current: undefined as AbortController | undefined, held: [] as AbortController[], lastAgencyTopicAt: 0 },
   /** Per-call state of the question path (engine/question.ts): turn counter, consecutive model failures, when each prepared card was last shown. */
   q: { turnSeq: 0, reflexErrors: 0, bankShownAt: new Map<string, number>() },
   /** Moment engine (engine/moments.ts, moments.engine = v2): model call counter, the newest direct and observer call (an older stream cannot show a card), the

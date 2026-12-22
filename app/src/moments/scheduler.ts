@@ -31,6 +31,8 @@ export type SchedulerConfig = {
   topicLifetimeMs: number;
   /** An observer moment older than this (since its line) is dropped. */
   lateObserverMs: number;
+  /** An observer card does not take the place of a direct answer younger than this (a check does). */
+  holdDirectMs: number;
   /** Not-useful ratings in a row for one kind that raise its threshold by one. */
   feedbackStreak: number;
 };
@@ -43,6 +45,7 @@ export const DEFAULT_SCHEDULER: SchedulerConfig = {
   sameTextMs: 20_000,
   topicLifetimeMs: 60_000,
   lateObserverMs: 6_000,
+  holdDirectMs: 8_000,
   feedbackStreak: 3,
 };
 
@@ -227,6 +230,14 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
 
   const hero = state.hero;
   if (hero && state.now - hero.at < cfg.topicLifetimeMs) {
+    // The user may be reading a direct answer aloud: only a check takes its place in the first seconds.
+    if (
+      m.source === "observer" &&
+      m.tag !== "CHECK" &&
+      state.now - hero.at < cfg.holdDirectMs &&
+      state.shown.some((r) => r.id === hero.id && r.source === "direct")
+    )
+      return d("chip", "hold-direct");
     if (rank <= hero.rank) return d("chip", "hero-holds");
     return d("show", "outranks-hero", { replaces: hero.id });
   }
