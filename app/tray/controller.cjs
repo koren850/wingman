@@ -9,14 +9,27 @@ const Plans = require("../shared/plans.js");
 const { createSlot } = require("./slot.cjs");
 
 /** The complete list of things that can ever be written to a call's stdin. Notes are cleaned and capped before they get here. */
-const COMMANDS = Object.freeze(["consent", "quiet on", "quiet off", "client", "ask", "recap", "stop", "stop-delete", "stop-no-summary", "skip-summary"]);
+const COMMANDS = Object.freeze([
+  "consent",
+  "quiet on",
+  "quiet off",
+  "hide on",
+  "hide off",
+  "client",
+  "ask",
+  "recap",
+  "stop",
+  "stop-delete",
+  "stop-no-summary",
+  "skip-summary",
+]);
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
  * notify?(title, body), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
  * State lives in lib.reduce; every change calls onChange so the tray and window can redraw. Only one call child at a time.
  * @param {any} o Options as listed above.
- * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, askWingman, recap, confirmClient, note, ask, speaker, mode,
+ * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, confirmClient, note, ask, speaker, mode,
  *   stop, stopDelete, stopNoSummary, skipSummary, briefSaved, briefCleared, boot, refreshPlans, runDoctor, shutdown, logLine.
  */
 const QUIT_GRACE_MS = 3000; // quit: a call asked to stop longer ago than this and still alive is killed at once
@@ -133,7 +146,7 @@ function createController(o) {
     if (!mayStart()) return false;
     dropLingering();
     set({ ev: "starting", practice: !!extraEnv.WINGMAN_STT_SCRIPT, noAi: extraArgs.includes("--no-ai"), planId });
-    const env = { ...(o.env || process.env), WINGMAN_CONTROL: "1", FORCE_COLOR: "0", ...appEnv(), ...extraEnv };
+    const env = { ...(o.env || process.env), WINGMAN_CONTROL: "1", FORCE_COLOR: "0", WINGMAN_HIDE_ALL: state.hideAll ? "1" : "", ...appEnv(), ...extraEnv };
     if (logPath)
       try {
         fs.writeFileSync(logPath, "", { mode: 0o600 });
@@ -394,6 +407,13 @@ function createController(o) {
     consent: () => !!slot.child && state.phase === "waiting" && send("consent"),
     /** Turns quiet mode on or off during a live call. */
     setQuiet: (on) => !!slot.child && state.phase === "live" && send(on ? "quiet on" : "quiet off"),
+    /** "Hide all meeting content" on or off, with or without a call. The running answer window is told through the engine; a later one starts hidden. */
+    setHideAll: (on) => {
+      set({ ev: "hideAll", on: !!on });
+      if (slot.child) send(on ? "hide on" : "hide off");
+      change();
+      return true;
+    },
     /** "The next thing I say is for you": Ctrl+Opt+A. Works whenever the call is listening. */
     askWingman: () => !!slot.child && state.phase === "live" && send("ask"),
     /** "Catch me up" (Ctrl+Opt+U, `wingman recap`): the engine writes the five-line recap sheet. Only while the call is live. */

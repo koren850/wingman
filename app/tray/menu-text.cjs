@@ -17,6 +17,7 @@ const T = {
   recap: ["Catch me up: where we are", "עדכן אותי: איפה אנחנו"],
   note: ["Add a note for the AI…", "הוסף הערה ל-AI…"],
   quiet: ["Quiet mode (hide cards in the answer window)", "מצב שקט (הסתר כרטיסים בחלון התשובות)"],
+  hideAll: ["Hide all meeting content", "הסתר את כל תוכן הפגישה"],
   stopping: ["Stopping…", "עוצר…"],
   stop: ["Stop call", "עצור שיחה"],
   stopDelete: ["Stop and delete this call…", "עצור ומחק את השיחה…"],

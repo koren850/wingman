@@ -1,5 +1,5 @@
 "use strict";
-// Start-up and navigation. Loaded last (app.js, home.js, live.js and settings.js define $, api, state and the views).
+// Start-up and navigation. Loaded after the views (app.js, home.js, live.js and settings.js define $, api, state and the views).
 // Window language first: everything drawn after this uses T(). ?lang=he|en is a screenshot aid and wins over the saved choice.
 {
   const q = new URLSearchParams(location.search).get("lang");

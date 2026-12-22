@@ -236,17 +236,18 @@ function refresh() {
     items.push({ label: t("quick"), enabled: idle, click: () => ctl.start({}) });
     items.push({
       label: t("prepared"),
-      enabled: idle && meetings.length > 0,
-      submenu: meetings.length
-        ? meetings.map((m) => ({ label: m.label, click: () => ctl.start({ planId: m.planId }) }))
-        : [{ label: t("noPrepared"), enabled: false }],
+      enabled: idle && meetings.length > 0 && !s.hideAll, // the list has names in it
+      submenu:
+        meetings.length && !s.hideAll
+          ? meetings.map((m) => ({ label: m.label, click: () => ctl.start({ planId: m.planId }) }))
+          : [{ label: t("noPrepared"), enabled: false }],
     });
     items.push({ label: t("prepare"), click: () => openWindow({ view: "home", focus: "plan" }) });
     items.push({ type: "separator" });
     items.push({ label: t("practice"), enabled: idle, click: () => ctl.practice() });
   } else {
     if (s.phase === "waiting") items.push({ label: t("startListening"), accelerator: KEYS.consent, registerAccelerator: false, click: () => ctl.consent() });
-    if (s.proposed && !s.client) items.push({ label: t("confirmClient", { name: s.proposed }), click: () => ctl.confirmClient() });
+    if (s.proposed && !s.client && !s.hideAll) items.push({ label: t("confirmClient", { name: s.proposed }), click: () => ctl.confirmClient() });
     const askLeft = s.askArmed ? askClock(s.askUntil, Date.now()) : null;
     items.push({
       label: s.askArmed ? t("askArmed") + (askLeft ? ` \u00b7 ${t("askLeft", { left: askLeft })}` : "\u2026") : t("ask"),
@@ -280,6 +281,10 @@ function refresh() {
     items.push({ label: s.phase === "stopping" ? t("stopping") : t("stop"), enabled: s.phase !== "stopping", click: () => ctl.stop() });
     items.push({ type: "separator" });
     items.push({ label: t("stopDelete"), enabled: s.phase !== "stopping", click: () => confirmDelete() });
+  }
+  if (running || s.hideAll) {
+    items.push({ type: "separator" });
+    items.push({ label: t("hideAll"), type: "checkbox", checked: !!s.hideAll, click: (mi) => ctl.setHideAll(mi.checked) });
   }
   items.push({ type: "separator" });
   items.push({

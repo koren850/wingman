@@ -300,6 +300,13 @@ function wizKeysStep(v) {
   return h(
     "div",
     { class: "wiz-body" },
+    // Before any key: see it work first. The window comes back after the practice call, because nothing was finished or skipped.
+    h(
+      "div",
+      { class: "wiz-actions", id: "wiz-first" },
+      btn(T("wiz.first.practice"), { id: "wiz-first-practice", icon: "play", onclick: () => act(() => api.practice({ quick: true }), T("home.practice")) }),
+      h("p", { class: "wiz-note grow" }, T("wiz.first.note")),
+    ),
     h("p", { class: "wiz-note" }, T("wiz.keys.intro")),
     WZ_PROVIDERS.map((p) => wizKeyBlock(p, v)),
     WZ.empty ? h("p", { class: "wiz-err", role: "alert" }, ico("warning"), h("span", {}, T("wiz.empty"))) : null,

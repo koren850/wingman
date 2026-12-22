@@ -468,3 +468,14 @@ test("the page helpers the window uses exist in the real preload bridge and reac
   keysIpc.register({ handle: (n: string) => registered.add(n), getWin: () => ({}), dialog: {}, keysFile: async () => "", fake: "missing", env: {} });
   assert.ok(registered.has("keys:connect") && registered.has("keys:recheck"));
 });
+
+test("before any key the person can take a practice call, and the window is still there after it", async () => {
+  const asked: unknown[] = [];
+  const t = loadWindow({ api: { practice: (o: unknown) => (asked.push(o), { ok: true }) } });
+  const b = find(t.W.welcomeCard(), "wiz-first-practice")!;
+  assert.ok(!String(b.attrs.cls || "").includes("primary"), "the keys stay the main action");
+  await b.attrs.onclick();
+  assert.deepEqual(asked, [{ quick: true }]);
+  assert.ok(find(t.W.welcomeCard(), "wiz-first-practice"), "not finished, not skipped");
+  assert.equal(t.log.saved, 0);
+});
