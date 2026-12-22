@@ -41,14 +41,26 @@ test("every chunk carries its own file name, in the prompt and in the card recor
 });
 
 test("a large set of files is still searched: unrelated text stays out", () => {
-  const big = { name: "manual", text: Array.from({ length: 200 }, (_, i) => `Section ${i}: the warehouse scanner prints a label for shelf ${i}.`).join("\n\n") };
+  const big = {
+    name: "manual",
+    text: Array.from({ length: 200 }, (_, i) => `Section ${i}: the warehouse scanner prints a label for shelf ${i}.`).join("\n\n"),
+  };
   assert.doesNotMatch(ctxFor([big], "did you see the football yesterday").messages[0].content, /<background_files>/);
 });
 
 test("Prepare reports the texts that were too long to read in one go", async () => {
   const env = { registry: { resolve: async () => ({}) } as never, models: ["anthropic:x"], generate: (async () => ({ text: "{}" })) as never };
   const he = "שלום לכולם, זו שורה ארוכה על הפרויקט. ".repeat(500);
-  const all = await runDigest({ text: "Goal: price", files: [{ name: "a", text: he }, { name: "b", text: he }] }, env);
+  const all = await runDigest(
+    {
+      text: "Goal: price",
+      files: [
+        { name: "a", text: he },
+        { name: "b", text: he },
+      ],
+    },
+    env,
+  );
   assert.equal(all.cut, undefined, "two Hebrew files of 40,000 characters together fit");
   const over = await runDigest({ files: ["a", "b", "c"].map((name) => ({ name, text: he + he })) }, env);
   assert.ok(over.cut?.includes("c") && !over.cut.includes("a"), String(over.cut));
@@ -71,7 +83,13 @@ test("a typed question reads the attached files, and may state their figures", a
       registry: { resolve: async () => ({}) } as never,
       stream: ((o: { messages: unknown }) => {
         prompt = JSON.stringify(o.messages);
-        return { textStream: (async function* () { yield "SRC: call\nANSWER: Hosting is 120 dollars a month."; })(), usage: Promise.resolve({}), providerMetadata: Promise.resolve({}) };
+        return {
+          textStream: (async function* () {
+            yield "SRC: call\nANSWER: Hosting is 120 dollars a month.";
+          })(),
+          usage: Promise.resolve({}),
+          providerMetadata: Promise.resolve({}),
+        };
       }) as never,
     },
     "what is the hosting price?",
