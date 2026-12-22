@@ -77,7 +77,7 @@ test("parseSummary: object, fenced JSON, prose around JSON, bad who, missing fie
 test("guardEmail: price, date and promise sentences become placeholders; safe sentences and email addresses stay", () => {
   const email =
     'שלום דנה,\nתודה על השיחה. דיברנו על הגיבויים.\nהחבילה עולה 500 ש"ח לחודש. נחזור אליך עד יום שני!\nאני מבטיח שהכול יעבוד.\nכתבי אלינו ל dana_k@acme.co.il\nבברכה,\nדן';
-  const g = guardEmail(email);
+  const g = guardEmail(email, "dana_k@acme.co.il"); // the user typed this address
   assert.equal(g.replaced, 3, g.text);
   assert.deepEqual(g.rules.sort(), ["date", "price", "promise"]);
   assert.match(g.text, /\[להשלים: מחיר\]/);
@@ -87,7 +87,7 @@ test("guardEmail: price, date and promise sentences become placeholders; safe se
   assert.match(g.text, /תודה על השיחה\. דיברנו על הגיבויים\./); // untouched
   assert.match(g.text, /dana_k@acme\.co\.il/);
   assert.equal(g.text.split("\n").length, email.split("\n").length, "line structure kept");
-  assert.equal(guardEmail("שלום,\nתודה.\nדן").replaced, 0);
+  assert.equal(guardEmail("שלום,\nתודה.\nדן", "").replaced, 0);
 });
 
 test("skip rules: discard, crashed, no-ai, disabled, short, empty, cost cap; force ignores enabled/minWords only", () => {

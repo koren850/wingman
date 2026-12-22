@@ -82,6 +82,7 @@ contextBridge.exposeInMainWorld("wingman", {
   attachList: (id) => ipcRenderer.invoke("attach:list", String(id || "")),
   attachAdd: (id, name, bytes) => ipcRenderer.invoke("attach:add", String(id || ""), String(name), bytes instanceof Uint8Array ? bytes : new Uint8Array(0)),
   attachPaste: (id, text) => ipcRenderer.invoke("attach:paste", String(id || ""), String(text)),
+  attachOwner: (id, fileId, theirs) => ipcRenderer.invoke("attach:owner", String(id || ""), String(fileId), !!theirs),
   attachRemove: (id, fileId) => ipcRenderer.invoke("attach:remove", String(id || ""), String(fileId)),
   ctxUrl: (id, url) => ipcRenderer.invoke("ctx:url", String(id || ""), String(url)),
   ctxCalPreview: () => ipcRenderer.invoke("ctx:calPreview"),

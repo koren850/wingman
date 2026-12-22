@@ -283,6 +283,10 @@ export function legacyScripted(prompt: string): string {
   if (prompt.includes("write the post-call summary")) return JSON.stringify(isEnglishPrompt(prompt) ? SCRIPTED_SUMMARY_EN : SCRIPTED_SUMMARY);
   if (prompt.includes("You keep short live notes")) return isEnglishPrompt(prompt) ? "- The client wants a faster site" : "- הלקוחה רוצה אתר מהיר יותר";
   if (/You decide who .{1,60} is talking to/.test(prompt)) return scriptedClassify(prompt);
+  if (prompt.includes("The question is in <trigger>")) {
+    const a = meAnswer(prompt.slice(prompt.lastIndexOf("<trigger>") + 9).split("</trigger>")[0] ?? "");
+    return a.startsWith("ANS\n") ? `SRC: general\nANSWER: ${a.slice(4)}` : "SRC: none\nANSWER:";
+  }
   const q = questionOf(prompt);
   if (prompt.includes("is asking you (the assistant) directly")) return meAnswer(q);
   if (/כמה (זה )?עולה|מחיר/.test(q)) return "STALL";
@@ -295,7 +299,7 @@ const usage = { inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrit
 const finish = { unified: "stop" as const, raw: "end_turn" };
 
 /** Factory used by ModelRegistry (spec.factory): returns modelId -> a mock model. Streaming sends the whole answer as one delta. */
-// Fault injection for tests: WINGMAN_LLM_FAIL=<n>:<http status | net> makes the first n reflex calls (questions from the other side) fail like a real provider.
+// Fault injection for tests: WINGMAN_LLM_FAIL=<n>:<http status | net> makes the first n reflex and ask calls (a question to answer) fail like a real provider.
 let llmFailsLeft = Number(String(process.env.WINGMAN_LLM_FAIL ?? "").split(":")[0]) || 0;
 const llmFailKind = String(process.env.WINGMAN_LLM_FAIL ?? "").split(":")[1] ?? ""; // an HTTP status, or "net" = a dropped connection
 const llmFailStatus = Number(llmFailKind) || 401;
@@ -330,7 +334,7 @@ export function createScripted() {
           doGenerate: async (o) => ({ content: [{ type: "text", text: legacyScripted(promptText(o)) }], finishReason: finish, usage, warnings: [] }) as any,
           doStream: async (o) => {
             const text = legacyScripted(promptText(o));
-            if (llmFailsLeft > 0 && questionOf(promptText(o))) {
+            if (llmFailsLeft > 0 && (questionOf(promptText(o)) || promptText(o).includes("The question is in <trigger>"))) {
               llmFailsLeft--;
               if (llmFailKind === "net") throw Object.assign(new Error("fetch failed (injected)"), { code: "ECONNRESET" });
               throw Object.assign(new Error(`HTTP ${llmFailStatus} (injected)`), { statusCode: llmFailStatus });

@@ -123,6 +123,12 @@ export class SpeakerBook {
   }
 }
 
+/** A voice nobody has named, as the models read and write it ("Speaker 2", "them (Speaker 2)"): the number, or undefined. It is not a person's name. */
+export const voiceNumber = (who: string): number | undefined => {
+  const m = /^(?:them \()?speaker (\d+)\)?$/i.exec(who.trim());
+  return m ? Number(m[1]) : undefined;
+};
+
 /** How a line is labelled for the models: "me", "them" or "them (Speaker 2)" / "them (Dana)". */
 export function lineLabel(ch: "me" | "them", who?: SpeakerInfo): string {
   if (ch === "me" || !who) return ch;

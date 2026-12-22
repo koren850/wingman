@@ -10,7 +10,7 @@ export type Digest = {
   roster: { name: string; side?: "me" | "them"; role?: string; stance?: string }[];
   agenda: string[];
   /** `source` = the line of the pre-meeting text the fact came from (shown next to the fact; not put in the memory) */
-  facts: (string | { text: string; who?: string; source?: string })[];
+  facts: (string | { text: string; who?: string; source?: string; theirs?: boolean })[];
   likelyQuestions: { q: string; a?: string }[];
   chunks: DigestChunk[];
   kind?: MemoryKind;
@@ -52,7 +52,7 @@ export function seedFromDigest(d: Digest | undefined, now = 0, past?: PastFact[]
     const text = cleanText(typeof f === "string" ? f : f?.text, CAPS.text);
     if (!text) continue;
     const who = typeof f === "string" ? undefined : cleanText(f.who, CAPS.short);
-    m.facts.push({ id: id("f"), text, ...(who ? { who } : {}), at: now, src: "brief" });
+    m.facts.push({ id: id("f"), text, ...(who ? { who } : {}), at: now, src: "brief", ...(typeof f !== "string" && f.theirs ? { theirs: true } : {}) });
   }
   const seenPast = new Set<string>();
   for (const f of (past ?? d.past ?? []).slice(0, MAX_PAST * 2)) {

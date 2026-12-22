@@ -14,20 +14,21 @@
 // Everything that came from people or files is untrusted: it is stripped of our tags and angle brackets are escaped.
 // The strings the caller passes for rules, profile, house style and bank index are the app's own text and go in as they are.
 //
-// The input never goes over the role's total budget. When it would, parts are cut in a fixed order (see TRIM_STEPS):
+// The input never goes over the role's total budget (small files that are sent whole come on top of it). When it would, parts are cut in a fixed order (see TRIM_STEPS):
 //   1 background chunks after the best one, 2 raw tail (oldest lines first), 3 memory (down to a floor; its summary detail goes before any fact),
 //   4 the best background chunk, 5 memory (to nothing), 6 role instructions, 7 trigger, 8 block A.
 // The best chunk stays longer than the raw tail: a question about a fact in a loaded file is answered by that chunk, and the tail is mostly in the memory too.
 import type { Digest } from "../session/seed.ts";
 import { escapeUntrusted, renderMemoryDetailed } from "../session/render.ts";
 import { isEmptyMemory, type SessionMemory } from "../session/types.ts";
-import { DEFAULT_BUDGETS, estimateTokens, MEMORY_FLOOR_TOKENS, truncateToTokens, type Budgets, type Role, type RoleBudget } from "./budget.ts";
+import { DEFAULT_BUDGETS, estimateTokens, MEMORY_FLOOR_TOKENS, RETRIEVE, truncateToTokens, type Budgets, type Role, type RoleBudget } from "./budget.ts";
 import { CACHE_POLICY, splitRoleText, type CachePolicy } from "./cache.ts";
 import { makeRecord, type CtxRecord } from "./record.ts";
 import { addCounts, charCounts } from "./calibration.ts";
 import { buildIndex, search, type Bm25Index, type Chunk } from "./retrieve.ts";
 
-export type RawLine = { side: "me" | "them"; text: string; name?: string };
+/** `spk`: the number of an other-side voice, shown while it has no name. */
+export type RawLine = { side: "me" | "them"; text: string; name?: string; spk?: number };
 export type SharedContext = {
   rules?: string;
   profile?: string;
@@ -37,6 +38,8 @@ export type SharedContext = {
   digest?: Digest;
   /** a ready index over the background files; built from digest.chunks when missing (and cached per digest) */
   index?: Bm25Index;
+  /** the chunks are files the user attached: a small set is sent whole */
+  filesWhole?: boolean;
 };
 export type Block = { name: "shared" | "role" | "memory" | "data"; text: string; cache?: "1h" | "5m" };
 /** A part of the user message. Only used when the tail is cached in chunks. */
@@ -83,6 +86,14 @@ function indexFor(sh: SharedContext | undefined): Bm25Index | undefined {
 
 const esc = escapeUntrusted;
 
+/** Every chunk of a small set of files, the best match first (so a trim keeps it). Undefined when the files are too big to send whole. */
+function wholeFiles(ix: Bm25Index, query: string): { chunk: Chunk }[] | undefined {
+  if (ix.chunks.reduce((n, c) => n + estimateTokens(c.text), 0) > RETRIEVE.wholeTokens) return undefined;
+  const found = search(ix, query, { topK: ix.chunks.length, maxTokens: Infinity, minScore: 0 });
+  const ids = new Set(found.map((h) => h.chunk.id));
+  return [...found, ...ix.chunks.filter((c) => !ids.has(c.id)).map((chunk) => ({ chunk }))];
+}
+
 /** Brief digest as text for block A: people and likely questions. (Agenda and facts go into the memory when it is seeded.) */
 export function renderDigest(d: Digest | undefined): string {
   if (!d) return "";
@@ -92,7 +103,8 @@ export function renderDigest(d: Digest | undefined): string {
       "People:",
       ...d.roster.map((p) => `- ${esc(p.name)}${p.side || p.role ? " (" + [p.side, p.role && esc(p.role)].filter(Boolean).join(", ") + ")" : ""}`),
     );
-  if (d.likelyQuestions?.length) lines.push("Likely questions:", ...d.likelyQuestions.map((q) => `- ${esc(q.q)}${q.a ? " -> " + esc(q.a) : ""}`));
+  if (d.likelyQuestions?.length)
+    lines.push("Likely questions (draft answers, not checked by the user):", ...d.likelyQuestions.map((q) => `- ${esc(q.q)}${q.a ? " -> " + esc(q.a) : ""}`));
   return lines.length ? `<wingman_context>\n${lines.join("\n")}\n</wingman_context>` : "";
 }
 
@@ -123,7 +135,10 @@ function buildShared(sh: SharedContext | undefined, cap: number): { text: string
 }
 
 // A name on the "me" side is a second voice on the user's side (a room mic, two people at one desk): it gets its own label, "me (Voice 2)".
-const lineText = (l: RawLine): string => `${l.side === "me" ? "me" : "them"}${l.name ? ` (${esc(l.name)})` : ""}: ${esc(l.text).replace(/\s+/g, " ").trim()}`;
+const lineText = (l: RawLine): string => {
+  const who = l.name ?? (l.side === "them" && l.spk ? `Speaker ${l.spk}` : "");
+  return `${l.side === "me" ? "me" : "them"}${who ? ` (${esc(who)})` : ""}: ${esc(l.text).replace(/\s+/g, " ").trim()}`;
+};
 
 /** A line starts a chunk when the hash of its text is a multiple of `chunk`. The anchors depend only on the text, so every call sees the same ones. */
 const isAnchor = (text: string, chunk: number): boolean => {
@@ -215,7 +230,11 @@ export function buildContext(inp: ContextInput): ContextOutput {
   const al = { retrieved: rb.retrieved, rawTail: rb.rawTail, memory: rb.memory, roleInstructions: rb.roleInstructions, trigger: rb.trigger };
   const ix = rb.retrieved > 0 ? indexFor(inp.shared) : undefined;
   const query = [inp.trigger, ...inp.rawLines.slice(-3).map((l) => l.text)].join(" ");
-  const hits = ix ? search(ix, query, { maxTokens: rb.retrieved }) : [];
+  const whole = ix && inp.shared?.filesWhole ? wholeFiles(ix, query) : undefined;
+  const hits = whole ?? (ix ? search(ix, query, { maxTokens: rb.retrieved }) : []);
+  // small files ride on top of the role's budget: attaching them never costs the transcript or the memory
+  const extra = whole ? estimateTokens(renderRetrieved(whole, Infinity).text) : 0;
+  if (whole) al.retrieved = extra;
   let topOnly = false; // trim step 1: only the best chunk is kept
 
   type Made = {
@@ -249,7 +268,7 @@ export function buildContext(inp: ContextInput): ContextOutput {
   const total = (m: Made) => Object.values(partsOf(m)).reduce((a, b) => a + b, 0);
 
   let made = make();
-  const over = () => total(made) - rb.total;
+  const over = () => total(made) - rb.total - extra;
   const cutTo = (cur: number): number => Math.max(0, cur - over());
   for (const step of TRIM_STEPS) {
     if (over() <= 0) break;

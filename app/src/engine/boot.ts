@@ -22,6 +22,7 @@ import type { Channel } from "../providers/stt/types.ts";
 import { effectiveKeyterms } from "../providers/stt/index.ts";
 import { ModelRegistry, parseModelRef } from "../providers/llm.ts";
 import { CardPipe } from "../relay.ts";
+import { readDigestNear } from "../session/digest-file.ts";
 import { CallLog, sweepLive } from "../log.ts";
 import { PhoneRouter, isPhoneCall } from "../phone.ts";
 import { loadSettingsOrExit, expandHome, resolveUiLanguage } from "../settings.ts";
@@ -31,7 +32,7 @@ import { HealthSupervisor, CircuitBreaker } from "../health.ts";
 import { FrameTracker } from "../frame.ts";
 import { TipGate, type TimedLine } from "../tips.ts";
 import { SelfCheckGate } from "../selfcheck.ts";
-import { loadAttachments, confirmAttachments, backgroundBlock } from "../attachments.ts";
+import { loadAttachments, confirmAttachments, backgroundBlock, backgroundChunks } from "../attachments.ts";
 import { factsActive } from "./rules.ts";
 import { Intake } from "../moments/intake.ts";
 import { MOMENT_RULES } from "../moments/prompt.ts";
@@ -40,7 +41,6 @@ import { Observer } from "../moments/observer.ts";
 import { schedulerConfig, type SchedulerConfig } from "../moments/scheduler.ts";
 import { withSettings, DEFAULT_BUDGETS } from "../context/budget.ts";
 import type { SharedContext } from "../context/build.ts";
-import { chunkText } from "../context/retrieve.ts";
 
 export const args = process.argv.slice(2);
 const loaded = loadSettingsOrExit(args);
@@ -117,6 +117,10 @@ export function confirmContext(): void {
   confirmAttachments();
 }
 export const background = backgroundBlock(attachFiles);
+/** Only the user's own files: what a line to say may take a price, a date or a promise from. */
+export const ownBackground = backgroundBlock(attachFiles.filter((f) => !f.theirs));
+// from Prepare, read once before the first model call
+export const prepared = readDigestNear(noBrief ? undefined : briefArg);
 export const prefix = buildPrefix(houseStyle, bank, "", background, interview);
 /** Short id of the system prompt text sent to the model (first 8 hex of its sha256). Logged on model cards and usage rows so a bad card can be reproduced. */
 export const PROMPT_V = createHash("sha256")
@@ -228,11 +232,13 @@ export const sharedCtx: SharedContext = {
   })(),
   houseStyle,
   bankIndex: bank.map((c) => `- ${c.id}: ${c.title}`).join("\n"),
+  filesWhole: true,
   digest: {
     roster: [],
     agenda: [],
     facts: [],
-    likelyQuestions: [],
-    chunks: background ? chunkText(background.replace(/<\/?background_files>/g, "")).map((text, i) => ({ id: `b${i + 1}`, source: "attachment", text })) : [],
+    // from Prepare. Read once, before the first model call, so block A keeps the same bytes. Drafts are never proof of a figure (ownMaterial skips them).
+    likelyQuestions: prepared?.likelyQuestions ?? [],
+    chunks: backgroundChunks(attachFiles),
   },
 };

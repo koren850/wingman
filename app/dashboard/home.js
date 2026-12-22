@@ -530,6 +530,7 @@ function idleCard() {
         r.files ? chip(WingmanI18n.plural(WingmanI18n.lang, "home.fileChip", r.files), "") : null,
         r.uses ? chip(WingmanI18n.plural(WingmanI18n.lang, "home.usedChip", r.uses), "") : null,
         r.pending ? chip(T("home.pendingChip"), "warn") : null,
+        r.stale ? chip(T("home.staleChip"), "warn") : null,
       ),
       h(
         "div",

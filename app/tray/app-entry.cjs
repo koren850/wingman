@@ -39,8 +39,10 @@ process.env.PATH = appPath(process.env.PATH);
 process.env.WINGMAN_APP = "1";
 // Tools and the answer window run only for the menu-bar app (or a tool it started): see shared/entry-guard.cjs. The menu-bar app makes a secret
 // for this run; its children inherit it.
-if (toolAt < 0 && !overlay) process.env.WINGMAN_TOOL_TOKEN = guard.newToken();
-else {
+if (toolAt < 0 && !overlay) {
+  guard.dropTestEnv(process.env); // only here: what the app sets later for its own children stays
+  process.env.WINGMAN_TOOL_TOKEN = guard.newToken();
+} else {
   const why = guard.callerProblem({
     env: process.env,
     ppid: process.ppid,

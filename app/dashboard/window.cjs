@@ -561,6 +561,7 @@ function create(ctx) {
     atInput: Plans.toInputValue(m.at),
     createdAt: m.createdAt,
     updatedAt: m.updatedAt,
+    stale: !!m.stale,
     liveAt: m.liveAt,
     usedAt: m.usedAt,
     uses: m.uses,
@@ -679,13 +680,6 @@ function create(ctx) {
     const r = d.id ? plans.update(d.id, f) : plans.create(f, { adoptDraft: true });
     if (!r.ok) return { ok: false, error: r.error };
     try {
-      // the saved text may have changed: an old digest of it is stale (Prepare makes a new one)
-      const dg = digestFileOf(r.meeting.id);
-      if (dg) fs.rmSync(dg.file, { force: true });
-    } catch {
-      /* nothing to remove */
-    }
-    try {
       writeRecent(data.recentAdd(readRecent(), { title: "", at: "", who: "", goal: "", notes: "", mustCover: "", ...d }));
     } catch {
       /* the plan itself is saved; the recent list is a convenience */
@@ -750,6 +744,15 @@ function create(ctx) {
     controller.refreshPlans();
     return { ok: !!r.ok, error: r.error, truncated: !!r.truncated, state: attState(id) };
   });
+  handle("attach:owner", (id, fileId, theirs) => {
+    planId(id);
+    if (typeof fileId !== "string" || fileId.length > 30 || typeof theirs !== "boolean") throw new Error("bad id");
+    if (!fake && !SNAP) {
+      plans.files(id)?.setOwner(fileId, theirs);
+      controller.refreshPlans();
+    }
+    return attState(id);
+  });
   handle("attach:remove", (id, fileId) => {
     planId(id);
     if (typeof fileId !== "string" || fileId.length > 30) throw new Error("bad id");
@@ -790,7 +793,7 @@ function create(ctx) {
     try {
       const r = await inputs.readCalendarUrl(url, {});
       calCache = { text: r.text, label: r.label, fields: r.fields, when: r.when, at: Date.now() };
-      return { ok: true, title: r.label, when: r.when, who: r.fields.who, events: r.events };
+      return { ok: true, title: r.label, when: r.when, who: r.fields.who, about: r.about, events: r.events };
     } catch (e) {
       calCache = null;
       return { ok: false, error: plain(e) };

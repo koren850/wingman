@@ -523,7 +523,8 @@ test("people: Last time facts for a roster name, open promises first, at most 5,
     file = join(tmpDir(), PEOPLE_FILE);
   makeCall(calls, "01A", { mem: danaCall() });
   indexFinishedCalls({ callsDir: calls, file });
-  const f = pastFactsFor(["Dana"], { file });
+  const about = ["the hosting move"];
+  const f = pastFactsFor(["Dana"], { file, about });
   assert.equal(f.length, 3);
   assert.deepEqual(
     f.map((x) => x.kind),
@@ -531,10 +532,10 @@ test("people: Last time facts for a roster name, open promises first, at most 5,
   );
   assert.match(f[0].text, /^Last time, you promised: send the updated offer/);
   assert.match(f[1].text, /^Last time, open promise from Dana Levi: check the domain login/);
-  assert.match(f[2].text, /^Last time with Dana: Hosting move/);
+  assert.match(f[2].text, /^Last time with Dana Levi: Hosting move/);
   assert.deepEqual(pastFactsFor(["Someone Else"], { file }), []);
-  assert.deepEqual(pastFactsFor(["Dana"], { file, exclude: "01A" }), [], "the call itself is never its own past");
-  assert.equal(pastFactsFor(["Dana"], { file, max: 1 }).length, 1);
+  assert.deepEqual(pastFactsFor(["Dana"], { file, about, exclude: "01A" }), [], "the call itself is never its own past");
+  assert.equal(pastFactsFor(["Dana"], { file, about, max: 1 }).length, 1);
   assert.deepEqual(pastFactsFor([], { file: join(tmpDir(), "none.json") }), []);
 });
 
@@ -550,11 +551,12 @@ test("people: a Hebrew call is remembered in Hebrew and a broken index file is j
     }),
   });
   indexFinishedCalls({ callsDir: calls, file });
-  const f = pastFactsFor(["דנה"], { file });
+  const about = ["אחסון"];
+  const f = pastFactsFor(["דנה"], { file, about });
   assert.match(f[0].text, /^בפעם הקודמת, הבטחה פתוחה שלך: לשלוח הצעה/);
-  assert.match(f[1].text, /^בפעם הקודמת עם דנה: העברת אחסון/);
+  assert.match(f[1].text, /^בפעם הקודמת עם דנה לוי: העברת אחסון/);
   writeFileSync(file, "{broken");
-  assert.deepEqual(pastFactsFor(["דנה"], { file }), []);
+  assert.deepEqual(pastFactsFor(["דנה"], { file, about }), []);
   assert.equal(readIndex(file).done.length, 0);
 });
 

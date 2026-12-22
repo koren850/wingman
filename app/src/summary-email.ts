@@ -100,9 +100,15 @@ export function neutralizeLinks(email: string, trusted: string, lang: CallLang =
   return { text, kinds };
 }
 
+/** What a follow-up may copy links and numbers from: the user's typed notes, the lines they typed into the call's notes and what they said
+ *  themselves. Never the rendered memory or the other side's words. */
+export function ownText(notes: readonly string[], mem: { facts: { text: string; src: string }[] }, lines: readonly { ch: string; text: string }[]): string {
+  return [...notes, ...mem.facts.filter((f) => f.src === "user").map((f) => f.text), ...lines.filter((l) => l.ch === "me").map((l) => l.text)].join("\n");
+}
+
 /** Runs the card guards over every sentence of the email; a flagged sentence is replaced by a placeholder for the user to fill in.
- *  With `trusted` (the user's own notes) links and phone numbers that are not in it are replaced too (neutralizeLinks). */
-export function guardEmail(email: string, trusted?: string, lang: CallLang = "he", figures?: string): { text: string; replaced: number; rules: string[] } {
+ *  Links and phone numbers that are not in `trusted` (ownText) are replaced too (neutralizeLinks); "" trusts none. */
+export function guardEmail(email: string, trusted: string, lang: CallLang = "he", figures?: string): { text: string; replaced: number; rules: string[] } {
   let replaced = 0;
   const rules: string[] = [];
   const PH = placeholders(lang);
@@ -127,7 +133,6 @@ export function guardEmail(email: string, trusted?: string, lang: CallLang = "he
       return out.join(" ");
     })
     .join("\n");
-  if (trusted === undefined) return { text, replaced, rules };
   const n = neutralizeLinks(text, trusted, lang);
   return { text: n.text, replaced: replaced + n.kinds.length, rules: [...rules, ...n.kinds] };
 }

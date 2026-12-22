@@ -75,4 +75,13 @@ function callerProblem({ env, ppid, execPath, tool = "", exe = exeOf, platform =
   return "this part of Wingman was not started by the Wingman app";
 }
 
-module.exports = { refusedSwitch, newToken, callerProblem, exeOf, REFUSED_SWITCH };
+/**
+ * Settings of the test and demo harness. Left in the packaged app they load a module or a page script, or fake what a call hears, so the app
+ * removes them when it starts. (The app itself sets WINGMAN_STT_SCRIPT again for the practice call it starts.)
+ */
+const TEST_ONLY_ENV = ["WINGMAN_DIGEST_MODULE", "WINGMAN_DASHBOARD_EVAL", "WINGMAN_STT_SCRIPT", "WINGMAN_LLM_MODE", "WINGMAN_CASSETTE"];
+function dropTestEnv(env) {
+  for (const k of TEST_ONLY_ENV) delete env[k];
+}
+
+module.exports = { dropTestEnv, TEST_ONLY_ENV, refusedSwitch, newToken, callerProblem, exeOf, REFUSED_SWITCH };

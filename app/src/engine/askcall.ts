@@ -6,7 +6,8 @@ import { loadMemory } from "../session/store.ts";
 import { answerAsk, showRecap, type FlowDeps } from "../session/askflow.ts";
 import type { AskEnv } from "../session/ask.ts";
 import { ht } from "../htext.ts";
-import { log, cost, notesAbort, S, registry, transcript, speakers, houseStyle, bank, UI_LANG } from "./boot.ts";
+import type { ProviderError } from "../providers/errors.ts";
+import { log, cost, notesAbort, S, registry, transcript, speakers, houseStyle, bank, UI_LANG, sharedCtx, contextNotes } from "./boot.ts";
 import { usableModels, llmFailed } from "./degrade.ts";
 import { emitCard, askLooking } from "./cards.ts";
 import { st } from "./state.ts";
@@ -28,7 +29,7 @@ function freshest() {
 /** Models for ask and recap: the same chain as the reflex, minus any model whose circuit is open. Empty = AI unavailable. */
 const models = () => (cost.llmState() === "capped" ? [] : usableModels());
 
-function env(offline = false): AskEnv {
+function env(offline = false, onFail?: (e: ProviderError) => void): AskEnv {
   const p = getProfile();
   return {
     registry,
@@ -37,19 +38,25 @@ function env(offline = false): AskEnv {
     cfg: { timeoutMs: Math.min(S.llm.reflex.timeoutMs, 9000), maxTokens: 220, cache: S.llm.reflex.cache, effort: "low", thinking: false },
     memory: freshest(),
     lines: lines(),
+    notes: contextNotes,
     shared: {
       rules: `You are Wingman, a live meeting assistant for ${userName()}. In the transcript "me" is ${userName()} and "them" is the other side.`,
       profile: [p.about, p.business].filter(Boolean).join("\n"),
       houseStyle,
       bankIndex: bankIndex(bank),
+      digest: sharedCtx.digest,
+      filesWhole: true,
     },
     labels: { offline: askOffline(), noCall: askNoCall(), nothing: askNothing() },
-    onFail: (m, e) => llmFailed(m, e),
+    onFail: (m, e) => {
+      llmFailed(m, e);
+      onFail?.(e);
+    },
   };
 }
 
-const deps = (offline = false): FlowDeps => ({
-  env: () => env(offline),
+const deps = (offline = false, onFail?: (e: ProviderError) => void): FlowDeps => ({
+  env: () => env(offline, onFail),
   emit: emitCard,
   log: (stream, row) => log.write(stream, row),
   addCost: (role, model, usage, meta) => cost.addLlm(role, model, usage, meta),
@@ -60,10 +67,10 @@ const deps = (offline = false): FlowDeps => ({
 });
 
 /** A question about the call (typed, or spoken after the ask key). Always ends in a card. `offline`: skip the model (it just failed); answer from the notes. */
-export function askTheCall(question: string, o: { offline?: boolean } = {}): Promise<void> {
+export function askTheCall(question: string, o: { offline?: boolean; onFail?: (e: ProviderError) => void } = {}): Promise<void> {
   if (st.call.shuttingDown) return Promise.resolve();
   askLooking(true);
-  return answerAsk(deps(!!o.offline), question);
+  return answerAsk(deps(!!o.offline, o.onFail), question);
 }
 /** Ctrl+Opt+U / the `recap` control command. */
 export function catchMeUp(): Promise<void> {

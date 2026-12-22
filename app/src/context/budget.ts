@@ -51,6 +51,8 @@ export const RETRIEVE = {
   chunkTokens: 500,
   topChunks: 3,
   maxTokens: 600,
+  /** background files this small (all chunks together) are sent whole, with no search and no score threshold */
+  wholeTokens: 1500,
   /** BM25 score a chunk needs before it is used at all (see retrieve.ts) */
   minScore: 3,
 } as const;

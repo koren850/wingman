@@ -91,7 +91,8 @@ export async function handle(i: Record<string, unknown>): Promise<Record<string,
       const who = str(i.who, 300);
       indexFinishedCalls({ callsDir: CALLS, file: peopleFile });
       const names = namesForCall(undefined, who);
-      const byName = names.length ? pastFactsFor(names, { file: peopleFile, max: 5 }) : [];
+      const about = [str(i.title, 120), str(i.topic, 120), str(i.goal, 200)];
+      const byName = names.length ? pastFactsFor(names, { file: peopleFile, max: 5, who, about }) : [];
       if (byName.length) return { ok: true, by: "name", facts: byName.map((f) => ({ text: f.text, at: f.at, callId: f.callId })) };
       const like = pastCallsLike(meetingWords({ title: str(i.title, 120), who, topic: str(i.topic, 120), goal: str(i.goal, 200) }), {
         file: peopleFile,

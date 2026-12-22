@@ -377,7 +377,7 @@ test("the follow-up email: a sentence with a number nobody said becomes a placeh
   assert.match(r.text, /500 GB/);
   assert.ok(r.rules.includes("number"));
   // without figures the old behaviour is unchanged
-  assert.equal(guardEmail(email, undefined, "en").replaced, 0);
+  assert.equal(guardEmail(email, "", "en").replaced, 0);
 });
 
 test("review: numbersIn reads mixed separators and keeps plain decimals", async () => {
