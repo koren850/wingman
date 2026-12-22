@@ -261,7 +261,10 @@ const M = {
     (p) => `Speaker ${p.n}`,
   ),
   // language not supported
-  "lang.unsupported": m("השפה הזו עדיין לא נתמכת. Wingman מבין אנגלית ועברית.", "This language is not supported yet. Wingman understands English and Hebrew."),
+  "lang.unsupported": m(
+    "השפה הזו עדיין לא נתמכת. Wingman מבין אנגלית ועברית, ולכן לא יוצעו כאן משפטים לומר.",
+    "This language is not supported yet. Wingman understands English and Hebrew, so it suggests no lines to say here.",
+  ),
 } satisfies Record<string, Msg>;
 
 export type HKey = keyof typeof M;

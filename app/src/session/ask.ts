@@ -4,6 +4,7 @@
 // The role is `ask` in usage.jsonl and in the context builder. Nothing here touches the engine state: the caller passes the memory, the lines,
 // the models and the callbacks. Both jobs never throw. When the model is slow, down or answers garbage, the result is an offline answer built from
 // the memory and a local search of the transcript, and it says so ("AI offline: from notes").
+import { numbersIn } from "../guards.ts";
 import { streamText } from "ai";
 import { buildContext, modelMessages, type RawLine, type SharedContext, type Block } from "../context/build.ts";
 import { DEFAULT_BUDGETS, estimateTokens, type Budgets } from "../context/budget.ts";
@@ -173,13 +174,26 @@ export function answerFromNotes(mem: SessionMemory, lines: RawLine[], question: 
 }
 
 // ---- number check ----
-const NUM = /\d[\d.,]*/g;
-const plain = (s: string) => s.replace(/[.,](?=\d{3}\b)/g, "").replace(/[.,]$/, "");
-/** Every number in `answer` appears in `source`. A recalled answer may not hold a number the call never said. */
+const amounts = (s: string) => numbersIn(s).map((n) => n.replace(/\.0+$/, ""));
+/** Every number in `answer` is a number of `source`, the whole of it. A recalled answer may not hold a number the call never said. */
 export function numbersGrounded(answer: string, source: string): boolean {
-  const have = new Set((source.match(NUM) ?? []).map((n) => plain(n)));
-  const hay = source.replace(/[.,](?=\d{3}\b)/g, "");
-  return (answer.match(NUM) ?? []).every((n) => have.has(plain(n)) || hay.includes(plain(n)));
+  const have = new Set(amounts(source));
+  return amounts(answer).every((n) => have.has(n));
+}
+
+/** What the call memory says, without its ids, times and versions: digits in those were never said. */
+export function memorySaid(m: SessionMemory): string {
+  return [
+    m.summary,
+    m.topic.now,
+    ...m.topic.history.map((t) => t.label),
+    ...m.roster.flatMap((p) => [p.name, p.role, p.stance]),
+    ...[...m.facts, ...m.decisions, ...m.openQuestions, ...m.objections, ...m.mustCover].map((x) => x.text),
+    ...m.numbers.map((n) => `${n.what}: ${n.value}`),
+    ...m.commitments.flatMap((c) => [c.who, c.what, c.due]),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 // ---- model call ----
@@ -435,7 +449,7 @@ export async function runAsk(env: AskEnv, question: string, onPartial?: (text: s
     shared: env.shared,
     budgets: budgetsFor(env.budgets, pick.whole, pick.lines),
   });
-  const source = [env.lines.map((l) => l.text).join("\n"), JSON.stringify(env.memory), q].join("\n");
+  const source = [env.lines.map((l) => l.text).join("\n"), memorySaid(env.memory), q].join("\n");
   const ac = new AbortController();
   const onAbort = () => ac.abort();
   env.signal?.addEventListener("abort", onAbort, { once: true });

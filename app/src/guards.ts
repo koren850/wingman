@@ -14,7 +14,7 @@
 
 import { escapeRe } from "./text-util.ts";
 import { contradicted, unbacked } from "./grounding.ts";
-import { LANGUAGES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
+import { LANGUAGES, ISO_CODES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
 
 // The patterns live in src/lang/ (he.ts, en.ts, shared.ts). Order inside a family does not matter: only the family name is reported.
 const PRICE = [...SHARED_PRICE, ...LANGUAGES.flatMap((l) => l.guards.price)];
@@ -74,10 +74,23 @@ export function asciiDigits(text: string): string {
     return z === undefined ? ch : String(c - z);
   });
 }
+// "5\u00a0000", "1'500": thousands grouped by a narrow or no-break space or an apostrophe. A plain space groups only next to a currency ("5 000 €"), so
+// two separate numbers are never merged.
+const AMOUNT = "\\p{Nd}{1,3}(?: \\p{Nd}{3})+(?!\\p{Nd})";
+const GROUPED = /(?<![\p{Nd}.,])\p{Nd}{1,3}(?:[\u00a0\u2009\u202f'’]\p{Nd}{3})+(?!\p{Nd})/gu;
+const SPACED_MONEY = new RegExp(
+  `(?<=(?:\\p{Sc}|${ISO_CODES})\\s?)${AMOUNT}|(?<![\\p{Nd}.,])${AMOUNT}(?=\\s?(?:\\p{Sc}|${ISO_CODES}|euros?|dollars?|pounds?))`,
+  "gu",
+);
+/** The same text with grouped thousands written as one number. */
+export function ungroup(text: string): string {
+  const join = (m: string) => m.replace(/[^\p{Nd}]/gu, "");
+  return text.replace(GROUPED, join).replace(SPACED_MONEY, join);
+}
 /** The numbers in a text as plain strings: "1,500" and "1.500" and "1500" are "1500" when the separator groups three digits; "4.5" stays "4.5". */
 export function numbersIn(text: string): string[] {
   const out: string[] = [];
-  for (const m of asciiDigits(text).matchAll(/\d+(?:[.,]\d+)*/g)) {
+  for (const m of asciiDigits(ungroup(text)).matchAll(/\d+(?:[.,]\d+)*/g)) {
     let n = m[0];
     if (/^\d{1,3}(?:[.,]\d{3})+$/.test(n)) n = n.replace(/[.,]/g, "");
     else if (n.includes(".") && n.includes(",")) {
@@ -114,6 +127,8 @@ const squash = (s: string): string =>
     .replace(/(?<=\d)[,.](?=\d{3}(?!\d))/g, "")
     .replace(/[\s ]+/g, " ")
     .trim();
+/** "5000 €" and "€5000" are one amount: every sign written before its number. On squashed text. */
+const signFirst = (s: string): string => s.replace(/(\p{Sc}) (?=\d)/gu, "$1").replace(/(?<![\d.\p{Sc}])(\d+(?:\.\d+)?) ?(\p{Sc})(?!\s?\d)/gu, "$2$1");
 /** `needle` is in `hay` and not inside a longer number ("$45" is not in "$450"). Both squashed. */
 function holds(hay: string, needle: string): boolean {
   for (let i = hay.indexOf(needle); i >= 0; i = hay.indexOf(needle, i + 1)) {
@@ -136,7 +151,9 @@ function widen(text: string, start: number, end: number): string {
 }
 const FIGURE_TOKEN = /(?:\p{Sc}\s?)?\p{Nd}[\p{Nd}.,]*(?:\s?[\p{Sc}%％٪])?/gu;
 /** Like `guard`, but a hit passes when the user's own text holds the matched text. A hit with digits: the same text, or (with a currency or percent sign) every figure of it with its sign. A hit with words only: two words or more, or a part of a hit that passed (so "tomorrow" alone never passes). Every number in `text` must also be in `own`. A near miss ($45 for a note with $49) still fails. */
-export function guardGrounded(text: string, own: string, asked = ""): GuardResult {
+export function guardGrounded(said: string, mine: string, asked = ""): GuardResult {
+  const text = ungroup(said),
+    own = ungroup(mine);
   const first = guard(text);
   if (first.ok) return contradicted(text, own, asked) ? { ok: false, rule: "number" } : first;
   const ownSq = squash(own);
@@ -160,10 +177,10 @@ export function guardGrounded(text: string, own: string, asked = ""): GuardResul
   const grounded = (h: (typeof hits)[number]): boolean => {
     if (h.sq.length < 3) return false;
     if (/\d/.test(h.sq)) {
-      if (holds(ownSq, h.sq)) return true;
+      if (holds(ownSq, h.sq) || holds(signFirst(ownSq), signFirst(h.sq))) return true;
       if (!/[\p{Sc}%]/u.test(h.sq)) return false;
-      const tokens = [...h.sq.matchAll(FIGURE_TOKEN)].map((t) => t[0]);
-      return tokens.length > 0 && tokens.every((t) => /[\p{Sc}%]/u.test(t) && holds(ownSq, t));
+      const tokens = [...signFirst(h.sq).matchAll(FIGURE_TOKEN)].map((t) => t[0]);
+      return tokens.length > 0 && tokens.every((t) => /[\p{Sc}%]/u.test(t) && holds(signFirst(ownSq), t));
     }
     return h.sq.split(" ").filter(Boolean).length >= 2 && holds(ownSq, h.sq);
   };

@@ -49,7 +49,9 @@ for (const lang of ["he", "en"] as const) {
     assert.equal(notices.length, 1, `one notice: ${JSON.stringify(notices)}\n${out}`);
     assert.equal(
       notices[0].text,
-      lang === "en" ? "This language is not supported yet. Wingman understands English and Hebrew." : "השפה הזו עדיין לא נתמכת. Wingman מבין אנגלית ועברית.",
+      lang === "en"
+        ? "This language is not supported yet. Wingman understands English and Hebrew, so it suggests no lines to say here."
+        : "השפה הזו עדיין לא נתמכת. Wingman מבין אנגלית ועברית, ולכן לא יוצעו כאן משפטים לומר.",
     );
     const ev = events.find((e) => e.type === "lang.unsupported");
     assert.ok(ev && ev.foreign >= 3, "counter logged");

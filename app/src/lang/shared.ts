@@ -16,8 +16,18 @@ const DOTTED_DAY_MONTH = new RegExp(
   "i",
 );
 
+/** ISO currency codes, matched in capitals only ("CAD" is money, "a cad drawing" is not). */
+export const ISO_CODES = "AED|AUD|BRL|CAD|CHF|CNY|CZK|DKK|EUR|GBP|HKD|HUF|ILS|INR|JPY|KRW|MXN|NOK|NZD|PLN|RUB|SAR|SEK|SGD|USD|ZAR";
+
 /** Price patterns with no language of their own (currency symbols, amounts with a currency word). */
-export const SHARED_PRICE: RegExp[] = [/[₪$€£]\s?\d/, new RegExp(`\\d[\\d,.]*\\s?(₪|ש"?ח|ש''ח|שקל|שקלים|דולר|יורו|${CURRENCY_CODES})(?![\\p{L}])`, "iu")];
+export const SHARED_PRICE: RegExp[] = [
+  /\p{Sc}\s?\p{Nd}/u,
+  /\p{Nd}\s?\p{Sc}/u,
+  new RegExp(`(?<![\\p{L}])(?:${ISO_CODES})\\s?\\p{Nd}`, "u"),
+  new RegExp(`\\p{Nd}\\s?(?:${ISO_CODES})(?![\\p{L}])`, "u"),
+  new RegExp(`\\d[\\d,.]*\\s?(₪|ש"?ח|ש''ח|שקל|שקלים|דולר|יורו|${CURRENCY_CODES})(?![\\p{L}])`, "iu"),
+];
+
 /** Date patterns made of digits only: 5/11, 12.5.2026, "12.5" (unless a version), clock times. */
 export const SHARED_DATE: RegExp[] = [
   // numeric dates: 5/11, 5/11/26, 12.5.2026, and a two-part dotted "12.5" unless it is a version or a measure ("version 2.0", "4.5 years")
