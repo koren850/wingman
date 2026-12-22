@@ -5,6 +5,7 @@
 //   - Ids (f1, n1, c1, q1, d1, o1, m1, p1) are assigned here, never by the model, and are never reused.
 //   - Status only moves forward: done stays done, answered stays answered, handled stays handled.
 //   - Lists stay inside their caps (caps.ts). The patch can add and update; it can never remove an item by itself.
+import { voiceNumber } from "../speakers.ts";
 import { CAPS, clipWords, enforceCaps } from "./caps.ts";
 import { ADD_LISTS, KINDS, type AddList, type MemoryKind, type Person, type SessionMemory } from "./types.ts";
 
@@ -296,6 +297,7 @@ export function applyPatch(mem: SessionMemory, patch: unknown, ctx: ApplyCtx): A
   }
 
   for (const { name, side, role, stance } of p.roster) {
+    if (voiceNumber(name)) continue; // "Speaker 2" is a voice, not a person: it would reach the next call's "Last time"
     const have = next.roster.find((x) => norm(x.name) === norm(name));
     if (have) {
       const before = JSON.stringify(have);

@@ -104,8 +104,8 @@ export function ensureSeeded(): void {
 /** The newest transcript lines as raw lines for the context builder. */
 export function rawTail(n = 40): RawLine[] {
   return transcript.slice(-n).map((l) => {
-    const name = l.ch === "them" && l.who ? speakers.current(l.who)?.name : undefined;
-    return { side: l.ch, text: l.text, ...(name ? { name } : {}) };
+    const who = l.ch === "them" ? speakers.current(l.who) : undefined;
+    return { side: l.ch, text: l.text, ...(who?.name ? { name: who.name } : {}), ...(who ? { spk: who.spk } : {}) };
   });
 }
 export const toCandidates = (cands: readonly { card: BankCard }[] = []): BankCandidate[] =>

@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { join } from "node:path";
 import { cleanText } from "./patch.ts";
 import { loadMemory } from "./store.ts";
+import { voiceNumber } from "../speakers.ts";
 import type { SessionMemory } from "./types.ts";
 
 export const PEOPLE_FILE = "people.json";
@@ -150,7 +151,8 @@ export function summarizeCall(
     .slice(-MAX_PROMISES)
     .flatMap((c) => {
       const text = cleanText(c.what, 140);
-      return text ? [{ who: isMe(c.who) ? "me" : (cleanText(c.who, 60) ?? "?"), text }] : [];
+      // a voice number of that call means nothing in the next one
+      return text ? [{ who: isMe(c.who) ? "me" : voiceNumber(c.who) ? "them" : (cleanText(c.who, 60) ?? "?"), text }] : [];
     });
   if (!topic && !promises.length) return null;
   const kw = callKeywords({

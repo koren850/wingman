@@ -27,7 +27,8 @@ import { makeRecord, type CtxRecord } from "./record.ts";
 import { addCounts, charCounts } from "./calibration.ts";
 import { buildIndex, search, type Bm25Index, type Chunk } from "./retrieve.ts";
 
-export type RawLine = { side: "me" | "them"; text: string; name?: string };
+/** `spk`: the number of an other-side voice, shown while it has no name. */
+export type RawLine = { side: "me" | "them"; text: string; name?: string; spk?: number };
 export type SharedContext = {
   rules?: string;
   profile?: string;
@@ -134,7 +135,10 @@ function buildShared(sh: SharedContext | undefined, cap: number): { text: string
 }
 
 // A name on the "me" side is a second voice on the user's side (a room mic, two people at one desk): it gets its own label, "me (Voice 2)".
-const lineText = (l: RawLine): string => `${l.side === "me" ? "me" : "them"}${l.name ? ` (${esc(l.name)})` : ""}: ${esc(l.text).replace(/\s+/g, " ").trim()}`;
+const lineText = (l: RawLine): string => {
+  const who = l.name ?? (l.side === "them" && l.spk ? `Speaker ${l.spk}` : "");
+  return `${l.side === "me" ? "me" : "them"}${who ? ` (${esc(who)})` : ""}: ${esc(l.text).replace(/\s+/g, " ").trim()}`;
+};
 
 /** A line starts a chunk when the hash of its text is a multiple of `chunk`. The anchors depend only on the text, so every call sees the same ones. */
 const isAnchor = (text: string, chunk: number): boolean => {

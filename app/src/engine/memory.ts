@@ -16,6 +16,7 @@
 // Fallback: after 3 failures in a row the updater rests for a minute and tries again. The memory keeps its last good state, the file stays valid.
 import { buildContext, modelMessages, type ContextOutput, type RawLine, type SharedContext } from "../context/build.ts";
 import { withSettings, type Budgets } from "../context/budget.ts";
+import { voiceNumber } from "../speakers.ts";
 import { applyPatch } from "../session/patch.ts";
 import { lostOnCompact, restoreLost } from "../session/safety.ts";
 import { matchRoster } from "../context/names.ts";
@@ -91,9 +92,13 @@ export type MemRole = "memory" | "compact";
 export type MemoryRequest = { role: MemRole; ctx: ContextOutput; signal: AbortSignal; timeoutMs: number };
 export type MemoryReply = { text: string; usage?: unknown };
 export type TriggerKind = "number" | "name" | "question" | "topic" | "pause" | "length" | "turn" | "manual";
-export type MemLine = { side: "me" | "them"; text: string; name?: string; at: number };
+/** Said to the updater only when a voice has no name yet, so a call with named voices reads as before. */
+const UNNAMED_VOICES =
+  'A voice with no name yet is labelled "them (Speaker N)". For what that voice said or promised, set who to "Speaker N", never "them". Do not add it to the roster.';
+const rawLine = ({ side, text, name, spk }: MemLine): RawLine => ({ side, text, ...(name ? { name } : {}), ...(spk ? { spk } : {}) });
+export type MemLine = { side: "me" | "them"; text: string; name?: string; spk?: number; at: number };
 /** One transcript line for the loop. `final`: the STT marked the end of the speaker's turn (Deepgram speech_final), when the source knows it. */
-export type MemInput = { side: "me" | "them"; text: string; name?: string; final?: boolean };
+export type MemInput = { side: "me" | "them"; text: string; name?: string; spk?: number; final?: boolean };
 export type MemoryDeps = {
   /** Wall ms. */
   now: () => number;
@@ -194,7 +199,7 @@ export class MemoryLoop {
   contextFor(): { memory: SessionMemory; unread: RawLine[]; ageMs: number } {
     return {
       memory: this.mem,
-      unread: this.unread.map(({ side, text, name }) => ({ side, text, ...(name ? { name } : {}) })),
+      unread: this.unread.map(rawLine),
       ageMs: this.deps.now() - (this.mem.updatedAt || 0),
     };
   }
@@ -217,7 +222,7 @@ export class MemoryLoop {
     if (!clean || this.stopped) return;
     const now = this.deps.now();
     const { text, unknownName } = this.nameStep(line, clean, now);
-    const l: MemLine = { side: line.side, text, ...(line.name ? { name: line.name } : {}), at: now };
+    const l: MemLine = { side: line.side, text, ...(line.name ? { name: line.name } : {}), ...(line.spk ? { spk: line.spk } : {}), at: now };
     this.tail.push(l);
     if (this.tail.length > MAX_TAIL) this.tail.shift();
     this.unread.push(l);
@@ -233,7 +238,12 @@ export class MemoryLoop {
     this.hints(text, words, now, unknownName, line.final === true);
     // Interview and legacy only: claims.ts numbers (a number with its unit) go into `numbers` without a model call.
     if (this.deps.localNumbers)
-      for (const s of spokenNumbers(text)) this.localNumbers.push({ what: s.unit, value: String(s.n), who: line.side === "me" ? "me" : (line.name ?? "them") });
+      for (const s of spokenNumbers(text))
+        this.localNumbers.push({
+          what: s.unit,
+          value: String(s.n),
+          who: line.side === "me" ? "me" : (line.name ?? (line.spk ? `Speaker ${line.spk}` : "them")),
+        });
   }
   /**
    * A line names a person who has a "Last time" fact (src "past")? Remember which fact, once. The match is on name words of 3 letters or more, any script;
@@ -263,7 +273,7 @@ export class MemoryLoop {
    * Returns the text to use, and whether a word matched nobody.
    */
   private nameStep(line: MemInput, text: string, now: number): { text: string; unknownName: boolean } {
-    const speaker = `${line.side}:${line.name ?? ""}`;
+    const speaker = `${line.side}:${line.name ?? line.spk ?? ""}`;
     const changed = this.lastSpeaker !== "" && speaker !== this.lastSpeaker;
     this.lastSpeaker = speaker;
     const toks = tokensOf(text);
@@ -416,7 +426,7 @@ export class MemoryLoop {
       role,
       roleInstructions: role === "memory" ? MEMORY_UPDATER_INSTRUCTIONS : COMPACTOR_INSTRUCTIONS,
       memory: this.mem,
-      rawLines: lines.map(({ side, text, name }) => ({ side, text, ...(name ? { name } : {}) })),
+      rawLines: lines.map(rawLine),
       trigger,
       budgets: this.deps.budgets ?? withSettings({ memoryTokens: this.cfg.budgetTokens, rawTailTokens: this.cfg.rawTailTokens }),
       shared: this.deps.shared?.(),
@@ -463,7 +473,8 @@ export class MemoryLoop {
       const trigger = names.length
         ? `Update the memory with the new lines. New name heard: ${names.join(", ")}. If it is a garbled form of a name on the roster (${this.mem.roster.map((p) => p.name).join(", ") || "empty"}), use the roster name. If it is a new person, add them to the roster.`
         : "Update the memory with the new lines.";
-      const ctx = this.ctxFor("memory", batch, trigger);
+      const unnamed = batch.some((l) => l.spk && !l.name);
+      const ctx = this.ctxFor("memory", batch, unnamed ? `${trigger} ${UNNAMED_VOICES}` : trigger);
       const reply = await this.deps.run({ role: "memory", ctx, signal: this.abort.signal, timeoutMs: this.cfg.timeoutMs });
       if (this.stopped && this.abort.signal.aborted) throw new Error("stopped");
       outcome = this.take(reply.text, "memory", this.deps.now());
@@ -518,6 +529,33 @@ export class MemoryLoop {
     if (r.skipped) this.deps.log("events", { type: "memory.useredit.skipped", n: r.skipped });
     if (r.applied) this.replaceMemory(r.mem, "user");
     return r.applied;
+  }
+  /** Puts the name on everything noted under "Speaker N" once that voice has one. */
+  nameVoices(nameOf: (spk: number) => string | undefined): boolean {
+    let changed = false;
+    const fix = <T extends object>(items: T[], ...keys: (keyof T)[]): T[] =>
+      items.map((it) => {
+        let out = it;
+        for (const k of keys) {
+          const n = voiceNumber(String(it[k] ?? ""));
+          const name = n ? nameOf(n) : undefined;
+          if (name) {
+            out = { ...out, [k]: name };
+            changed = true;
+          }
+        }
+        return out;
+      });
+    const m = this.mem;
+    const next = {
+      ...m,
+      facts: fix(m.facts, "who"),
+      numbers: fix(m.numbers, "who"),
+      commitments: fix(m.commitments, "who"),
+      openQuestions: fix(m.openQuestions, "asker", "to"),
+      objections: fix(m.objections, "who"),
+    };
+    return changed && this.replaceMemory({ ...next, ver: m.ver + 1 }, "speaker");
   }
   /** The user changed the memory (the call mode): the new memory replaces the old one, is saved and sent to the UI. Returns false when it changed nothing. */
   replaceMemory(next: SessionMemory, why: string): boolean {
