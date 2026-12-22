@@ -25,7 +25,7 @@ Not done, in this order:
 6. Full unit suite: stopped at 1833 passed. Two failures, both in `docs-front.test.ts` (changelog), fixed after the run in e756bb2. Not yet run in full since. End-to-end tests and builds: not run since the first fixes.
 
 After N1 (commit 71c04db), method 2: usable answer visible by 2.5 s 48 of 56 (85.7%), before 22 of 56 (39.3%). Method 1 did not change.
-The update button is on its own branch `feature/app-update` from main (its ADR 79 becomes 82 here). Not merged into this branch yet.
+The update button (branch `feature/app-update` from main) is merged into this branch; its ADR 79 is ADR 84 here.
 
 Last `pnpm eval --ship` (scripted replies): no regression against the baseline; 11 ship lines pass, 3 fail (answer precision 70.8%, 73 cards per hour, wrong language 0.7%). Recall of 80% (234 cards) and 40 cards an hour (151 cards) cannot both pass on dev.
 
@@ -73,8 +73,9 @@ Remaining risks: grounding is a text rule, not understanding; a note in other wo
 | E5 | Medium | The noisy sample is 8 English and 0 Hebrew; a skipped case counts as no loss | In Progress (WIP) |
 | E6 | Medium | No evidence bundle per run | In Progress (WIP) |
 | R4 | Medium | Recovery is not tested per channel | Already Resolved in the code: clean close, error then close, dead socket, Stop during a reopen and the bounded buffer were tested (`stt-terminal`, `stt-channel-reliability`, `stt-ring`, `stt-failback-wake`). Two gaps got tests, which passed at once: a retired stream that comes back late, and one side failing alone (`stt-retired.test.ts`) |
-| C1 | High | No versioned card event and exposure record; what was visible cannot be rebuilt | Pending |
-| U1 | Medium | Practice before keys; exact screen-share text; "Hide all meeting content"; accessibility | In Progress: the "transcript hidden" text says what can still be seen (English and Hebrew) |
+| C1 | High | No versioned card event and exposure record; what was visible cannot be rebuilt | Implemented and tested: `schema`, `seq`, `rev` on every card row (`log.ts`), ordered merge of file and pipe (`overlay/resilient.cjs`), `exposure.jsonl` written by the window, reader `shownIn` (`card-order.test.ts`; also the real window, run transparent). Found on the way: after a reload a long-closed card came back as live (N3). Not in the record: cards of the Classic engine, and what the main window shows |
+| N3 | High | New, also in main: after a page reload late in a call the answer window replayed newest rows first, so closed cards came back | Verified (964cfd5, `card-order.test.ts`) |
+| U1 | Medium | Practice before keys; exact screen-share text; "Hide all meeting content"; accessibility | In Progress. Done: practice call offered before the keys; the review's text in both languages; one switch that hides both windows and names in the menu and notifications (`hide-all.test.ts`, pictures in both languages). Open: a pass by a person with a screen reader and 200% zoom |
 | K1 | Medium | README install text, preview and supported gates, hashes, source rewrites in packaging, fixtures in the package | In Progress. Done: the window gets the call id from the engine (`overlay-follow.test.ts`, and the real window with no link and with a stale one); README says there is no download yet and marks Windows as beta; two of three source rewrites are plain imports; developer files stay out of the package (`package-files.test.ts`); a release job checks both files and adds SHA256SUMS.txt (`release-files.test.ts`; the job itself runs first at the next tag). The run-directly rewrite stays: the build fails when it misses one. Open: Windows smoke becomes blocking once it is green |
 | S1 | Medium | Import side effects in `engine/boot.ts`; one call per process by module state | Pending |
 

@@ -4,6 +4,8 @@
 
 const T = {
   open: ["Open Wingman", "פתח את Wingman"],
+  update: ["Update to Wingman {version}", "עדכן ל-Wingman {version}"],
+  updating: ["Updating to {version}…", "מעדכן ל-{version}…"],
   quick: ["Start quick call", "התחל שיחה מהירה"],
   prepared: ["Start prepared meeting", "התחל פגישה מוכנה"],
   noPrepared: ["No prepared meetings", "אין פגישות מוכנות"],

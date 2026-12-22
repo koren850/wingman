@@ -14,6 +14,12 @@ contextBridge.exposeInMainWorld("wingman", {
   copyText: (text) => ipcRenderer.invoke("clipboard:write", String(text)),
   settingsText: () => ipcRenderer.invoke("tools:settings"),
   callState: () => ipcRenderer.invoke("call:state"),
+  // The update button: the page can ask for the state and pass on the click; what is installed is decided in tray/updates.cjs.
+  updateGet: () => ipcRenderer.invoke("update:get"),
+  updateInstall: () => ipcRenderer.invoke("update:install"),
+  onUpdate: (cb) => {
+    ipcRenderer.on("update:state", (_e, u) => cb(u));
+  },
   // Push channels (main -> page). Only the callback gets the payload; the raw ipcRenderer event is not passed to the page.
   onCallState: (cb) => {
     ipcRenderer.on("call:state", (_e, s) => cb(s));

@@ -11,6 +11,18 @@
     "kind.personal": "אישי",
     "kind.interview": "ראיון",
     "kind.other": "אחר",
+    "update.available": "עדכן ל-{version}",
+    "update.availableTitle":
+      "מוריד את Wingman {version}, בודק אותו, מתקין ומפעיל את Wingman מחדש. השיחות, ההגדרות והמפתחות נשארים. ייתכן ש-macOS יבקש שוב גישה למיקרופון.",
+    "update.page": "יש גרסה {version}",
+    "update.pageTitle": "העותק הזה לא יכול לעדכן את עצמו. פותח את דף ההורדה בדפדפן.",
+    "update.downloading": "מוריד {percent}%",
+    "update.installing": "מתקין, Wingman יופעל מחדש",
+    "update.ready": "התקן את {version} והפעל מחדש",
+    "update.failed": "העדכון נכשל. נסה שוב",
+    "update.failed.download": "ההורדה לא הסתיימה. בדוק את החיבור לאינטרנט. שום דבר לא השתנה.",
+    "update.failed.verify": "הקובץ שירד לא עבר את הבדיקה ונמחק. שום דבר לא השתנה.",
+    "update.failed.install": "לא היה אפשר להתקין את הגרסה החדשה. הגרסה הנוכחית עדיין עובדת.",
     "lf.title": "השיחה בזמן אמת",
     "lf.jump": "קפוץ לאחרון",
     "lf.jumpNew": "קפוץ לאחרון ({n} חדשים)",
@@ -555,6 +567,9 @@
     "set.privacy.askBeforeCliStart.label": "שאל לפני ששיחה שהתחילה משורת הפקודה מתחילה להקשיב",
     "set.privacy.askBeforeCliStart.help":
       "פעיל: אם תוכנה או סקריפט מריצים את הפקודה wingman כדי להתחיל שיחה, חלון שואל אותך קודם. שיחות תרגול אף פעם לא שואלות. עצירה ומחיקה של שיחה משורת הפקודה תמיד שואלות.",
+    "set.updates.check.label": "הודע לי כשיש גרסה חדשה",
+    "set.updates.check.help":
+      "פעיל: כש-Wingman נפתח הוא שואל את GitHub מה הגרסה החדשה ביותר, ומציג כפתור עדכון אם יש כזאת. שום דבר לא מותקן לפני שלוחצים. כבוי: הוא לא שואל אף פעם.",
     "set.budget.idleStopMin.label": "עצור מעצמו אחרי שקט",
     "set.budget.idleStopMin.help": "אם אף אחד לא מדבר כל הזמן הזה, השיחה נעצרת והמיקרופון משתחרר. 0 אומר אף פעם.",
     "set.assist.answerMe.label": "תשובות AI לשאלות שלי",

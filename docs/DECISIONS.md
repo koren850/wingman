@@ -89,6 +89,7 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [81](#adr-81-the-answer-to-a-new-question-takes-the-main-card) | The answer to a new question takes the main card |
 | [82](#adr-82-numbered-card-rows-and-a-record-of-what-was-shown) | Numbered card rows, and a record of what was shown |
 | [83](#adr-83-a-second-evaluation-method-beside-the-first) | A second evaluation method beside the first |
+| [84](#adr-84-an-update-button-of-our-own) | An update button of our own |
 
 ---
 
@@ -1300,3 +1301,20 @@ Date: 2026-12-22
 **Why.** Changing the first method would have made old and new numbers look comparable.
 
 **Consequences.** The numbers of method 2 are lower and have no threshold yet. Two ship thresholds of method 1 cannot both pass on the present sets: recall of 80% needs about 234 cards, 40 cards an hour allows 151. That is a decision for the owner, not for the code.
+
+## ADR 84: An update button of our own
+
+Date: 2026-12-22
+
+**Context.** Users had to notice a new version, download it and replace the app by hand. The privacy page promised that there is no automatic update check.
+
+**Decision.**
+- When the app opens it asks GitHub for the newest published release, at most once an hour and never during a call. Setting `updates.check`, on by default. The privacy page says so.
+- A button in the window and in the menu installs it. Nothing is downloaded before the click.
+- `tray/updates.cjs` does the work, without a new package: size and SHA-256 from the release, then on a Mac the bundle id, version, signature, developer (when the installed copy has one) and the app's own install check (`--wingman-smoke`). A script swaps the two apps after Wingman has ended and puts the old one back if the swap fails. On Windows the installer runs silently.
+
+**Why.** electron-updater needs a signed app on a Mac, and the builds are only ad hoc signed. GitHub lists a SHA-256 for every file of a release, so no extra file has to be published.
+
+**Alternatives.** Only a link to the release page (what a copy from source still gets). electron-updater, once the builds are signed: then this module can go. An update without a click: refused, a tool for live calls must not change by itself.
+
+**Consequences.** After an update macOS can ask for the microphone and the system audio again, until the builds are signed. A version from before this change has no button and must be replaced by hand once. The checks trust the project's GitHub account.

@@ -82,6 +82,7 @@ const ICONS = {
     ["circle", { cx: 12, cy: 12, r: 2.8 }],
   ],
   back: [["path", { d: "M15 6l-6 6 6 6" }]],
+  download: [["path", { d: "M12 4v11M7 11l5 5 5-5M5 20h14" }]],
   chevron: [["path", { d: "M9 6l6 6-6 6" }]],
   follow: [
     ["rect", { x: 3, y: 5, width: 18, height: 14, rx: 2 }],

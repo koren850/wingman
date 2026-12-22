@@ -63,7 +63,7 @@ test("snapshot mode: no Tray, no global shortcuts, no spawn, no single-instance 
 // Why static: Every window must keep its CSP, sender checks and fixed command lists. A regression here is silent at runtime (the page just becomes less safe), so the check reads the source.
 test("the window cannot send arbitrary stdin: preload exposes named commands only", () => {
   const p = read("dashboard/preload.cjs");
-  assert.doesNotMatch(p, /ipcRenderer\.send\(|ipcRenderer\.on\("(?!call:state|nav|live:update)/);
+  assert.doesNotMatch(p, /ipcRenderer\.send\(|ipcRenderer\.on\("(?!call:state"|nav"|live:update"|update:state")/);
   assert.doesNotMatch(p, /writeStdin|\.write\(/);
 });
 
