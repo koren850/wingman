@@ -1,6 +1,6 @@
 # Early release status
 
-Wingman is an early release (v0.1.0). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
+Wingman is an early release (v0.0.2). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
 
 Every number is labelled **scripted** (the model replies are fixtures) or **recorded** (the real AI answered). A scripted number checks the plumbing and the grader, not the AI's judgement.
 

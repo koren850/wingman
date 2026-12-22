@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.1.0 - 2026-12-22
+## 0.0.2 - 2026-12-22
 
 The first version with files to download. It is still an early version: card quality with the real AI is not proven, and nobody has made a real call with this version on Windows yet. The apps are not signed, so macOS and Windows warn at the first start.
 

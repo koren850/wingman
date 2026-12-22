@@ -1,6 +1,6 @@
 # Architecture remediation: tracker
 
-Source: the architecture review of 2026-12 (kept outside the repo). Branch: `refactor/wingman-architecture-remediation`, from `main` at 59bb2a5. Released as 0.1.0.
+Source: the architecture review of 2026-12 (kept outside the repo). Branch: `refactor/wingman-architecture-remediation`, from `main` at 59bb2a5. Released as 0.0.2.
 
 Statuses: Pending, Investigating, Confirmed, In Progress, Implemented, Verified, Already Resolved, Blocked, Rejected With Evidence. **Verified** means that a test failed before the fix and passes after it. It does not mean that a real call with a real model was tried.
 

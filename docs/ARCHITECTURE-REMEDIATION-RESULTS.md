@@ -1,6 +1,6 @@
 # Architecture remediation: results
 
-Date: 2026-12-22. Branch: `refactor/wingman-architecture-remediation`, from `main` at 59bb2a5; released as 0.1.0. Details per finding: [ARCHITECTURE-REMEDIATION.md](ARCHITECTURE-REMEDIATION.md).
+Date: 2026-12-22. Branch: `refactor/wingman-architecture-remediation`, from `main` at 59bb2a5; released as 0.0.2. Details per finding: [ARCHITECTURE-REMEDIATION.md](ARCHITECTURE-REMEDIATION.md).
 
 Words used here. **Implemented**: the code is there. **Tested**: automated tests cover it. **Verified**: a test failed before the fix and passes after it, or the real program was run. **Unverified**: nobody tried it for real. **Blocked**: needs something that this work may not do or have.
 
