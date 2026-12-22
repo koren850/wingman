@@ -6,6 +6,7 @@ const path = require("node:path");
 
 const { askClock } = require("../shared/ask.js");
 const { tt } = require("./menu-text.cjs");
+const { globalKey } = require("../shared/platform.cjs");
 const Plans = require("../shared/plans.js");
 const PREFIX = "@@wingman ";
 const STOP_PHASES = ["saving", "summary", "done"];
@@ -436,8 +437,22 @@ function writeSilentWav(file, seconds) {
 
 /** Keys the menu-bar app owns. The answer window owns Ctrl+Opt+C/P/R/K/L and Ctrl+Opt+1-3 (copy capture chip 1-3): never register those here. */
 // recap = "Catch me up". Ctrl+Opt+R is the answer window's rewind key, so the sheet has its own key here.
-const KEYS = { consent: "Control+Alt+Return", note: "Control+Alt+N", ask: "Control+Alt+A", recap: "Control+Alt+U" };
-const OVERLAY_KEYS = ["Control+Alt+C", "Control+Alt+P", "Control+Alt+R", "Control+Alt+K", "Control+Alt+L", "Control+Alt+1", "Control+Alt+2", "Control+Alt+3"];
+const KEYS = {
+  consent: globalKey("Control+Alt+Return"),
+  note: globalKey("Control+Alt+N"),
+  ask: globalKey("Control+Alt+A"),
+  recap: globalKey("Control+Alt+U"),
+};
+const OVERLAY_KEYS = [
+  "Control+Alt+C",
+  "Control+Alt+P",
+  "Control+Alt+R",
+  "Control+Alt+K",
+  "Control+Alt+L",
+  "Control+Alt+1",
+  "Control+Alt+2",
+  "Control+Alt+3",
+].map((k) => globalKey(k));
 
 /**
  * The Start listening key exists only while a call is waiting. sync(true/false) registers or unregisters it; it never throws.

@@ -292,7 +292,7 @@ Almost everything is the same on both. The differences:
 | Data folder | `~/Library/Application Support/Wingman/` | `%APPDATA%\Wingman\` |
 | Settings, profile, pack | `~/.config/wingman/` | `C:\Users\<you>\.config\wingman\` |
 | Permissions | Microphone and System Audio Recording | Microphone only |
-| Hotkeys | Ctrl+Opt+... (Control and Option) | Ctrl+Alt+... (the same keys, Alt is Option) |
+| Hotkeys | Ctrl+Opt+... (Control and Option) | Ctrl+Alt+Shift+... (the same letters; Shift keeps them apart from AltGr) |
 | Menu | Menu-bar icon | Icon in the notification area (system tray) |
 | Install | `.dmg`, drag to Applications | `.exe`, one click, no administrator rights |
 | Command line (`wingman ...`) | Developer feature, needs a checkout | Not available |

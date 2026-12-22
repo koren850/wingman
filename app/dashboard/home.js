@@ -410,11 +410,12 @@ function updateCallPanel(force) {
 /* ---- idle: the Start card is step 3 ---- */
 /** Shortcut keys: symbols on macOS (control, option), words elsewhere. The word stays as the tooltip. */
 const IS_MAC = /Mac/i.test((typeof navigator !== "undefined" && (navigator.platform || navigator.userAgent)) || "");
+const GLOBAL_MOD = IS_WIN ? ["Ctrl", "Alt", "Shift"] : ["Ctrl", "Opt"]; // the keys held for a global shortcut (shared/platform.cjs globalKey)
 const kbdCombo = (key) =>
   h(
     "span",
     { class: "kbs" },
-    ["Ctrl", "Opt", key].map((k, i) => [i ? " " : null, h("kbd", { title: HL.keyName(k) }, HL.keySym(k, IS_MAC))]),
+    [...GLOBAL_MOD, key].map((k, i) => [i ? " " : null, h("kbd", { title: HL.keyName(k) }, HL.keySym(k, IS_MAC))]),
   );
 const shortcutsBtn = () =>
   h(
@@ -1422,15 +1423,15 @@ const shortcuts = () => [
   [
     T("kb.g.call"),
     [
-      [["Ctrl", "Opt", "A"], T("kb.ask")],
-      [["Ctrl", "Opt", "N"], T("kb.note")],
-      [["Ctrl", "Opt", "Return"], T("kb.consent")],
-      [["Ctrl", "Opt", "C"], T("kb.clear")],
-      [["Ctrl", "Opt", "P"], T("kb.pause")],
-      [["Ctrl", "Opt", "R"], T("kb.rewind")],
-      [["Ctrl", "Opt", "K"], T("kb.copy")],
-      [["Ctrl", "Opt", "1…3"], T("kb.copyN")],
-      [["Ctrl", "Opt", "L"], T("kb.checklist")],
+      [[...GLOBAL_MOD, "A"], T("kb.ask")],
+      [[...GLOBAL_MOD, "N"], T("kb.note")],
+      [[...GLOBAL_MOD, "Return"], T("kb.consent")],
+      [[...GLOBAL_MOD, "C"], T("kb.clear")],
+      [[...GLOBAL_MOD, "P"], T("kb.pause")],
+      [[...GLOBAL_MOD, "R"], T("kb.rewind")],
+      [[...GLOBAL_MOD, "K"], T("kb.copy")],
+      [[...GLOBAL_MOD, "1…3"], T("kb.copyN")],
+      [[...GLOBAL_MOD, "L"], T("kb.checklist")],
     ],
   ],
   [

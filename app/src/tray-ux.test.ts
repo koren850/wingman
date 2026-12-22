@@ -1,6 +1,7 @@
 // Menu-bar app UX: tray/lib.cjs reducer (stop phases, ask state, AI mode), tray/controller.cjs (practice with the Plan, notifications,
 // Start key, confirmations; Electron objects and spawn are injected), mic verdict, and run.ts phase wiring.
 // Includes one real scripted engine run and a control-socket check, both with a temp calls folder.
+import platform from "../shared/platform.cjs";
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -253,7 +254,7 @@ test("Start listening key: registered only while waiting, removed otherwise, han
   k.sync(true);
   k.sync(true);
   assert.equal(f.log.filter((x: string) => x.startsWith("register")).length, 1, "registered once");
-  f.reg.get("Control+Alt+Return")!();
+  f.reg.get(lib.KEYS.consent)!();
   assert.equal(pressed, 1);
   k.sync(false);
   assert.equal(f.reg.size, 0);
@@ -289,7 +290,7 @@ test("Start listening key: a refused registration is logged once and retried onl
 });
 test("the menu-bar app never uses the answer window's keys (C/P/R/K/L and 1-3)", () => {
   for (const k of Object.values(lib.KEYS)) assert.ok(!lib.OVERLAY_KEYS.includes(k as string), `${k} collides`);
-  for (const n of ["1", "2", "3"]) assert.ok(lib.OVERLAY_KEYS.includes(`Control+Alt+${n}`));
+  for (const n of ["1", "2", "3"]) assert.ok(lib.OVERLAY_KEYS.includes(platform.globalKey(`Control+Alt+${n}`)));
 });
 
 // ---- tray: confirmations ----

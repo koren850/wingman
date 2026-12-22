@@ -7,6 +7,8 @@
 //   * With one display it refuses (unless allowPrimary), as before.
 //   * When the chosen display goes away the window is hidden, not moved to the primary screen. When a fitting display is back it returns there.
 //   * The page reports its content height; the window follows it, inside the work area, and never takes focus.
+const { globalKey } = require("../shared/platform.cjs");
+
 const MIN_H = 56; // a bar of pills
 const MARGIN = 20;
 const TOP = 40;
@@ -221,11 +223,17 @@ function hotkeyItems(HK, { page, copyLast, pause }) {
   ];
 }
 
-/** The key names for a note, as the user knows them (Control = Ctrl, Alt = Opt). */
-const fmtKey = (a) =>
+/** The keys to register: the settings over the defaults. A key that is still the default becomes this system's form of it; a key the user chose stays as written. */
+function resolveHotkeys(set, platform = process.platform) {
+  const all = { ...DEFAULT_HOTKEYS, ...(set && typeof set === "object" ? set : {}) };
+  return Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v === DEFAULT_HOTKEYS[k] ? globalKey(v, platform) : v]));
+}
+
+/** The key names for a note, as the user knows them (Control = Ctrl; Alt = Opt on a Mac). */
+const fmtKey = (a, platform = process.platform) =>
   String(a || "")
     .split("+")
-    .map((p) => ({ Control: "Ctrl", Alt: "Opt", Option: "Opt", Command: "Cmd" })[p] || p)
+    .map((p) => ({ Control: "Ctrl", Alt: platform === "win32" ? "Alt" : "Opt", Option: "Opt", Command: "Cmd" })[p] || p)
     .join("+");
 
 /** One note line for the keys that failed, or "" when none. `t(key, vars)` is the string table of the UI language. */
@@ -237,4 +245,16 @@ function hotkeyNote(failed, t) {
     .join(" · ");
 }
 
-module.exports = { DEFAULT_HOTKEYS, hotkeyItems, MIN_H, fitBounds, inside, pickDisplay, createDisplayFollow, registerHotkeys, hotkeyNote, fmtKey };
+module.exports = {
+  DEFAULT_HOTKEYS,
+  resolveHotkeys,
+  hotkeyItems,
+  MIN_H,
+  fitBounds,
+  inside,
+  pickDisplay,
+  createDisplayFollow,
+  registerHotkeys,
+  hotkeyNote,
+  fmtKey,
+};

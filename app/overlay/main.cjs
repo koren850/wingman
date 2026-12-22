@@ -11,7 +11,7 @@ const { readNewRows, mergeRows, RowOrder, StdinRows, Backlog, ReloadGate } = req
 const { createMemoryFeed } = require("./memfeed.cjs");
 const { applyAct, pinnedIds, writeExposure } = require("./act.cjs");
 const { cleanPlaces } = require("./v2.js");
-const { createDisplayFollow, pickDisplay: pickSafeDisplay, registerHotkeys, hotkeyNote, hotkeyItems, DEFAULT_HOTKEYS } = require("./window.cjs");
+const { createDisplayFollow, pickDisplay: pickSafeDisplay, registerHotkeys, hotkeyNote, hotkeyItems, resolveHotkeys } = require("./window.cjs");
 const STR = require("./strings.js");
 
 // A crash in this process must never raise Electron's error dialog (it could appear on a shared screen): log one line and carry on.
@@ -69,7 +69,7 @@ const CFG = Object.assign(
   })(),
 );
 // Hotkeys: the settings may name only some; the rest keep these defaults. The last six reach the hero card from the keyboard (the window never takes focus, so Tab cannot).
-CFG.hotkeys = { ...DEFAULT_HOTKEYS, ...(CFG.hotkeys && typeof CFG.hotkeys === "object" ? CFG.hotkeys : {}) };
+CFG.hotkeys = resolveHotkeys(CFG.hotkeys);
 const THEME = ["dark", "light", "auto"].includes(process.env.WINGMAN_OVERLAY_THEME || CFG.theme) ? process.env.WINGMAN_OVERLAY_THEME || CFG.theme : "dark";
 const TEXT_SIZE = ["s", "m", "l"].includes(process.env.WINGMAN_OVERLAY_SIZE || CFG.textSize) ? process.env.WINGMAN_OVERLAY_SIZE || CFG.textSize : "m";
 // UI language of the window: "he" (default, existing behaviour) or "en". src/overlay.ts resolves ui.language=auto before it spawns the window; WINGMAN_OVERLAY_LANG overrides it (snapshots).

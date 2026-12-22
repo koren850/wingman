@@ -47,3 +47,17 @@ test("platform helpers: PATH is extended only on macOS, the tray icon fits the p
   assert.deepEqual(platform.trayIcon("C:\\app\\resources\\brand", "win32"), { file: "C:\\app\\resources\\brand\\wingman.ico", template: false });
   assert.deepEqual(platform.trayIcon("/app/brand", "darwin"), { file: "/app/brand/png/trayTemplate.png", template: true });
 });
+
+test("global keys: Windows adds Shift (AltGr sends Ctrl+Alt), a Mac keeps Ctrl+Opt, a key the user chose stays", () => {
+  const W = require("../overlay/window.cjs");
+  assert.equal(platform.globalKey("Control+Alt+C", "win32"), "Control+Alt+Shift+C");
+  assert.equal(platform.globalKey("Control+Alt+Shift+C", "win32"), "Control+Alt+Shift+C", "not twice");
+  assert.equal(platform.globalKey("Control+Alt+C", "darwin"), "Control+Alt+C");
+  assert.equal(platform.keyText("press Ctrl+Opt+A", "win32"), "press Ctrl+Alt+Shift+A");
+  const win = W.resolveHotkeys({ clear: "Control+Alt+C", pause: "F9" }, "win32");
+  for (const [k, v] of Object.entries(win)) if (k !== "pause") assert.match(String(v), /^Control\+Alt\+Shift\+/, k);
+  assert.equal(win.pause, "F9");
+  assert.deepEqual(W.resolveHotkeys({}, "darwin"), W.DEFAULT_HOTKEYS);
+  assert.equal(W.fmtKey(win.clear, "win32"), "Ctrl+Alt+Shift+C");
+  assert.equal(W.fmtKey("Control+Alt+C", "darwin"), "Ctrl+Opt+C");
+});

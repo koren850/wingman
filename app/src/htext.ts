@@ -1,5 +1,6 @@
 // User-visible status texts of the engine (health bars, ladder, watchdogs) in Hebrew and English.
 // The language is ui.language (resolveUiLanguage in settings.ts). Log events and reasons stay English; only what the user reads is translated here.
+import platform from "../shared/platform.cjs";
 export type UiLang = "he" | "en";
 type P = Record<string, string | number>;
 type Msg = { he: (p: P) => string; en: (p: P) => string };
@@ -265,7 +266,7 @@ export const HKEYS = Object.keys(M) as HKey[];
 
 /** Text for `key` in `lang` (unknown language = Hebrew, the default UI language). */
 export function ht(lang: UiLang | undefined, key: HKey, p: P = {}): string {
-  return M[key][lang === "en" ? "en" : "he"](p);
+  return platform.keyText(M[key][lang === "en" ? "en" : "he"](p));
 }
 /** Ladder reason (English log token) in the UI language; unknown reasons (a fatal text) pass through unchanged. */
 export function reasonText(lang: UiLang | undefined, reason: string): string {

@@ -1,5 +1,6 @@
 // Answer window helpers: overlay/lib.cjs (call phase from call.json, capture chip list) and overlay/text.js (bidi segments, health text).
 // Pure functions only; no Electron needed.
+import platform from "../shared/platform.cjs";
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -50,27 +51,36 @@ test("capture keys: Ctrl+Opt+1..3 copy chip N, unregistered on quit", () => {
     () => list,
     (v: string) => copied.push(v),
   );
-  assert.deepEqual(held, ["Control+Alt+1", "Control+Alt+2", "Control+Alt+3"]);
-  gs.reg.get("Control+Alt+1")!();
-  gs.reg.get("Control+Alt+2")!();
-  gs.reg.get("Control+Alt+3")!(); // chip 3 does not exist: nothing
+  assert.deepEqual(held, [platform.globalKey("Control+Alt+1"), platform.globalKey("Control+Alt+2"), platform.globalKey("Control+Alt+3")]);
+  gs.reg.get(platform.globalKey("Control+Alt+1"))!();
+  gs.reg.get(platform.globalKey("Control+Alt+2"))!();
+  gs.reg.get(platform.globalKey("Control+Alt+3"))!(); // chip 3 does not exist: nothing
   assert.deepEqual(copied, ["050-1234567", "dana@x.co.il"]);
   lib.unregisterCaptureKeys(gs, held);
   assert.equal(gs.reg.size, 0);
   assert.equal(held.length, 0);
 });
 test("capture keys: skip taken or refused accelerators", () => {
-  const gs = fakeGs(["Control+Alt+3"]);
+  const gs = fakeGs([platform.globalKey("Control+Alt+3")]);
   const held = lib.registerCaptureKeys(
     gs,
     () => [],
     () => {},
-    ["Control+Alt+2"],
+    [platform.globalKey("Control+Alt+2")],
   );
-  assert.deepEqual(held, ["Control+Alt+1"]);
+  assert.deepEqual(held, [platform.globalKey("Control+Alt+1")]);
 });
 test("capture keys do not collide with window or tray keys", () => {
-  const used = ["Control+Alt+C", "Control+Alt+P", "Control+Alt+R", "Control+Alt+K", "Control+Alt+L", "Control+Alt+Return", "Control+Alt+N", "Control+Alt+A"];
+  const used = [
+    platform.globalKey("Control+Alt+C"),
+    platform.globalKey("Control+Alt+P"),
+    platform.globalKey("Control+Alt+R"),
+    platform.globalKey("Control+Alt+K"),
+    platform.globalKey("Control+Alt+L"),
+    platform.globalKey("Control+Alt+Return"),
+    platform.globalKey("Control+Alt+N"),
+    platform.globalKey("Control+Alt+A"),
+  ];
   for (let n = 1; n <= 3; n++) assert.ok(!used.includes(lib.captureAccel(n)));
 });
 
