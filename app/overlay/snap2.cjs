@@ -75,14 +75,18 @@ async function one(spec) {
   const wc = win.webContents;
   await win.loadURL("about:blank"); // a clean page and a fresh preload for every spec
   win.setContentSize(760, 900);
-  if (reduce) {
-    // the same switch the OS flips: the page must run no animation
-    if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
-    await wc.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  } else if (wc.debugger.isAttached()) {
-    await wc.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
-  }
+  // The switch the OS flips, set for every page: "reduce" must run no animation, and without it the page must not follow the setting of this computer
+  // (the Macs of GitHub Actions have Reduce Motion on, so the first page there never had a pulse).
+  if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
+  await wc.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduce ? "reduce" : "no-preference" }] });
   await win.loadFile(path.join(__dirname, "index.html"), { query: { lang: LANG, layout: "focus", theme, size, ...(fit ? { fit: "1" } : {}) } });
+  // The pulse is a class on the freshly drawn hero; a slow machine can redraw the hero without it before the sample below. Remember that it was there.
+  await wc.executeJavaScript(`(() => {
+    new MutationObserver(() => {
+      const h = document.querySelector("#hero .hcard.pulse");
+      if (h) window.__pulseAnim = getComputedStyle(h).animationName;
+    }).observe(document.body, { childList: true, subtree: true });
+  })()`);
   const send = (ch, payload) => wc.send(ch, payload);
   send("config", {
     language: LANG,
@@ -129,9 +133,9 @@ async function one(spec) {
   }
   await sleep(250);
   const animations = await wc.executeJavaScript("document.getAnimations().filter((a) => a.playState === 'running').length");
-  // the hero's CSS animation name: still set after a short pulse ends, so a slow machine that samples late sees it too
+  // the CSS animation name the new hero was drawn with, also when the hero was redrawn since
   const heroAnim = await wc.executeJavaScript(
-    "(() => { const h = document.querySelector('#hero .hcard'); return h ? getComputedStyle(h).animationName : 'none'; })()",
+    "(() => { const h = document.querySelector('#hero .hcard'); return window.__pulseAnim ?? (h ? getComputedStyle(h).animationName : 'none'); })()",
   );
   const live = await wc.executeJavaScript("document.getElementById('live').textContent");
   // a few facts about the page for the tests: what is on screen and where
