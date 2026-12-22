@@ -11,6 +11,7 @@ import { stall, log, interview, cost, breakers, bank, sup, contextNotes, prefix,
 import { refreshSignals, llmFailed, clearAiBar } from "./degrade.ts";
 import { interviewAllowed } from "./selfcheck.ts";
 import { st } from "./state.ts";
+import { noGuardFor } from "./moments.ts";
 
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
@@ -184,10 +185,11 @@ function onSayComplete(t: Turn, say: string) {
   if (!/^(ANS|BANK)/.test(String(lat.tag ?? "")) || (!fresh(t) && t.shown?.id !== t.stallId)) return;
   if (String(lat.tag).startsWith("BANK") && t.shown?.badge === "bank") return; // bank card already up
   // The model leaked its own control words into the say-line ("... לכן SKIP עדיף כרגע"): it was not sure, so no card.
-  if (leakedTag(ai.say)) {
+  const why = leakedTag(ai.say) ? "leaked-tag" : noGuardFor(t.r.text) ? "unsupported-language" : undefined;
+  if (why) {
     clearTimeout(t.stallTimer);
     t.modelIgnored = true;
-    log.write("events", { type: "reflex.discard", turnId, why: "leaked-tag" });
+    log.write("events", { type: "reflex.discard", turnId, why });
     if (t.shown?.id === t.stallId) {
       emitCard({ ...t.shown, withdraw: true });
       t.shown = undefined;

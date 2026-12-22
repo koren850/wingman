@@ -299,6 +299,7 @@ const langWatch = new LangWatch();
 function watchLanguage(r: SttResult) {
   if (!r.text || st.call.closing || st.call.shuttingDown) return;
   const act = langWatch.note(r.text);
+  st.stt.unsupportedLang = langWatch.unsupported;
   if (act === "show") {
     log.write("events", { type: "lang.unsupported", ch: r.channel, ...langWatch.counts });
     health("lang", "amber", ht(UI_LANG, "lang.unsupported"));

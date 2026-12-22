@@ -80,7 +80,7 @@ export const st = {
     forced: undefined as AbortController | undefined,
     lat: [] as { total: number; source: string }[],
   },
-  stt: { foreignDropped: 0, gaps: [] as { ch: "me" | "them"; from: number; to: number }[] },
+  stt: { foreignDropped: 0, unsupportedLang: false, gaps: [] as { ch: "me" | "them"; from: number; to: number }[] },
   /** Speakers mode: mic gate + echo text filter (echo.ts). */
   echo: {
     mode: startEcho,

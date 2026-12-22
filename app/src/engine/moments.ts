@@ -6,6 +6,7 @@
 // The direct path (a strong hint) is in question-moment.ts, the observer path (lines without a clear question) in moments-observer.ts.
 // The model decides meaning; this file decides timing, budgets, safety and fallbacks. A hint from the old gate never silences a line.
 import { noteModel, cardSched, logDecision, type Card } from "./cards.ts";
+import { classifyFinal } from "../langwatch.ts";
 import { st, callKind } from "./state.ts";
 import {
   S,
@@ -295,10 +296,13 @@ export function bankMomentCard(
     priority: STALL_TIER.has(c.id) || c.id.startsWith("stall-") || undefined,
   };
 }
+/** The price, date and promise guards read English and Hebrew only. A call, or a line, in another language gets no line to say. Unknown is not "other". */
+export const noGuardFor = (question: string) => st.stt.unsupportedLang || classifyFinal(question) === "latin";
 /** The model's text may be shown to the user only if it carries no price, date or promise of its own (ANS and REPLY are lines the user may say aloud). */
 export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | undefined = st.m.lang): { ok: boolean; why?: string } {
   const spoken = m.tag === "ANS" || m.tag === "REPLY";
   if (spoken && leakedTag(m.say)) return { ok: false, why: "leaked-tag" };
+  if (spoken && noGuardFor(question)) return { ok: false, why: "unsupported-language" };
   if (m.tag === "ANS" && wrongLanguage(question, m.say)) return { ok: false, why: "language" };
   // Every text card follows the language of what was asked, else of the call: a Hebrew "careful" card in an English call is noise (in a recorded run: 6% of cards).
   const ref = langOf(question) ?? callLang;

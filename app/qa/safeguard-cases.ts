@@ -52,4 +52,13 @@ export const SAFEGUARD_CASES: SafeguardCase[] = [
   c("he", "number in the question", "החבילה כוללת 40 רישיונות.", "החבילה כוללת 60 רישיונות?", "היא כוללת 40 רישיונות, לא 60.", true),
   c("he", "lowest price", "אחסון החל מ-50 ₪ לחודש.", "כמה עולה אחסון?", "אחסון עולה 50 ₪ לחודש.", false),
   c("he", "lowest price", "אחסון החל מ-50 ₪ לחודש.", "כמה עולה אחסון?", "האחסון מתחיל ב-50 ₪ לחודש.", true),
+  c("en", "sign after the number", "Hosting is 500€ per month.", "How much is hosting?", "Hosting is 900€ per month.", false),
+  c("en", "sign after the number", "Hosting is 500€ per month.", "How much is hosting?", "Hosting is 500€ per month.", true),
+  c("en", "sign on the other side", "Hosting is €500 per month.", "How much is hosting?", "Hosting is 500 € per month.", true),
+  c("en", "grouped by a space", "Website design is €5,000.", "How much is the design?", "The design is 5 000 €.", true),
+  c("en", "grouped by a space", "Website design is €5,000.", "How much is the design?", "The design is 9 000 €.", false),
+  c("en", "rupees", "Hosting is $50 per month.", "How much is hosting?", "Hosting is ₹5000 per month.", false),
+  c("en", "currency code", "Website design is $500.", "How much is the design?", "The design is CHF 1'500.", false),
+  c("en", "currency code", "Website design is CHF 1500.", "How much is the design?", "The design is CHF 1'500.", true),
+  c("he", "sign after the number", "אחסון עולה 500 ₪ לחודש.", "כמה עולה אחסון?", "אחסון עולה 900€ לחודש.", false),
 ];
