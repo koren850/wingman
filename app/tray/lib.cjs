@@ -62,6 +62,15 @@ function parseStatus(line) {
   }
 }
 
+// Free text of a status line can name the client or a device: the log keeps only its length.
+const PRIVATE_FIELDS = ["title", "text", "name", "say", "question", "topic", "note"];
+/** A status message as it is written to the log. */
+function logStatus(m) {
+  const safe = { ...m };
+  for (const k of PRIVATE_FIELDS) if (typeof safe[k] === "string") safe[k] = `<${safe[k].length} chars>`;
+  return PREFIX + JSON.stringify(safe);
+}
+
 /**
  * The call phases and the edges between them. Any other change is ignored (the reducer returns the same state object, the controller logs it),
  * so a late engine line cannot undo "stopping": starting -> waiting | live | stopping, waiting -> live | stopping, live -> stopping, stopping -> idle.
@@ -735,6 +744,7 @@ module.exports = {
   PREFIX,
   initialState,
   parseStatus,
+  logStatus,
   reduce,
   notifications,
   view,

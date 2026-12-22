@@ -413,6 +413,7 @@ app.whenReady().then(() => {
     root: ROOT,
     plans,
     logPath: SNAPSHOT ? "" : LOGS,
+    version: app.getVersion(),
     tmpDir: app.getPath("temp"),
     notify: (t, b, kind) => notify(t, b, kind === "summary" ? { view: "call", id: ctl.getState().callId, tab: "followup" } : undefined),
     onChange,

@@ -175,7 +175,18 @@ function createController(o) {
     const env = { ...(o.env || process.env), WINGMAN_CONTROL: "1", FORCE_COLOR: "0", WINGMAN_HIDE_ALL: state.hideAll ? "1" : "", ...appEnv(), ...extraEnv };
     if (logPath)
       try {
-        fs.writeFileSync(logPath, "", { mode: 0o600 });
+        // The two calls before this one stay (tray.1.log, tray.2.log): the log asked for in a bug report must outlive a retry.
+        const old = (n) => logPath.replace(/\.log$/, `.${n}.log`);
+        for (const [from, to] of [
+          [old(1), old(2)],
+          [logPath, old(1)],
+        ])
+          try {
+            fs.renameSync(from, to);
+          } catch {
+            /* not there yet */
+          }
+        fs.writeFileSync(logPath, `${new Date().toISOString()} wingman ${o.version || ""} call starting\n`, { mode: 0o600 });
         fs.chmodSync(logPath, 0o600);
       } catch {
         /* best effort */
@@ -217,8 +228,8 @@ function createController(o) {
     const handleLine = (line) => {
       const msg = lib.parseStatus(line);
       if (!msg) return;
-      if (!current()) return logLine("stale " + line.trim().slice(0, 100));
-      logLine(line.trim());
+      if (!current()) return logLine("stale " + lib.logStatus(msg).slice(0, 100));
+      logLine(lib.logStatus(msg));
       const before = set(msg);
       if (state === before) return; // not allowed in this phase: nothing else follows from it
       // A real call is live: record it on the plan (nothing is deleted; a practice call never does). The plan counts as used when the call
