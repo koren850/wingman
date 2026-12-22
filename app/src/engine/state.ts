@@ -72,7 +72,7 @@ export const st = {
   ask: { until: 0, timer: undefined as NodeJS.Timeout | undefined },
   /** Answers for the user's own questions. */
   me: { seq: 0, shown: 0, current: undefined as AbortController | undefined, lat: [] as { total: number; source: string }[] },
-  stt: { foreignDropped: 0 },
+  stt: { foreignDropped: 0, gaps: [] as { ch: "me" | "them"; from: number; to: number }[] },
   /** Speakers mode: mic gate + echo text filter (echo.ts). */
   echo: {
     mode: startEcho,

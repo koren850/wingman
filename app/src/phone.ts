@@ -68,6 +68,14 @@ export class PhoneRouter {
     this.swapped = !this.swapped;
   }
 
+  /** A new speech connection numbers the voices from 0 again: forget what was learned about the old numbers. */
+  reset() {
+    this.stats.clear();
+    this.meId = undefined;
+    this.lastId = undefined;
+    this.swapped = false;
+  }
+
   /** Which raw speaker id is the user right now. */
   private me(): number | undefined {
     const min = this.o.minWords ?? 3,

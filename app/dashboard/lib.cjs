@@ -320,13 +320,17 @@ function getCall(callsDir, id) {
     summaryPending: summaryPending(events, !!callSummary), // the engine handed a long call's summary to a background process: it is still being written
     callFrame: readFrame(events),
     memory: memLib.afterCall(callsDir, id), // open loops and decisions from the call memory (null when the call has none)
-    transcript: read(dir, "transcript.jsonl").map((r) => ({
-      t: r.t,
-      ch: r.ch,
-      text: r.text,
-      ...(Number.isInteger(r.spk) && r.spk >= 1 && r.spk <= 20 ? { spk: r.spk } : {}),
-      ...(cleanName(r.name) ? { name: cleanName(r.name) } : {}),
-    })),
+    transcript: read(dir, "transcript.jsonl").map((r) =>
+      r.type === "gap"
+        ? { t: r.t, ch: r.side === "me" ? "me" : "them", text: "", gap: { from: Number(r.from) || 0, to: Number(r.to) || 0 } }
+        : {
+            t: r.t,
+            ch: r.ch,
+            text: r.text,
+            ...(Number.isInteger(r.spk) && r.spk >= 1 && r.spk <= 20 ? { spk: r.spk } : {}),
+            ...(cleanName(r.name) ? { name: cleanName(r.name) } : {}),
+          },
+    ),
     speakers: speakerNames(rows),
     cards: [...final.values()],
     captures: rows.filter((c) => c.type === "capture"),
@@ -366,7 +370,7 @@ function searchCalls(callsDir, q) {
     try {
       const dir = callDir(callsDir, n);
       const rows = read(dir, "transcript.jsonl");
-      const line = rows.findIndex((r) => String(r.text).toLowerCase().includes(needle));
+      const line = rows.findIndex((r) => typeof r.text === "string" && r.text.toLowerCase().includes(needle));
       if (line < 0) continue;
       const meta = readJson(dir, "call.json");
       const t0 = Date.parse(meta.startedAt) || (rows[0] && rows[0].t) || 0;

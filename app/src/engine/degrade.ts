@@ -175,6 +175,8 @@ export function tickHealth() {
   const idleMin = st.call.orphaned ? ORPHAN_IDLE_MIN : S.budget.idleStopMin;
   if (idleMin > 0 && st.call.consented && !fileArg && !st.call.shuttingDown) {
     if (!st.call.consentedMono) st.call.consentedMono = m;
+    // While a side's transcription is down, silence cannot be judged from text: sound on that side is activity.
+    if ([chans.me, chans.them].some((c) => c?.deaf && c.voicedWithin(60_000))) st.voice.lastSpeechMono = m;
     const idle = m - Math.max(st.voice.lastSpeechMono, st.call.consentedMono);
     if (idle >= idleMin * 60_000) {
       log.write("events", { type: "idle.stop", minutes: idleMin, orphaned: st.call.orphaned });

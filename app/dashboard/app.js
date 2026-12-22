@@ -1107,6 +1107,11 @@ function renderStats() {
         T("call.toRateAria", { n: p }),
       ),
     );
+  const gaps = d.transcript.filter((r) => r.gap);
+  if (gaps.length) {
+    const line = d.transcript.indexOf(gaps[0]);
+    el.append(linkChip([T("call.gaps", { n: gaps.length })], "warn", () => setTab("transcript", { line }, true), gaps.map(gapText).join(". ")));
+  }
   // tab badges
   const set = (k, text, attn) => {
     const t = $("tab-" + k);
@@ -1794,6 +1799,11 @@ async function doRate(c, v, advance) {
 }
 
 /* ---------- Transcript ---------- */
+/** "Not heard 10:14:05 to 10:19:00 (the other side)": the engine's marker for talk that never reached the speech service. */
+function gapText(r) {
+  const at = (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour12: false });
+  return T(r.ch === "me" ? "call.gapMe" : "call.gapThem", { from: at(r.gap.from), to: at(r.gap.to) });
+}
 // Transcript tab: one row per line; cards appear after the line that precedes them; "Question" chips mark lines the detector treated as questions. Text only via hlNodes.
 function tTranscript(pane, d, o) {
   const t0 = t0Of(d);
@@ -1824,6 +1834,18 @@ function tTranscript(pane, d, o) {
   }
   const box = h("div", { class: "chat pane", role: "list", "aria-label": "Transcript" });
   d.transcript.forEach((r, i) => {
+    if (r.gap) {
+      box.append(
+        h(
+          "div",
+          { class: "row", role: "listitem", id: "tr-" + i, tabindex: "-1" },
+          h("span", { class: "ts" }, mmss(r.t - t0)),
+          h("span", {}),
+          chip(gapText(r), "warn"),
+        ),
+      );
+      return;
+    }
     const me = r.ch === "me",
       l = qAt.get(i);
     const ex = [];

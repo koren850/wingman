@@ -16,6 +16,7 @@ export const sttSwitchedCh = new Set<Channel>();
 
 /** A new STT connection numbers its voices from 0 again: the speaker book must not read its raw ids as the old ones. One log line per rebase that took effect. */
 function rebaseSpeakers(ch: string, why: string) {
+  if (ch === "me") phone?.reset(); // phone mode tells the two people apart by these voice numbers
   if (speakers.rebase(ch)) {
     log.write("events", { type: "speakers.rebase", ch, why, epoch: speakers.rebases });
     console.log(`voices may be relabelled after the ${why} (${ch})`);
@@ -40,6 +41,7 @@ function makeChannel(ch: Channel): SttChannel {
     },
     circuit: S.stt.circuit,
     ringMs: S.stt.reconnect.ringMs,
+    voicePeak: ch === "me" ? S.audio.echo.gatePeak : S.audio.watchdog.silentPeak,
   });
 }
 
@@ -123,6 +125,20 @@ export async function openBothChannels() {
   if (failed) throw failed.reason;
 }
 
+const clock = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { hour12: false });
+/** Talk that never reached the speech service: a marker in the transcript (the summary and the call view read it) and a short notice. */
+function noteGap(ch: Channel, { from, to }: { from: number; to: number }) {
+  st.stt.gaps.push({ ch, from, to });
+  log.write("transcript", { type: "gap", side: ch, from, to });
+  log.write("events", { type: "stt.gap", ch, ms: Math.round(to - from) });
+  if (st.call.shuttingDown) return;
+  health(`stt-gap-${ch}`, "amber", ht(UI_LANG, "stt.gap", { ch: chHe(ch), from: clock(from), to: clock(to) }));
+  setTimeout(
+    safe("gap notice", () => st.call.shuttingDown || healthClear(`stt-gap-${ch}`)),
+    60_000,
+  ).unref();
+}
+
 /** STT events -> transcript handling, health bars and the retry loops. `onResult` (ingest.ts) takes each result, `tickHealth` (degrade.ts) re-reads
  *  the health after a provider switch; they are passed in so that stt.ts does not import them back (that would be an import cycle). */
 export function wireChannels(onResult: (r: SttResult) => void, tickHealth: () => void) {
@@ -137,6 +153,10 @@ export function wireChannels(onResult: (r: SttResult) => void, tickHealth: () =>
         for (const x of rs) onResult(x);
         if (phone && ch === "me" && r.isFinal && r.speechFinal) log.write("events", { type: "phone.voices", ...phone.summary() });
       }),
+    );
+    s.on(
+      "gap",
+      safe(`gap ${ch}`, (d: { from: number; to: number }) => noteGap(ch, d)),
     );
     s.on(
       "stt_error",

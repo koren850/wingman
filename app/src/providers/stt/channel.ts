@@ -8,6 +8,9 @@ import { STT_OPEN_TIMEOUT_MS, type Channel, SttOptions, SttProvider, SttResult, 
 /** Two failure events closer together than this are one socket failure. */
 const SAME_FAILURE_MS = 250;
 
+/** A shorter loss of audio than this leaves no "not heard" marker. */
+const GAP_MIN_MS = 5000;
+
 /** chain = providers in fallback order; circuit = switch after `failures` errors within `windowMs`. */
 export type ChannelOpts = {
   channel: Channel;
@@ -25,10 +28,12 @@ export type ChannelOpts = {
   rxSilenceMs?: number;
   /** How often that is checked (default 5 s). */
   rxCheckMs?: number;
+  /** Peak (0-1) above which a chunk counts as somebody talking (default 0.01). */
+  voicePeak?: number;
   now?: () => number;
 };
 
-/** Events: result · disconnected · reconnected · switched {from,to,kind,reason} · exhausted (ProviderError) · stt_error (ProviderError) · keyterms_off */
+/** Events: result · gap {from,to} (wall ms of talk that never reached the service) · disconnected · reconnected · switched {from,to,kind,reason} · exhausted (ProviderError) · stt_error (ProviderError) · keyterms_off */
 /** idle | opening (first open) | switching (to the next provider) | failback (to the primary) | reopen (same provider) | closed. */
 type ChannelOp = { k: "idle" | "opening" | "switching" | "failback" | "reopen" | "closed" };
 
@@ -54,6 +59,8 @@ export class SttChannel extends EventEmitter {
   private reviving = false;
   private lastSendAt = 0;
   private streamSince = 0;
+  private downSince?: number; // wall time the current loss of audio began
+  private voicedAt = -Infinity; // wall time of the newest chunk with sound in it
   constructor(private o: ChannelOpts) {
     super();
   }
@@ -83,6 +90,25 @@ export class SttChannel extends EventEmitter {
   }
   get isOpen() {
     return !!this.stream?.isOpen;
+  }
+  /** The audio is not reaching the service (not open, or open and silent for too long). */
+  get deaf() {
+    return this.downSince !== undefined;
+  }
+  /** Was there sound on this channel in the last `ms`? */
+  voicedWithin(ms: number) {
+    return this.now() - this.voicedAt <= ms;
+  }
+  private lose(since = this.now()) {
+    this.downSince = Math.min(this.downSince ?? since, since);
+  }
+  /** The service hears again (or the channel closes). What still waits in the ring (`replayMs`) is not lost. */
+  private recover(replayMs = this.ringedMs) {
+    const from = this.downSince;
+    if (from === undefined) return;
+    this.downSince = undefined;
+    const to = this.now() - replayMs;
+    if (to - from >= GAP_MIN_MS && this.voicedAt >= from) this.emit("gap", { from, to });
   }
   get dropped() {
     return this.droppedOld + this.ringDropped + (this.stream?.dropped ?? 0);
@@ -172,6 +198,7 @@ export class SttChannel extends EventEmitter {
     this.stream = s;
     this.streamSince = this.mono();
     this.startLiveness();
+    this.recover();
     this.flushRing(s);
   }
 
@@ -194,6 +221,8 @@ export class SttChannel extends EventEmitter {
   }
   private async revive(limit: number) {
     this.reviving = true;
+    // The loss began when the service last said something, not now that it was noticed.
+    if (this.stream) this.lose(this.now() - (this.mono() - Math.max(this.stream.lastRxAt ?? 0, this.streamSince)));
     const prov = this.provider,
       err = new ProviderError("network", prov, `no answer from ${prov} for ${Math.round(limit / 1000)} s while audio was sent`);
     try {
@@ -269,6 +298,7 @@ export class SttChannel extends EventEmitter {
       if (s !== this.stream) return;
       this.clearDead();
       this.failures = [];
+      this.recover();
       this.flushRing(s);
       this.emit("reconnected", d);
     });
@@ -399,8 +429,9 @@ export class SttChannel extends EventEmitter {
     }
   }
 
-  /** After "exhausted" with no fallback left: open a fresh socket on the CURRENT provider. Throws (classified) on failure. The old stream stays
-   *  as this.stream until the new one is open, so a failing new socket cannot trigger another switch. */
+  /** After "exhausted": open a fresh socket, on the current provider first and then on the others of the chain (a fallback that failed once at the
+   *  moment of switching gets another chance). Throws (classified) when none opens; a failure that can pass wins over a permanent one. The old stream
+   *  stays as this.stream until a new one is open, so a failing new socket cannot trigger another switch. */
   async reopen(): Promise<void> {
     for (;;) {
       if (this.closed) return;
@@ -413,10 +444,20 @@ export class SttChannel extends EventEmitter {
   }
   private async doReopen(): Promise<void> {
     const old = this.stream,
-      prov = this.provider;
-    await this.openCurrent().catch((e) => {
-      throw classifySttError(prov, e);
-    });
+      prov = this.provider,
+      from = this.idx;
+    let failed: ProviderError | undefined;
+    for (const i of [from, ...this.o.chain.keys()].filter((x, n) => !n || x !== from)) {
+      try {
+        await this.openCurrent(i);
+        failed = undefined;
+        break;
+      } catch (e) {
+        const pe = classifySttError(this.o.chain[i].id, e);
+        if (!failed || (!failed.retryable && pe.retryable)) failed = pe;
+      }
+    }
+    if (failed) throw failed;
     if (this.closed) return; // close() ran while reopening: openCurrent already closed the new stream
     this.failures = [];
     if (old && old !== this.stream) {
@@ -424,13 +465,20 @@ export class SttChannel extends EventEmitter {
       this.droppedOld += old.dropped;
       void old.close().catch(() => {});
     }
+    if (this.idx !== from) {
+      this.emit("switched", { from: prov, to: this.provider, kind: "reopen", reason: `${prov} did not reopen` });
+      this.armFailback();
+    }
     this.emit("reconnected", { channel: this.o.channel, reopened: true });
   }
 
   /** Returns false when the chunk was not sent live (buffered in the ring or dropped). Never throws. */
   send(pcm: Buffer): boolean {
+    if (this.closed) return false;
+    if (this.loud(pcm)) this.voicedAt = this.now();
+    if (!this.stream?.isOpen) this.lose();
     // Ring whenever the channel is not open, also before the first open succeeds (a slow first connect must not lose the opening seconds).
-    if ((this.o.ringMs ?? 0) > 0 && !this.closed && !this.stream?.isOpen) {
+    if ((this.o.ringMs ?? 0) > 0 && !this.stream?.isOpen) {
       this.buffer(pcm);
       return false;
     }
@@ -443,7 +491,13 @@ export class SttChannel extends EventEmitter {
     if (ok) this.lastSendAt = this.mono();
     return ok;
   }
+  private loud(pcm: Buffer) {
+    const min = (this.o.voicePeak ?? 0.01) * 32768;
+    for (let i = 0; i + 1 < pcm.length; i += 2) if (Math.abs(pcm.readInt16LE(i)) > min) return true;
+    return false;
+  }
   async close() {
+    if (!this.closed) this.recover(0); // still down at the end of the call: the ring is lost too
     this.op = { k: "closed" };
     clearTimeout(this.failbackTimer);
     clearInterval(this.liveTimer);
