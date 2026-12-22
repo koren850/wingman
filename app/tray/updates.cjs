@@ -1,0 +1,254 @@
+"use strict";
+// The update button: asks GitHub for the newest published release, and on a click downloads it, checks it, installs it and restarts Wingman.
+//   check()    one request to api.github.com, only when the setting updates.check is on. Nothing about the user or the calls is in it.
+//   install()  only after a click. The file must have the size and the SHA-256 that GitHub lists for it. On a Mac the new app must also be Wingman, of that
+//              version, with an intact signature (and from the same developer when this copy has one), and pass its own install check, before anything is touched.
+// The builds are not signed by a known developer yet, so electron-updater cannot be used on a Mac (it needs a signature). What the checks prove is that the
+// file is the one on the project's release page. They cannot prove who put it there.
+// The running app is never changed: a small script waits until it has ended, swaps the two apps, and puts the old one back if that fails.
+// Everything with an effect comes in through `d`, so the tests run on any system without a network.
+const path = require("node:path");
+const { createHash, randomBytes } = require("node:crypto");
+
+const REPO = "koren850/wingman";
+const API = `https://api.github.com/repos/${REPO}/releases/latest`;
+const CHECK_TIMEOUT_MS = 10_000;
+const DOWNLOAD_TIMEOUT_MS = 20 * 60_000;
+const MAX_BYTES = 1024 * 1024 * 1024;
+const STUCK_MS = 65_000;
+/** Opening the window asks again only after this long. */
+const RECHECK_MS = 60 * 60_000;
+
+const parse = (v) => {
+  const m = /^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/.exec(String(v));
+  return m ? m.slice(1).map(Number) : null;
+};
+/** Is version `a` newer than `b`? Only plain x.y.z versions: a preview tag (v1.0.0-beta) is never offered. */
+function newer(a, b) {
+  const x = parse(a),
+    y = parse(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+/** The file of a release for this system, by the names electron-builder.cjs gives them; "" where there is no build. */
+function assetName(version, platform, arch) {
+  if (platform === "darwin" && arch === "arm64") return `Wingman-${version}-arm64.dmg`;
+  if (platform === "win32" && arch === "x64") return `Wingman-Setup-${version}-x64.exe`;
+  return "";
+}
+/** GitHub's answer -> what to offer, or null: a published release, newer than this app, with a finished and hashed file for this system at the expected address. */
+function pickRelease(r, o) {
+  if (!r || typeof r !== "object" || r.draft || r.prerelease || !newer(r.tag_name, o.current)) return null;
+  const version = String(r.tag_name).replace(/^v/, "");
+  const name = assetName(version, o.platform, o.arch);
+  const a = name && Array.isArray(r.assets) ? r.assets.find((x) => x && x.name === name) : null;
+  if (!a || a.state !== "uploaded") return null; // the tag is out but the build is not there yet: offered at a later check
+  const sha = /^sha256:([0-9a-f]{64})$/.exec(String(a.digest));
+  const url = `https://github.com/${REPO}/releases/download/${r.tag_name}/${name}`;
+  if (!sha || a.browser_download_url !== url || !(a.size > 0 && a.size <= MAX_BYTES)) return null;
+  return { version, name, url, size: a.size, sha256: sha[1], page: `https://github.com/${REPO}/releases/tag/${r.tag_name}` };
+}
+/** The .app a Mac program runs from, or "" when it cannot be replaced in place: a copy run from the disk image or from the read-only place macOS uses for new downloads. */
+function macBundle(execPath) {
+  const m = /^(\/.+\.app)\/Contents\/MacOS\/[^/]+$/.exec(String(execPath));
+  return m && !m[1].startsWith("/Volumes/") && !m[1].includes("/AppTranslocation/") ? m[1] : "";
+}
+
+// $1 pid of the running app, $2 new app, $3 installed app, $4 place for the old app while it is swapped
+const SWAP = `
+n=0
+while kill -0 "$1" 2>/dev/null; do
+  n=$((n+1)); if [ "$n" -gt 300 ]; then rm -rf "$2"; exit 1; fi
+  sleep 0.2
+done
+rm -rf "$4"
+if mv "$3" "$4"; then
+  if mv "$2" "$3"; then rm -rf "$4"; else mv "$4" "$3"; fi
+fi
+rm -rf "$2"
+open "$3"
+`;
+
+class Refused extends Error {
+  /** @param {string} code download | verify | place | install */
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/**
+ * d: { version, platform, arch, packaged, execPath, pid, tmpDir, fetch, fs, execFile(file, args, opts) -> Promise<{stdout, stderr}>, spawn, enabled() -> Promise<boolean>,
+ *      busy() -> boolean (a call or a check runs), quit(), openPage(url), onChange(), log(line), now() }
+ */
+function createUpdater(d) {
+  const fs = d.fs;
+  const now = d.now || Date.now;
+  /** @type {ReturnType<typeof pickRelease>} what pickRelease found */
+  let offer = null;
+  let phase = "none"; // none | available | downloading | ready | installing | failed
+  let percent = 0;
+  let error = "";
+  /** @type {number} */
+  let lastCheck = -Infinity;
+  /** @type {Promise<void> | null} */
+  let checking = null;
+  /** @type {{ file?: string, app?: string } | null} the file on Windows, the app on a Mac: downloaded and checked, waiting for the restart */
+  let prepared = null;
+  const bundle = d.platform === "darwin" ? macBundle(d.execPath) : "";
+  const writable = (dir) => {
+    try {
+      fs.accessSync(dir, fs.constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** Can a click install it? A copy built from source, or one in a place this user cannot write to, gets the release page. */
+  const canInstall = () => !!d.packaged && (d.platform === "win32" || (!!bundle && writable(path.posix.dirname(bundle))));
+  const set = (p, /** @type {{ percent?: number, error?: string }} */ more = {}) => {
+    phase = p;
+    if (more.percent !== undefined) percent = more.percent;
+    error = more.error || "";
+    d.onChange();
+  };
+  const state = () => ({ phase, version: offer ? offer.version : "", percent, error, canInstall: canInstall() });
+
+  async function ask() {
+    if (!(await d.enabled())) return;
+    lastCheck = now();
+    const r = await d.fetch(API, {
+      headers: { accept: "application/vnd.github+json", "user-agent": "Wingman" },
+      credentials: "omit",
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    });
+    if (r.status === 404) return; // nothing published yet
+    if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+    const found = pickRelease(await r.json(), { current: d.version, platform: d.platform, arch: d.arch });
+    if (phase !== "none" && phase !== "available" && phase !== "failed") return; // a click came in between
+    if ((found && found.version) === (offer && offer.version) && phase !== "none") return;
+    offer = found;
+    set(found ? "available" : "none");
+  }
+  /** Looks for a newer version. Never throws and never bothers the user: no network simply means no button. */
+  function check() {
+    if (checking) return checking;
+    if (d.busy() || now() - lastCheck < RECHECK_MS || phase === "downloading" || phase === "ready" || phase === "installing") return Promise.resolve();
+    checking = ask()
+      .catch((e) => d.log(`update check: ${short(e)}`))
+      .finally(() => {
+        checking = null;
+      });
+    return checking;
+  }
+
+  /** Downloads into a new private folder. The hash is taken from the bytes as they are written. */
+  async function download(offer, dir) {
+    const r = await d.fetch(offer.url, { credentials: "omit", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) }).catch((e) => {
+      throw new Refused("download", short(e));
+    });
+    if (!r.ok || !r.body) throw new Refused("download", `GitHub answered ${r.status}`);
+    const file = path.join(dir, offer.name);
+    const out = await fs.promises.open(file, "wx", 0o600);
+    const hash = createHash("sha256");
+    let got = 0;
+    try {
+      for await (const chunk of r.body) {
+        got += chunk.length;
+        if (got > offer.size) throw new Refused("verify", "the file is larger than the release says");
+        hash.update(chunk);
+        await out.writeFile(chunk);
+        const p = Math.floor((100 * got) / offer.size);
+        if (p !== percent) set("downloading", { percent: p });
+      }
+    } catch (e) {
+      throw e instanceof Refused ? e : new Refused("download", short(e));
+    } finally {
+      await out.close();
+    }
+    if (got !== offer.size || hash.digest("hex") !== offer.sha256) throw new Refused("verify", "the file is not the one the release lists");
+    return file;
+  }
+
+  /** Mac: takes the app out of the disk image, next to the installed one (so the swap is a rename), and checks it there. */
+  async function unpackMac(offer, file, dir) {
+    const mnt = path.join(dir, "image");
+    const next = path.posix.join(path.posix.dirname(bundle), `.Wingman-${offer.version}-${randomBytes(4).toString("hex")}.app`);
+    const run = (cmd, args, timeout = 120_000) => d.execFile(cmd, args, { timeout });
+    try {
+      fs.mkdirSync(mnt, { mode: 0o700 });
+      await run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt, file]);
+      try {
+        await run("/usr/bin/ditto", [path.join(mnt, "Wingman.app"), next]);
+      } finally {
+        await run("/usr/bin/hdiutil", ["detach", mnt, "-force"]).catch((e) => d.log(`update: could not close the disk image: ${short(e)}`));
+      }
+      const plist = async (key) =>
+        String((await run("/usr/libexec/PlistBuddy", ["-c", `Print :${key}`, path.join(next, "Contents", "Info.plist")])).stdout).trim();
+      if ((await plist("CFBundleIdentifier")) !== "com.wingman.app" || (await plist("CFBundleShortVersionString")) !== offer.version)
+        throw new Refused("verify", "the disk image holds another app or version");
+      await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", next]);
+      const team = async (app) => /^TeamIdentifier=([A-Z0-9]+)$/m.exec(String((await run("/usr/bin/codesign", ["-dv", app])).stderr))?.[1] || "";
+      const mine = await team(bundle);
+      if (mine && (await team(next)) !== mine) throw new Refused("verify", "the new version is signed by somebody else");
+      await run(path.join(next, "Contents", "MacOS", "Wingman"), ["--wingman-smoke"], 90_000);
+      return next;
+    } catch (e) {
+      fs.rmSync(next, { recursive: true, force: true });
+      throw e instanceof Refused ? e : new Refused("verify", short(e));
+    }
+  }
+
+  function restart(prepared) {
+    if (d.busy()) return set("ready"); // a call began during the download: the button installs it afterwards
+    set("installing");
+    const opts = { detached: true, stdio: "ignore" };
+    const child =
+      d.platform === "darwin"
+        ? d.spawn("/bin/sh", ["-c", SWAP, "wingman-update", String(d.pid), prepared.app, bundle, `${prepared.app}.old`], opts)
+        : d.spawn(prepared.file, ["--updated", "/S", "--force-run"], opts); // the installer closes what is left of the app, installs silently and starts it
+    // An error (the file is blocked, say) arrives as an event; the app must still be here to say so.
+    child.once("error", (e) => fail(new Refused("install", short(e))));
+    child.once("spawn", () => {
+      child.unref();
+      d.quit();
+      // Something can hold the quit back. The script gives up after a minute and leaves everything as it was; so does the button.
+      setTimeout(() => phase === "installing" && fail(new Refused("install", "Wingman did not close")), STUCK_MS).unref();
+    });
+  }
+  function fail(e) {
+    d.log(`update to ${offer ? offer.version : "?"} failed: ${short(e)}`);
+    prepared = null;
+    set("failed", { error: e instanceof Refused ? e.code : "install" });
+  }
+
+  /** The click. Resolves when the restart has begun, when the release page was opened, or when it failed (see state().error). */
+  async function install() {
+    if (!offer || phase === "downloading" || phase === "installing" || phase === "none") return;
+    if (d.busy()) return;
+    if (!canInstall()) return void d.openPage(offer.page);
+    if (phase === "ready" && prepared) return restart(prepared);
+    set("downloading", { percent: 0 });
+    let dir = "";
+    try {
+      dir = fs.mkdtempSync(path.join(d.tmpDir, "wingman-update-"));
+      const file = await download(offer, dir);
+      set("installing");
+      prepared = d.platform === "darwin" ? { app: await unpackMac(offer, file, dir) } : { file };
+      restart(prepared);
+    } catch (e) {
+      fail(e);
+    } finally {
+      // Windows runs the installer from this folder; the system clears it from the temp folder later.
+      if (dir && !(prepared && prepared.file)) fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  return { check, install, state };
+}
+const short = (e) =>
+  String((e && e.message) || e)
+    .replace(/\s+/g, " ")
+    .slice(0, 300);
+
+module.exports = { createUpdater, pickRelease, newer, assetName, macBundle, SWAP, API, RECHECK_MS };

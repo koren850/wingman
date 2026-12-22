@@ -188,6 +188,7 @@ export const schema = z.strictObject({
     consentText: z.string().min(10),
     retentionDays: int(1, 365),
   }),
+  updates: z.strictObject({ check: z.boolean() }),
   ui: z.strictObject({ language: z.enum(["auto", "he", "en"]) }),
   overlay: z.strictObject({
     enabled: z.boolean(),

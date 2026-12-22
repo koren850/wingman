@@ -125,6 +125,7 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 | Ask me before listening starts | `privacy.requireConsentAck` | off |
 | Keep my audio out of Deepgram's model training | `stt.deepgram.mipOptOut` | off |
 | Ask before a call started from the command line starts listening | `privacy.askBeforeCliStart` | on |
+| Tell me when there is a new version | `updates.check` | on |
 | Stop by itself after silence | `budget.idleStopMin` | 15 minutes |
 | Live nudges about how I talk | `coach.nudges` | off |
 | My calendar address (a private .ics link) | `context.calendarUrl` | empty |

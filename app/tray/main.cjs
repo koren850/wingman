@@ -1,6 +1,6 @@
 // Wingman app: the menu bar (quick control) plus the Wingman window (home, calls, settings), one process, ONE call controller.
 // The menu and the window both talk to tray/controller.cjs, which runs `src/call.ts` with WINGMAN_CONTROL=1 (stdin commands, @@wingman status lines).
-// No network of its own; the only listener is the owner-only control socket for the CLI (tray/control-socket.cjs). Start: pnpm tray (menu bar only) or pnpm dashboard (menu bar + window).
+// The only network use here is the update button (tray/updates.cjs); the only listener is the owner-only control socket for the CLI (tray/control-socket.cjs). Start: pnpm tray (menu bar only) or pnpm dashboard (menu bar + window).
 // Snapshot mode (WINGMAN_DASHBOARD_SNAPSHOT): hidden window only, no Tray, no global shortcuts, no call is ever spawned.
 const {
   app,
@@ -17,6 +17,7 @@ const {
   clipboard,
   nativeTheme,
   systemPreferences,
+  net,
 } = require("electron");
 app.setName("Wingman"); // menu bar app name, About box and notifications (the Dock name comes from .app/Wingman.app)
 const { spawn } = require("node:child_process");
@@ -31,6 +32,8 @@ const { createControlServer } = require("./control-socket.cjs");
 const { createPlanStore } = require("./plans.cjs");
 const { createCaptureHost } = require("./capture-host.cjs");
 const { createCaptureBridge } = require("./capture-bridge.cjs");
+const { createUpdater } = require("./updates.cjs");
+const { isPackaged } = require("../shared/bin.cjs");
 const { tt } = require("./menu-text.cjs");
 const { pt } = require("./prompt-text.js");
 
@@ -54,6 +57,7 @@ let plans,
   ctl,
   controlServer,
   captureHost, // records the microphone (and Windows system audio) in a hidden window: no ffmpeg needed
+  updates, // the update button (never in snapshot mode)
   captureBridge, // serves it to the engine process
   allowQuit = false; // true once the user confirmed quitting (or no call runs): before-quit lets the quit through
 let uiLanguage = () => "he"; // replaced in whenReady: the interface language (ui.language) for the menu
@@ -90,6 +94,7 @@ const logLine = (s) => ctl && ctl.logLine(s);
 const state = () => ctl.getState();
 
 function openWindow(o) {
+  updates && void updates.check(); // at most once an hour
   return host && host.open(o);
 }
 /** Controller state changed: redraw the menu bar and push the new state to the window. */
@@ -213,12 +218,22 @@ function refresh() {
   tray.setTitle(v.title, { fontType: "monospacedDigit" });
   tray.setToolTip(v.tooltip);
   // The status line holds a ticking m:ss timer; strip it so the key changes only on real changes.
-  const key = L + lib.menuKey(s, running, Date.now()) + v.statusLine.replace(/\d+:\d\d/, "");
+  const up = updates && !running ? updates.state() : null; // no update while a call runs
+  const key = L + lib.menuKey(s, running, Date.now()) + (up ? up.phase + up.version : "") + v.statusLine.replace(/\d+:\d\d/, "");
   if (key === lastMenuKey) return; // rebuilding an open menu every second would close it
   lastMenuKey = key;
   /** @type {Electron.MenuItemConstructorOptions[]} */
   const items = [
     { label: t("open"), click: () => openWindow({ view: "home" }) },
+    ...(up && up.phase !== "none"
+      ? [
+          {
+            label: up.phase === "downloading" || up.phase === "installing" ? t("updating", { version: up.version }) : t("update", { version: up.version }),
+            enabled: up.phase !== "downloading" && up.phase !== "installing",
+            click: () => void updates.install(),
+          },
+        ]
+      : []),
     { type: "separator" },
     { label: v.statusLine, enabled: false },
     ...v.healthLines.map((h) => ({ label: h, enabled: false })),
@@ -298,12 +313,12 @@ function refresh() {
 
 // A second launch (e.g. the .app clicked again) just brings up the window.
 app.on("second-instance", () => {
-  host && host.open({ view: "home" });
+  openWindow({ view: "home" });
 });
 
 // macOS: opening Wingman again from Applications or the Dock while it runs sends "activate", not a second launch.
 app.on("activate", () => {
-  if (host && !BrowserWindow.getAllWindows().some((w) => w.isVisible())) host.open({ view: "home" });
+  if (host && !BrowserWindow.getAllWindows().some((w) => w.isVisible())) openWindow({ view: "home" });
 });
 
 app.whenReady().then(() => {
@@ -378,7 +393,35 @@ app.whenReady().then(() => {
     notify: (t, b) => notify(t, b, /summary ready/i.test(t) ? { view: "call", id: ctl.getState().callId, tab: "followup" } : undefined),
     onChange,
   });
+  if (!SNAPSHOT) {
+    const { execFile } = require("node:child_process");
+    const readForUpdates = lib.settingsReader({ execFile, root: ROOT });
+    updates = createUpdater({
+      version: app.getVersion(),
+      platform: process.platform,
+      arch: process.arch,
+      packaged: isPackaged(ROOT),
+      execPath: process.execPath,
+      pid: process.pid,
+      tmpDir: app.getPath("temp"),
+      fetch: (url, o) => net.fetch(url, o), // Electron's own: it follows the system's proxy settings
+      fs,
+      execFile: require("node:util").promisify(execFile),
+      spawn,
+      // Not readable = not allowed: without a clear yes nothing is asked.
+      enabled: () => readForUpdates().then((r) => !!(r && r.ok && r.values && r.values["updates.check"] === true)),
+      busy: () => ctl.isRunning() || !!state().doctorRunning,
+      quit: () => quitApp(),
+      openPage: (url) => void shell.openExternal(url),
+      onChange: () => {
+        refresh();
+        host && host.pushUpdate();
+      },
+      log: logLine,
+    });
+  }
   host = windowHost.create({
+    updates,
     listMics: captureHost ? () => captureHost.devices() : undefined,
     app,
     BrowserWindow,
@@ -426,6 +469,7 @@ app.whenReady().then(() => {
       refresh();
     }, 1000);
   }
+  if (updates) void updates.check();
   if (WANT_WINDOW) host.open({ view: "home" });
 });
 // @ts-expect-error Electron's typings leave out the event argument that this handler needs.

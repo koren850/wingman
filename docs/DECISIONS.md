@@ -84,6 +84,7 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [76](#adr-76-a-conversation-state-model-call-flow-tone-and-what-comes-next-proposed) | A conversation state model: call flow, tone and what comes next (proposed) |
 | [77](#adr-77-speed-shorter-speech-to-text-backstops-a-model-warm-up-and-early-start-stays-off-measured) | Speed: shorter speech-to-text backstops, a model warm-up, and early start stays off (measured) |
 | [78](#adr-78-an-answer-may-keep-a-figure-the-users-own-notes-state) | An answer may keep a figure the user's own notes state |
+| [79](#adr-79-an-update-button-of-our-own) | An update button of our own |
 
 ---
 
@@ -1225,3 +1226,20 @@ Date: 2026-11-09
 **Alternatives.** Let the model mark the source of a figure (the model could be wrong, and code can check text). Turn the guard off when notes exist (too broad). Count what the other side said as allowed (a budget they state is not a price the user may offer).
 
 **Consequences.** Some cards that were stall lines now show the user's own figure. A note written in a different form from the answer ("49 USD" and "$49") still blocks. The dev cassette is stale for the changed prompt, so replay numbers drop until it is recorded again.
+
+## ADR 79: An update button of our own
+
+Date: 2026-12-22
+
+**Context.** Users had to notice a new version, download it and replace the app by hand. The privacy page promised that there is no automatic update check.
+
+**Decision.**
+- When the app opens it asks GitHub for the newest published release, at most once an hour and never during a call. Setting `updates.check`, on by default. The privacy page says so.
+- A button in the window and in the menu installs it. Nothing is downloaded before the click.
+- `tray/updates.cjs` does the work, without a new package: size and SHA-256 from the release, then on a Mac the bundle id, version, signature, developer (when the installed copy has one) and the app's own install check (`--wingman-smoke`). A script swaps the two apps after Wingman has ended and puts the old one back if the swap fails. On Windows the installer runs silently.
+
+**Why.** electron-updater needs a signed app on a Mac, and the builds are only ad hoc signed. GitHub lists a SHA-256 for every file of a release, so no extra file has to be published.
+
+**Alternatives.** Only a link to the release page (what a copy from source still gets). electron-updater, once the builds are signed: then this module can go. An update without a click: refused, a tool for live calls must not change by itself.
+
+**Consequences.** After an update macOS can ask for the microphone and the system audio again, until the builds are signed. A version from before this change has no button and must be replaced by hand once. The checks trust the project's GitHub account.
