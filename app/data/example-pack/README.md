@@ -1,6 +1,6 @@
 # Example pack
 
-An invented pack for a small web and hosting business. Wingman uses it when you have not made your own pack, file by file. All names and numbers here are made up.
+An invented pack for a small web and hosting business. Only the practice call, the demo and the tests read it; it never fills a file that your own pack lacks. All names and numbers here are made up.
 
 To make your own, copy this folder to `~/.config/wingman/pack/` (or point `WINGMAN_PACK_DIR` at it) and edit the copy. Do not put personal data in this repo.
 
