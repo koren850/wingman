@@ -5,7 +5,6 @@ import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "../env.ts";
-import { tsx } from "../test-platform.ts";
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const until = async (f: () => boolean, ms = 8000) => {
@@ -39,23 +38,14 @@ export const callDir = (calls: string) => {
   const d = readdirSync(calls).filter((x) => x !== "latest");
   return d.length ? join(calls, d[0]) : "";
 };
-/** Runs src/run.ts as a child. The older e2e files pin the classic engine; WINGMAN_E2E_ENGINE=v2 plays the same files on the default v2 engine. */
+/** Runs src/run.ts as a child. The older e2e files pin the classic engine; WINGMAN_E2E_ENGINE=v2 plays the same files on the default v2 engine.
+ *  No tsx launcher in between: a killed launcher leaves its engine running, which then starts on the default settings and opens the real audio. */
 export function runEngine(args: string[], env: Record<string, string>, profile = "e2e") {
-  const p = spawn(
-    ...tsx([
-      join(ROOT, "src", "run.ts"),
-      "--profile",
-      profile,
-      "--no-brief",
-      "--set",
-      `moments.engine=${process.env.WINGMAN_E2E_ENGINE === "v2" ? "v2" : "legacy"}`,
-      ...args,
-    ]),
-    {
-      cwd: ROOT,
-      env: { ...process.env, WINGMAN_CALL_APP: "none", ...env },
-    },
-  );
+  const engine = `moments.engine=${process.env.WINGMAN_E2E_ENGINE === "v2" ? "v2" : "legacy"}`;
+  const p = spawn(process.execPath, ["--import", "tsx", join(ROOT, "src", "run.ts"), "--profile", profile, "--no-brief", "--set", engine, ...args], {
+    cwd: ROOT,
+    env: { ...process.env, WINGMAN_CALL_APP: "none", ...env },
+  });
   let out = "";
   p.stdout.on("data", (b) => (out += b));
   p.stderr.on("data", (b) => (out += b));

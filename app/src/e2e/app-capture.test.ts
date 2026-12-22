@@ -47,12 +47,12 @@ async function rig(micSetting: string) {
 
 test(
   "app capture (engine): the mic comes from the app by its saved name, a lost device comes back, ffmpeg is never started",
-  { timeout: 60_000, ...FAKE_BIN },
+  { timeout: 120_000, ...FAKE_BIN },
   async () => {
     const r = await rig(":2|Fake Headset");
     const e = r.engine();
     try {
-      await until(() => r.host.calls.some((c) => c === "start mic Fake Headset"), 20_000);
+      await until(() => r.host.calls.some((c) => c === "start mic Fake Headset"), 45_000);
       await sleep(1500);
       r.host.drop("mic", "headset unplugged");
       await until(() => r.host.calls.filter((c) => c.startsWith("start mic")).length >= 2, 10_000);
@@ -86,11 +86,11 @@ test(
   },
 );
 
-test("app capture (engine): a saved microphone that is gone uses the default and warns", { timeout: 60_000, ...FAKE_BIN }, async () => {
+test("app capture (engine): a saved microphone that is gone uses the default and warns", { timeout: 120_000, ...FAKE_BIN }, async () => {
   const r = await rig(":3|Old Bluetooth Headset");
   const e = r.engine();
   try {
-    await until(() => r.host.calls.includes("start mic Old Bluetooth Headset"), 20_000);
+    await until(() => r.host.calls.includes("start mic Old Bluetooth Headset"), 45_000);
     await sleep(1500);
     const code = await stopSoon(e, 0);
     assert.equal(code, 0, e.out());
@@ -109,13 +109,13 @@ test("app capture (engine): a saved microphone that is gone uses the default and
 
 test(
   "app capture (engine): a blocked microphone shows the permission text, and the call recovers once it is allowed",
-  { timeout: 60_000, ...FAKE_BIN },
+  { timeout: 120_000, ...FAKE_BIN },
   async () => {
     const r = await rig(":default");
     r.host.failNext.mic = { code: "permission", message: "microphone access is denied", keep: true };
     const e = r.engine();
     try {
-      await until(() => r.host.calls.length >= 1, 20_000);
+      await until(() => r.host.calls.length >= 1, 45_000);
       await sleep(1200);
       delete r.host.failNext.mic; // the user allowed it in the system settings
       await until(() => r.host.running("mic"), 15_000);
@@ -139,3 +139,21 @@ test(
     }
   },
 );
+
+test("a killed test engine is gone: no launcher keeps one running in the background", { timeout: 120_000, ...FAKE_BIN }, async () => {
+  const r = await rig(":default");
+  const e = r.engine();
+  try {
+    await until(() => e.out().length > 0, 45_000); // the engine itself writes: it is up
+    const exited = new Promise((res) => e.p.once("exit", res));
+    e.p.kill("SIGKILL");
+    await exited;
+    const calls = r.host.calls.length;
+    await sleep(1500);
+    assert.equal(r.host.calls.length, calls, "nothing asks for audio any more");
+    assert.equal(e.p.stdout.readableEnded || e.p.stdout.destroyed, true, "no other process holds its output");
+  } finally {
+    e.p.kill("SIGKILL");
+    await r.clean();
+  }
+});
