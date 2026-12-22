@@ -18,6 +18,7 @@ const P = {
   line: "l",
   limit: 3,
   dev: "d",
+  models: "m",
   bankOnly: "1",
   n: 2,
   v: "s1",

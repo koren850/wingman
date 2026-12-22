@@ -258,7 +258,12 @@ section("Budget and data hygiene");
   const missingPrice = [...llmRefs, S.memory.model, S.digest.model].filter(
     (r, i, a) => a.indexOf(r) === i && !r.startsWith("scripted:") && !S.budget.prices.llm[r],
   );
-  missingPrice.length ? warn(`no price in budget.prices.llm for ${missingPrice.join(", ")}: cost shows $0`) : ok("price table covers the configured models");
+  missingPrice.length
+    ? warn(
+        `no price in budget.prices.llm for ${missingPrice.join(", ")}: cost and caps count it at a high stand-in price`,
+        "add the model to budget.prices.llm",
+      )
+    : ok("price table covers the configured models");
 }
 
 section("Prompt cache (usage of the last 5 calls)");

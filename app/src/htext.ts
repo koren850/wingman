@@ -147,6 +147,10 @@ const M = {
     (p) => `אף אחד לא דיבר ${p.min} דקות. השיחה תיעצר לבד בעוד כ-2 דקות`,
     (p) => `Nobody has spoken for ${p.min} minutes. The call will stop by itself in about 2 minutes`,
   ),
+  "cost.unpriced": m(
+    (p) => `אין מחיר ל-${p.models}, ולכן העלות מחושבת לפי מחיר גבוה. כדאי להוסיף את המחיר לקובץ ההגדרות`,
+    (p) => `No price for ${p.models}, so its cost is counted at a high rate. Add its price to the settings file`,
+  ),
   "cost.ai": m(
     (p) => `עלות AI ${p.line}. אפשר להמשיך; לעצירה לחץ ״עצור שיחה״`,
     (p) => `AI cost ${p.line}. You can continue; to stop, click Stop call`,
