@@ -96,7 +96,7 @@ git clone https://github.com/koren850/wingman.git
 cd wingman && ./install.sh        # macOS: checks the Mac, installs, builds Wingman.app
 ```
 
-No Mac at hand? `cd app && WINGMAN_SKIP_APP=1 pnpm install && pnpm demo` plays a scripted call in the terminal (about 1 to 2 minutes; run pnpm from `app/` so corepack uses the pinned version). Developers: [DEVELOPMENT.md](docs/DEVELOPMENT.md).
+No Mac at hand? (On Windows, use the [PowerShell steps](docs/DEVELOPMENT.md#building-from-source-on-windows).) `cd app && WINGMAN_SKIP_APP=1 pnpm install && pnpm demo` plays a scripted call in the terminal (about 1 to 2 minutes; run pnpm from `app/` so corepack uses the pinned version). Developers: [DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## How it works
 
