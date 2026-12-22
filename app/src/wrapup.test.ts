@@ -212,9 +212,9 @@ test("runWrapup: Skip summary (abort) writes nothing", async () => {
   assert.equal(existsSync(join(t.dir, "summary.json")), false);
 });
 
-test("memoryWrapUpTip: the wrap-up reminder reads the memory, once, only at a closing cue or late in the call", () => {
+test("memoryWrapUpTip: the wrap-up reminder reads the memory, once, only when the call is closing", () => {
   const m = mem();
-  const o = { latestText: "ok", elapsedMin: 5, wrapUpAfterMin: 40, alreadyNudged: false, lang: "en" as const };
+  const o = { latestText: "ok", elapsedMin: 5, plannedMin: 45, alreadyNudged: false, lang: "en" as const };
   assert.equal(memoryWrapUpTip(m, o), undefined, "not yet");
   const t = memoryWrapUpTip(m, { ...o, latestText: "thanks so much, talk soon" });
   assert.match(t!.text, /still open: Timeline/);
@@ -225,11 +225,12 @@ test("memoryWrapUpTip: the wrap-up reminder reads the memory, once, only at a cl
 
 test("memoryWrapUpTip: a goodbye phrase in the first minutes is not a wrap-up", () => {
   const m = mem();
-  const o = { latestText: "ok so thanks so much, talk soon", elapsedMin: 1, wrapUpAfterMin: 40, alreadyNudged: false, lang: "en" as const };
+  const o = { latestText: "ok so thanks so much, talk soon", elapsedMin: 1, plannedMin: 0, alreadyNudged: false, lang: "en" as const };
   assert.equal(memoryWrapUpTip(m, o), undefined, "one minute in");
   assert.equal(memoryWrapUpTip(m, { ...o, elapsedMin: 2.9 }), undefined);
   assert.ok(memoryWrapUpTip(m, { ...o, elapsedMin: 3 }), "three minutes in, with the cue");
-  assert.ok(memoryWrapUpTip(m, { ...o, latestText: "ok", elapsedMin: 40 }), "no cue, but the call has run long");
+  assert.equal(memoryWrapUpTip(m, { ...o, latestText: "ok", elapsedMin: 40 }), undefined, "a long talk with no closing in sight");
+  assert.ok(memoryWrapUpTip(m, { ...o, latestText: "ok", elapsedMin: 40, plannedMin: 45 }), "no cue, but the planned end is near");
 });
 
 test("wrapUpItems: the items the reminder lists, at most three, agenda first", () => {

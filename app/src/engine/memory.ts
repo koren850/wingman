@@ -563,8 +563,9 @@ export class MemoryLoop {
     this.lastPromptAt = now;
     return c;
   }
-  /** Items another card (the wrap-up reminder) has just listed: the open-loop prompt must not offer them again a second later. */
+  /** Items another card (the wrap-up reminder) has just listed: the open-loop prompt must not offer them again, nor add its own reminder right after that card. */
   markShown(items: string[]): void {
+    this.lastPromptAt = this.deps.now();
     for (const t of items) this.promptedWords.push(wordsOf(t));
   }
   /** An open question after which the answering side went on talking for a while was most likely answered: the updater only has not marked it.
