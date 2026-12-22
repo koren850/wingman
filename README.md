@@ -34,6 +34,7 @@ A **moment** is a point in the call where a short, private nudge would help: a q
 - **Live reading is the default.** The AI reads the call as it grows and decides when to help. **Classic** (the older question gate) is a fallback you turn on in the settings file: `moments: {engine: legacy}`. A language-neutral floor keeps working, without AI, when the AI is down.
 - **A memory of the call.** A small model keeps short notes: topic, people, numbers, promises, open questions. Every AI call reads them.
 - **Cards that stay short.** Answer, Check, Prompt and Fact cards. A line is shown whole. Low-confidence cards become small chips, and "Fewer like this" teaches Wingman what you do not want.
+- **Hide all.** One button or Ctrl+Opt+B (Windows: Ctrl+Alt+Shift+B) takes meeting content off your screen and says when it has. Nobody has checked it during a real screen share.
 - **Your own answers first.** A local pack of prepared answers shows with no AI call. A price, a date or a promise that your notes do not back is held back or marked by a check in code. The check is good, not perfect: read before you say a number.
 - **A practice call first.** A pretend client plays through the real window. It is free and needs no keys.
 - **English and Hebrew**, also mixed in one call, with right-to-left text.
@@ -122,7 +123,7 @@ Two audio streams keep who said what. A shared call memory (topic, people, numbe
 
 ## How good is it?
 
-This is an early release (v0.0.3). Read this before you rely on it.
+This is an early release (v0.0.3). Read this before you rely on it. The numbers below were measured with v0.0.1 and were not measured again. Nobody has made a real call with this version, and Windows has not run on a real PC.
 
 - The plumbing works. In short test calls with the real speech service and the real AI (invented scripts, text-to-speech voices), nothing crashed, questions in English and Hebrew were heard, a prepared card showed in under a second, and an AI card in about 1 to 3.5 seconds (slow cases took up to about 5 seconds).
 - Speech to text was right for about 92 percent of the words in English and 77 to 83 percent in Hebrew, on those synthetic voices.

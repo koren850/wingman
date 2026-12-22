@@ -2,7 +2,7 @@
 
 For anyone who will use Wingman on a real call, and for anyone judging whether it is safe to run. Wingman listens to calls. Read this before you use it on one.
 
-In short: audio goes to Deepgram and text goes to Anthropic, only while a call is on. By default nothing else is sent about you or your calls. When the app opens it asks GitHub for the newest version (you can turn this off). Three opt-in features contact the hosts you give them (see the table). Nothing is saved as audio. Your files stay on your computer, outside the repo. Keys are in the Keychain (Mac) or encrypted for your Windows account. You can see what is stored with `ls ~/Library/Application\ Support/Wingman/calls/` (Mac) or by opening `%APPDATA%\Wingman\calls\` (Windows), and delete it any time.
+In short: during a call, audio goes to Deepgram and text goes to Anthropic. Outside a call, text goes to Anthropic when you press **Prepare** on a meeting or ask for a summary again, and both get a small request when a key or your setup is checked. By default nothing else is sent about you or your calls. When the app opens it asks GitHub for the newest version (you can turn this off). Three opt-in features contact the hosts you give them (see the table). Nothing is saved as audio. Your files stay on your computer, outside the repo. Keys are in the Keychain (Mac) or encrypted for your Windows account. You can see what is stored with `ls ~/Library/Application\ Support/Wingman/calls/` (Mac) or by opening `%APPDATA%\Wingman\calls\` (Windows), and delete it any time.
 
 ## Your responsibility
 
@@ -18,6 +18,7 @@ In short: audio goes to Deepgram and text goes to Anthropic, only while a call i
 | **Audio** of both channels (your microphone and the system audio, 16 kHz) | **Deepgram** (speech to text) | While a call is listening | Transcription. Also sent during the full Readiness check (a short test tone or silence) and the STT gate. |
 | **Name and term hints**: up to 100 keyterms, made of the people and company names from your Plan (who, title) plus your pack's `keyterms.txt` | **Deepgram** | When a call connects. With "Ask me before listening starts" on, that is after you press **Start listening** | They improve recognition of names and terms. They travel as `keyterm=` parameters in the connection URL, so they can appear in Deepgram's request logs or in a proxy you use. Leave the Plan's who and title empty, and keep names out of `keyterms.txt`, or set `stt.keyterms.enabled: off`, if you do not want that. |
 | **Text**: transcript lines, the Plan (who, goal, notes, must-cover items), background files you attach, the answer bank text, house style, your profile (name, "about", business), the call frame, client facts matched in the call | **Anthropic** (the Claude model) | During a call (answers, frame, notes, tips, "is this for me" classifier) and after (summary and follow-up email) | AI answers and the summary |
+| **Meeting context**: your pasted text and the text of attached files, the other side's too | **Anthropic** | When you press **Prepare** (or run `wingman digest`). `wingman pack from-notes` sends the notes file you give it | To pick out people, agenda and facts |
 | A tiny test request with your key | Deepgram, Anthropic | When you press Test on a key, or run the Readiness check | Checks the key works |
 | **Update check** (on by default, `updates.check`): the question "what is the newest version". No name, no version, no id. GitHub sees your IP address, as any web site does | **GitHub** (`api.github.com`; the download comes from `github.com`) | When the app starts, and at most once an hour when you open the window. Never during a call. The download only after you press Update | Shows the Update button. Turn it off in Settings: "Tell me when there is a new version" |
 | **A web address as context** (opt-in) | The host in the address you give (https only; private, loopback and link-local addresses are refused) | When you add the address to a meeting | Wingman reads that one page (8 second limit, 1 MB) as background. Nothing from your Mac is sent except the request itself. |
@@ -32,20 +33,21 @@ Read your providers' own data-retention and training policies. Wingman does not 
 
 ## What is stored on your Mac
 
-Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPDATA%\Wingman\` on Windows (override: `WINGMAN_DATA_DIR`). Your settings, profile and pack are in `.config/wingman` in your home folder on both systems. It is outside the repo. Folders are mode 700, files mode 600.
+Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPDATA%\Wingman\` on Windows (override: `WINGMAN_DATA_DIR`). Your settings, profile and pack are in `.config/wingman` in your home folder on both systems. It is outside the repo. On a Mac, folders are mode 700 and files mode 600.
 
 | What | Where | How long | Protection |
 |---|---|---|---|
-| Per call: `call.json`, `events.jsonl`, `transcript.jsonl`, `cards.jsonl`, `exposure.jsonl` (which card was on screen and when; no text), `latency.jsonl`, `usage.jsonl`, `summary.json`, `tags.jsonl` | `<data folder>/calls/<id>/` | Until you delete it. The Readiness check lists calls older than `privacy.retentionDays` (30). | Owner-only file permissions (mode 600, umask 077). **Not encrypted**: use FileVault. |
+| Per call: `call.json`, `events.jsonl`, `transcript.jsonl`, `cards.jsonl`, `exposure.jsonl` (which card was on screen and when; no text), `latency.jsonl`, `usage.jsonl`, `summary.json`, `tags.jsonl`, `session.json` (the call memory) and `user-edits.jsonl` (your changes to it) | `<data folder>/calls/<id>/` | Until you delete it. The Readiness check lists calls older than `privacy.retentionDays` (30). | Owner-only file permissions (mode 600, umask 077). **Not encrypted**: use FileVault. |
 | **Audio** | Nowhere | Never saved (there is no setting for it) | n/a |
 | Prepared meetings and their background files | `<data folder>/briefs/` (each meeting in `briefs/plans/<id>/`, with its files in `files/`) | A meeting never expires and a call does not use it up. You can delete it any time. Housekeeping removes a meeting, with its files, after 180 days with no edit and no call. | Mode 600 |
 | What Wingman remembers about the people you met (the other side's names, the last topic, open promises, a few search words) | `<data folder>/people.json` | Until you delete it. Deleting a call removes that call's entries; Settings lists the rest and lets you delete a person. | Mode 600 |
 | Which kinds of card you rated down (counts only: no card text, no names) | `<data folder>/learn.json` | Until you reset it in Settings | Mode 600 |
-| Recently used meeting plans (who, goal, notes) | `<data folder>/briefs/recent.json` | Until you delete it | Mode 600 |
+| Recently used meeting plans (who, goal, notes) | `<data folder>/briefs/recent.json` | Deleting a prepared meeting removes its text from this list | Mode 600 |
 | Client snapshot (optional) | `<data folder>/entities.json` | Until you delete it | Owner-only |
 | Your settings | `~/.config/wingman/settings.yaml` | Until you delete it | Mode 600; never contains keys |
 | Your profile (name, "about", business, time zone) | `~/.config/wingman/profile.yaml` | Until you delete it | Never in the repo |
 | Your pack (answer cards, house style, word lists) | `~/.config/wingman/pack/` | Until you delete it | Never in the repo |
+| A copy of a settings file that could not be read (only if you press **Back up and use defaults**) | next to `settings.yaml`, ending `.bak` | Until you delete it | As your settings file |
 | Menu-bar app log | `<data folder>/calls/tray.log` | Until you delete it | Status lines, short error text and the matched client name; no transcript, no keys |
 | Rescue copy (only if a call folder could not be written) | `<data folder>/rescue/<call id>/`, else `<temp folder>/wingman-rescue/<call id>/` | Until you delete the call | Folder 700, files 600; a shared or linked temp folder is refused |
 | API keys | macOS: Keychain, service `wingman`. Windows: `<data folder>/secrets/*.dpapi`, encrypted for your Windows account. Other systems: `<data folder>/secrets/*.key`, readable by your user account only | Until you remove them | The system store, or a private file |
@@ -66,7 +68,7 @@ Important: the transcript and the summary of a real call can contain personal da
 - **What the Keychain does and does not protect.** Items are created through `/usr/bin/security`, so `security` itself is the trusted program in the item's access list. Any other program you run as the same macOS user can run `security find-generic-password -s wingman ...` and read a key **without a prompt** while your login keychain is unlocked. The threat model: this protects against copies of files, backups, synced folders, screenshots and keys leaking into the repo. It does **not** protect against malware or a malicious script that runs as you. Run only code you trust, and set spend limits in the Deepgram and Anthropic consoles.
 - All store access goes through `src/keychain.cjs` (macOS, `/usr/bin/security`, no shell) and `src/securestore.cjs` (Windows: a fixed PowerShell script, no shell, the key on stdin; other systems: a file only your user account can read). Keys are written through stdin, so they never show in the process list or the environment, and each write is read back.
 - Keys are held in memory only. They are never written to call folders, logs, settings, events or snapshots. The engine removes key variables from its own environment after loading and starts the answer window, ffmpeg and caffeinate without them.
-- The window only ever receives the last 4 characters of a key. The key box is write-only. The main window is the only one allowed to use the key IPC, with a provider allow-list, format checks and a rate limit (5 Save or Test per minute).
+- The window only ever receives the last 4 characters of a key. The key box is write-only. The main window is the only one allowed to use the key IPC, with a provider allow-list, format checks and a rate limit (5 Save or Test per minute in Settings, 12 in the first-run window).
 - The CLI can report "present or missing" only. It cannot read, set or move keys.
 - Never put keys in this repo or paste them into a chat. A `.gitignore` rule blocks `*.env`.
 - Set spend limits in the Deepgram and Anthropic consoles.
@@ -106,13 +108,13 @@ These are in `.gitignore` and must never be committed: `app/calls/` and `app/dat
 
 ## The answer window and screen sharing
 
-**Hide all meeting content** (Home during a call, or the menu) is the surest way: the answer window is closed and the Wingman window is covered, so there is nothing to capture. The cover first says that it is hiding the answer window and says "hidden" only after that window confirmed it. If it cannot confirm, stop sharing. It does not reach other apps, a picture taken before, or text you copied. The rest of this section is about windows that stay open.
+**Hide all meeting content** (Home during a call, the menu, or Ctrl+Opt+B; on Windows Ctrl+Alt+Shift+B) is the surest way: the answer window is closed and the Wingman window is covered, so there is nothing to capture. The cover first says that it is hiding the answer window and says "hidden" only after that window confirmed it. If it cannot confirm, stop sharing. It does not reach other apps, a picture taken before, or text you copied. The rest of this section is about windows that stay open.
 
 The answer window has content protection on, which asks macOS to hide it from screen capture. This is untested with Zoom and may not work with every sharing tool. The real protection is the second screen: with one screen, the window refuses to open. Never share the screen that shows it.
 
 ## Safety of the answers
 
-- AI text passes through code guards that replace prices, dates, timelines and promises with a stall line. Guards are patterns and can miss a paraphrase. Treat every card as a hint.
+- AI text passes through code guards that replace prices, dates, timelines and promises with a stall line, unless your own notes or words state that figure about the same thing. The other side's mail, invites and web pages (marked **Theirs**) do not count as yours. Guards are patterns and can miss a paraphrase. Treat every card as a hint.
 - AI cards are labelled "AI · unverified". Prepared cards are the ones you wrote.
 - The summary and the follow-up email draft are drafts, marked "Written by AI, so check it before you send". Prices, dates and promises become placeholders for you to fill in (`[fill in: ...]` on an English call, `[להשלים: ...]` on a Hebrew one). So does every link, web address (also an IP address, or one hidden with zero-width or fullwidth characters), email address and phone number that is not in your own notes, because the other side of a call can try to make the model write one into your email.
 
@@ -121,6 +123,7 @@ The answer window has content protection on, which asks macOS to hide it from sc
 - **Prebuilt audio binary.** System audio comes from the npm package `audiotee` (version pinned in `pnpm-lock.yaml` with a sha512 hash). It contains only a prebuilt universal Mach-O binary, ad-hoc signed, with no source in the package. Upstream source: [github.com/makeusabrew/audiotee](https://github.com/makeusabrew/audiotee). It receives system-audio access, so a compromised release would hear the other side of your calls. A lockfile install gets exactly the pinned file; review the diff before you update it.
 - Keys in the Keychain or in Windows data protection can be read by other programs you run as your user (see API keys above).
 - Call files are not encrypted at rest.
+- Nobody has checked what another person really sees while you share your screen. Share one window, not the whole screen.
 - Content protection is untested with real screen-sharing tools.
 - Soniox, Gladia and non-Anthropic AI providers are tested with mocks only.
 - No code signing or notarisation: the app runs the repo's code. It is only ad hoc signed.

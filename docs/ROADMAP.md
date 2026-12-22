@@ -9,7 +9,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 - Live call loop: two-channel speech to text, **live reading** (the default: the AI reads the call and decides when a card helps), a shared call memory that grows during the call, optional pre-meeting context with a review step, Prepared bank, AI answers with guards, answer window. **Classic** (the older question gate) is a fallback and a language-neutral floor runs when the AI is down.
 - Precision rules (confidence chips, required labels, a 12-word line, "fewer like this", per-user learning), speaker numbers that survive a reconnect, a ring that keeps the audio before the first connect, an early start on stable partials (off), and ship thresholds with a held-out split.
 - Menu-bar app with Home, Calls and Settings; prepared meetings; practice call; Readiness check; keys in the Keychain (Mac) or encrypted for your Windows account.
-- Shipped, not yet proven on a real call: your own modes (lock the call kind or write a mode, [ADR 64](DECISIONS.md#adr-64-modes-are-visible-lockable-and-writable-by-the-user)) and web lookup (opt-in, with a source and a cost cap, [ADR 65](DECISIONS.md#adr-65-web-lookup-is-opt-in-with-a-source-and-a-cap-replaces-adr-36)). Context can also come from a web address, a calendar link or your next calendar event.
+- Shipped, not yet proven on a real call: your own modes (lock the call kind or write a mode, [ADR 64](DECISIONS.md#adr-64-modes-are-visible-lockable-and-writable-by-the-user)) and web lookup (opt-in, one public page, with its source and no AI, [ADR 65](DECISIONS.md#adr-65-web-lookup-is-opt-in-with-a-source-and-a-cap-replaces-adr-36)). Context can also come from a web address, a calendar link or your next calendar event.
 - A downloadable app for macOS (.dmg) and Windows (.exe), both unsigned. For developers, an installer (`install.sh`, with update and uninstall). A first window that asks for the two keys, a practice call, and user data in `~/Library/Application Support/Wingman` (`%APPDATA%\Wingman` on Windows).
 - Practice and mock-interview mode (kind `interview`, a practice coach) and group call mode (several people on the other side).
 - Reliability: audio sources restart by themselves, the call survives sleep, a stray error and a full disk, and a dead speech channel steps down to transcript-only instead of ending the call.
@@ -23,6 +23,8 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 - An older deep test on the **Classic** engine (real Deepgram and Haiku, a 60-minute soak, failure injection, a 166-utterance answer-quality judge) on synthetic voices. **Recorded, Classic engine, synthetic voices, older build:** question recall 98 percent, right card about 86 percent on replay, Prepared first card p50 0.57 s and p95 1.9 s, math 0.43 s, AI answer for you 1.65 s, AI answer for them 1.4 s, 0 guard leaks, AI cost about 20 cents an hour in the longest test. Synthetic voices are cleaner than real speech, so treat these as optimistic. **They say nothing about live reading.**
 
 ## Evidence so far
+
+The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again for 0.0.3, and its changes to the call memory and the guards mean they may not describe it. Nobody has made a real call with this version.
 
 ### A recorded run (November 2026)
 
@@ -91,7 +93,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - The receive check for a dead speech socket ([ADR 67](DECISIONS.md#adr-67-a-socket-that-hears-nothing-is-dead-and-readers-use-call-wide-indexes)): whether Deepgram answers every few seconds in real silence, and a real sleep and wake. So far only fake streams. The idle auto-stop counts transcribed text, not audio level.
 - The review step ("What Wingman knows") on a real call: its edits are applied by memory id, and a renamed id would drop an edit silently.
 - The pre-start review is not shown for a call started from the tray menu or the command line (they have no window).
-- Some strings in the setup card, Settings and the Calls view are English only.
+- Some Readiness check lines and error texts are English only, also in a Hebrew window.
 
 - The Readiness check with a real voice, online.
 - Hotkeys Ctrl+Opt+1, 2, 3 (copy capture chips) and Ctrl+Opt+A (ask) on a real call.
@@ -102,6 +104,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - The usefulness gate ([ADR 3](DECISIONS.md#adr-3-numeric-gates-instead-of-opinions)): a few real calls rated, with a target of 2 or more useful cards an hour.
 - Your own modes and web lookup on a real call.
 - The 40-sentence Hebrew gate on a real recording (so far only the synthetic voice).
+- Hide all while really sharing a screen, the sound check after a real update, and a real transcription outage.
 - The installer and the guided setup on a clean Mac (real macOS permission prompts, a real Electron download).
 - The .dmg on a clean Mac, and the release workflow (it has not run yet).
 - `pack from-notes` with a real model and a real notes file (tests use a scripted double).
@@ -119,7 +122,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - The old question detector (Classic) and its word lists are a hint and the offline fallback ([ADR 56](DECISIONS.md#adr-56-live-reading-is-the-default-word-lists-are-a-hint-and-the-offline-floor)). They cover Hebrew and English only; for other languages only the language-neutral floor remains. Plan: remove the legacy detector after 0.1.
 - Deepgram may use call audio to improve its models unless you turn the opt-out on (`stt.deepgram.mipOptOut`, off by default because opting out may change the price). A choice at first run is not built yet.
 - Hebrew speech to text is weaker than English (77 to 83 percent of words right against about 92 percent in our synthetic tests), and Hebrew numbers and dates are sometimes written oddly ("60 1000" for sixty thousand). Check numbers before you say them.
-- The Readiness check (doctor) still has macOS-only checks, and some error texts in the setup are English only.
+- The Readiness check (doctor) still has macOS-only checks.
 - Two chips can still show for one line when the direct path and the observer both chip it (found by the fuzz test, not fixed).
 - Live reading shows more cards than the ship line allows (82 an hour scripted; the line is 40).
 - Soniox, Gladia and non-Anthropic AI models are tested only with mocks.
