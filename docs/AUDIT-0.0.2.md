@@ -1,6 +1,6 @@
 # Audit of 0.0.2: tracker for 0.0.3
 
-Source: the release audit of 22 December 2026 (kept outside the repo), of commit d46b7a4. Each row was reproduced as a failing case first. "Tested" means a test in the repo; it does not mean a real call or a real model.
+Source: the release audit of 22 December 2026 (kept outside the repo), of commit d46b7a4. The script in the audit was run on the code before and after the fixes: the wrong prices and counts, the lost "Cost $500", the false "hidden" and the wrong latest answer all showed before and are gone after. Its five scoring controls still get 56, 56, 56, 56 and 0 from method 2, which was left as it was on purpose; method 3 gives the first three 0 and a prepared answer the same as a generated one. The other rows were found by reading the code, and have a test for the new behaviour only. "Tested" means a test in the repo; it does not mean a real call or a real model.
 
 | Audit | Problem | Fix | Test | State |
 |---|---|---|---|---|
