@@ -5,6 +5,7 @@
 //            --only <id>   record one meeting
 //            --pace <n>    virtual clock speed against real time (default 1: a 7 minute meeting takes 7 minutes; the real model answers in real time)
 //            --allow-partial  start even when the estimate is above the cap (the run stops at the cap)
+//            --prep <x>    none = nothing prepared (what a new user has), notes = each meeting's own notes. Without it: the example pack, as in the older recordings
 //            --judge       after the meetings, record a model-judge verdict for every card the real model made, into <suite>.judge.cassette.json
 //                          (about 0.0004 USD a card, counted in the estimate and the cap). Then: pnpm eval --cassette <engine cassette> prints the verdicts.
 // Maintainer guide: docs/DEVELOPMENT.md, section "Recording a cassette". Dev first, then test-b, then test with --final, each with its own cap.
@@ -53,6 +54,7 @@ export type Args = {
   allowPartial: boolean;
   judge: boolean;
   fastOk: boolean;
+  prep?: "none" | "notes";
 };
 /** USD per judged card (about 450 input tokens and 30 output tokens on the judge model, no cache). A planning number, not a measurement. */
 export const JUDGE_USD_PER_CARD = 0.0004;
@@ -67,7 +69,10 @@ export function parseArgs(argv: string[]): Args | string {
   if (!Number.isFinite(cap) || cap <= 0) return "--cap <usd> is required and must be above 0 (the run stops when the booked cost passes it)";
   const pace = get("--pace") === undefined ? undefined : Number(get("--pace"));
   if (pace !== undefined && !(pace > 0)) return "--pace must be above 0";
+  const prep = get("--prep");
+  if (argv.includes("--prep") && prep !== "none" && prep !== "notes") return "--prep must be none or notes";
   return {
+    ...(prep ? { prep: prep as "none" | "notes" } : {}),
     suite: suite as Suite,
     cap,
     final: argv.includes("--final"),
@@ -136,7 +141,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, deps: Deps): 
       `--pace ${pace} would store model times ${pace} times too long, and a replay would drop answers as stale. Record at pace 1, or pass --fast-ok for a cassette you will not use for a gate (eval refuses it for --ship, --final and --update).`,
     );
   const est = estimate(meetings, pace || 1, deps.baselineFile, a.judge, deps.transport === "real" ? 4 : 1);
-  const out = a.out ?? join(deps.dataDir ?? join(ROOT, "data", "cassettes"), `${a.suite}.cassette.json`);
+  const out = a.out ?? join(deps.dataDir ?? join(ROOT, "data", "cassettes"), `${a.suite}${a.prep ? `-${a.prep}` : ""}.cassette.json`);
 
   // 2. the one-page estimate
   deps.log(
@@ -148,6 +153,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, deps: Deps): 
       `  basis          ${est.basis}, times 2 for real prompt sizes`,
       `  pace           ${pace || 1}${pace > 1 ? " (model times in the cassette are stretched: not for a gate)" : " (real time: the stored model times are true)"}`,
       `  wall time      about ${est.wallMinutes.toFixed(0)} minutes at pace ${pace || 1} (4 meetings at a time, never less than the longest meeting)`,
+      `  prepared       ${a.prep ?? "the example pack"}`,
       `  cassette       ${out}`,
       `  transport      ${deps.transport}`,
     ].join("\n"),
@@ -164,13 +170,19 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, deps: Deps): 
   let spent = 0;
   let stopped = false;
   const results: MeetingRun[] = [];
-  await pool(meetings, deps.transport === "real" ? 4 : 1, async (g) => {
+  const lanes = Math.min(meetings.length, deps.transport === "real" ? 4 : 1);
+  await pool(meetings, lanes, async (g) => {
     if (stopped) return;
-    const left = Math.max(0.01, a.cap - spent);
+    const left = Math.max(0.01, (a.cap - spent) / lanes); // meetings that run side by side share what is left, so together they stay under the cap
     // One cassette file is written by one process: each meeting records into its own part file, merged below.
     const r = await run(
       g.id,
-      { split: a.suite as never, asks: false, record: { cassette: partOf(g.id), transport: deps.transport, pace: pace || undefined, capUsd: left } },
+      {
+        split: a.suite as never,
+        asks: false,
+        ...(a.prep ? { prep: a.prep } : {}),
+        record: { cassette: partOf(g.id), transport: deps.transport, pace: pace || undefined, capUsd: left },
+      },
       3 * 3_600_000,
     );
     spent += r.usage.reduce((s, u) => s + (u.usd ?? 0), 0);

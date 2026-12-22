@@ -299,6 +299,8 @@ test("cassette-record: arguments are checked (suite, cap, pace)", () => {
   assert.match(String(parseArgs(["--suite", "dev", "--cap", "0"])), /--cap/);
   assert.match(String(parseArgs(["--suite", "nope", "--cap", "1"])), /--suite/);
   assert.match(String(parseArgs(["--suite", "dev", "--cap", "1", "--pace", "0"])), /--pace/);
+  assert.match(String(parseArgs(["--suite", "dev", "--cap", "1", "--prep", "wrong-notes"])), /--prep/);
+  assert.equal((parseArgs(["--suite", "dev", "--cap", "1", "--prep", "none"]) as { prep?: string }).prep, "none");
   assert.deepEqual(parseArgs(["--suite", "test-b", "--cap", "2.5", "--final", "--only", "x"]), {
     suite: "test-b",
     cap: 2.5,
