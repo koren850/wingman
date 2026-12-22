@@ -17,8 +17,8 @@ New: `qa/slots.ts` (quantities and words, not letters), `qa/exposure.ts` (what t
 
 Not done, in this order:
 
-1. `src/qa-score2.test.ts`: "a line to say with a figure that neither the notes nor the call holds" fails (27 of 28 pass). The second card is probably never the main card, so its line is never "said". Decide whether the test or the scorer is wrong.
-2. Method 2 says a usable answer to a direct question was visible in its window for only 24 of 56 (43%), while 270 of 292 moments were sent in time (92.5%). Not explained yet: a fault in `exposure.ts` (rows, `at`, placement) or a real one (answers land behind chips). Look at the rows of a few missed questions before believing either.
+1. Done: `qa-score2.test.ts`. The scorer was wrong: it only counted lines on the main card. It now counts every line that was sent.
+2. Done: the 43% was real, not a fault of the measurement. See N1.
 3. Noise loss is negative (en -6 of 69, he -2 of 69): more moments were served with noise. Find out why.
 4. `pnpm eval --prep none|notes|wrong-notes` was never run.
 5. The evaluation took 133 s of play on a loaded Mac; `golden.test.ts` allows 150 s in all. Measure on a quiet machine.
@@ -60,6 +60,7 @@ Remaining risks: grounding is a text rule, not understanding; a note in other wo
 | ID | Severity | Finding | Status |
 |---|---|---|---|
 | D3 | Medium | A mode profile wins over the user's own `moments.minValue`; the log does not say why a card was held | Implemented, 7126d61 |
+| N1 | High | New: an old check hid the answer to a new question (19 of 33 in 11 dev meetings) | Verified, 71c04db (ADR 81) |
 | G2 | High | The evaluation checks cards with another guard than the live call | In Progress (WIP) |
 | E1 | High | The ship thresholds need more data than the sets hold (cap 151, about 234 confirmed cards needed) | In Progress (WIP) |
 | E2 | High | The final board is graded as if a card was seen at once; an empty class passes | In Progress (WIP) |

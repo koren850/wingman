@@ -84,6 +84,9 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [76](#adr-76-a-conversation-state-model-call-flow-tone-and-what-comes-next-proposed) | A conversation state model: call flow, tone and what comes next (proposed) |
 | [77](#adr-77-speed-shorter-speech-to-text-backstops-a-model-warm-up-and-early-start-stays-off-measured) | Speed: shorter speech-to-text backstops, a model warm-up, and early start stays off (measured) |
 | [78](#adr-78-an-answer-may-keep-a-figure-the-users-own-notes-state) | An answer may keep a figure the user's own notes state |
+| [79](#adr-79-what-leaves-the-computer-what-stays-and-when-we-say-deleted) | What leaves the computer, what stays, and when we say "deleted" |
+| [80](#adr-80-where-a-card-goes-and-what-counts-as-shown) | Where a card goes, and what counts as shown |
+| [81](#adr-81-the-answer-to-a-new-question-takes-the-main-card) | The answer to a new question takes the main card |
 
 ---
 
@@ -1255,3 +1258,17 @@ Date: 2026-12-21
 **Why.** The policy must be in one place, and the history must describe what happened.
 
 **Consequences.** In the scripted evaluation: precision 79.9% to 89.1%, recall 84.6% to 84.2%, cards per hour 82 to 73, direct questions 100% both times. These are scripted replies, not a real model.
+
+## ADR 81: The answer to a new question takes the main card
+
+Date: 2026-12-22
+
+**Context.** ADR 26 says that the newest answer is the main card. In the window a check outranked every answer and stayed until it was closed. The second evaluation method (what was visible, not what was sent) showed the effect: in 11 dev meetings, 19 of 33 answers to a direct question came while an older check held the main card, up to four minutes old. The user saw a small chip with the word "answer".
+
+**Decision.** A main card is read for 8 seconds (`HOLD_MS` in `overlay/v2.js`). After that the answer of a newer question takes its place, whatever the rank. The older card becomes a chip (a check is always first in the row) and comes back when the answer is done. An answer that arrives during the 8 seconds takes over when they end. A card the user pinned or picked is never moved. A prompt, a fact, a chip and an update of an older answer do not get this right.
+
+**Why.** Somebody is waiting for the user to answer. A warning from a minute ago can wait in the chip row.
+
+**Alternatives.** Close checks after a short time (they are promises and mistakes the user still has to fix). Show two large cards (the window is read in a glance).
+
+**Consequences.** A check that the user did not read in 8 seconds is smaller when a question follows. The number is a judgement, not a measurement: real calls should decide it.
