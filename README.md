@@ -149,7 +149,7 @@ macOS 14.2 or newer (Apple Silicon) and Windows 10 or 11 (64-bit) have a downloa
 
 English and Hebrew, and calls that mix them. The window and the answer window have both languages, with right-to-left layout. The language of the call is set under Settings, "Language the call is heard in" (`multi` by default, which hears both).
 
-Other languages are not supported yet: Wingman shows a one-time notice and gives no cards for those lines. More languages are planned. Speech to text and the AI already handle many languages, so the work is in Wingman's own language files: the question hints and the price, date and promise guards live in `app/src/lang/`, one file per language, and the window texts live in the `strings` files. The steps are in [DEVELOPMENT.md](docs/DEVELOPMENT.md#adding-a-language).
+Other languages are not supported yet: Wingman shows a notice and suggests no lines to say while the call is in another language, because its price, date and promise checks read English and Hebrew only. Other cards may still appear. More languages are planned. Speech to text and the AI already handle many languages, so the work is in Wingman's own language files: the question hints and the price, date and promise guards live in `app/src/lang/`, one file per language, and the window texts live in the `strings` files. The steps are in [DEVELOPMENT.md](docs/DEVELOPMENT.md#adding-a-language).
 
 ## How it was built
 
