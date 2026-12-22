@@ -2,7 +2,7 @@
 
 For anyone who will use Wingman on a real call, and for anyone judging whether it is safe to run. Wingman listens to calls. Read this before you use it on one.
 
-In short: audio goes to Deepgram and text goes to Anthropic, only while a call is on. By default nothing else is sent. Three opt-in features contact the hosts you give them (see the table). Nothing is saved as audio. Your files stay on your computer, outside the repo. Keys are in the Keychain (Mac) or encrypted for your Windows account. You can see what is stored with `ls ~/Library/Application\ Support/Wingman/calls/` (Mac) or by opening `%APPDATA%\Wingman\calls\` (Windows), and delete it any time.
+In short: audio goes to Deepgram and text goes to Anthropic, only while a call is on. By default nothing else is sent about you or your calls. When the app opens it asks GitHub for the newest version (you can turn this off). Three opt-in features contact the hosts you give them (see the table). Nothing is saved as audio. Your files stay on your computer, outside the repo. Keys are in the Keychain (Mac) or encrypted for your Windows account. You can see what is stored with `ls ~/Library/Application\ Support/Wingman/calls/` (Mac) or by opening `%APPDATA%\Wingman\calls\` (Windows), and delete it any time.
 
 ## Your responsibility
 
@@ -19,11 +19,12 @@ In short: audio goes to Deepgram and text goes to Anthropic, only while a call i
 | **Name and term hints**: up to 100 keyterms, made of the people and company names from your Plan (who, title) plus your pack's `keyterms.txt` | **Deepgram** | When a call connects | They improve recognition of names and terms. They travel as `keyterm=` parameters in the connection URL, so they can appear in Deepgram's request logs or in a proxy you use. Leave the Plan's who and title empty, and keep names out of `keyterms.txt`, if you do not want that. |
 | **Text**: transcript lines, the Plan (who, goal, notes, must-cover items), background files you attach, the answer bank text, house style, your profile (name, "about", business), the call frame, client facts matched in the call | **Anthropic** (the Claude model) | During a call (answers, frame, notes, tips, "is this for me" classifier) and after (summary and follow-up email) | AI answers and the summary |
 | A tiny test request with your key | Deepgram, Anthropic | When you press Test on a key, or run the Readiness check | Checks the key works |
+| **Update check** (on by default, `updates.check`): the question "what is the newest version". No name, no version, no id. GitHub sees your IP address, as any web site does | **GitHub** (`api.github.com`; the download comes from `github.com`) | When the app starts, and at most once an hour when you open the window. Never during a call. The download only after you press Update | Shows the Update button. Turn it off in Settings: "Tell me when there is a new version" |
 | **A web address as context** (opt-in) | The host in the address you give (https only; private, loopback and link-local addresses are refused) | When you add the address to a meeting | Wingman reads that one page (8 second limit, 1 MB) as background. Nothing from your Mac is sent except the request itself. |
 | **A calendar link** (opt-in): `context.calendarUrl`, a private .ics address | The host of that link, usually your calendar provider | When you press "Use my next calendar event" | Wingman reads the next event. The link is a secret address: keep it out of screenshots. |
 | **Web lookup** (opt-in, off by default): `lookup.enabled` | The public web page for the term | One request each time you use the lookup button or `wingman lookup` | Shows the page address and one sentence. If the AI shortens the sentence, that text goes to Anthropic. Never started by itself during a call. |
 
-By default nothing else is sent. Three opt-in features contact the hosts you give them: a web address as context, a calendar .ics link, and web lookup (off by default). There is no telemetry, no analytics, no automatic update check and no cloud account. (`wingman update` runs only when you start it, and talks to your git remote.) The window and the answer window load no web content (strict Content-Security-Policy, navigation blocked). If you configure a fallback provider (Soniox, Gladia, or another model vendor), the same data goes to that vendor when it is used.
+By default nothing else is sent about you or your calls. Three opt-in features contact the hosts you give them: a web address as context, a calendar .ics link, and web lookup (off by default). There is no telemetry, no analytics and no cloud account. (`wingman update` runs only when you start it, and talks to your git remote.) The window and the answer window load no web content (strict Content-Security-Policy, navigation blocked). If you configure a fallback provider (Soniox, Gladia, or another model vendor), the same data goes to that vendor when it is used.
 
 **Deepgram model improvement.** By default Deepgram may use audio sent to it for its Model Improvement Program, under its own terms. Setting `stt.deepgram.mipOptOut: true` makes Wingman send `mip_opt_out=true` with every connection, which is Deepgram's documented opt-out ([docs](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program)). The default here is **off**: Deepgram's documentation states no price for opting out, and community reports say that opting out can raise the rate, so Wingman does not change your bill without you choosing it. If call audio is sensitive, turn it on (and check the price with Deepgram).
 
@@ -91,6 +92,13 @@ The menu-bar app listens on `~/.config/wingman/run/control.sock`.
 - Errors are printed as short text, never as the raw error object, because it can contain prompts.
 - Text the AI reads (transcript, background, notes) is wrapped in tags. Any tag-like text inside it is stripped until none is left, so a spoken or pasted payload cannot close the wrapper.
 - Your profile file is checked on load. A bad file at start gives a clear error. A bad edit during a call keeps the last good profile.
+
+## Updates
+
+- Nothing is downloaded or installed before you press **Update**.
+- The downloaded file must have the size and the SHA-256 that GitHub lists for it. On a Mac the new app must also be Wingman of the promised version, have an intact signature, be signed by the same developer when your copy is signed, and pass its own install check. If one check fails, the file is deleted and your copy is not touched.
+- The builds are not signed by a known developer yet. So the checks prove that the file is the one on the project's release page. They do not protect you if someone takes over the project's GitHub account.
+- The swap happens after Wingman has closed. If it fails, the old copy is put back.
 
 ## Git-ignored private folders
 

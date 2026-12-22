@@ -99,7 +99,7 @@ function isDashboardSender(e, win) {
 
 /**
  * Build the window host. ctx: electron pieces + `controller` (the shared call controller from tray/main.cjs).
- * Registers every ipcMain handler used by preload.cjs. Returns { open(o), push(), live, win, isOpen() }.
+ * Registers every ipcMain handler used by preload.cjs. Returns { open(o), push(), pushUpdate(), live, win, isOpen() }.
  */
 function create(ctx) {
   const { app, BrowserWindow, ipcMain, dialog, screen, clipboard, nativeTheme, shell, controller, plans, systemPreferences } = ctx; // plans: the prepared-meetings store (tray/plans.cjs)
@@ -145,6 +145,22 @@ function create(ctx) {
       win.setContentProtection(on);
     }
   }
+
+  // The update button. Snapshots draw a fixed state (WINGMAN_DASHBOARD_FAKE_UPDATE=available|downloading|ready|failed|page); nothing is asked or installed.
+  const fakeUpdate = SNAP ? process.env.WINGMAN_DASHBOARD_FAKE_UPDATE : "";
+  const updateView = () =>
+    fakeUpdate
+      ? { phase: fakeUpdate === "page" ? "available" : fakeUpdate, version: "0.1.0", percent: 43, error: "download", canInstall: fakeUpdate !== "page" }
+      : ctx.updates
+        ? ctx.updates.state()
+        : { phase: "none", version: "", percent: 0, error: "", canInstall: false };
+  const pushUpdate = () => {
+    if (win && !win.isDestroyed()) win.webContents.send("update:state", updateView());
+  };
+  handle("update:get", updateView);
+  handle("update:install", () => {
+    if (ctx.updates) void ctx.updates.install();
+  });
 
   /** Push the controller state to the window. Never shows or focuses the window. */
   function push() {
@@ -879,6 +895,7 @@ function create(ctx) {
   return {
     open,
     push,
+    pushUpdate,
     live,
     get win() {
       return win;

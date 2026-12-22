@@ -161,7 +161,7 @@ The Meeting context box takes any of these, in any mix:
 - A calendar link: the private `.ics` address from your calendar settings, set under Settings, "My calendar address".
 - Your next calendar event ("Use my next calendar event"). Wingman shows it and uses it only after you say yes.
 
-Everything is read on your Mac and treated as untrusted text. By default nothing else is sent anywhere. Three opt-in features contact the hosts you give them: a web address as context, a calendar `.ics` link, and web lookup (off by default).
+Everything is read on your Mac and treated as untrusted text. By default nothing else about you or your calls is sent anywhere. Three opt-in features contact the hosts you give them: a web address as context, a calendar `.ics` link, and web lookup (off by default).
 
 ## Call kinds and modes
 
@@ -169,7 +169,7 @@ Wingman guesses the kind of call after about 20 words: client, support, vendor, 
 
 ## The menu-bar menu
 
-The menu-bar icon has: **Open Wingman**, **Start quick call**, **Start prepared meeting**, **Prepare a meeting**, **Practice call (free)**, **Start listening** (when you asked to be asked first), **Confirm client**, **Ask Wingman: my next sentence is for you**, **Catch me up: where we are**, **Add a note for the AI**, **Quiet mode**, **Stop call**, **Stop and delete this call**, **Run readiness check**, **Show log** and **Quit Wingman**. A call without AI (prepared cards only) starts from Home: **Quick call without AI**. If you quit during a call, Wingman asks first; quitting stops the call, saves it and writes the summary (up to 20 seconds). If the engine does not answer to Stop, quitting ends it for you. The note window follows the interface language and works in the dark theme.
+The menu-bar icon has: **Open Wingman**, **Update to Wingman x.y.z** (only when there is a new version), **Start quick call**, **Start prepared meeting**, **Prepare a meeting**, **Practice call (free)**, **Start listening** (when you asked to be asked first), **Confirm client**, **Ask Wingman: my next sentence is for you**, **Catch me up: where we are**, **Add a note for the AI**, **Quiet mode**, **Stop call**, **Stop and delete this call**, **Run readiness check**, **Show log** and **Quit Wingman**. A call without AI (prepared cards only) starts from Home: **Quick call without AI**. If you quit during a call, Wingman asks first; quitting stops the call, saves it and writes the summary (up to 20 seconds). If the engine does not answer to Stop, quitting ends it for you. The note window follows the interface language and works in the dark theme.
 
 ## Settings
 
@@ -178,6 +178,15 @@ Settings has five tabs: **Basics** (window language, About you, the setup guide)
 ## Update and uninstall
 
 ### Downloaded app
+
+**The Update button.** When a new version is out, a button such as **Update to 0.1.0** shows at the top of the window and in the menu-bar menu. Press it. Wingman downloads the new version, checks it, installs it and opens again. This takes about a minute. Your data and settings stay.
+
+- The button is hidden during a call, and an update never interrupts one.
+- On a Mac, macOS can ask for the microphone and the system audio again after an update, because the app is not signed by a known developer yet. If the other side is not heard, open **System Settings, Privacy & Security** and turn Wingman off and on there.
+- If the button says that a version is out but does not install it, this copy cannot replace itself: it was built from source, it runs from the disk image, or you may not write to its folder. The button then opens the download page.
+- To never be asked: **Settings, Advanced, Tell me when there is a new version**.
+
+You can also update by hand.
 
 **Mac.** To update, download the new `.dmg` and drag Wingman to Applications. Replace the old copy. Your data and settings stay.
 

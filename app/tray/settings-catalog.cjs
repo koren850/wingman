@@ -50,6 +50,13 @@ const ITEMS = [
     help: "On: if a program or script runs the wingman command to start a call, a window asks you first. Practice calls never ask. Stopping and deleting a call from the command line always asks.",
   },
   {
+    key: "updates.check",
+    group: "call",
+    label: "Tell me when there is a new version",
+    kind: "bool",
+    help: "On: when Wingman opens, it asks GitHub for the newest version and shows an Update button when there is one. Nothing is installed before you click. Off: it never asks.",
+  },
+  {
     key: "budget.idleStopMin",
     group: "call",
     label: "Stop by itself after silence",

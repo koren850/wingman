@@ -127,7 +127,7 @@ Cost, measured in short test calls: about $1.40 to $1.50 an hour in total, of wh
 
 ## Privacy and responsible use
 
-Audio goes to Deepgram to be transcribed. Call text goes to Anthropic for cards and the summary. By default nothing else is sent: no telemetry, no account. Three opt-in features contact the hosts you give them: a web address as context, a calendar .ics link, and web lookup (off by default). Audio is never saved. Tell the people on the call that you use an assistant, and follow the recording laws that apply to you. Practice mode is for rehearsal, not for real exams or interviews. Details: [Privacy and security](docs/PRIVACY-AND-SECURITY.md).
+Audio goes to Deepgram to be transcribed. Call text goes to Anthropic for cards and the summary. By default nothing else is sent about you or your calls: no telemetry, no account. When the app opens it asks GitHub for the newest version (you can turn this off). Three opt-in features contact the hosts you give them: a web address as context, a calendar .ics link, and web lookup (off by default). Audio is never saved. Tell the people on the call that you use an assistant, and follow the recording laws that apply to you. Practice mode is for rehearsal, not for real exams or interviews. Details: [Privacy and security](docs/PRIVACY-AND-SECURITY.md).
 
 ## Guides
 

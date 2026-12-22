@@ -11,6 +11,18 @@
     "kind.personal": "Personal",
     "kind.interview": "Interview",
     "kind.other": "Other",
+    "update.available": "Update to {version}",
+    "update.availableTitle":
+      "Downloads Wingman {version}, checks it, installs it and restarts Wingman. Your calls, settings and keys stay. macOS may ask for the microphone again.",
+    "update.page": "Version {version} is out",
+    "update.pageTitle": "This copy cannot update itself. Opens the download page in your browser.",
+    "update.downloading": "Downloading {percent}%",
+    "update.installing": "Installing, Wingman restarts",
+    "update.ready": "Install {version} and restart",
+    "update.failed": "Update failed. Try again",
+    "update.failed.download": "The download did not finish. Check the internet connection. Nothing was changed.",
+    "update.failed.verify": "The downloaded file did not pass the check, so it was deleted. Nothing was changed.",
+    "update.failed.install": "The new version could not be put in place. Your current version still works.",
     "lf.title": "Live conversation",
     "lf.jump": "Jump to latest",
     "lf.jumpNew": "Jump to latest ({n} new)",
@@ -552,6 +564,9 @@
     "set.privacy.askBeforeCliStart.label": "Ask before a call started from the command line starts listening",
     "set.privacy.askBeforeCliStart.help":
       "On: if a program or script runs the wingman command to start a call, a window asks you first. Practice calls never ask. Stopping and deleting a call from the command line always asks.",
+    "set.updates.check.label": "Tell me when there is a new version",
+    "set.updates.check.help":
+      "On: when Wingman opens, it asks GitHub for the newest version and shows an Update button when there is one. Nothing is installed before you click. Off: it never asks.",
     "set.budget.idleStopMin.label": "Stop by itself after silence",
     "set.budget.idleStopMin.help": "If nobody speaks for this long, the call stops and the microphone is released. 0 means never.",
     "set.assist.answerMe.label": "AI answers to my own questions",
