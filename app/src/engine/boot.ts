@@ -158,7 +158,9 @@ export const sup = new HealthSupervisor({
   slowSttMs: S.health.slowSttMs,
   minSamples: S.health.minSamples,
 });
-sup.set({ noAi, bankFailed: bank.length === 0 && !interview });
+// No pack is normal (a new user, the "empty" starter pack): the AI answers alone. A pack that cannot be read has already stopped the start (loadBank).
+// Only without AI are no prepared cards a failure: then nothing is left that could answer.
+sup.set({ noAi, bankFailed: noAi && bank.length === 0 && !interview });
 export const breakers = new Map(
   REFLEX_MODELS.map((m) => [m, new CircuitBreaker({ failures: S.llm.circuit.failures, windowMs: 10_000, cooldownMs: S.llm.circuit.cooldownMs })]),
 );
