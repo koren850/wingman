@@ -6,7 +6,7 @@ import { loadMemory } from "../session/store.ts";
 import { answerAsk, showRecap, type FlowDeps } from "../session/askflow.ts";
 import type { AskEnv } from "../session/ask.ts";
 import { ht } from "../htext.ts";
-import { log, cost, notesAbort, S, registry, transcript, speakers, houseStyle, bank, UI_LANG } from "./boot.ts";
+import { log, cost, notesAbort, S, registry, transcript, speakers, houseStyle, bank, UI_LANG, sharedCtx } from "./boot.ts";
 import { usableModels, llmFailed } from "./degrade.ts";
 import { emitCard } from "./cards.ts";
 import { st } from "./state.ts";
@@ -42,6 +42,8 @@ function env(offline = false): AskEnv {
       profile: [p.about, p.business].filter(Boolean).join("\n"),
       houseStyle,
       bankIndex: bankIndex(bank),
+      digest: sharedCtx.digest,
+      filesWhole: true,
     },
     labels: { offline: askOffline(), noCall: askNoCall(), nothing: askNothing() },
     onFail: (m, e) => llmFailed(m, e),

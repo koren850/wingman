@@ -171,7 +171,8 @@ async function prepareContext() {
     const model = r && r.digest && r.model ? r.model : KN.fromSaved(plan);
     H.prepared = model;
     const why = r && !r.digest ? r.reason : "";
-    H.prepNote = r && r.digest ? T("ctx.prepared") : why && T("ctx.prep." + why) !== "ctx.prep." + why ? T("ctx.prep." + why) : T("ctx.preparedNoDigest");
+    const read = r && r.partial ? " " + T("ctx.prep.partial", r.partial) : "";
+    H.prepNote = r && r.digest ? T("ctx.prepared") + read : why && T("ctx.prep." + why) !== "ctx.prep." + why ? T("ctx.prep." + why) : T("ctx.preparedNoDigest");
     const failed = !r || why === "failed" || why === "timeout"; // a real failure gets a box with a button; "no digest yet" is only a note
     const slot = $("ctx-prepared");
     if (slot) {

@@ -31,7 +31,7 @@ import { HealthSupervisor, CircuitBreaker } from "../health.ts";
 import { FrameTracker } from "../frame.ts";
 import { TipGate, type TimedLine } from "../tips.ts";
 import { SelfCheckGate } from "../selfcheck.ts";
-import { loadAttachments, confirmAttachments, backgroundBlock } from "../attachments.ts";
+import { loadAttachments, confirmAttachments, backgroundBlock, backgroundChunks } from "../attachments.ts";
 import { factsActive } from "./rules.ts";
 import { Intake } from "../moments/intake.ts";
 import { MOMENT_RULES } from "../moments/prompt.ts";
@@ -40,7 +40,6 @@ import { Observer } from "../moments/observer.ts";
 import { schedulerConfig, type SchedulerConfig } from "../moments/scheduler.ts";
 import { withSettings, DEFAULT_BUDGETS } from "../context/budget.ts";
 import type { SharedContext } from "../context/build.ts";
-import { chunkText } from "../context/retrieve.ts";
 
 export const args = process.argv.slice(2);
 const loaded = loadSettingsOrExit(args);
@@ -228,11 +227,12 @@ export const sharedCtx: SharedContext = {
   })(),
   houseStyle,
   bankIndex: bank.map((c) => `- ${c.id}: ${c.title}`).join("\n"),
+  filesWhole: true,
   digest: {
     roster: [],
     agenda: [],
     facts: [],
     likelyQuestions: [],
-    chunks: background ? chunkText(background.replace(/<\/?background_files>/g, "")).map((text, i) => ({ id: `b${i + 1}`, source: "attachment", text })) : [],
+    chunks: backgroundChunks(attachFiles),
   },
 };

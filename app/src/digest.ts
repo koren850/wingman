@@ -9,13 +9,14 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { buildContext, type SharedContext } from "./context/build.ts";
-import { DEFAULT_BUDGETS, RETRIEVE, type Budgets } from "./context/budget.ts";
+import { DEFAULT_BUDGETS, estimateTokens, RETRIEVE, type Budgets } from "./context/budget.ts";
 import { chunkText } from "./context/retrieve.ts";
 import type { CtxRecord } from "./context/record.ts";
 import { cleanQa } from "./packgen.ts";
 import { ProviderError } from "./providers/errors.ts";
 import { generateOnce, providerOptionsFor, withFallbacks, type ModelRegistry } from "./providers/llm.ts";
 import { toInstructions } from "./session/ask.ts";
+import { escapeUntrusted } from "./session/render.ts";
 import { cleanText } from "./session/patch.ts";
 import { emptyDigest, seedFromDigest, type Digest } from "./session/seed.ts";
 import { KINDS, type MemoryKind, type SessionMemory } from "./session/types.ts";
@@ -66,6 +67,8 @@ export type DigestResult = {
   /** facts left out because their source line is not in the text, or missing */
   droppedFacts: number;
   usage?: { usage: unknown; providerMetadata: unknown; model: string };
+  /** names of the texts the model did not get in full (too long for one reading) */
+  cut?: string[];
   record?: CtxRecord;
   ms: number;
 };
@@ -103,6 +106,16 @@ export function inputParts(input: DigestInput): Part[] {
 
 /** What the model reads: files marked, line breaks shown as a mark (the context builder folds line breaks). */
 const forModel = (parts: Part[]): string => parts.map((p) => `[file: ${p.name}] ${p.text.replace(/\n+/g, " ¶ ")}`).join("\n");
+
+/** The texts that do not fit the digest budget, whole or in part, or that inputParts cut before. */
+function cutParts(input: DigestInput, parts: Part[], budget: number): string[] {
+  const given = [input.text, ...(input.files ?? []).map((f) => f?.text)].filter((t) => String(t ?? "").trim()).length;
+  const names = parts.filter((p) => p.text.length >= MAX_FILE_CHARS).map((p) => p.name);
+  for (let i = 0; i < parts.length; i++)
+    if (estimateTokens(escapeUntrusted(forModel(parts.slice(0, i + 1))).replace(/\s+/g, " ")) > budget - 10 && !names.includes(parts[i].name))
+      names.push(parts[i].name);
+  return [...names, ...Array.from({ length: given - parts.length }, () => "")];
+}
 const squash = (s: string): string =>
   s
     .normalize("NFKC")
@@ -188,6 +201,7 @@ export async function runDigest(input: DigestInput, env: DigestEnv): Promise<Dig
     budgets: env.budgets ?? DEFAULT_BUDGETS,
   });
   const timeoutMs = env.timeoutMs ?? 20_000;
+  const cut = cutParts(input, parts, (env.budgets ?? DEFAULT_BUDGETS).digest.trigger);
   try {
     const r = await withFallbacks(
       env.models,
@@ -222,7 +236,16 @@ export async function runDigest(input: DigestInput, env: DigestEnv): Promise<Dig
     const p = parseDigest(String(r.out.text ?? ""), hay, input.kind);
     if (!p) return raw("garbage", { usage, record: ctx.record });
     const digest: Digest = { ...p.digest, chunks: rawChunks(parts) };
-    return { digest, memory: seedFromDigest(digest, now), source: "ai", droppedFacts: p.dropped, usage, record: ctx.record, ms: Date.now() - t0 };
+    return {
+      digest,
+      memory: seedFromDigest(digest, now),
+      source: "ai",
+      droppedFacts: p.dropped,
+      usage,
+      record: ctx.record,
+      ms: Date.now() - t0,
+      ...(cut.length ? { cut } : {}),
+    };
   } catch (e) {
     return raw(e instanceof ProviderError ? e.kind : "error", { record: ctx.record });
   }

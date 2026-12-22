@@ -1,6 +1,6 @@
 "use strict";
 // "Prepare" for a meeting plan: run src/prepare-cli.ts (the digest) as a child process and read the saved digest back. No Electron here, so tests can run it.
-//   runPrepare({ exec, plan, attachDir, out, lang, timeoutMs })  -> { ok, digest: boolean, reason?, counts? }   (never throws, never returns file text)
+//   runPrepare({ exec, plan, attachDir, out, lang, timeoutMs })  -> { ok, digest: boolean, reason?, partial?, counts? }   (never throws, never returns file text)
 //   readDigestModel(file)                                       -> the "before the call" model from the saved digest.json, or null
 // exec(args, opts, cb) is execTsx from window.cjs (a test passes a fake). The child makes at most one model call (the digest) and prints one JSON line.
 const nodeFs = require("node:fs");
@@ -52,6 +52,7 @@ function runPrepare(o) {
               ok: true,
               digest: j.digest === true,
               ...(reason ? { reason } : {}),
+              ...(Number.isInteger(j.partial?.read) && Number.isInteger(j.partial?.of) ? { partial: { read: j.partial.read, of: j.partial.of } } : {}),
               ...(j.counts && typeof j.counts === "object" ? { counts: j.counts } : {}),
             });
           }

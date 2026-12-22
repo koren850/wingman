@@ -507,6 +507,7 @@
     "ctx.prep.timeout": "Reading your text took too long. It is saved and will be used as plain background.",
     "ctx.prep.raw": "Wingman could not find clear points in your text. It will be used as plain background.",
     "ctx.prep.empty": "There is no text to read yet. Add some meeting context first.",
+    "ctx.prep.partial": "It was too long to read in one go: only {read} of {of} texts were read in full. The call can still search all of it.",
     "ctx.prep.busy": "Wingman is already reading this meeting.",
     "ctx.prep.retry": "Try again",
     "err.digest-failed.what": "Wingman could not read your meeting text.",
