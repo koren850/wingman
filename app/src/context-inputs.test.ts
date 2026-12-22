@@ -713,6 +713,7 @@ test("the background store takes a .docx, a .eml and text from a web page; names
   const bad = await st.addFile("x.eml", Buffer.from("no headers here"));
   assert.equal(bad.ok, false);
   assert.match(bad.error, /not a mail file/);
+  await new Promise((r) => setTimeout(r, 30)); // the list is sorted by file time: two files in one clock tick have no order
   const web = st.addText("Hosting guide", "Web page: docs.example.com - Hosting guide\n\nWe run 12 sites. " + "More text. ".repeat(30));
   assert.equal(web.ok, true);
   const names = st.list().files.map((f: { name: string }) => f.name);
