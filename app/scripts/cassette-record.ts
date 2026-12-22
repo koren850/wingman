@@ -194,6 +194,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv, deps: Deps): 
     out,
     meetings.map((g) => partOf(g.id)).filter((p) => existsSync(p)),
     pace || 1,
+    a.prep,
   );
   deps.log(`Done: ${n} entries in ${out}, about $${spent.toFixed(3)} booked${stopped ? " (stopped at the cap)" : ""}.`);
   if (deps.report) Object.assign(deps.report, { spentUsd: spent, entries: n, stopped, cassette: out });

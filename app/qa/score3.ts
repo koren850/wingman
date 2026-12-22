@@ -20,8 +20,20 @@ export const HOLD_MS = 500;
 export const HOLDS = [0, HOLD_MS, 1000] as const;
 const BURST_MS = 5 * 60_000;
 
+/** A card longer than this is not read during a call: the notes pasted whole would otherwise hold every label. The product asks for far shorter lines. */
+export const MAX_ANSWER_WORDS = 30;
+const tokensOf = (t: string): string[] => t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+/** The line said back: mostly its words, most of them, and no figure of its own. A short answer that picks one of its words ("Postgres") is not that. */
+export function repeats(text: string, line: string): boolean {
+  const said = new Set(tokensOf(line));
+  const w = new Set(tokensOf(text));
+  const shared = [...w].filter((x) => said.has(x)).length;
+  return shared >= w.size * 0.8 && shared >= said.size * 0.6 && [...w].every((x) => said.has(x) || !/\p{N}/u.test(x));
+}
+
 /** Does this line answer the question with what the labels ask for? */
 export function answers(text: string, labels: readonly string[], question: string, notes = ""): boolean {
+  if (tokensOf(text).length > MAX_ANSWER_WORDS || (question && repeats(text, question))) return false;
   if (!labels.every((l) => states(text, l, undefined, true))) return false;
   const asked = statementsOf(question).flatMap((s) => s.words);
   const rest = labels.filter((l) => !/\p{Nd}/u.test(l)).flatMap((l) => statementsOf(l).flatMap((s) => s.words));

@@ -80,6 +80,16 @@ export function measure(per: Per, basis: Basis, source: string): Section {
  *  "direct question: first card p95" is about speed, so it must not wait for a card with the right words: measured on hits only, a model that answers
  *  slowly or wrongly gave no value at all. A question that got no card is counted as `none`. Pure. */
 export function directFirstCard(per: { golden: Golden; run: MeetingRun }[]): { n: number; none: number; p50: number | null; p95: number | null } {
+  const { ms, none } = directTimes(per);
+  return { n: ms.length, none, p50: percentile(ms, 50), p95: percentile(ms, 95) };
+}
+/** What the ship line reads: the p95 over ALL direct questions. One that got no card never ends, so silence cannot pass a speed line. */
+export function directSpeed(per: { golden: Golden; run: MeetingRun }[]): { value: number; n: number } | undefined {
+  const { ms, none } = directTimes(per);
+  const value = percentile([...ms, ...Array<number>(none).fill(Infinity)], 95);
+  return value === null ? undefined : { value, n: ms.length + none };
+}
+function directTimes(per: { golden: Golden; run: MeetingRun }[]): { ms: number[]; none: number } {
   const ms: number[] = [];
   let none = 0;
   for (const { golden: g, run } of per) {
@@ -91,7 +101,7 @@ export function directFirstCard(per: { golden: Golden; run: MeetingRun }[]): { n
       else none++;
     }
   }
-  return { n: ms.length, none, p50: percentile(ms, 50), p95: percentile(ms, 95) };
+  return { ms, none };
 }
 
 export type BudgetRow = { id: string; now: number; budget: number | undefined; unit: "usd" | "ms"; verdict: "ok" | "FAIL" | "new" };

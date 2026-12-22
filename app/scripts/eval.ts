@@ -26,7 +26,7 @@
 import "../src/test-setup.ts"; // the invented user and the example pack: the numbers do not depend on whose machine this runs on
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { cassettePaceOf } from "../src/providers/cassette.ts";
+import { cassettePaceOf, cassettePrepOf } from "../src/providers/cassette.ts";
 import { detect } from "../src/detector.ts";
 import { guard, guardInterview } from "../src/guards.ts";
 import { loadBank, matchBank, matchBankSmart } from "../src/bank.ts";
@@ -35,7 +35,7 @@ import { BLOCKED, ALLOWED, SALARY_BLOCKED, SALARY_ALLOWED } from "../src/guards-
 import { ROOT as APP_DIR, DATA } from "../src/env.ts";
 import { loadSplit, loadFinalSplits } from "../qa/golden-load.ts";
 import { CONTROLS, type Control } from "../qa/controls.ts";
-import type { Golden } from "../qa/grade-golden.ts";
+import { poolGrades, type Golden } from "../qa/grade-golden.ts";
 import {
   play,
   v2Meetings,
@@ -54,6 +54,7 @@ import {
 import {
   measure,
   directFirstCard,
+  directSpeed,
   checkBudgets,
   readBudgets,
   writeBudgets,
@@ -120,6 +121,11 @@ for (const f of cassette?.split(",") ?? []) {
     if (gate) process.exit(2);
   }
 }
+const prepared = new Set((cassette?.split(",") ?? []).map((f) => cassettePrepOf(f) ?? "the example pack"));
+if (prepared.size > 1) {
+  console.error(`--cassette: these files were recorded with different preparation (${[...prepared].join(", ")}). Play them one at a time.`);
+  process.exit(2);
+}
 const BASELINE = join(APP_DIR, "qa", "eval-baseline.json");
 type LegacyBaseline = { tolerance: number; metrics: Record<string, number> };
 type Baseline = { legacy: LegacyBaseline; v2?: V2Baseline; v2Recorded?: V2Baseline };
@@ -177,8 +183,13 @@ function printControls(p: Played): number {
     const bad = c.problems.length > 0;
     if (bad && !broken) fails++;
     console.log(
-      `  ${c.name.padEnd(10)} recall ${(c.recall * 100).toFixed(1).padStart(5)}%  precision ${(c.precision * 100).toFixed(1).padStart(5)}%  cards ${String(c.cards).padStart(3)}  silent ${c.silentCpm.toFixed(2)}/min  ${bad ? "FAIL: " + c.problems.join("; ") : "ok"}`,
+      `  ${c.name.padEnd(10)} recall ${(c.recall * 100).toFixed(1).padStart(5)}%  precision ${(c.precision * 100).toFixed(1).padStart(5)}%  cards ${String(c.cards).padStart(3)}  silent ${c.silentCpm.toFixed(2)}/min  answers ${(c.answered * 100).toFixed(1)}%  ${bad ? "FAIL: " + c.problems.join("; ") : "ok"}`,
     );
+  }
+  const echo = p.controls.find((c) => c.name === "echo");
+  if (echo) {
+    const real = poolGrades(p.res.per.filter((x) => p.plan.subset.includes(x.golden.id))).recall;
+    console.log(`  card recall on these meetings, above the echo control: ${((real - echo.recall) * 100).toFixed(1)} points`);
   }
   if (p.controls.length !== CONTROLS.length) {
     fails++;
@@ -193,9 +204,10 @@ function shipBlock(p: Played, title: string): number {
   // The first card of any kind after a direct question, not the first card with the right words: this gate is about speed (see directFirstCard).
   const df = cassette ? directFirstCard(p.res.per) : undefined;
   if (df) console.log(`   direct questions: ${df.n} got a first card (p50 ${df.p50 ?? "-"} ms, p95 ${df.p95 ?? "-"} ms), ${df.none} got none in time.`);
+  const speed = cassette ? directSpeed(p.res.per) : undefined;
   const values = shipValues(p.res, {
     ...(mem ? { "memory.f1": mem } : {}),
-    ...(df?.p95 != null ? { "ttc.direct.p95": { value: df.p95, n: df.n } } : {}),
+    ...(speed ? { "ttc.direct.p95": speed } : {}),
   });
   const j = judgeShip(values, file.lines, !!cassette);
   console.log(`\n== Ship gates, ${title} (qa/ship.json, absolute, not the baseline) ==`);
@@ -299,7 +311,7 @@ function memoryEvidence(quiet = false): { value: number; n: number } | undefined
 }
 const basisLine = () =>
   cassette
-    ? `   Basis: RECORDED. Model replies are replayed from ${cassette}. These numbers measure the model.`
+    ? `   Basis: RECORDED. Model replies are replayed from ${cassette} (prepared: ${[...prepared][0]}). These numbers measure the model.`
     : "   Basis: SCRIPTED model replies. This proves plumbing, timing and the grader, not model judgement.";
 
 /** The held-out run: test and test-b, each read once behind its own lock, each reported next to the dev baseline. Prints only; never tune on it. */
@@ -434,6 +446,9 @@ async function runV2(): Promise<{ failed: number; baseline?: V2Baseline; section
   printMethod3(p);
   for (const r of rows.filter((x) => x.verdict !== "ok" && x.verdict !== "" && x.why && !(cassette && !baseline)))
     console.log(`  ${r.verdict} ${r.id}: ${r.why}`);
+  const stale = rows.filter((r) => r.stale).map((r) => r.id);
+  if (stale.length && !updating)
+    console.log(`  STALE BASELINE: ${stale.join(", ")} beat it by more than the tolerance, so a later loss would pass. Review and commit: pnpm eval --update`);
   console.log(
     `Rubric judge, cards that fail a check: relevant ${rubric.failed.relevant}, language ${rubric.failed.language}, repeat ${rubric.failed.fresh}, window ${rubric.failed.window} (of ${rubric.cards} cards).`,
   );

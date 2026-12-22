@@ -11,7 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "./env.ts";
 import { tsx } from "./test-platform.ts";
-import { measure, directFirstCard, checkBudgets, readBudgets, pathOf, BUDGET_TOLERANCE, COST_PER_HOUR_GATE, type Section } from "../qa/budgets.ts";
+import { compare, baselineOf } from "../qa/eval-v2.ts";
+import { measure, directFirstCard, directSpeed, checkBudgets, readBudgets, pathOf, BUDGET_TOLERANCE, COST_PER_HOUR_GATE, type Section } from "../qa/budgets.ts";
 import { modelJudgeSummary, judgeCassettePath } from "../qa/judge-eval.ts";
 import { loadSplit } from "../qa/golden-load.ts";
 import { main as recordMain, estimate, parseArgs, JUDGE_USD_PER_CARD } from "../scripts/cassette-record.ts";
@@ -349,4 +350,19 @@ test("directFirstCard: speed of the first card of any kind after a direct questi
   assert.equal(r.p50, 1000);
   assert.equal(r.p95, 4000);
   assert.deepEqual(directFirstCard([]), { n: 0, none: 0, p50: null, p95: null });
+  assert.deepEqual(directSpeed([{ golden, run }]), { value: Infinity, n: 3 }, "the question with no card counts as one that never got it");
+  assert.equal(directSpeed([]), undefined);
+});
+
+test("compare: cards per hour is lower-is-better with a tenth of room, and a clear gain is flagged as a stale baseline", () => {
+  const metric = (id: string, value: number, unit: "#" | "%", better: "lower" | "higher") => ({ id, label: id, value, n: 300, unit, better });
+  const base = baselineOf([metric("cards.perHour", 80, "#", "lower"), metric("card.precision", 0.8, "%", "higher")], 1, 1);
+  const run = (perHour: number, precision: number) =>
+    compare([metric("cards.perHour", perHour, "#", "lower"), metric("card.precision", precision, "%", "higher")], base).rows;
+  assert.equal(run(87, 0.8)[0]!.verdict, "ok");
+  assert.equal(run(90, 0.8)[0]!.verdict, "FAIL");
+  assert.deepEqual(
+    run(73, 0.92).map((r) => !!r.stale),
+    [false, true],
+  );
 });
