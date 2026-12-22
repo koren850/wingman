@@ -101,7 +101,7 @@ const ITEMS = [
     group: "call",
     label: "Important cards only",
     kind: "bool",
-    help: "On: a card only for clear questions to you (a question mark, a direct request, your name), at most 2 every 2 minutes. Price and date cards and the cards about what you said always show. Off: every likely question gets a card (cards.maxPerMinute).",
+    help: "On: only clear questions to you (a question mark, a request, your name) count, so fewer answers are asked for. Not a limit on cards: live-reading, price, date and your-own-words cards still show. Off: every likely question counts.",
   },
   {
     key: "cards.quiet",
@@ -143,7 +143,7 @@ const ITEMS = [
     group: "answers",
     label: "Live tips",
     kind: "bool",
-    help: "Now and then one small tip under the answer: a question to ask, something to pin down, a term explained. Never during quiet mode or right after an answer.",
+    help: "Short reminders with no AI: time left, time to wrap up, and (with its own switch) when you talk too much. Not in quiet mode or right after an answer. Suggested questions and explained terms are not controlled by this.",
   },
   {
     key: "tips.minGapMs",
@@ -201,22 +201,11 @@ const ITEMS = [
     help: "Off by default. On: the Ask tab and wingman lookup may read one public web page per use (https only, no private address) and show its address and the exact sentence. Never by itself during a call.",
   },
   {
-    key: "lookup.maxUsdPerCall",
-    group: "money",
-    label: "Most one lookup may cost",
-    kind: "number",
-    min: 0,
-    max: 5,
-    step: 0.01,
-    unit: "USD",
-    help: "Only when the AI shortens the sentence of a lookup. The sentence itself costs nothing and is the default answer. 0 means never use the AI for a lookup.",
-  },
-  {
     key: "selfCheck.careful",
     group: "call",
     label: "Warn me when I commit to a price, date or promise",
     kind: "bool",
-    help: "An amber card with a hedge you can use, when you say a price, a date or a promise. No AI involved.",
+    help: "An amber card when you commit to a price, date or promise, or say a number that does not match your notes. Checked on this computer, with no extra AI call. The AI's own Check cards are not switched off by this.",
   },
   {
     key: "selfCheck.fix",

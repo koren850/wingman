@@ -92,7 +92,7 @@ assist:
 
 # ---- Cards ----
 cards:
-  focus: true # "Important cards only": cards only for clear questions (question mark, direct request, the user's name), at most 2 per 2 minutes
+  focus: true # "Important cards only": only clear questions (question mark, direct request, the user's name) count; local cards are also held to 2 per 2 minutes (live-reading cards are not)
   maxPerMinute: 3 # at most this many NEW cards shown per window (calm screen; price and guarantee cards are exempt)
   windowMs: 60000 # the window for maxPerMinute
   maxOnScreen: 4 # cards kept in the overlay
@@ -189,7 +189,7 @@ coach:
 # ---- Lookup: look up one term on a public web page (wingman lookup, Ask tab). Off by default ----
 lookup:
   enabled: false # true = the lookup button and command work. One request per use, https only, no private addresses
-  maxUsdPerCall: 0.05 # most one lookup may cost if it uses the AI to shorten the page text (0 = never use the AI)
+  maxUsdPerCall: 0.05 # not used: a lookup never calls the AI. Still accepted so that existing settings files load
 
 # ---- Background files from "Plan a call" (text the AI may read as background) ----
 attachments:

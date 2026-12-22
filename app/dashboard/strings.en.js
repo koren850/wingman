@@ -606,7 +606,7 @@
       "On: when the other side asks, the AI can write a short answer, not only pick a Prepared card. Off: Prepared cards and “Buy time” lines only. Your own questions use the setting above.",
     "set.cards.focus.label": "Important cards only",
     "set.cards.focus.help":
-      "On: a card only for clear questions to you (a question mark, a direct request, your name), at most 2 every 2 minutes. Price and date cards and the cards about what you said always show. Off: every likely question gets a card (cards.maxPerMinute).",
+      "On: only clear questions to you (a question mark, a request, your name) count, so fewer answers are asked for. Not a limit on cards: live-reading, price, date and your-own-words cards still show. Off: every likely question counts.",
     "set.cards.quiet.label": "Start every call in quiet mode",
     "set.cards.quiet.help": "Cards are saved for the review but not shown on the answer window until you switch quiet off.",
     "set.reflex.stall.label": "“Buy time” lines",
@@ -614,7 +614,7 @@
       "On: when no answer is ready in time, show a line like “Let me check and get back to you”. Off (default): nothing until a real answer is ready. Price, timeline and guarantee cards show either way.",
     "set.tips.enabled.label": "Live tips",
     "set.tips.enabled.help":
-      "Now and then one small tip under the answer: a question to ask, something to pin down, a term explained. Never during quiet mode or right after an answer.",
+      "Short reminders with no AI: time left, time to wrap up, and (with its own switch) when you talk too much. Not in quiet mode or right after an answer. Suggested questions and explained terms are not controlled by this.",
     "set.tips.minGapMs.label": "Time between tips, at least",
     "set.tips.minGapMs.help": "Keeps the screen calm: never more than one tip in this time.",
     "set.tips.talkRatio.label": "Tell me when I talk too much",
@@ -629,11 +629,9 @@
     "set.lookup.enabled.label": "Look a term up on the web (Ask tab and wingman lookup)",
     "set.lookup.enabled.help":
       "Off by default. On: the Ask tab and wingman lookup may read one public web page per use (https only, no private address) and show its address and the exact sentence. Never by itself during a call.",
-    "set.lookup.maxUsdPerCall.label": "Most one lookup may cost",
-    "set.lookup.maxUsdPerCall.help":
-      "Only when the AI shortens the sentence of a lookup. The sentence itself costs nothing and is the default answer. 0 means never use the AI for a lookup.",
     "set.selfCheck.careful.label": "Warn me when I commit to a price, date or promise",
-    "set.selfCheck.careful.help": "An amber card with a hedge you can use, when you say a price, a date or a promise. No AI involved.",
+    "set.selfCheck.careful.help":
+      "An amber card when you commit to a price, date or promise, or say a number that does not match your notes. Checked on this computer, with no extra AI call. The AI's own Check cards are not switched off by this.",
     "set.selfCheck.fix.label": "Correct me when I contradict the meeting background",
     "set.selfCheck.fix.help":
       "A red card with the right fact when something you said clearly differs from the prepared meeting and its files. Needs a prepared meeting.",
