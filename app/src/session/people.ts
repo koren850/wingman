@@ -20,8 +20,9 @@ const MAX_KW = 12;
 const MAX_SCAN = 300;
 const MAX_PROMISES = 3;
 
-/** `kw`: up to 12 plain words that say what the call was about (company, topic, summary). Local bag of words, no model. */
-export type PastCall = { id: string; at: number; topic?: string; promises: { who: string; text: string }[]; kw?: string[] };
+/** `kw`: up to 12 plain words that say what the call was about (company, topic, summary). Local bag of words, no model.
+ *  `company`: what stood in brackets after this person's name in the meeting plan ("Dana Levi (Acme)"). */
+export type PastCall = { id: string; at: number; topic?: string; promises: { who: string; text: string }[]; kw?: string[]; company?: string };
 export type PersonRec = { name: string; calls: PastCall[] };
 /** `blocked`: names (normalised) the user deleted from the list. A later call does not bring them back. */
 export type PeopleIndex = { v: 1; people: Record<string, PersonRec>; done: string[]; blocked?: string[] };
@@ -74,7 +75,17 @@ export function readIndex(file: string): PeopleIndex {
           return who && text ? [{ who, text }] : [];
         });
         const kw = (Array.isArray(c.kw) ? c.kw : []).filter((w): w is string => typeof w === "string" && w.length >= 2 && w.length <= 30).slice(0, MAX_KW);
-        return [{ id: c.id.slice(0, 60), at: c.at, ...(topic ? { topic } : {}), promises: promises.slice(0, MAX_PROMISES), ...(kw.length ? { kw } : {}) }];
+        const company = cleanText(c.company, 60);
+        return [
+          {
+            id: c.id.slice(0, 60),
+            at: c.at,
+            ...(topic ? { topic } : {}),
+            promises: promises.slice(0, MAX_PROMISES),
+            ...(kw.length ? { kw } : {}),
+            ...(company ? { company } : {}),
+          },
+        ];
       });
       const name = cleanText(p.name, 80);
       if (name && calls.length) people[k] = { name, calls: calls.slice(0, MAX_CALLS_PER_PERSON) };
@@ -116,9 +127,21 @@ export function callKeywords(parts: { topic?: string; roles?: string[]; summary?
   return out.slice(0, MAX_KW);
 }
 const isMe = (who: string) => ME.test(who.trim());
+/** The plain words of 3+ letters of a text. */
+const plainWords = (t: string): string[] => [...wordSeg.segment(normName(t))].filter((x) => x.isWordLike && x.segment.length >= 3).map((x) => x.segment);
+/** "Dana Levi (Acme), Noam" -> each name with what stands in brackets after it. */
+const companies = (who: string): { name: string; company: string }[] =>
+  who.split(/[,;\n]/).flatMap((w) => {
+    const m = /^([^(]*)\(([^)]*)\)/.exec(w);
+    return m && m[1].trim() && m[2].trim() ? [{ name: m[1].trim(), company: m[2].trim() }] : [];
+  });
 
 /** What one finished call says about the people on its roster (the other side only): the last topic and the promises still open. Null when there is nothing to remember. */
-export function summarizeCall(id: string, at: number, mem: SessionMemory): { names: string[]; call: PastCall } | null {
+export function summarizeCall(
+  id: string,
+  at: number,
+  mem: SessionMemory,
+): { names: string[]; call: PastCall; company: (name: string) => string | undefined } | null {
   const names = mem.roster.filter((p) => p.side !== "me").map((p) => p.name);
   if (!names.length) return null;
   const topic = cleanText(mem.topic.now || mem.topic.history.at(-1)?.label, 120);
@@ -135,7 +158,10 @@ export function summarizeCall(id: string, at: number, mem: SessionMemory): { nam
     roles: mem.roster.filter((p) => p.side !== "me").flatMap((p) => (p.role ? [p.role] : [])),
     summary: mem.summary,
   });
-  return { names, call: { id, at, ...(topic ? { topic } : {}), promises, ...(kw.length ? { kw } : {}) } };
+  // the plan's "who joins" is kept as a fact of the call (seedForCall), with the companies in brackets
+  const planned = mem.facts.filter((f) => f.src === "brief").flatMap((f) => companies(f.text.replace(/^[^:(]*:/, "")));
+  const company = (name: string) => cleanText(planned.find((p) => sameName(p.name, name))?.company, 60);
+  return { names, call: { id, at, ...(topic ? { topic } : {}), promises, ...(kw.length ? { kw } : {}) }, company };
 }
 
 export type IndexOptions = {
@@ -181,7 +207,10 @@ export function indexFinishedCalls(o: IndexOptions): number {
         const k = normName(name);
         if (!k || blocked.has(k)) continue;
         const rec = idx.people[k] ?? { name, calls: [] };
-        rec.calls = [s.call, ...rec.calls.filter((c) => c.id !== id)].sort((a, b) => b.at - a.at).slice(0, MAX_CALLS_PER_PERSON);
+        const company = s.company(name);
+        rec.calls = [{ ...s.call, ...(company ? { company } : {}) }, ...rec.calls.filter((c) => c.id !== id)]
+          .sort((a, b) => b.at - a.at)
+          .slice(0, MAX_CALLS_PER_PERSON);
         idx.people[k] = rec;
       }
       added++;
@@ -209,26 +238,63 @@ export function pastText(kind: "promise" | "topic", name: string, text: string, 
 }
 
 /**
- * Up to 5 facts about people you met before, for the names on a new call. Open promises come first (they can be acted on), then the last topic of
- * each person, newest call first. One call's facts are not repeated for two names. `exclude` is a call folder to leave out (the call itself).
+ * The one stored person that `name` surely means, with their newest fitting call. A full name of two or more words is enough. A first name or a part
+ * of a name needs one single stored person AND a word in common: the company in brackets when the meeting gives one, else the meeting's topic words.
+ * Another company never matches. In doubt: nothing, because a wrong match shows one client's business on another client's call.
  */
-export function pastFactsFor(names: string[], o: { file: string; max?: number; exclude?: string }): PastFact[] {
+function samePerson(recs: PersonRec[], name: string, hint: string[], about: Set<string>, exclude: string | undefined) {
+  const named = recs.filter((r) => sameName(name, r.name));
+  const full = tokenSet(name).size >= 2 ? named.filter((r) => normName(r.name) === normName(name)) : [];
+  const fits = (full.length ? full : named).flatMap((rec) => {
+    for (const call of [...rec.calls].sort((a, b) => b.at - a.at)) {
+      if (call.id === exclude) continue;
+      const theirs = plainWords(call.company ?? "");
+      if (hint.length && theirs.length && !hint.some((w) => theirs.includes(w))) continue;
+      const known = [...theirs, ...(call.kw ?? [])];
+      if (!full.length && !(hint.length ? hint.some((w) => known.includes(w)) : known.some((w) => about.has(w)))) continue;
+      return [{ rec, call }];
+    }
+    return [];
+  });
+  // without a company to tell them apart, two stored people of that name are one too many
+  if (!hint.length && !full.length && named.length > 1) return undefined;
+  return fits.length === 1 ? fits[0] : undefined;
+}
+
+export type PastQuery = {
+  file: string;
+  max?: number;
+  exclude?: string;
+  /** "who joins" as written, for the companies in brackets */
+  who?: string;
+  /** what the meeting is about (title, goal, notes, agenda), for a match by first name only */
+  about?: string[];
+};
+
+/**
+ * Up to 5 facts about people you met before, for the names on a new call (see samePerson). Open promises come first (they can be acted on), then the
+ * last topic of each person, newest call first. One call's facts are not repeated for two names. The stored name is shown, so a wrong match is seen.
+ * `exclude` is a call folder to leave out (the call itself).
+ */
+export function pastFactsFor(names: string[], o: PastQuery): PastFact[] {
   const idx = readIndex(o.file);
   const recs = Object.values(idx.people);
   const promises: PastFact[] = [],
     topics: PastFact[] = [];
-  const usedCalls = new Set<string>();
   const seenPerson = new Set<string>();
+  const planned = companies(o.who ?? "");
+  // a name is not a topic: it would match every call with that person
+  const nameWords = new Set(names.flatMap(plainWords));
+  const about = new Set(plainWords((o.about ?? []).join(" ")).filter((w) => !nameWords.has(w)));
   for (const name of names) {
-    const hits = recs.filter((r) => sameName(name, r.name)).sort((a, b) => (b.calls[0]?.at ?? 0) - (a.calls[0]?.at ?? 0));
-    const rec = hits[0];
-    if (!rec || seenPerson.has(normName(rec.name))) continue;
-    seenPerson.add(normName(rec.name));
-    const call = rec.calls.find((c) => c.id !== o.exclude);
-    if (!call || usedCalls.has(call.id + "|" + normName(rec.name))) continue;
-    usedCalls.add(call.id + "|" + normName(rec.name));
-    for (const p of call.promises) promises.push({ text: pastText("promise", name, p.text, p.who), who: name, at: call.at, callId: call.id, kind: "promise" });
-    if (call.topic) topics.push({ text: pastText("topic", name, call.topic), who: name, at: call.at, callId: call.id, kind: "topic" });
+    const hint = plainWords(planned.find((p) => sameName(p.name, name))?.company ?? "");
+    const hit = samePerson(recs, name, hint, about, o.exclude);
+    if (!hit || seenPerson.has(normName(hit.rec.name))) continue;
+    seenPerson.add(normName(hit.rec.name));
+    const { rec, call } = hit;
+    const at = { at: call.at, callId: call.id, who: rec.name };
+    for (const p of call.promises) promises.push({ text: pastText("promise", rec.name, p.text, p.who), ...at, kind: "promise" });
+    if (call.topic) topics.push({ text: pastText("topic", rec.name, call.topic), ...at, kind: "topic" });
   }
   const byNew = (a: PastFact, b: PastFact) => b.at - a.at;
   return [...promises.sort(byNew), ...topics.sort(byNew)].slice(0, Math.max(0, o.max ?? MAX_PAST_FACTS));

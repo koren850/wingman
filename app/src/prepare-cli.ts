@@ -92,7 +92,7 @@ async function main() {
       const file = join(USER_DATA, PEOPLE_FILE);
       indexFinishedCalls({ callsDir: CALLS, file });
       const names = namesForCall(d?.roster, p.who);
-      past = names.length ? pastFactsFor(names, { file }) : [];
+      past = names.length ? pastFactsFor(names, { file, who: p.who, about: [p.title ?? "", p.goal ?? "", p.notes ?? "", p.mustCover ?? ""] }) : [];
     }
   } catch {
     past = [];

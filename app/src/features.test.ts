@@ -324,9 +324,9 @@ test("deleting a call also drops its names, topic and promises from people.json"
     }),
   );
   indexFinishedCalls({ callsDir: calls, file });
-  assert.ok(pastFactsFor(["Gil"], { file }).length > 0);
+  assert.ok(pastFactsFor(["Gil"], { file, about: ["Acme"] }).length > 0);
   req("../dashboard/lib.cjs").deleteCall(calls, id);
-  assert.deepEqual(pastFactsFor(["Gil"], { file }), []);
+  assert.deepEqual(pastFactsFor(["Gil"], { file, about: ["Acme"] }), []);
   assert.ok(!JSON.stringify(readIndex(file).people).includes(id));
 });
 
@@ -337,9 +337,9 @@ test("people index: the Settings list shows what is stored and deleting a person
   const list = listPast(file);
   assert.deepEqual(list.map((p) => p.name).sort(), ["Dana Levi", "Ron Katz"]);
   assert.ok(!JSON.stringify(list).includes('"kw"'), "the list shows facts, not the search words");
-  assert.equal(pastFactsFor(["Dana"], { file }).length > 0, true);
+  assert.equal(pastFactsFor(["Dana"], { file, about: ["hosting"] }).length > 0, true);
   assert.equal(forgetPast(file, "dana levi"), true);
-  assert.deepEqual(pastFactsFor(["Dana"], { file }), []);
+  assert.deepEqual(pastFactsFor(["Dana"], { file, about: ["hosting"] }), []);
   assert.equal(forgetPast(file, "dana levi"), false, "already gone");
   // a later call with the same person does not bring the name back
   makeCall(
@@ -353,7 +353,7 @@ test("people index: the Settings list shows what is stored and deleting a person
     }),
   );
   indexFinishedCalls({ callsDir: calls, file });
-  assert.deepEqual(pastFactsFor(["Dana"], { file }), []);
+  assert.deepEqual(pastFactsFor(["Dana"], { file, about: ["hosting"] }), []);
   // and the search of finished calls leaves that person's calls out
   const r = await askPast(calls, "backups kept", { peopleFile: file });
   assert.equal(r.found, false, "the call with the deleted person is not searched");
