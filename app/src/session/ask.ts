@@ -13,6 +13,8 @@ import { ProviderError } from "../providers/errors.ts";
 import { cacheOptionsFor, providerOptionsFor, temperatureFor, withFallbacks, type ModelRegistry } from "../providers/llm.ts";
 import { isEmptyMemory, type SessionMemory } from "./types.ts";
 import { openLoops, promiseLine } from "./loops.ts";
+import { escapeUntrusted } from "./render.ts";
+import { userName } from "../profile.ts";
 
 // ---- prompts (language neutral: the model answers in the language of the call or of the question) ----
 export const RECAP_MARK = "You catch the user up";
@@ -36,6 +38,8 @@ Rules: never invent a name, a number, a date or a price that the call did not sa
 
 /** Added only when files are attached. */
 const ASK_FILES = "The files in <background_files> count as a source too: an answer taken from them is SRC call, and names the file.";
+
+const ASK_NOTES = "The notes typed for this call count as a source too: an answer taken from them is SRC call.";
 
 // ---- recap ----
 export type Recap = { where: string; decided: string[]; open: string[]; promised: string[]; asked: string[] };
@@ -201,6 +205,8 @@ export type AskEnv = {
   memory: SessionMemory;
   lines: RawLine[];
   shared?: SharedContext;
+  /** notes the user typed for this call (brief and during it): a source an answer may come from, with its figures */
+  notes?: readonly string[];
   budgets?: Budgets;
   signal?: AbortSignal;
   labels: AskLabels;
@@ -430,16 +436,25 @@ export async function runAsk(env: AskEnv, question: string, onPartial?: (text: s
   if (!env.models.length) return notes("no-ai");
   const pick = pickLines(env.lines, q, env.wholeTokens);
   const files = env.shared?.digest?.chunks ?? [];
+  const noted = env.notes ?? [];
+  // newest first: a profile cut to fit loses the oldest notes
+  const typed = noted.length
+    ? `Notes ${userName()} typed for this call:\n${[...noted]
+        .reverse()
+        .map((n) => "- " + escapeUntrusted(n))
+        .join("\n")}`
+    : "";
+  const shared = typed ? { ...env.shared, profile: [typed, env.shared?.profile].filter(Boolean).join("\n\n") } : env.shared;
   const ctx = buildContext({
     role: "ask",
-    roleInstructions: files.length ? `${ASK_INSTRUCTIONS}\n${ASK_FILES}` : ASK_INSTRUCTIONS,
+    roleInstructions: [ASK_INSTRUCTIONS, ...(files.length ? [ASK_FILES] : []), ...(noted.length ? [ASK_NOTES] : [])].join("\n"),
     memory: env.memory,
     rawLines: pick.lines,
     trigger: q,
-    shared: env.shared,
+    shared,
     budgets: budgetsFor(env.budgets, pick.whole, pick.lines),
   });
-  const source = [env.lines.map((l) => l.text).join("\n"), JSON.stringify(env.memory), q, ...files.map((c) => c.text)].join("\n");
+  const source = [env.lines.map((l) => l.text).join("\n"), JSON.stringify(env.memory), q, ...files.map((c) => c.text), ...noted].join("\n");
   const ac = new AbortController();
   const onAbort = () => ac.abort();
   env.signal?.addEventListener("abort", onAbort, { once: true });

@@ -67,7 +67,7 @@ export const DEFAULT_BUDGETS: Budgets = {
   compact: { total: 8000, shared: 3000, memory: 1800, roleInstructions: 900, rawTail: 2400, trigger: 100, retrieved: 0 },
   ask: { total: 12000, shared: 3000, memory: 1800, roleInstructions: 900, rawTail: 4500, trigger: 400, retrieved: 600 },
   // digest: the pre-meeting text itself goes in `trigger`
-  digest: { total: 30000, shared: 3000, memory: 0, roleInstructions: 900, rawTail: 0, trigger: 26000, retrieved: 0 },
+  digest: { total: 16000, shared: 3000, memory: 0, roleInstructions: 900, rawTail: 0, trigger: 12000, retrieved: 0 },
   wrapup: { total: 14000, shared: 3000, memory: 1800, roleInstructions: 900, rawTail: 7000, trigger: 100, retrieved: 0 },
 };
 

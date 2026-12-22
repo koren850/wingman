@@ -50,19 +50,10 @@ test("a large set of files is still searched: unrelated text stays out", () => {
 
 test("Prepare reports the texts that were too long to read in one go", async () => {
   const env = { registry: { resolve: async () => ({}) } as never, models: ["anthropic:x"], generate: (async () => ({ text: "{}" })) as never };
-  const he = "שלום לכולם, זו שורה ארוכה על הפרויקט. ".repeat(500);
-  const all = await runDigest(
-    {
-      text: "Goal: price",
-      files: [
-        { name: "a", text: he },
-        { name: "b", text: he },
-      ],
-    },
-    env,
-  );
-  assert.equal(all.cut, undefined, "two Hebrew files of 40,000 characters together fit");
-  const over = await runDigest({ files: ["a", "b", "c"].map((name) => ({ name, text: he + he })) }, env);
+  const he = "שלום לכולם, זו שורה ארוכה על הפרויקט. ".repeat(300);
+  const all = await runDigest({ text: "Goal: price", files: [{ name: "a", text: he }] }, env);
+  assert.equal(all.cut, undefined);
+  const over = await runDigest({ files: ["a", "b", "c"].map((name) => ({ name, text: he })) }, env);
   assert.ok(over.cut?.includes("c") && !over.cut.includes("a"), String(over.cut));
 });
 
@@ -96,4 +87,31 @@ test("a typed question reads the attached files, and may state their figures", a
   );
   assert.match(prompt, /Setup fee: 300/);
   assert.equal(r.text, "Hosting is 120 dollars a month.");
+});
+
+test("a typed question reads the notes typed during the call, and may state their figures", async () => {
+  let prompt = "";
+  const r = await runAsk(
+    {
+      registry: { resolve: async () => ({}) } as never,
+      models: ["anthropic:x"],
+      memory: emptyMemory(0),
+      lines: [{ side: "them", text: "So what about the budget?" }],
+      notes: ["the budget is 40000"],
+      labels: { offline: "offline", noCall: "not said", nothing: "nothing" },
+      stream: ((o: unknown) => {
+        prompt = JSON.stringify(o);
+        return {
+          textStream: (async function* () {
+            yield "SRC: call\nANSWER: The budget is 40000.";
+          })(),
+          usage: Promise.resolve({}),
+          providerMetadata: Promise.resolve({}),
+        };
+      }) as never,
+    },
+    "what is the budget?",
+  );
+  assert.match(prompt, /the budget is 40000/);
+  assert.equal(r.text, "The budget is 40000.");
 });

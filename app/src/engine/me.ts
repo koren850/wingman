@@ -159,7 +159,6 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
 
   // 2. Show an answer, unless it would push a fresh card for the other side off the screen (an asked-for answer waits instead).
   const giveUpAt = Date.now() + 30_000;
-  let cardOut = false;
   const show = (say: string, facts: string[], source: "calc" | "ai") => {
     const tryShow = () => {
       if (dead()) return;
@@ -209,7 +208,6 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
         });
       }
       emitCard({ id: `${turnId}-me`, turnId, badge: "me", forMe: true, source, question: text, say, facts, at: now });
-      cardOut = true;
       meLog(turnId, text, "answer", dec.why, { source });
     };
     tryShow();
@@ -226,6 +224,19 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
     meLog(turnId, text, "skip", noAi ? "no-ai" : "ai-unavailable");
     // The user pressed the ask key: an answer from the notes (or a line that says so) beats an empty screen.
     if (forced && !dead()) await askTheCall(text, { offline: true });
+    return;
+  }
+  // The ask key: the same path as a typed question (the whole call, its memory, files and notes), so both give the same answer.
+  if (forced) {
+    meGate.note(Date.now());
+    st.me.shown++;
+    meLog(turnId, text, "answer", dec.why, { source: "ask" });
+    await askTheCall(text, {
+      onFail: (e) => {
+        meLog(turnId, text, "unsure", "forced-error", { kind: e.kind });
+        if (e.kind !== "refusal") countReflexFailure(e, true);
+      },
+    });
     return;
   }
   const reserved = usableModels(true),
@@ -278,21 +289,11 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
         log.write("usage", { role: "me", model, prompt: PROMPT_V, turnId, usage, providerMetadata, usd: c.usd, roleTotalUsd: cost.roles.me.usd });
         log.write("events", { type: "reflex.raw", turnId, text: raw });
         if (!shownOnce && tag?.kind !== "ANS") meLog(turnId, text, "skip", `model:${tag?.kind ?? "none"}`);
-        // The user pressed the ask key (or typed `ask`) and nothing came back: say so, never leave an empty screen.
-        if (forced && !cardOut && !shownOnce) {
-          meLog(turnId, text, "unsure", "forced-no-answer");
-          void askTheCall(text); // memory and transcript next; it always ends in a card
-        }
       },
     },
   }).catch((e: ProviderError) => {
     if (dead()) return;
     log.write("events", { type: "me.error", turnId, kind: e?.kind ?? "unknown", error: eventError(e) });
-    // The model call failed (network, 529, 429, timeout). The user pressed the ask key (or typed `ask`): never leave an empty screen, and raise the bar at once.
-    if (forced && !cardOut && !shownOnce) {
-      meLog(turnId, text, "unsure", "forced-error", { kind: e?.kind ?? "unknown" });
-      void askTheCall(text, { offline: true }); // the model just failed: answer from the notes at once, labelled as offline
-    }
-    if (e?.kind !== "refusal") countReflexFailure(e, forced);
+    if (e?.kind !== "refusal") countReflexFailure(e, false);
   });
 }
