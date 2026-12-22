@@ -87,6 +87,8 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [79](#adr-79-what-leaves-the-computer-what-stays-and-when-we-say-deleted) | What leaves the computer, what stays, and when we say "deleted" |
 | [80](#adr-80-where-a-card-goes-and-what-counts-as-shown) | Where a card goes, and what counts as shown |
 | [81](#adr-81-the-answer-to-a-new-question-takes-the-main-card) | The answer to a new question takes the main card |
+| [82](#adr-82-numbered-card-rows-and-a-record-of-what-was-shown) | Numbered card rows, and a record of what was shown |
+| [83](#adr-83-a-second-evaluation-method-beside-the-first) | A second evaluation method beside the first |
 
 ---
 
@@ -1272,3 +1274,29 @@ Date: 2026-12-22
 **Alternatives.** Close checks after a short time (they are promises and mistakes the user still has to fix). Show two large cards (the window is read in a glance).
 
 **Consequences.** A check that the user did not read in 8 seconds is smaller when a question follows. The number is a judgement, not a measurement: real calls should decide it.
+
+## ADR 82: Numbered card rows, and a record of what was shown
+
+Date: 2026-12-22
+
+**Context.** The answer window gets every card row twice: from `cards.jsonl` and through a private pipe. It told copies apart by their text and had no order between the two. After a page reload it played the newest 300 rows from the pipe first and the older ones from the file after them, so a card that was closed long ago came back as new. The window also found its call through the `calls/latest` link, which can be missing on Windows or point at an older call. And nobody could say later which card had been on screen.
+
+**Decision.** `CallLog` numbers the card rows (`seq`) and the revisions of each card (`rev`), with `schema: 2`. The window applies each row once and never an older revision over a newer one; after a reload it puts both sources in order first. The engine sends its call id as the first row on the pipe, and the window follows that id. The window writes `exposure.jsonl`: which card, which revision, which place, when. It holds no text and stays in the call folder.
+
+**Why.** The number is given where the row is written, so both copies carry the same one. The receipt is written after the frame is drawn, by the only part that knows.
+
+**Alternatives.** One path only (the pipe is what still works when the disk is full; the file is what survives a crash). A separate event type beside the card row (two formats to keep equal).
+
+**Consequences.** Older calls have no numbers and no record: they are read as before, and what was visible in them is unknown. Only cards of the Live reading engine are in the record; the Classic engine's cards are not.
+
+## ADR 83: A second evaluation method beside the first
+
+Date: 2026-12-22
+
+**Context.** The first method takes the last text of a card and the time it first appeared, matches words by letters (50 is found in $500) and passes a class with no cases. A card that got the right words late, sat behind "+N", or was hidden by another card counted as a success.
+
+**Decision.** Method 2 (`qa/score2.ts`) plays every row through the board of the real window (`qa/exposure.ts`) and asks whether a usable answer was visible in time. It compares quantities, not letters (`qa/slots.ts`), reports each language, and calls a line with too few cases "insufficient evidence", which is not a pass. The details of the main card are behind More, so they count as sent, not as visible. Method 1, its baseline and its thresholds did not change; both tables are printed.
+
+**Why.** Changing the first method would have made old and new numbers look comparable.
+
+**Consequences.** The numbers of method 2 are lower and have no threshold yet. Two ship thresholds of method 1 cannot both pass on the present sets: recall of 80% needs about 234 cards, 40 cards an hour allows 151. That is a decision for the owner, not for the code.

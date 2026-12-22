@@ -23,7 +23,7 @@ export type Revision = {
   toMs: number;
   place: Place;
   kind: string;
-  /** what the window shows in this place */ text: string;
+  /** what the window shows in this place without a click; the details of the main card are behind "More" */ text: string;
   /** the line to say; empty for a chip */ say: string;
   dim: boolean;
 };
@@ -49,7 +49,7 @@ export function exposuresOf(rows: HistoryRow[], endMs: number): Exposure[] {
     const seen = new Set<string>();
     const put = (e: Entry, place: Place) => {
       seen.add(e.id);
-      const text = place === "main" ? [e.head, ...e.detail].join(" ") : place === "chip" ? V.chipText(e, e.kind) : "";
+      const text = place === "main" ? e.head : place === "chip" ? V.chipText(e, e.kind) : "";
       const cur = open.get(e.id);
       const dim = e.state === "dim";
       if (cur && cur.place === place && cur.text === text && cur.dim === dim) return;
@@ -93,4 +93,42 @@ export function exposuresOf(rows: HistoryRow[], endMs: number): Exposure[] {
   }
   until(endMs);
   return [...by.values()].filter((x) => x.delivered.length);
+}
+
+/** One stretch of a card in the real window. "covered": paused, folded, under a sheet, or the window was hidden. */
+export type Shown = { rev: number; place: "main" | "expanded" | "chip" | "queue" | "covered"; fromMs: number; toMs: number };
+
+/**
+ * What the real window showed, from the rows of a call's exposure.jsonl (written by the window itself, overlay/act.cjs). `endMs` closes what was still open.
+ * undefined = the call has no such record (an older call, or no window): unknown, which is not the same as "not shown".
+ */
+export function shownIn(rows: Record<string, unknown>[], endMs: number): Map<string, Shown[]> | undefined {
+  const mine = rows.filter((r) => r.v === 1 && typeof r.t === "number");
+  if (!mine.length) return undefined;
+  const out = new Map<string, Shown[]>();
+  const now = new Map<string, { rev: number; place: Shown["place"] }>();
+  let hidden = false;
+  const put = (id: string, t: number) => {
+    const c = now.get(id);
+    const list = out.get(id) ?? out.set(id, []).get(id)!;
+    const last = list.at(-1);
+    const place = c && (hidden ? "covered" : c.place);
+    const open = last && last.toMs === Infinity ? last : undefined;
+    if (open && c && open.place === place && open.rev === c.rev) return;
+    if (open) open.toMs = t;
+    if (c) list.push({ rev: c.rev, place: place!, fromMs: t, toMs: Infinity });
+  };
+  for (const r of mine) {
+    const t = r.t as number;
+    if (r.window === "shown" || r.window === "hidden") {
+      hidden = r.window === "hidden";
+      for (const id of now.keys()) put(id, t);
+    } else if (typeof r.id === "string" && typeof r.place === "string") {
+      if (r.place === "gone") now.delete(r.id);
+      else now.set(r.id, { rev: Number(r.rev) || 0, place: r.place as Shown["place"] });
+      put(r.id, t);
+    }
+  }
+  for (const list of out.values()) for (const s of list) if (s.toMs === Infinity) s.toMs = Math.max(endMs, s.fromMs);
+  return out;
 }

@@ -55,6 +55,14 @@ const api = {
     const k = Number(n);
     if (Number.isInteger(k) && k > 0 && k < 1e6) ipcRenderer.send("shown", k);
   },
+  /** Which card is shown where: [{ id, rev, place }]. main.cjs checks each row again. */
+  places: (rows) => {
+    if (Array.isArray(rows))
+      ipcRenderer.send(
+        "places",
+        rows.slice(0, 50).map((r) => ({ id: String(r && r.id), rev: Number(r && r.rev), place: String(r && r.place) })),
+      );
+  },
   act: (kind, payload) => {
     const m = cleanAct(kind, payload);
     if (m) ipcRenderer.send("act", m);

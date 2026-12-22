@@ -535,7 +535,45 @@
     return null;
   }
 
+  // ---- what the window shows (exposure.jsonl): ids, revisions and places, never card text ----
+  /** main: the large card. expanded: the large card with its details open. chip: on the rail. queue: behind "+N". covered: the window is paused, folded or under a sheet. gone: left the board. */
+  const PLACES = ["main", "expanded", "chip", "queue", "covered", "gone"];
+  /** Where every card of the board is now: Map id -> { rev, place }. `cover`: something hides the cards; `open(id)`: the details of that card are open. */
+  function placesOf(board, o) {
+    const cover = !!(o && o.cover);
+    /** @type {(id: string) => boolean} */
+    const open = (o && o.open) || (() => false);
+    const out = new Map();
+    const put = (e, place) => out.set(e.id, { rev: Number.isInteger(e.row && e.row.rev) ? e.row.rev : 0, place: cover ? "covered" : place });
+    if (board.hero) put(board.hero, open(board.hero.id) ? "expanded" : "main");
+    const { shown, more } = board.rail();
+    for (const e of shown) put(e, "chip");
+    for (const e of more) put(e, "queue");
+    return out;
+  }
+  /** The rows to write when `before` became `now`: only what changed. */
+  function placeChanges(before, now) {
+    const rows = [];
+    for (const [id, x] of now) {
+      const o = before.get(id);
+      if (!o || o.rev !== x.rev || o.place !== x.place) rows.push({ id, rev: x.rev, place: x.place });
+    }
+    for (const [id, o] of before) if (!now.has(id) && o.place !== "gone") rows.push({ id, rev: o.rev, place: "gone" });
+    return rows;
+  }
+  /** Validates the rows a page sent (main process). */
+  function cleanPlaces(rows) {
+    return (Array.isArray(rows) ? rows.slice(0, 50) : []).flatMap((r) =>
+      isObj(r) && typeof r.id === "string" && r.id && r.id.length <= 200 && Number.isInteger(r.rev) && r.rev >= 0 && PLACES.includes(r.place)
+        ? [{ id: r.id, rev: r.rev, place: r.place }]
+        : [],
+    );
+  }
+
   const api = {
+    placesOf,
+    placeChanges,
+    cleanPlaces,
     KINDS,
     SRC,
     MAX_RAIL,

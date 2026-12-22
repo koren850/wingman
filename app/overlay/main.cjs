@@ -9,7 +9,8 @@ const { callPhase, pushCapture, registerCaptureKeys, unregisterCaptureKeys, read
 const { createFollow } = require("./follow.cjs");
 const { readNewRows, mergeRows, RowOrder, StdinRows, Backlog, ReloadGate } = require("./resilient.cjs");
 const { createMemoryFeed } = require("./memfeed.cjs");
-const { applyAct, pinnedIds } = require("./act.cjs");
+const { applyAct, pinnedIds, writeExposure } = require("./act.cjs");
+const { cleanPlaces } = require("./v2.js");
 const { createDisplayFollow, pickDisplay: pickSafeDisplay, registerHotkeys, hotkeyNote, hotkeyItems, DEFAULT_HOTKEYS } = require("./window.cjs");
 const STR = require("./strings.js");
 
@@ -221,6 +222,8 @@ function create() {
     icon: BRAND_ICON,
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  win.on("show", () => exposure([{ window: "shown" }]));
+  win.on("hide", () => exposure([{ window: "hidden" }]));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   if (!SNAP) {
@@ -338,12 +341,22 @@ function create() {
     cardsShown += n;
     writeShown(fs, path, STATE_DIR, cardsShown);
   });
+  // What the page shows, after it was drawn. The first failure is logged; the call goes on.
+  ipcMain.on("places", (_e, rows) => exposure(cleanPlaces(rows)));
   // Card controls from the page (rate, pin, dismiss, recap). Validated again; saved to the call folder; a failure is logged, never shown over the call.
   ipcMain.on("act", (_e, m) => {
     if (!currentDir) return;
     const r = applyAct(currentDir, m, Date.now());
     if (!r.ok) logErr("act", r.error);
   });
+}
+
+let exposureFailed = false;
+function exposure(rows) {
+  if (!currentDir) return;
+  const r = writeExposure(currentDir, rows, Date.now());
+  if (!r.ok && !exposureFailed) logErr("exposure", r.error);
+  exposureFailed = !r.ok;
 }
 
 /** Puts text on the clipboard and tells the page so it can flash "copied". */
@@ -476,6 +489,7 @@ function pollOnce() {
     phaseKey = "";
     endedSent = false;
     currentDir = dir;
+    exposure([{ window: win.isVisible() ? "shown" : "hidden" }]);
     mem.reset();
     memAt = 0;
     if (dir !== pauseState.callId) {

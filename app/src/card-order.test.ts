@@ -3,9 +3,11 @@ import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CallLog } from "./log.ts";
+import { exposuresOf, shownIn } from "../qa/exposure.ts";
 
 const require = createRequire(import.meta.url);
 const R = require("../overlay/resilient.cjs");
@@ -98,4 +100,63 @@ test("live: a row counts once, and a late older revision of a card is refused", 
   assert.equal(o.admit({ t: 1, id: "x" }), false);
   o.clear();
   assert.equal(o.admit(card("a", 1)), true);
+});
+
+// ---- what the window showed ----
+test("places: only changes are written, a covered window covers every card, a card that left is gone", () => {
+  const b = board([card("a", 1), card("n", 2, { kind: "fact", say: "f" })]);
+  const first = V.placesOf(b);
+  assert.deepEqual(V.placeChanges(new Map(), first), [
+    { id: "a", rev: 1, place: "main" },
+    { id: "n", rev: 1, place: "chip" },
+  ]);
+  assert.deepEqual(V.placeChanges(first, V.placesOf(b)), []);
+  assert.deepEqual(V.placeChanges(first, V.placesOf(b, { open: (id: string) => id === "a" })), [{ id: "a", rev: 1, place: "expanded" }]);
+  assert.deepEqual(
+    [...V.placesOf(b, { cover: true }).values()].map((x: Row) => x.place),
+    ["covered", "covered"],
+  );
+  b.apply(card("a", 3, { rev: 2, withdraw: true }), T + 2000);
+  assert.deepEqual(V.placeChanges(first, V.placesOf(b)), [{ id: "a", rev: 1, place: "gone" }]);
+});
+
+test("places: a page can only send ids, revisions and known places; nothing is written for a deleted call", () => {
+  const ok = { id: "a", rev: 1, place: "main" };
+  assert.deepEqual(V.cleanPlaces([{ ...ok, say: "secret" }, { ...ok, place: "x" }, { ...ok, id: 5 }, { ...ok, rev: -1 }, null]), [ok]);
+  assert.deepEqual(V.cleanPlaces("x"), []);
+  const { writeExposure } = require("../overlay/act.cjs");
+  const dir = mkdtempSync(join(tmpdir(), "wm-exp-"));
+  assert.equal(writeExposure(dir, [ok], T).ok, true);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "exposure.jsonl"), "utf8")), { v: 1, t: T, ...ok });
+  rmSync(dir, { recursive: true });
+  assert.equal(writeExposure(dir, [ok], T).ok, false);
+  assert.equal(existsSync(dir), false, "the folder of a deleted call is not made again");
+});
+
+test("the record gives back what was visible and when; a call without one is unknown, not unseen", () => {
+  const x = (t: number, o: Row) => ({ v: 1, t, ...o });
+  const got = shownIn(
+    [
+      x(0, { window: "shown" }),
+      x(10, { id: "a", rev: 1, place: "main" }),
+      x(20, { window: "hidden" }),
+      x(30, { window: "shown" }),
+      x(40, { id: "a", rev: 2, place: "chip" }),
+      x(50, { id: "a", rev: 2, place: "gone" }),
+    ],
+    99,
+  );
+  assert.deepEqual(got!.get("a"), [
+    { rev: 1, place: "main", fromMs: 10, toMs: 20 },
+    { rev: 1, place: "covered", fromMs: 20, toMs: 30 },
+    { rev: 1, place: "main", fromMs: 30, toMs: 40 },
+    { rev: 2, place: "chip", fromMs: 40, toMs: 50 },
+  ]);
+  assert.equal(shownIn([], 99), undefined);
+});
+
+test("evaluation: the details of a card count as sent, not as visible, because they are behind More", () => {
+  const [e] = exposuresOf([{ ...card("a", 0, { more: ["the price is 40 dollars"] }), atMs: 0, id: "a" }], 5000);
+  assert.equal(e!.revisions[0]!.text, "say a");
+  assert.match(e!.delivered[0]!.text, /40 dollars/);
 });
