@@ -18,7 +18,7 @@ export class ConfigError extends Error {
 }
 
 /** How to load a provider: npm package, factory export name, and which key it needs (none for the offline double). Data lives in catalog.ts. */
-export type ProviderSpec = { pkg: string; factory: string; keyVar?: string; key?: KeyName };
+export type ProviderSpec = { pkg: string; factory: string; keyVar?: string; baseURL?: string; key?: KeyName };
 export const LLM_PROVIDERS: Record<string, ProviderSpec> = Object.fromEntries(
   Object.entries(LLM_CATALOG).map(([id, e]) => [id, { ...e, ...("keyVar" in e ? { key: id as KeyName } : {}) }]),
 );
@@ -99,7 +99,8 @@ export class ModelRegistry {
       if (typeof factory !== "function") throw new ConfigError(`${spec.pkg} has no ${spec.factory} export (unexpected version)`);
       const apiKey = spec.key ? this.keys[spec.key] : "none";
       if (!apiKey) throw new ConfigError(`${KEY_VARS[spec.key!]} is missing for "${ref}"`, `add it in Wingman Settings → Keys (or run: pnpm keys)`);
-      make = (factory as (o: { apiKey: string }) => ModelFactory)({ apiKey });
+      // The endpoint is always passed: without it the SDK reads ANTHROPIC_BASE_URL from the environment and would send the key and the call text to that host.
+      make = (factory as (o: { apiKey: string; baseURL?: string }) => ModelFactory)({ apiKey, ...(spec.baseURL ? { baseURL: spec.baseURL } : {}) });
       this.factories.set(provider, make);
     }
     return make(model) as LanguageModel;
