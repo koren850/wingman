@@ -388,7 +388,8 @@ function updateCallPanel(force) {
   if (!col) return;
   const s = state.call || { phase: "idle", health: {} };
   const running = isRunning();
-  const after = !running && s.callId && s.callId !== H.dismissed ? (s.deleted ? "deleted" : "after") : "";
+  const after =
+    !running && s.callId && s.callId !== H.dismissed ? (s.deleted ? "deleted" : s.deleteFailed && s.deleteFailed.length ? "undeleted" : "after") : "";
   const key = (running ? s.phase : "idle") + "|" + after + "|" + !!s.practice;
   if (force || key !== H.panelKey) {
     const wasRunning = H.panelKey && /^(starting|waiting|live|stopping)/.test(H.panelKey);
@@ -780,6 +781,28 @@ function afterCard(s, kind) {
       { class: "afterbar", role: "status" },
       ico("trash"),
       h("div", { class: "grow" }, h("b", {}, T("after.deleted")), T("after.deletedNote")),
+      dismiss,
+    );
+  if (kind === "undeleted")
+    return h(
+      "section",
+      { class: "afterbar", role: "alert" },
+      ico("trash"),
+      h("div", { class: "grow" }, h("b", {}, T("after.undeleted")), " ", T("after.undeletedNote")),
+      btn(T("after.deleteAgain"), {
+        cls: "danger sm",
+        onclick: async () => {
+          try {
+            if (!(await api.deleteCall(s.callId))) return; // cancelled
+          } catch (e) {
+            fail(T("call.deleteFailed", { why: e.message }));
+            return;
+          }
+          H.dismissed = s.callId;
+          announce(T("call.deleted"));
+          updateCallPanel(true);
+        },
+      }),
       dismiss,
     );
   const known = state.calls.some((c) => c.id === s.callId);

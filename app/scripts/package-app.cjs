@@ -54,7 +54,27 @@ function writeNotices(dirs) {
     "Wingman includes these third-party packages. The licenses of Electron and Chromium are in the files next to the app or in its Resources folder.";
   fs.writeFileSync(path.join(STAGE, "THIRD-PARTY-NOTICES.txt"), [head, ...[...seen.keys()].sort().map((k) => seen.get(k))].join(line) + "\n");
 }
-const skip = (f) => !/\.test\.[cm]?[jt]s$/.test(f) && !f.endsWith("snapshot.sh") && !f.endsWith(".DS_Store");
+/** Tools and made-up data for tests and pictures. The app never loads them in normal use, so they do not ship. A new one belongs here (package-files.test.ts looks for more). */
+const DEV_ONLY = [
+  "overlay/fixtures.cjs",
+  "overlay/fixtures-v2.cjs",
+  "overlay/snap2.cjs",
+  "overlay/qa-check.js",
+  "overlay/snapshot.sh",
+  "dashboard/clipcheck.js",
+  "dashboard/docshots.cjs",
+  "dashboard/docshots.sh",
+  "dashboard/focuscheck.js",
+  "dashboard/livefixture.cjs",
+  "dashboard/setupdrive.js",
+  "dashboard/snapcheck.cjs",
+  "dashboard/snapshot-fixtures.cjs",
+  "dashboard/snapshot.sh",
+  "tray/prompt-snapshot.cjs",
+];
+/** Whether a file of the app folder (path with "/" from app/) goes into the package. */
+const ships = (rel) => !DEV_ONLY.includes(rel) && !/\.test\.[cm]?[jt]s$/.test(rel) && !/\.d\.cts$/.test(rel) && !rel.endsWith(".DS_Store");
+const skip = (f) => ships(path.relative(APP, f).split(path.sep).join("/"));
 
 async function bundleEngine() {
   const esbuild = require("esbuild");
@@ -67,8 +87,7 @@ async function bundleEngine() {
     "globalThis.__filename ??= __wmFileURLToPath(import.meta.url);",
     "globalThis.__dirname ??= __wmDirname(globalThis.__filename);",
   ].join("\n");
-  // Two source patterns do not survive bundling and are rewritten while it reads the files.
-  // 1. Several files run themselves only when started directly: `if (process.argv[1] === fileURLToPath(import.meta.url)) main()`.
+  // One source pattern does not survive bundling and is rewritten while it reads the files. Several files run themselves only when started directly: `if (process.argv[1] === fileURLToPath(import.meta.url)) main()`.
   // In a bundle that test is wrong (a file can be inside another entry or a shared chunk), so it becomes: the tool the app was asked
   // to run (globalThis.__wmTool, set by tray/app-entry.cjs) is this file.
   const GUARD = /process\.argv\[1\]\s*===\s*fileURLToPath\(import\.meta\.url\)/g;
@@ -76,22 +95,7 @@ async function bundleEngine() {
     name: "self-run-guard",
     setup(b) {
       b.onLoad({ filter: /[\\/]src[\\/].*\.ts$/ }, (a) => {
-        let src = fs.readFileSync(a.path, "utf8").replace(GUARD, `globalThis.__wmTool === ${JSON.stringify(path.basename(a.path, ".ts"))}`);
-        if (a.path.endsWith(path.join("providers", "llm.ts"))) {
-          // import(pkg) with a variable cannot be bundled: list the providers the app carries. Others fail like a missing package.
-          const before = src;
-          src = src.replace(
-            "(pkg) => import(pkg);",
-            '(pkg) => pkg === "@ai-sdk/anthropic" ? import("@ai-sdk/anthropic") : pkg === "./scripted.ts" ? import("./scripted.ts") : Promise.reject(Object.assign(new Error(`Cannot find package ${pkg}`), { code: "ERR_MODULE_NOT_FOUND" }));',
-          );
-          if (src === before) throw new Error("providers/llm.ts changed: update the provider import list in scripts/package-app.cjs");
-        }
-        if (a.path.endsWith("export-cli.ts")) {
-          // import(spec) with a variable cannot be bundled: name the export module so it ships.
-          const before = src;
-          src = src.replace("import(spec)", 'import("./session/export.ts")');
-          if (src === before) throw new Error("export-cli.ts changed: update the export import in scripts/package-app.cjs");
-        }
+        const src = fs.readFileSync(a.path, "utf8").replace(GUARD, `globalThis.__wmTool === ${JSON.stringify(path.basename(a.path, ".ts"))}`);
         return { contents: src, loader: "ts" };
       });
     },
@@ -186,7 +190,9 @@ async function main() {
   process.exit(r.status ?? 1);
 }
 
-main().catch((e) => {
-  console.error("package-app: " + (e && e.message ? e.message : e));
-  process.exit(1);
-});
+module.exports = { DEV_ONLY, ships };
+if (require.main === module)
+  main().catch((e) => {
+    console.error("package-app: " + (e && e.message ? e.message : e));
+    process.exit(1);
+  });

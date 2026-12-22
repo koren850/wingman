@@ -310,8 +310,21 @@ test("loadCallData: a speaker renamed later relabels the earlier lines; the last
 
 test("background summary: the settings profile of the call is forwarded (and nothing extra without one)", async () => {
   const { backgroundSummaryArgs } = await import("./summary.ts");
-  assert.deepEqual(backgroundSummaryArgs("/app", "C1"), [join("/app", "src", "summary.ts"), "C1"]);
-  assert.deepEqual(backgroundSummaryArgs("/app", "C1", "practice"), [join("/app", "src", "summary.ts"), "C1", "--profile", "practice"]);
+  assert.deepEqual(backgroundSummaryArgs("/app", "C1"), [join("/app", "src", "summary.ts"), "C1", "--after-call"]);
+  assert.deepEqual(backgroundSummaryArgs("/app", "C1", "practice"), [join("/app", "src", "summary.ts"), "C1", "--after-call", "--profile", "practice"]);
+  assert.deepEqual(
+    backgroundSummaryArgs("/app", "C1", undefined, [
+      "--no-brief",
+      "--set",
+      "summary.model=anthropic:x",
+      "--file",
+      "a.wav",
+      "--set",
+      "budget.maxUsdPerCall=0.5",
+    ]).slice(2),
+    ["--after-call", "--set", "summary.model=anthropic:x", "--set", "budget.maxUsdPerCall=0.5"],
+    "the --set overrides of the call hold for its summary",
+  );
 });
 
 test("prompt wording: AI notes are untrusted context, only the user's own notes are trusted", () => {

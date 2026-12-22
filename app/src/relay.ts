@@ -33,16 +33,20 @@ export class LineSplitter {
   }
 }
 
+const CALL_ROW = /^\{"type":"call",/;
+
 /** Forwards lines to whatever window is current and remembers the last `keep` lines for a window that restarts. */
 export class RowRelay {
   private ring: string[] = [];
   private sink?: Pick<Writable, "write" | "writable" | "destroyed">;
   private lines = new LineSplitter();
+  private call?: string; // the engine's {type:"call", id} row: every new window gets it first, so it never depends on calls/latest
   private lastMemory?: string; // the newest memory view row: kept apart from the ring so a flood of card rows cannot push it out
   constructor(private keep = 300) {}
   /** A (new) window: it receives the remembered lines first. */
   attach(sink: Pick<Writable, "write" | "writable" | "destroyed">) {
     this.sink = sink;
+    if (this.call) this.send(this.call);
     for (const l of this.ring) this.send(l);
     if (this.lastMemory) this.send(this.lastMemory); // a restarted window sees the current memory view again
   }
@@ -52,6 +56,11 @@ export class RowRelay {
   /** Bytes from the engine's pipe. */
   feed(chunk: Buffer | string) {
     for (const l of this.lines.push(chunk)) {
+      if (CALL_ROW.test(l)) {
+        this.call = l;
+        this.send(l);
+        continue;
+      }
       if (isMemoryRow(l)) {
         this.lastMemory = l;
         this.send(l);

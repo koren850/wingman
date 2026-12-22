@@ -5,7 +5,7 @@
 //   3. Intake of a finished line (keepFeatures) and the language of the turn.
 // The direct path (a strong hint) is in question-moment.ts, the observer path (lines without a clear question) in moments-observer.ts.
 // The model decides meaning; this file decides timing, budgets, safety and fallbacks. A hint from the old gate never silences a line.
-import { noteModel, cardSched, type Card } from "./cards.ts";
+import { noteModel, cardSched, logDecision, type Card } from "./cards.ts";
 import { st, callKind } from "./state.ts";
 import {
   S,
@@ -31,13 +31,13 @@ import {
 import { userName } from "../profile.ts";
 import { buildContext, type ContextOutput, type RawLine } from "../context/build.ts";
 import { buildMomentPrompt, type BankCandidate } from "../moments/prompt.ts";
-import { decide, recordShown, clearHero, type Decision, type ScheduledMoment } from "../moments/scheduler.ts";
+import { createAdmission, type Admission, type DecideInput } from "../moments/admission.ts";
 import { normalizeTagRows, parseTags, pickLabel, type CardSrc } from "./cards-v2.ts";
 import { learnedOffsets, noteCallEnd } from "../moments/learn.ts";
 import { modeInstructions } from "../moments/modes.ts";
 import { estimateTokens } from "../context/budget.ts";
 import type { TurnFeatures } from "../moments/intake.ts";
-import type { HintLevel, Moment, MomentMeta, MomentSource, MomentTag } from "../moments/types.ts";
+import type { HintLevel, Moment, MomentSource, MomentTag } from "../moments/types.ts";
 import { type MomentRole } from "../moments/run.ts";
 import { seedForCall } from "../session/callseed.ts";
 import { PEOPLE_FILE } from "../session/people.ts";
@@ -45,7 +45,7 @@ import { CALLS, USER_DATA } from "../env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEmptyMemory } from "../session/types.ts";
-import { guard, guardGrounded } from "../guards.ts";
+import { guardGrounded } from "../guards.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
 import { frameText } from "../frame.ts";
@@ -134,34 +134,19 @@ export function momentContext(role: MomentRole, trigger: string, lines: RawLine[
 }
 
 // ---------------------------------------------------------------- scheduler
-/** `sibling`: another part of the same final already showed a card; its card is not a hero that holds this one back. */
-export type DecideInput = { source: MomentSource; turnId: number; cardId: string; lineAt: number; hint?: HintLevel; sibling?: boolean };
-/** Runs the scheduler on a moment. A shown card becomes the hero in the scheduler state. */
-export function decideMoment(m: Moment, o: DecideInput): Decision {
-  const meta: MomentMeta = {
-    turnId: o.turnId,
-    source: o.source,
-    lineAt: o.lineAt,
-    topic: st.m.mem.topic.now || undefined,
-    ...(o.hint ? { hint: o.hint } : {}),
-  };
-  const sm: ScheduledMoment = { ...m, ...meta };
-  const base = {
-    ...st.m.sched,
-    now: Date.now(),
-    memVer: st.m.mem.ver,
-    kind: callKind(),
-    currentTurnId: o.source === "observer" ? st.m.obs : st.m.direct,
-    ...(st.m.sched.learn ? {} : { learn: learnedOffsets() }), // what earlier calls learned about this user, read once per call
-  };
-  // A direct question (a strong hint) is the job: it may take the screen from an observer card and is not held back by the per-minute cap
-  // (its card still counts for the observer cards that follow, so a busy minute stays calm).
-  const state = o.sibling || o.source === "direct" ? clearHero(base) : base;
-  const d = decide(sm, state, o.source === "direct" ? { ...schedCfg, maxPerMinute: 99 } : schedCfg);
-  st.m.sched = d.action === "show" ? recordShown(state, sm, o.cardId, d) : state;
-  if (d.action !== "drop") cardSched.know(o.cardId, m.tag); // a rating on this card (shown or small) finds its kind
-  return d;
-}
+export type { Admission, DecideInput } from "../moments/admission.ts";
+/** The admission of the running call (moments/admission.ts), on the shared state in st.m.sched. */
+const admission = createAdmission({
+  now: () => Date.now(),
+  cfg: schedCfg,
+  state: { get: () => st.m.sched, set: (s) => void (st.m.sched = s) },
+  facts: () => ({ topic: st.m.mem.topic.now, memVer: st.m.mem.ver, kind: callKind(), directTurn: st.m.direct, observerTurn: st.m.obs }),
+  learned: learnedOffsets,
+  decided: (m, d, kind) => logDecision(m, d, kind, KIND[m.tag]),
+  shown: (id, tag) => cardSched.know(id, tag),
+});
+/** Runs the scheduler on a moment. */
+export const decideMoment = (m: Moment, o: DecideInput): Admission => admission.decide(m, o);
 /** The user rated a card (useful, not useful or "fewer like this"). Three "not useful" in a row for one kind raise that kind's minimum VALUE for the rest of the call, for direct,
  *  observer and open-loop cards alike (one scheduler state). A "fewer" rating raises it at once. */
 export function noteFeedback(cardId: string, rating: "useful" | "not-useful" | "fewer"): void {
@@ -230,12 +215,23 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 /** The card row for a moment (a text card: ANS, REPLY, CHECK, TERM, PROMPT, NOTE). Bank and stall cards are made by the caller from the bank. */
 export function momentCard(
   m: Moment,
-  o: { id: string; turnId: string; question: string; ctx?: ContextOutput["record"]; dim?: boolean; done?: boolean; bankTitle?: string },
+  o: {
+    id: string;
+    turnId: string;
+    question: string;
+    ctx?: ContextOutput["record"];
+    dim?: boolean;
+    done?: boolean;
+    bankTitle?: string;
+    place?: Pick<Card, "placement" | "placementWhy">;
+  },
 ): Card {
   // WHY and MORE follow the language of the card. A line in the other language (an English caution under a Hebrew card) is dropped, not shown.
   const ref = langOf(m.say) ?? langOf(o.question) ?? st.m.lang;
   const same = (t: string) => !ref || !wrongTextLanguage(ref, t);
-  const more = m.more.map(clean).filter((t) => t && same(t));
+  // The detail of a line to say is read out too: the same rule as for the line. A detail that is not backed is left out, the card stays.
+  const spoken = m.tag === "ANS" || m.tag === "REPLY";
+  const more = m.more.map(clean).filter((t) => t && same(t) && (!spoken || guardGrounded(t, ownMaterial(), `${o.question}\n${m.say}`).ok));
   const why = m.why && same(m.why) ? clean(m.why) : "";
   const label = pickLabel({ label: m.label, bankTitle: o.bankTitle, topic: st.m.mem.topic.now });
   const val = KIND[m.tag] === "fact" ? (m.val ?? valOfRef(m.ref)) : undefined;
@@ -259,6 +255,8 @@ export function momentCard(
     ...(m.fit === false ? { fit: false } : {}),
     ...(srcOfRef(m.ref) ? { src: srcOfRef(m.ref) } : {}),
     ...(o.ctx ? { ctx: { memV: o.ctx.memV, tokens: o.ctx.tokens, parts: o.ctx.parts } } : {}),
+    ...(o.place?.placement ? { placement: o.place.placement } : {}),
+    ...(o.place?.placementWhy ? { placementWhy: o.place.placementWhy } : {}),
     ...(o.dim ? { dim: true } : {}),
     ...(o.done ? { done: true } : {}),
   };
@@ -281,7 +279,11 @@ export function valOfRef(ref: string | undefined): string | undefined {
   return v || undefined;
 }
 /** The same for a card from the bank (the model said BANK <id>, or the local scorer found it). */
-export function bankMomentCard(c: BankCard, m: Moment, o: { id: string; turnId: string; question: string; ctx?: ContextOutput["record"] }): Card {
+export function bankMomentCard(
+  c: BankCard,
+  m: Moment,
+  o: { id: string; turnId: string; question: string; ctx?: ContextOutput["record"]; place?: Pick<Card, "placement" | "placementWhy"> },
+): Card {
   return {
     ...momentCard({ ...m, say: c.say, more: [] }, { ...o, bankTitle: c.title }),
     badge: "bank",
@@ -301,11 +303,9 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
   const ref = langOf(question) ?? callLang;
   if (m.tag !== "ANS" && m.say && ref && wrongTextLanguage(ref, m.say)) return { ok: false, why: "language" };
   if (!spoken) return { ok: true };
-  const g = guard(m.say);
-  if (g.ok) return { ok: true };
-  // A figure, date or promise the user's own material states word for word may stay. Anything else is still a stall.
-  const own = guardGrounded(m.say, ownMaterial());
-  return own.ok ? { ok: true } : { ok: false, why: `guard:${g.rule}` };
+  // A figure, date or promise may stay only when the user's own material states it about the same thing (grounding.ts). Anything else is still a stall.
+  const own = guardGrounded(m.say, ownMaterial(), question);
+  return own.ok ? { ok: true } : { ok: false, why: `guard:${own.rule}` };
 }
 /** The user's own text for this call: typed notes, the brief, background files, the facts the user or the brief gave, the prepared cards and what the user said in this call. Never what the other side said. */
 export function ownMaterial(): string {
@@ -322,7 +322,8 @@ export function ownMaterial(): string {
     background ?? "",
     ...m.facts.filter((f) => f.src === "brief" || f.src === "user").map((f) => f.text),
     ...m.mustCover.map((x) => x.text),
-    ...(bank ?? []).flatMap((c) => [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])]),
+    // the title says what a card is about ("Hosting: from $50 per month")
+    ...(bank ?? []).flatMap((c) => [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])].filter(Boolean).map((t) => (c.title ? `${c.title}: ${t}` : t))),
     ...mine,
   ].join("\n");
 }

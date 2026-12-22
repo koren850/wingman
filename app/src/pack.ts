@@ -1,8 +1,8 @@
 // The "pack": the business content Wingman answers from (answer bank, house style, keyterms, topic words). It is NOT in the repo:
 // look-up order per file is  1. $WINGMAN_PACK_DIR or ~/.config/wingman/pack/   2. the repo's data/example-pack/ (an invented example).
-// The example pack is a web and hosting business. It is used (2) only when it is asked for: the practice call and the demo, a test (WINGMAN_EXAMPLE_PACK=1),
-// or to fill a file that a user pack with its own bank.yaml lacks. A user with no pack gets no prepared cards: an example answer must never
-// appear as the user's own answer in a real call (in a recorded run: SOC 2, price and region questions got hosting cards).
+// The example pack is a web and hosting business. It is used (2) only when it is asked for: the practice call and the demo, or a test (WINGMAN_EXAMPLE_PACK=1).
+// It never fills a file that the user's own pack lacks: an example answer, style or topic must not appear as the user's own in a real call
+// (in a recorded run: SOC 2, price and region questions got hosting cards). A missing file means that the part is empty.
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -18,11 +18,11 @@ export const PACK_FILES = ["bank.yaml", "bank.en.yaml", "house-style.md", "keyte
 /** Pack folders in look-up order. */
 export const packDirs = (env: NodeJS.ProcessEnv = process.env): string[] => {
   const user = env.WINGMAN_PACK_DIR || USER_PACK;
-  return exampleAllowed(env, user) ? [user, EXAMPLE_PACK] : [user];
+  return exampleAllowed(env) ? [user, EXAMPLE_PACK] : [user];
 };
-/** True when the example pack may be read: asked for by the environment (tests, demo, practice call), or the user pack is real (it has its own bank.yaml) and only lacks some files. */
-export function exampleAllowed(env: NodeJS.ProcessEnv, user: string): boolean {
-  return env.WINGMAN_EXAMPLE_PACK === "1" || env.WINGMAN_DEMO === "1" || !!env.WINGMAN_STT_SCRIPT || existsSync(join(user, "bank.yaml"));
+/** True when the example pack may be read: asked for by the environment (tests, demo, practice call). */
+export function exampleAllowed(env: NodeJS.ProcessEnv): boolean {
+  return env.WINGMAN_EXAMPLE_PACK === "1" || env.WINGMAN_DEMO === "1" || !!env.WINGMAN_STT_SCRIPT;
 }
 /** Path of a pack file: the first folder that has it. Undefined if none does. */
 export function packPath(name: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
@@ -30,14 +30,11 @@ export function packPath(name: string, env: NodeJS.ProcessEnv = process.env): st
     .map((d) => join(d, name))
     .find((f) => existsSync(f));
 }
-/**
- * Files a user pack lacks while it does have its own bank.yaml: they are filled in from the example pack (invented content) per file.
- * The fallback stays, but doctor shows it so a half-copied pack does not silently mix example text into the user's answers.
- */
-export function packMixedIn(env: NodeJS.ProcessEnv = process.env): string[] {
-  const user = packDirs(env)[0];
-  if (user === EXAMPLE_PACK || packDirs(env).length < 2 || !existsSync(join(user, "bank.yaml"))) return [];
-  return PACK_FILES.filter((f) => !existsSync(join(user, f)) && existsSync(join(EXAMPLE_PACK, f)));
+/** Files that a user pack with its own bank.yaml lacks. That part is empty in a call; the readiness check says so. bank.en.yaml is optional. */
+export function packMissing(env: NodeJS.ProcessEnv = process.env): string[] {
+  const user = env.WINGMAN_PACK_DIR || USER_PACK;
+  if (!existsSync(join(user, "bank.yaml"))) return [];
+  return PACK_FILES.filter((f) => f !== "bank.en.yaml" && !existsSync(join(user, f)));
 }
 /** Text of a pack file, or "" when no folder has it. */
 export function readPack(name: string, env: NodeJS.ProcessEnv = process.env): string {

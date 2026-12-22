@@ -16,6 +16,7 @@ import { ModelRegistry, generateOnce, providerOptionsFor, parseModelRef } from "
 import { untag } from "./reflex.ts";
 import { getProfile, userName, genderNote, isMeLabel, ME_LABEL } from "./profile.ts";
 import type { CostMeter } from "./cost.ts";
+import { callLlmUsd } from "./spend.ts";
 import type { Settings } from "./settings.ts";
 import { guardEmail } from "./summary-email.ts";
 import { parseFrame, missedMust, frameText, isAgencyKind, type Frame, type Kind } from "./frame.ts";
@@ -436,9 +437,13 @@ export function loadCallData(dir: string): CallData {
   return { lines, contextNotes, aiNotes, frame };
 }
 
+/** Marks the run that finishes a call's own summary in the background (not one that the user asked for). */
+const AFTER_CALL = "--after-call";
 /** Arguments for the background summary process (run.ts spawns it when the summary did not fit the stop budget). It must use the SAME settings profile as the call: a practice call's summary must not run on the real settings. */
-export function backgroundSummaryArgs(root: string, callId: string, profile?: string): string[] {
-  return [join(root, "src", "summary.ts"), callId, ...(profile ? ["--profile", profile] : [])];
+/** `argv`: the arguments the call was started with. Its --set overrides (the model, the caps) hold for its summary too. */
+export function backgroundSummaryArgs(root: string, callId: string, profile?: string, argv: string[] = []): string[] {
+  const sets = argv.flatMap((a, i) => (a === "--set" && argv[i + 1] ? [a, argv[i + 1]!] : []));
+  return [join(root, "src", "summary.ts"), callId, AFTER_CALL, ...(profile ? ["--profile", profile] : []), ...sets];
 }
 
 // ---------- CLI: pnpm summary <callId|latest> ----------
@@ -467,7 +472,7 @@ async function main() {
     console.error(`No such call: ${idArg}`);
     process.exit(2);
   }
-  const { settings: S } = loadSettingsOrExit(args.filter((a) => a !== idArg));
+  const { settings: S } = loadSettingsOrExit(args.filter((a) => a !== idArg && a !== AFTER_CALL));
   const provider = parseModelRef(S.summary.model).provider;
   const keys = requireKeys(provider === "scripted" ? [] : [provider as KeyName], expandHome(S.keys.file));
   const data = loadCallData(dir);
@@ -477,6 +482,7 @@ async function main() {
     process.exit(1);
   }
   const cost = new Meter(S.budget.prices, S.budget);
+  if (args.includes(AFTER_CALL)) cost.already = callLlmUsd(dir); // the call's own cap holds; a summary that the user asks for later is a new, small spend
   console.log(`Summarizing ${callId}: ${countWords(data.lines)} words, model ${S.summary.model}…`);
   const r = await runSummary({
     dir,
@@ -494,15 +500,11 @@ async function main() {
       }
     },
   });
-  if (!r.ok) {
-    console.error(`Summary failed: ${r.error ?? r.skipped}`);
-    process.exit(1);
-  }
-  // Keep the dashboard's cost view right: add a new totals row (the dashboard reads the last role "summary" row).
+  // Keep the cost views right: add a new totals row (they read the last role "summary" row). Also after a failure: a model answer that could not be used was paid for.
   const prev = readRows(dir, "usage.jsonl")
     .filter((u) => u.role === "summary")
     .at(-1);
-  if (prev && typeof prev.totalUsd === "number") {
+  if (prev && typeof prev.totalUsd === "number" && cost.llmUsd > 0) {
     appendFileSync(
       join(dir, "usage.jsonl"),
       JSON.stringify({
@@ -513,6 +515,10 @@ async function main() {
       }) + "\n",
       { mode: 0o600 },
     );
+  }
+  if (!r.ok) {
+    console.error(`Summary failed: ${r.error ?? r.skipped}`);
+    process.exit(1);
   }
   console.log(formatShort(r.summary!, resolveUiLanguage(S)));
   console.log(`\nEmail draft:\n${r.summary!.followUpEmail}`);

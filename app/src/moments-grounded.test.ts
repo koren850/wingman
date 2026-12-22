@@ -105,3 +105,31 @@ test("a guarded answer to a question that opens with another person's name gives
     );
   }
 });
+
+test("the price of another thing in the notes never reaches the screen; the right one does", async () => {
+  const notes = "Website design is $500. Hosting is $50 per month.";
+  const q = "What does hosting run per month for a shop like ours?";
+  const wrong = await run(notes, q, "Hosting is $500 per month");
+  assert.ok(!wrong.some((c) => /\$500/.test(String(c.say))), JSON.stringify(wrong));
+  const right = await run(notes, q, "Hosting is $50 per month");
+  assert.ok(
+    right.some((c) => /\$50 per month/.test(String(c.say))),
+    JSON.stringify(right),
+  );
+});
+
+test("detail lines follow the same rule: a detail with a wrong price is left out, the card and the other details stay", async () => {
+  await e.reset();
+  userFact("Website design is $500. Hosting is $50 per month.");
+  const q = "What is part of the hosting plan?";
+  e.pm.reply(
+    { role: "moment", lastLine: q },
+    "ANS\nVALUE: 3\nAIM: me\nSAY: Hosting covers backups and updates\nWHY: direct question\nMORE:\n- Backups run every night\n- Hosting is $500 per month\n- Hosting is $50 per month",
+    { ms: 300 },
+  );
+  e.say("them", q);
+  await e.vc.advance(2500);
+  const card = e.screen().find((c) => /backups and updates/.test(String(c.say)));
+  assert.ok(card, JSON.stringify(e.screen()));
+  assert.deepEqual(card.more, ["Backups run every night", "Hosting is $50 per month"]);
+});

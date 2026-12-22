@@ -374,7 +374,14 @@ export function parseCli(rawArgv: string[], defaults: Flat): Cli {
 }
 
 export type LoadOptions = { argv?: string[]; env?: NodeJS.ProcessEnv; userFile?: string; defaultsFile?: string; profilesDir?: string; createStarter?: boolean };
-export type Loaded = { settings: Settings; sources: Record<string, Source>; profile?: string; userFile: string };
+export type Loaded = {
+  settings: Settings;
+  sources: Record<string, Source>;
+  /** Only what a layer above the defaults says (the user's file, a profile, the environment, the command line), before it is merged with them. */
+  explicit: Flat;
+  profile?: string;
+  userFile: string;
+};
 
 /**
  * Merge all layers (default < user < profile < env < cli), validate, and return settings plus where each key came from.
@@ -418,11 +425,13 @@ export function loadSettings(o: LoadOptions = {}): Loaded {
   if (Object.keys(cli.flat).length) layers.push({ name: "cli", file: "command line", flat: cli.flat, details: cli.details });
 
   const flat: Flat = {},
+    explicit: Flat = {},
     sources: Record<string, Source> = {};
   for (const l of layers) {
     for (const [k, v] of Object.entries(l.flat)) {
       // price tables merge key by key, so a user file can add one model's price without replacing the whole table
       flat[k] = RECORD_LEAVES.has(k) && flat[k] && typeof v === "object" ? { ...(flat[k] as object), ...(v as object) } : v;
+      if (l.name !== "default") explicit[k] = RECORD_LEAVES.has(k) && explicit[k] && typeof v === "object" ? { ...Object(explicit[k]), ...(v as object) } : v;
       sources[k] = { layer: l.name, file: l.file, detail: l.details?.[k] };
     }
   }
@@ -442,7 +451,7 @@ export function loadSettings(o: LoadOptions = {}): Loaded {
       },
     ]);
   }
-  return { settings: res.data, sources, profile, userFile };
+  return { settings: res.data, sources, explicit, profile, userFile };
 }
 
 /** Turn one zod issue into a SettingsIssue that names the layer/file that set the key (walks up to the nearest parent key that has a source). */

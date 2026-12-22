@@ -115,7 +115,7 @@ const v2 = createV2View({
   sheet: () => ui.sheet,
   setSheet: (name) => setSheet(name),
   uiDir: () => UIDIR,
-  onChange: () => (emptyCheck(), drawNow(), refreshIdle(), heroChanged(), reportSize()),
+  onChange: () => (emptyCheck(), drawNow(), refreshIdle(), heroChanged(), reportSize(), reportPlaces()),
 });
 // Look: theme (dark | light | auto) and text size (s | m | l). ?theme= and ?size= give the first frame; the config event (theme, textSize) changes them later.
 const DARK_MQ = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -351,6 +351,7 @@ function setSheet(name) {
   if (next !== "none") sheetTimer = setTimeout(() => setSheet("none"), SHEET_MS[next]);
   renderSheets();
   v2.sheetChanged(was, next);
+  reportPlaces();
 }
 function renderSheets() {
   rewindBox.style.display = ui.sheet === "rewind" ? "flex" : "none";
@@ -990,12 +991,26 @@ function reportSize() {
     }
   });
 }
+let places = new Map(),
+  placesRaf = 0;
+/** Tells main which card is where, once per drawn frame and only what changed (ids and places, no text). Main writes it to the call's exposure.jsonl. */
+function reportPlaces() {
+  if (placesRaf || !window.wingman.places) return;
+  placesRaf = requestAnimationFrame(() => {
+    placesRaf = 0;
+    const now = v2.places(ui.paused || barMode() || ui.sheet === "rewind" || ui.sheet === "recap");
+    const rows = WingmanV2.placeChanges(places, now);
+    places = now;
+    if (rows.length) window.wingman.places(rows);
+  });
+}
 foldBtn.title = tr("v2.collapse");
 foldBtn.setAttribute("aria-label", tr("v2.collapse"));
 foldBtn.addEventListener("click", () => {
   folded = !folded;
   foldBtn.setAttribute("aria-pressed", String(folded));
   reportSize();
+  reportPlaces();
 });
 if (FIT) {
   new MutationObserver(reportSize).observe(wrapEl, { subtree: true, childList: true, attributes: true, characterData: true });
@@ -1213,6 +1228,7 @@ function wipe() {
 }
 onMain("onReset", () => {
   wipe();
+  places = new Map(); // another call, or the same one again: nothing "left" the window
   ui.phase = "starting";
   ui.realPhase = false;
   liveAt = 0;
@@ -1259,6 +1275,7 @@ function setPaused(on) {
   pausedNew = 0;
   layoutRoles();
   refreshState();
+  reportPlaces();
 }
 onMain("onPause", (p) => {
   ui.callId = p && typeof p.callId === "string" ? p.callId : ui.callId;

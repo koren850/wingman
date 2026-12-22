@@ -71,6 +71,22 @@ function applyAct(callDir, msg, now, o) {
   }
 }
 
+/**
+ * Appends to calls/<id>/exposure.jsonl what the window showed: { v: 1, t, id, rev, place } for a card, { v: 1, t, window: "shown" | "hidden" } for the window.
+ * `t` is the same clock as the card rows. No card text. It says what could be read, not that somebody read it; a call without the file has unknown exposure.
+ */
+function writeExposure(callDir, rows, now, o) {
+  const fs = (o && o.fs) || nodeFs,
+    path = (o && o.path) || nodePath;
+  if (!rows.length) return { ok: true };
+  try {
+    fs.appendFileSync(path.join(callDir, "exposure.jsonl"), rows.map((r) => JSON.stringify({ v: 1, t: now, ...r }) + "\n").join(""), { mode: 0o600 });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e).slice(0, 200) };
+  }
+}
+
 /** The card ids the user pinned in this call: the last pin or unpin event of each card decides. Used to restore the pins when the page is reloaded. */
 function pinnedIds(callDir, o) {
   const fs = (o && o.fs) || nodeFs,
@@ -84,4 +100,4 @@ function pinnedIds(callDir, o) {
   return [...on].slice(-200);
 }
 
-module.exports = { applyAct, pinnedIds };
+module.exports = { applyAct, pinnedIds, writeExposure };

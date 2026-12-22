@@ -1,6 +1,7 @@
 // wingman calls list | show | summary | email | rate | purge. Reads and writes calls/ through dashboard/lib.cjs, the module the app's Calls pages use.
 // Only `purge` and `live` ask the app (over the control socket, tray/control-socket.cjs) whether a call is still running.
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import bin from "../../shared/bin.cjs";
 import { appStatus } from "./client.ts";
@@ -179,13 +180,21 @@ export async function calls(ctx: Ctx, args: string[]): Promise<Result> {
     }
     case "purge": {
       const { values, positionals } = parse(rest, { yes: { type: "boolean" } });
-      const id = resolveId(ctx, positionals[0]);
+      // A folder that is gone may have left a copy behind (a purge that failed half way): the id alone is enough then.
+      const gone = /^[0-9A-Z]{26}$/.test(positionals[0] ?? "") && !existsSync(join(ctx.calls, positionals[0]!));
+      const id = gone ? positionals[0]! : resolveId(ctx, positionals[0]);
       if (!values.yes)
         throw new CliError("needs_yes", `Purging deletes call ${id} for good (transcript, cards, ratings, summary). Add --yes to confirm.`, EXIT.NEEDS_YES);
       const a = await appStatus(ctx).catch(() => null);
       if (a?.state?.running && a.state.callId === id)
         throw new CliError("refused", "That call is running. Stop it first (wingman stop, or wingman stop --delete --yes).", EXIT.REFUSED);
-      dataLib.deleteCall(ctx.calls, id);
+      try {
+        dataLib.deleteCall(ctx.calls, id);
+      } catch (e) {
+        const m = (e as Error).message;
+        if (m === "no such call") throw new CliError("not_found", `No such call: ${id}`, EXIT.NOT_FOUND, "List calls: wingman calls list");
+        throw new CliError("not_deleted", m, EXIT.FAIL, `Again: wingman calls purge ${id} --yes`);
+      }
       return { data: { purged: id }, text: `Deleted ${id}` };
     }
     default:

@@ -93,7 +93,8 @@ test("mode profiles: the observer budget follows the mode and never goes above t
 
 test("standup: one time-left card at the planned length and none before; the card is not repeated", async () => {
   await e.reset();
-  const S = e.boot.S as unknown as { tips: { plannedMin: number } };
+  const S = e.boot.S as unknown as { tips: { plannedMin: number; enabled: boolean } };
+  S.tips.enabled = true;
   const elapsedMin = () => (Date.now() - e.boot.callStart) / 60_000;
   // Exactly ten minutes after "now" on the virtual clock. Rounding up to a whole minute made the card fall anywhere in a one minute window,
   // and it could expire from the screen before the check.

@@ -17,7 +17,9 @@ import { notesRound, reminderTick } from "./engine/side.ts";
 import { tipsTick } from "./engine/coach.ts";
 import { onResult } from "./engine/ingest.ts";
 import { flowTick } from "./engine/flowmode.ts";
-import { startConsent } from "./engine/consent.ts";
+import { ownMaterial } from "./engine/moments.ts";
+import { readAhead } from "./grounding.ts";
+import { startConsent, needsConsent } from "./engine/consent.ts";
 import { startControlReader, setupControl, setupKeys } from "./engine/control.ts";
 import { startFileSource, startLiveSources } from "./engine/audio-sources.ts";
 
@@ -72,20 +74,21 @@ function printBanner() {
   console.log(`Speakers mode: ${ECHO.mode} (audio.echo.mode; "filter" is best with headphones) · capture box ${S.capture.enabled ? "on" : "off"}`);
 }
 
-/** Startup: open both STT channels, start timers, wire STT events to health bars, handle consent, then start the audio sources (or the replay file). */
+/** Startup: open both STT channels (after the consent when the call waits for one), start timers, wire STT events to health bars, handle consent, then start the audio sources (or the replay file). */
 async function main() {
   createChannels();
   wireChannels(onResult, tickHealth); // before opening: a terminal failure of the first channel while the second is still opening must reach the retry loop
   await resolveReflexModels();
   if (st.call.shuttingDown) return; // Stop came during startup: shutdown() is closing the call, so start nothing (no timers, no health rows)
-  await openBothChannels();
+  readAhead(ownMaterial()); // before the call: reading long background files takes a moment
+  if (!needsConsent()) await openBothChannels(); // a call that waits for the user connects after the yes
   if (st.call.shuttingDown) return; // same, after the slow part
   startTimers();
   printStartup();
   checkDisk(true);
   sup.tick();
   printBanner();
-  startConsent(CONTROL ? setupControl : setupKeys);
+  startConsent(CONTROL ? setupControl : setupKeys, () => void openBothChannels().catch((e) => crash("main", e)));
   if (fileArg) await startFileSource(fileArg);
   else await startLiveSources();
 }

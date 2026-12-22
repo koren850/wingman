@@ -44,5 +44,5 @@ test("a percent or a currency sign next to a number keeps every character", () =
     assert.equal(join(s), s);
     assert.ok(splitBidi(s).some((x) => x.ltr));
   }
-  assert.deepEqual(ltr("ההנחה היא 100% על המחיר"), ["100"]);
+  assert.deepEqual(ltr("ההנחה היא 100% על המחיר"), ["100%"]); // outside the island the sign showed on the wrong side
 });

@@ -150,6 +150,7 @@ function createControlServer(o) {
       askArmed: !!s.askArmed,
       askUntil: s.askArmed ? Number(s.askUntil) || 0 : 0,
       summarySkipped: !!s.summarySkipped,
+      deleted: !!s.deleted,
       noAi: !!s.noAi,
       planId: s.planId || "",
     };

@@ -103,7 +103,7 @@ export const sttAddonSeconds = () => {
     for (const [k, v] of Object.entries(c?.audioSecondsByProvider() ?? {})) {
       const o = (out[k] ??= { diarize: 0, keyterms: 0 });
       if ((name === "them" && S.stt.speakers) || (PHONE && name === "me")) o.diarize += v;
-      if (S.stt.keyterms.enabled !== "off" && keyterms.length > 0) o.keyterms += v;
+      if (keyterms.length > 0) o.keyterms += v;
     }
   return out;
 };
@@ -147,7 +147,7 @@ function onWake(gapMs: number) {
     [chans.me, "me"],
     [chans.them, "them"],
   ] as const)
-    if (s) void sttRetryLoop(s, ch, false, 0, true); // a healthy socket is left alone
+    if (s && st.call.consented) void sttRetryLoop(s, ch, false, 0, true); // a healthy socket is left alone
   log.write("events", { type: "wake.recover" });
 }
 /** Every health.tickMs: sleep detection, idle auto-stop, ladder signals, cost and call-length warnings, then the supervisor tick. */

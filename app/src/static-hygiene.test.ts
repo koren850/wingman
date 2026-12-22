@@ -108,7 +108,7 @@ test("overlay: preload bridge functions return nothing; page script is external;
   assert.equal(subs.length, 24); // overlay-ux added onRestore and onNote; features added onNudge; the pins channel added onPins
   assert.deepEqual(
     Object.keys(api).filter((k) => !k.startsWith("on")),
-    ["size", "copy", "shown", "act"],
+    ["size", "copy", "shown", "places", "act"],
   );
   for (const name of subs) {
     const got: unknown[] = [];
@@ -155,7 +155,11 @@ test("every setup channel in the preload is registered in setup-ipc.cjs and goes
 // Why static: Shell scripts, the setup page and the IPC table are wired by text (no Electron or macOS in a unit test); the check keeps the wiring and the no-sudo rule from drifting.
 test("first setup step shows the responsible-use notice with an acknowledgement that never gates a step", () => {
   const src = read("dashboard/setup.js");
-  assert.match(src, /Tell the other people on the call that you use a live assistant, and follow your local recording-consent laws\./);
+  assert.match(src, /T\("su\.use\.text"\)/);
+  assert.match(
+    read("dashboard/strings.en.js"),
+    /Tell the other people on the call that you use a live assistant, and follow your local recording-consent laws\./,
+  );
   assert.match(src, /SU\.acks\.consent = true;\s*suSave\(\)/);
   assert.match(src, /consentNotice\(\),?\s*\),/); // inside the keys step panel
   assert.doesNotMatch(src, /done: \(\) => [^\n]*acks\.consent/); // listening and step completion do not depend on it
@@ -182,7 +186,7 @@ test("installer scripts: syntax, flags, no sudo, and the launcher shows both dia
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.engines.node, ">=24");
   assert.match(pkg.packageManager, /^pnpm@11\./);
-  assert.equal(pkg.version, "0.0.1");
+  assert.equal(pkg.version, "0.0.2");
   assert.doesNotMatch(pkg.description, /throwaway|dogfood/i);
   assert.match(pkg.scripts.postinstall, /postinstall\.cjs$/);
   assert.doesNotMatch(pkg.scripts.postinstall, /\|\|\s*true/);

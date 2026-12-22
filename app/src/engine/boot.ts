@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { KEY_ENV_VARS } from "../keychain.ts";
 import { requireKeys, CALLS, resolveUserPath, type KeyName } from "../env.ts";
 import { EntitySpotter, loadSnapshot } from "../entities.ts";
-import { loadBrief, confirmBrief, briefNotes, isInterview, briefCardsFile, briefTerms, type Brief } from "../brief.ts";
+import { loadBrief, confirmBrief, briefNotes, isInterview, briefCardsFile, type Brief } from "../brief.ts";
 import { readPack } from "../pack.ts";
 import { getProfile, checkProfile, userName, hebrewAddressRule } from "../profile.ts";
 import { loadBank, stallCard, type BankCard } from "../bank.ts";
@@ -19,7 +19,7 @@ import { SpeakerBook, lineLabel, attendeeNames, type SpeakerInfo } from "../spea
 import { FlowTracker } from "../flow.ts";
 import { buildPrefix } from "../reflex.ts";
 import type { Channel } from "../providers/stt/types.ts";
-import { loadKeyterms } from "../providers/stt/index.ts";
+import { effectiveKeyterms } from "../providers/stt/index.ts";
 import { ModelRegistry, parseModelRef } from "../providers/llm.ts";
 import { CardPipe } from "../relay.ts";
 import { CallLog, sweepLive } from "../log.ts";
@@ -37,13 +37,14 @@ import { Intake } from "../moments/intake.ts";
 import { MOMENT_RULES } from "../moments/prompt.ts";
 import { modeInstructions } from "../moments/modes.ts";
 import { Observer } from "../moments/observer.ts";
-import { DEFAULT_SCHEDULER, minValueFrom, type SchedulerConfig } from "../moments/scheduler.ts";
+import { schedulerConfig, type SchedulerConfig } from "../moments/scheduler.ts";
 import { withSettings, DEFAULT_BUDGETS } from "../context/budget.ts";
 import type { SharedContext } from "../context/build.ts";
 import { chunkText } from "../context/retrieve.ts";
 
 export const args = process.argv.slice(2);
-export const { settings: S, profile } = loadSettingsOrExit(args);
+const loaded = loadSettingsOrExit(args);
+export const { settings: S, profile } = loaded;
 try {
   checkProfile();
 } catch (e) {
@@ -77,6 +78,10 @@ export const registry = new ModelRegistry(keys);
 /** S2: consent line. Names the cloud processing and the AI assistant, and offers an opt-out (settings privacy.consentText). */
 export const CONSENT_SAY = S.privacy.consentText;
 export const CONTROL = process.env.WINGMAN_CONTROL === "1";
+if (S.privacy.requireConsentAck && !fileArg && !CONTROL && !process.stdin.isTTY) {
+  console.error('"Ask me before listening starts" is on, and this call has no app window and no terminal to ask you in. It was not started.');
+  process.exit(2);
+}
 
 // Prepared start: a brief saved by `pnpm brief` / the Plan, or --brief <file>; --no-brief skips it.
 // Loading never uses a brief up and it never expires: confirmContext() retires latest.yaml once the call is live and has saved its first memory.
@@ -102,7 +107,7 @@ try {
 export const stall = stallCard(bank);
 export const houseStyle = readPack("house-style.md");
 // Names from the plan go first (the cap cuts the end of the list): "Dana Levi (Acme HR)" -> Dana, Levi, Acme.
-export const keyterms = [...new Set([...briefTerms(brief), ...loadKeyterms(S)])].slice(0, Math.max(S.stt.keyterms.max, 1));
+export const keyterms = effectiveKeyterms(S, brief);
 // Background files from the plan: read, not deleted (a plan can start the next call too). A replay / --no-brief never uses them.
 export const attachFiles = noAi || noBrief ? [] : loadAttachments(S.attachments.maxChars);
 /** Call is live and its first memory write worked: the single-Plan brief and files that were loaded are retired. A replay (--file) retires nothing. */
@@ -142,6 +147,7 @@ try {
 // be written (disk full, folder gone), the cards and the health bars still reach the screen. No socket (pnpm start alone) = disk only.
 if (process.env.WINGMAN_OVERLAY_SOCK) {
   const pipe = new CardPipe(process.env.WINGMAN_OVERLAY_SOCK);
+  pipe.send({ type: "call", id: log.id }); // first: the window follows this id, not the calls/latest link
   log.onCardRow = (row) => pipe.send(row);
 }
 sweepLive(CALLS, log.id); // live.jsonl (interim words) that a hard exit left in an older call folder
@@ -198,11 +204,7 @@ export const observer = new Observer(() => Date.now(), {
   perMinute: S.moments.observerPerMinute,
   contextMs: S.moments.windowSeconds * 1000,
 });
-export const schedCfg: SchedulerConfig = {
-  ...DEFAULT_SCHEDULER,
-  minValue: minValueFrom(S.moments.minValue),
-  maxPerMinute: S.cards.maxPerMinute,
-};
+export const schedCfg: SchedulerConfig = schedulerConfig(loaded);
 // ctx.rawTailTokens is a ceiling for the moment and observer calls (their own budgets are smaller: 600 and 800 tokens, so a direct call stays cheap and fast);
 // the memory jobs use it as it is.
 const wanted = withSettings({ memoryTokens: S.memory.budgetTokens, rawTailTokens: S.ctx.rawTailTokens });

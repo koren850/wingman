@@ -7,9 +7,9 @@ For anyone who wants Wingman to answer in their own words about their own busine
 For each file, in this order:
 
 1. The folder in `WINGMAN_PACK_DIR`, if you set it. Otherwise `~/.config/wingman/pack/`.
-2. `app/data/example-pack/` (an invented web and hosting example). It is used only by the practice call and the demo, and to fill files that a pack with its own `bank.yaml` lacks. A new user with no pack has no prepared cards.
+2. `app/data/example-pack/` (an invented web and hosting example). It is used only by the practice call and the demo. A new user with no pack has no prepared cards.
 
-The lookup is **per file**. If your pack has `bank.yaml` but no `topics.txt`, the example `topics.txt` is used. That would mix invented example words into your setup, so the Readiness check lists every file that falls back. Copy all the files you need into your pack.
+The example never fills a gap in your pack. If your pack has `bank.yaml` but no `topics.txt`, no words count as "about your services" until you add the file. The Readiness check lists every file that is missing and what that means.
 
 The easy way: open the app, **Setup guide, Starter answers**, pick a starter and press **Copy to my folder**. Starters (in `app/data/starter-packs/`, all invented, in Hebrew with English versions in `bank.en.yaml`): sales (B2B software), customer support, job interview practice (practice mode only), and an empty pack with only the safe "check and come back" cards. The web hosting example is the fifth choice. Then edit the copies. Changes apply to the next call.
 

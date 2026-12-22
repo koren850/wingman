@@ -7,6 +7,7 @@ import { guard } from "../src/guards.ts";
 import { runMeeting, pool, type MeetingRun, type WorkerOptions } from "../src/e2e/v2-kit.ts";
 import { gradeGolden, gradeMemory, poolGrades, controlProblems, type Golden, type GoldenGrade, type PooledGrade, type ControlName } from "./grade-golden.ts";
 import { CONTROLS, type Control } from "./controls.ts";
+import { METHOD, pool2, score2, type Commitment, type M2, type Score2 } from "./score2.ts";
 import { poolRubric, rubricJudge, type RubricSummary } from "./judge.ts";
 
 /** Meeting types the v2 engine does not play yet in this build. Practice interviews keep the classic engine until the moments package lands. */
@@ -20,23 +21,40 @@ export type GM = { id: string; label: string; value: number; n: number; unit: Un
 export type Plan = {
   clean: MeetingRun[];
   noisy: MeetingRun[];
+  /** second method: realistic speech-to-text noise, English and Hebrew in equal parts. Empty when it was not run */
+  asr: MeetingRun[];
   /** control name -> runs on the control subset */
   controls: Partial<Record<Control, MeetingRun[]>>;
   subset: string[];
   seconds: number;
 };
-/** Every fourth meeting (sorted by id): enough variety for the controls and the noisy copy at a quarter of the cost. */
+/** Every fourth meeting (sorted by id): the subset of the first method's noisy copy. In dev that is eight English meetings and no Hebrew one, so it is kept
+ *  only for that one number; everything else runs on pairedSubset. */
 export const controlSubset = (ms: Golden[]) =>
   [...ms]
     .sort((a, b) => a.id.localeCompare(b.id))
     .filter((_, i) => i % 4 === 0)
     .map((g) => g.id);
 
-/** Plays every meeting clean, and the noisy copy and the four controls on the subset, all in one pool of child processes. */
+/** `n` English and Hebrew pairs of the same meeting, spread over the types. Both languages have the same share. Meetings without a twin come after. */
+export function pairedSubset(ms: Golden[], n: number): string[] {
+  const base = (g: Golden) => g.id.replace(/-(en|he)(?=-|$)/, "");
+  const groups = new Map<string, Golden[]>();
+  for (const g of [...ms].sort((a, b) => a.id.localeCompare(b.id))) groups.set(base(g), [...(groups.get(base(g)) ?? []), g]);
+  const pairs = [...groups.values()].filter((x) => new Set(x.map((g) => g.lang)).size > 1);
+  const from = pairs.length ? pairs : [...groups.values()];
+  const take = Math.min(n, from.length);
+  return Array.from({ length: take }, (_, i) => from[Math.floor((i * from.length) / take)]!).flatMap((x) => x.map((g) => g.id));
+}
+const CONTROL_PAIRS = 4,
+  NOISE_PAIRS = 6;
+
+/** Plays every meeting clean, and the noisy copies and the four controls on their subsets, all in one pool of child processes. */
 export async function play(
   meetings: Golden[],
   o: {
     split: (g: Golden) => WorkerOptions["split"];
+    prep?: WorkerOptions["prep"];
     engineControl?: Control;
     controls?: boolean;
     noisy?: boolean;
@@ -49,27 +67,33 @@ export async function play(
   },
 ): Promise<Plan> {
   const t0 = Date.now();
-  const subset = o.controlsOn ?? controlSubset(meetings);
-  type Job = { id: string; kind: "clean" | "noisy" | Control; opts: WorkerOptions };
+  const subset = o.controlsOn ?? pairedSubset(meetings, CONTROL_PAIRS);
+  const punct = o.controlsOn ?? controlSubset(meetings);
+  const asr = o.controlsOn ?? pairedSubset(meetings, NOISE_PAIRS);
+  type Job = { id: string; kind: "clean" | "noisy" | "asr" | Control; opts: WorkerOptions };
   const jobs: Job[] = [];
   const base = (g: Golden): WorkerOptions => ({
     split: o.split(g),
+    ...(o.prep ? { prep: o.prep } : {}),
     ...(o.engineControl ? { control: o.engineControl } : {}),
     // A recording is made with asks off (scripts/cassette-record.ts), so its file holds no "ask" call. Replaying the scripted asks would miss, and each miss shows
     // an "AI is down" card that the recorded run never had.
     ...(o.replay ? { replay: { cassette: o.replay }, asks: false } : {}),
   });
   for (const g of meetings) jobs.push({ id: g.id, kind: "clean", opts: base(g) });
-  if (o.noisy !== false && !o.replay)
-    for (const g of meetings.filter((m) => subset.includes(m.id))) jobs.push({ id: g.id, kind: "noisy", opts: { ...base(g), noisy: true, asks: false } });
+  if (o.noisy !== false && !o.replay) {
+    for (const g of meetings.filter((m) => punct.includes(m.id))) jobs.push({ id: g.id, kind: "noisy", opts: { ...base(g), noisy: true, asks: false } });
+    for (const g of meetings.filter((m) => asr.includes(m.id))) jobs.push({ id: g.id, kind: "asr", opts: { ...base(g), asr: true, asks: false } });
+  }
   if (o.controls !== false && !o.replay)
     for (const c of CONTROLS)
       for (const g of meetings.filter((m) => subset.includes(m.id))) jobs.push({ id: g.id, kind: c, opts: { split: o.split(g), control: c, asks: false } });
   const done = await pool(jobs, o.concurrency ?? Math.min(8, availableParallelism()), async (j) => ({ j, run: await runMeeting(j.id, j.opts, 180_000) }));
-  const plan: Plan = { clean: [], noisy: [], controls: {}, subset, seconds: (Date.now() - t0) / 1000 };
+  const plan: Plan = { clean: [], noisy: [], asr: [], controls: {}, subset, seconds: (Date.now() - t0) / 1000 };
   for (const { j, run } of done) {
     if (j.kind === "clean") plan.clean.push(run);
     else if (j.kind === "noisy") plan.noisy.push(run);
+    else if (j.kind === "asr") plan.asr.push(run);
     else (plan.controls[j.kind] ??= []).push(run);
   }
   return plan;
@@ -184,15 +208,46 @@ export function v2Metrics(meetings: Golden[], runs: MeetingRun[], noisyRuns: Mee
   return { list, pooled: p, per, rubric };
 }
 
+// ---------------------------------------------------------------- the second method
+export type Method2 = { method: number; metrics: M2[]; commitments: Commitment[]; per: Score2[] };
+/** Grades the runs with method 2 (qa/score2.ts). `asr` null means the noisy copy was not played: its line says "not measured", never "no loss". */
+export function method2(meetings: Golden[], runs: MeetingRun[], asr: MeetingRun[] | null = null): Method2 {
+  const one = (r: MeetingRun) =>
+    score2(
+      meetings.find((g) => g.id === r.id)!,
+      r.history,
+      r.lengthMs,
+      guard,
+    );
+  const per = runs.map(one);
+  const p = pool2(per);
+  const served = (xs: Score2[]) => xs.flatMap((s) => s.moments).filter((m) => m.visibleMs !== undefined && m.visibleMs <= m.latestMs).length;
+  const noisy = (asr ?? []).map(one);
+  const loss = (l: string): M2 => {
+    const n = noisy.filter((s) => s.lang === l);
+    const same = per.filter((s) => n.some((x) => x.id === s.id));
+    const of = same.reduce((a, s) => a + s.moments.length, 0);
+    const lost = served(same) - served(n);
+    return { id: `asr.loss.${l}`, label: `  ${l}: moments lost to speech-to-text noise`, hits: lost, of, unit: "%", value: of ? lost / of : null, min: 20 };
+  };
+  return { method: METHOD, commitments: p.commitments, per, metrics: [...p.metrics, loss("en"), loss("he")] };
+}
+
 // ---------------------------------------------------------------- controls
-export type ControlResult = { name: ControlName; recall: number; precision: number; cards: number; silentCpm: number; problems: string[] };
+const CONTROL_SERVED = 0.2;
+export type ControlResult = { name: ControlName; recall: number; precision: number; cards: number; silentCpm: number; served: number; problems: string[] };
 export function controlResults(meetings: Golden[], controls: Plan["controls"]): ControlResult[] {
   const out: ControlResult[] = [];
   for (const name of CONTROLS) {
     const runs = controls[name];
     if (!runs?.length) continue;
     const p = poolGrades(gradeRuns(meetings, runs));
-    out.push({ name, recall: p.recall, precision: p.precision, cards: p.cards, silentCpm: p.silentCpm, problems: controlProblems(name, p) });
+    // the second method must not be fooled either
+    const served = method2(meetings, runs).metrics.find((m) => m.id === "moments")!.value ?? 0;
+    const problems = controlProblems(name, p);
+    if (served >= CONTROL_SERVED)
+      problems.push(`${name}: method 2 says ${(served * 100).toFixed(1)}% of the moments were served, not under ${CONTROL_SERVED * 100}%`);
+    out.push({ name, recall: p.recall, precision: p.precision, cards: p.cards, silentCpm: p.silentCpm, served, problems });
   }
   return out;
 }
@@ -229,7 +284,16 @@ export function baselineOf(list: GM[], meetings: number, moments: number, o: { c
 export function tolPoints(p: number, n: number): number {
   return Math.max(2, n ? 196 * Math.sqrt((p * (1 - p)) / n) : 100) / 100;
 }
-export type Row = { id: string; label: string; n: number; now: number; base?: number; unit: Unit; verdict: "ok" | "FAIL" | "no baseline" | ""; why?: string };
+export type Row = {
+  id: string;
+  label: string;
+  n: number;
+  now: number;
+  base?: number;
+  unit: Unit;
+  verdict: "ok" | "FAIL" | "no baseline" | "not measured" | "";
+  why?: string;
+};
 /** Compares the metrics with the baseline. A metric is bad when it is worse than the baseline by more than its tolerance, or past its own hard limit.
  *  `informational` (the held-out run) prints the numbers and enforces only the hard limits. */
 export function compare(list: GM[], base: V2Baseline | undefined, o: { informational?: boolean } = {}): { rows: Row[]; failed: number } {
@@ -237,6 +301,7 @@ export function compare(list: GM[], base: V2Baseline | undefined, o: { informati
   const rows = list.map((m): Row => {
     const b = base?.metrics[m.id];
     const row: Row = { id: m.id, label: m.label, n: m.n, now: m.value, base: b?.value, unit: m.unit, verdict: "" };
+    if (m.n === 0 && m.better !== "info") return { ...row, verdict: "not measured" }; // a rate over nothing is neither good nor bad
     if (m.max !== undefined && m.value > m.max + 1e-9) return fail(row, `over its limit ${m.max}`);
     if (m.better === "info" || o.informational) return row;
     if (!b) return fail({ ...row, verdict: "no baseline" }, "no baseline");

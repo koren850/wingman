@@ -132,8 +132,6 @@ jobs:
   # runs only when started by hand (any "os" choice except macos and linux) or in a public repository.
   windows-package:
     name: Windows packaging smoke
-    # Windows packaging has not passed yet; it must not block the build. Remove this line once it is green.
-    continue-on-error: true
     if: ${{ (!github.event.repository.private || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.os == 'all' || inputs.os == 'windows') }}
     runs-on: windows-latest
     timeout-minutes: 40

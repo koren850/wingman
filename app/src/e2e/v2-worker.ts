@@ -3,7 +3,9 @@
 // The engine is a per-process singleton, so one process plays one meeting. No network, no keys.
 import { REAL_ANTHROPIC_KEY } from "../testkit/real-key.ts"; // first: boot.ts removes the key from the environment when it is imported
 import "../test-setup.ts";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setupEngine } from "../testkit/engine-inproc.ts";
 import { loadSplit } from "../../qa/golden-load.ts";
 import { observeModel, timelineOf, type MeetingRun, type WorkerOptions } from "./v2-kit.ts";
@@ -11,6 +13,7 @@ import { registerRole } from "../testkit/prompt.ts";
 import { Cassette, CassetteMiss, CassetteStale, wrapCassette } from "../providers/cassette.ts";
 import { ModelRegistry } from "../providers/llm.ts";
 import { controlReplies } from "../../qa/controls.ts";
+import { asrNoise } from "../../qa/noise.ts";
 
 const realSetTimeout = globalThis.setTimeout; // the virtual clock replaces setTimeout; the paced record mode sleeps in real time
 
@@ -34,13 +37,23 @@ async function main() {
   // A recording or a replay names the recorded model for every role that calls one. The profile's "assist" (the classifier for the user's own lines) points at the
   // scripted fake, which the real provider cannot serve: those calls were neither recorded nor found again (in a recorded run: 126 of 984 calls missing on replay).
   const recorded = !!(opts.record || opts.replay);
-  const e = await setupEngine({
-    "llm.reflex.model": "anthropic:claude-haiku-5-5",
-    ...(recorded ? { "assist.model": "anthropic:claude-haiku-5-5" } : {}),
-    // The shipped default is reflex.stall=false (no generic "I will check" line). The e2e profile turns it on for the scripted tests; a recorded or replayed run measures the product as shipped.
-    ...(recorded ? { "reflex.stall": false } : {}),
-    ...(opts.sets ?? {}),
-  });
+  let brief: string | undefined;
+  if (opts.prep) delete process.env.WINGMAN_EXAMPLE_PACK; // the example pack is about another business
+  if (opts.prep === "notes" || opts.prep === "wrong-notes") {
+    const from = opts.prep === "notes" ? g : loadSplit("dev").find((x) => x.lang === g.lang && x.type !== g.type && x.context && x.context !== g.context);
+    brief = join(mkdtempSync(join(tmpdir(), "wingman-prep-")), "plan.yaml");
+    writeFileSync(brief, JSON.stringify({ title: "Prepared", notes: [from?.context ?? ""] })); // JSON is YAML
+  }
+  const e = await setupEngine(
+    {
+      "llm.reflex.model": "anthropic:claude-haiku-5-5",
+      ...(recorded ? { "assist.model": "anthropic:claude-haiku-5-5" } : {}),
+      // The shipped default is reflex.stall=false (no generic "I will check" line). The e2e profile turns it on for the scripted tests; a recorded or replayed run measures the product as shipped.
+      ...(recorded ? { "reflex.stall": false } : {}),
+      ...(opts.sets ?? {}),
+    },
+    { brief },
+  );
   if (opts.tailChunk) {
     // Simulator study (context-modes): cache the raw tail in chunks for these roles. CACHE_POLICY is read for every call, so a change here is in force.
     const { CACHE_POLICY } = await import("../context/cache.ts");
@@ -88,7 +101,14 @@ async function main() {
   await e.reset(0);
   e.pm.setUsage({ input: 3000, output: 60 });
 
-  const lines = g.lines.map((l) => ({ ...l, text: opts.noisy ? roughen(l.text) : l.text }));
+  const noisy = opts.asr
+    ? asrNoise(
+        g.id,
+        g.lines.map((l) => l.text),
+      )
+    : undefined;
+  const lines = g.lines.map((l, i) => ({ ...l, text: noisy ? noisy[i] : opts.noisy ? roughen(l.text) : l.text }));
+  const voices = [...new Set(g.lines.filter((l) => l.side === "them").map((l) => l.speaker ?? ""))];
   const rawOf = new Map(g.lines.map((l, i) => [l.id, lines[i].text]));
   const idx = new Map(g.lines.map((l, i) => [l.id, i]));
   // moment + observer replies are keyed by the line the call is about (the last line of its transcript block)
@@ -161,7 +181,7 @@ async function main() {
     await advance(Math.max(0, l.t - prev));
     prev = l.t;
     if (capHit()) break;
-    e.say(l.side, l.text);
+    e.say(l.side, l.text, opts.prep && l.side === "them" ? voices.indexOf(l.speaker ?? "") : undefined);
     for (const a of asks.filter((x) => x.whenLastLine === l.id)) {
       const before = e.rows.length;
       const at = Date.now();
@@ -197,6 +217,7 @@ async function main() {
   const res: MeetingRun = {
     id,
     cards: timelineOf(e, t0),
+    history: e.rows.filter((r) => r.type === "card").map((r) => ({ ...r, atMs: r.t - t0 })),
     screen: e.screen().map((c) => ({
       id: c.id,
       turnId: c.turnId,

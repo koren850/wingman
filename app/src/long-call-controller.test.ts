@@ -84,5 +84,6 @@ test("stop-and-delete is sent even after a plain Stop", () => {
   assert.equal(ctl.stop(), false, "a second plain stop is still ignored");
   assert.equal(ctl.stopDelete(), true, "delete is honoured while stopping");
   assert.equal(c.written.at(-1), "stop-delete\n");
-  assert.equal(ctl.getState().deleted, true);
+  assert.equal(ctl.getState().deleting, true);
+  assert.equal(ctl.getState().deleted, false, "asked for, not done yet");
 });

@@ -12,7 +12,6 @@ const data = require("./lib.cjs");
 const { createLiveTail } = require("./livetail.cjs");
 const memLib = require("./memlib.cjs");
 const prepareLib = require("./prepare.cjs");
-const liveFixture = require("./livefixture.cjs");
 const attachments = require("../tray/attachments.cjs");
 const inputs = require("../shared/inputs.cjs");
 const Plans = require("../shared/plans.js");
@@ -122,7 +121,7 @@ function create(ctx) {
   // State sent to the page: controller state + the readiness result + a clock. `now` is the main-process clock at send time.
   const view = () => {
     const s = fake || controller.getState();
-    return { ...s, doctor: fakeDoc || s.doctor, now: Date.now(), fake: !!fake };
+    return { ...s, hideAll: fake ? process.env.WINGMAN_DASHBOARD_FAKE_HIDE === "1" : s.hideAll, doctor: fakeDoc || s.doctor, now: Date.now(), fake: !!fake };
   };
 
   // Live conversation: tails the running call's transcript.jsonl / cards.jsonl (never the @@wingman status lines). Not used for fake/snapshot states.
@@ -334,7 +333,7 @@ function create(ctx) {
   handle("calls:search", (q) => data.searchCalls(CALLS, q));
   handle("calls:setTag", (id, cardId, useful) => data.setTag(CALLS, id, cardId, useful));
   handle("calls:delete", async (id) => {
-    data.callDir(CALLS, id); // validates before the dialog
+    if (!/^[0-9A-Z]{26}$/.test(String(id))) throw new Error("bad call id"); // the folder may be gone already when a copy of it is left
     const refusal = data.deleteRefusal(controller.getState(), id); // the running call has its own path: Stop and delete
     if (refusal) throw new Error(refusal);
     const { response: r } = await dialog.showMessageBox(win, {
@@ -376,7 +375,7 @@ function create(ctx) {
     if (fake) {
       const f =
         fake.running && fake.callId === id
-          ? liveFixture.build(fake.liveAt || fake.startedAt, id, SNAP && process.env.WINGMAN_DASHBOARD_LANG === "en" ? "en" : "he")
+          ? require("./livefixture.cjs").build(fake.liveAt || fake.startedAt, id, SNAP && process.env.WINGMAN_DASHBOARD_LANG === "en" ? "en" : "he")
           : null;
       return f || { callId: "", reset: true, lines: [], cards: [] };
     }
@@ -405,6 +404,9 @@ function create(ctx) {
       case "quiet":
         if (typeof arg !== "boolean") throw new Error("bad argument");
         return { ok: controller.setQuiet(arg) };
+      case "hideAll":
+        if (typeof arg !== "boolean") throw new Error("bad argument");
+        return { ok: controller.setHideAll(arg) };
       case "speaker": {
         if (
           !arg ||
@@ -438,7 +440,7 @@ function create(ctx) {
       case "skipSummary":
         return { ok: controller.skipSummary() }; // fixed command "skip-summary" to the running call
       case "stopDelete": {
-        const done = await lib.confirmStopDelete({ dialog, win, stopDelete: () => controller.stopDelete() }); // the same confirmation as the tray
+        const done = await lib.confirmStopDelete({ dialog, win, lang: ctx.uiLanguage ? ctx.uiLanguage() : "en", stopDelete: () => controller.stopDelete() }); // the same confirmation as the tray
         return { ok: done, cancelled: !done };
       }
       default:

@@ -111,12 +111,19 @@ export async function stop(ctx: Ctx, args: string[]): Promise<Result> {
   let s = before;
   if (!values["no-wait"]) s = (await waitFor(ctx, (st) => !st.running, 40_000)) ?? before;
   const done = !s.state.running;
+  if (values.delete && done && !s.state.deleted)
+    throw new CliError(
+      "not_deleted",
+      "The call stopped, but it could not be deleted completely.",
+      EXIT.FAIL,
+      callId ? `Delete the rest: wingman calls purge ${callId} --yes` : "See: wingman calls list",
+    );
   return {
     data: {
       stopped: true,
       finished: done,
       stopPhase: s.state.stopPhase || "",
-      deleted: !!values.delete,
+      deleted: !!values.delete && done,
       callId: values.delete ? "" : callId,
       summaryReady: !!s.summaryOk,
       summarySkipped: !!values["no-summary"],

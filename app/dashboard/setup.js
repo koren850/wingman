@@ -44,7 +44,7 @@ async function suAct(id, fn, okText) {
   try {
     r = await fn();
   } catch (e) {
-    r = { ok: false, error: "Could not reach the app." };
+    r = { ok: false, error: T("su.err.reach") };
   }
   SU.busy.delete(id);
   const text =
@@ -53,8 +53,8 @@ async function suAct(id, fn, okText) {
         ? okText(r)
         : okText
       : r && r.error === "preview"
-        ? "This is a preview, nothing was changed."
-        : (r && (r.message || r.error)) || "That did not work. Check the details and try again.";
+        ? T("su.err.preview")
+        : (r && (r.message || r.error)) || T("su.err.generic");
   SU.msg[id] = { ok: !!(r && r.ok !== false), text };
   (SU.msg[id].ok ? announce : fail)(text);
   suRedraw();
@@ -67,9 +67,9 @@ const suMsg = (id) => {
 
 /* ---------- About you (shared by the setup step and Settings) ---------- */
 const ADDRESS_LABELS = [
-  ["male", "Male (אתה)"],
-  ["female", "Female (את)"],
-  ["neutral", "Neutral: avoid gendered forms"],
+  ["male", "su.addr.male"],
+  ["female", "su.addr.female"],
+  ["neutral", "su.addr.neutral"],
 ];
 const suDraftToProfile = (d) => ({
   name: d.name,
@@ -98,7 +98,7 @@ function aboutForm(idp) {
       maxlength: "60",
       autocomplete: "off",
       value: d.name,
-      placeholder: "Your first name",
+      placeholder: T("su.f.namePh"),
       "aria-describedby": idp + "-name-h",
     }),
     "name",
@@ -109,7 +109,7 @@ function aboutForm(idp) {
       id: idp + "-spellings",
       autocomplete: "off",
       value: d.spellings,
-      placeholder: "e.g. the name in Hebrew letters, a nickname",
+      placeholder: T("su.f.spellPh"),
       "aria-describedby": idp + "-spellings-h",
     }),
     "spellings",
@@ -117,7 +117,7 @@ function aboutForm(idp) {
   const addr = h(
     "select",
     { id: idp + "-address", "aria-describedby": idp + "-address-h" },
-    ADDRESS_LABELS.map(([v, t]) => h("option", { value: v, selected: v === d.address }, t)),
+    ADDRESS_LABELS.map(([v, k]) => h("option", { value: v, selected: v === d.address }, T(k))),
   );
   addr.addEventListener("change", () => {
     d.address = addr.value;
@@ -127,7 +127,7 @@ function aboutForm(idp) {
       id: idp + "-about",
       maxlength: "1500",
       rows: "3",
-      placeholder: "Who you are and what you do, in a sentence or two",
+      placeholder: T("su.f.aboutPh"),
       "aria-describedby": idp + "-about-h",
     }),
     "about",
@@ -138,7 +138,7 @@ function aboutForm(idp) {
       id: idp + "-business",
       maxlength: "1500",
       rows: "3",
-      placeholder: "Your business, if you have one: what you sell, who your clients are",
+      placeholder: T("su.f.bizPh"),
       "aria-describedby": idp + "-business-h",
     }),
     "business",
@@ -147,22 +147,22 @@ function aboutForm(idp) {
   const form = h(
     "form",
     { class: "su-form", id: idp + "-form", novalidate: true },
-    f(idp + "-name", "Name", "Wingman listens for it, to know when someone turns to you.", name),
-    f(idp + "-spellings", "Other spellings (comma separated)", "How the speech service may write your name, for example in Hebrew letters.", sp),
-    f(idp + "-address", "How to address you in Hebrew", "Wingman writes cards to you in this form.", addr),
-    f(idp + "-about", "About you", "Free text. It goes into the AI's instructions.", about),
-    f(idp + "-business", "Your business", "Optional. Makes client and support calls make sense.", biz),
+    f(idp + "-name", T("su.f.name"), T("su.f.nameHelp"), name),
+    f(idp + "-spellings", T("su.f.spell"), T("su.f.spellHelp"), sp),
+    f(idp + "-address", T("su.f.addr"), T("su.f.addrHelp"), addr),
+    f(idp + "-about", T("su.f.about"), T("su.f.aboutHelp"), about),
+    f(idp + "-business", T("su.f.biz"), T("su.f.bizHelp"), biz),
     h(
       "div",
       { class: "actions" },
-      h("button", { type: "submit", class: "btn primary", id: idp + "-save", disabled: SU.busy.has("about") }, ico("check"), h("span", {}, "Save")),
-      h("span", { class: "sub" }, "Saved on this Mac only. Applies to the next call."),
+      h("button", { type: "submit", class: "btn primary", id: idp + "-save", disabled: SU.busy.has("about") }, ico("check"), h("span", {}, T("su.save"))),
+      h("span", { class: "sub" }, T("su.f.savedHere")),
     ),
     suMsg("about"),
   );
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const r = await suAct("about", () => api.profileSet(suDraftToProfile(d)), "Saved. Applies to the next call.");
+    const r = await suAct("about", () => api.profileSet(suDraftToProfile(d)), T("su.saved"));
     if (r && r.ok) {
       SU.profile = r.profile;
       SU.draft = { ...r.profile, spellings: r.profile.spellings.join(", ") };
@@ -225,12 +225,12 @@ const fmtMic = (v) => (v === ":default" ? T("set.mic.system") : v);
 function micChip() {
   const m = SU.status && SU.status.mic;
   return m === "granted"
-    ? chip("Allowed", "good", { dot: true })
+    ? chip(T("su.m.allowed"), "good", { dot: true })
     : m === "denied" || m === "restricted"
-      ? chip("Blocked", "bad", { dot: true })
+      ? chip(T("su.m.blocked"), "bad", { dot: true })
       : m === "not-determined"
-        ? chip("Not asked yet", "warn", { dot: true })
-        : chip("Unknown", "", { dot: true });
+        ? chip(T("su.m.notAsked"), "warn", { dot: true })
+        : chip(T("su.m.unknown"), "", { dot: true });
 }
 const linkBtn = (which, label) => btn(label, { cls: "sm ghost", icon: "jump", onclick: () => api.setupOpenLink(which).catch(() => {}) });
 
@@ -258,15 +258,10 @@ function consentNotice() {
   return h(
     "div",
     { class: "su-row", id: "su-consent" },
-    h(
-      "div",
-      { class: "grow" },
-      h("div", { class: "st-t" }, "Responsible use"),
-      h("div", { class: "faint st-w" }, "Tell the other people on the call that you use a live assistant, and follow your local recording-consent laws."),
-    ),
+    h("div", { class: "grow" }, h("div", { class: "st-t" }, T("su.use")), h("div", { class: "faint st-w" }, T("su.use.text"))),
     SU.acks.consent
-      ? chip("You said you understand", "good", { dot: true })
-      : btn("I understand", {
+      ? chip(T("su.use.done"), "good", { dot: true })
+      : btn(T("su.use.ok"), {
           id: "su-consent-ok",
           cls: "sm ghost",
           icon: "check",
@@ -283,7 +278,7 @@ function consentNotice() {
 /** The privacy choice: two switches, saved at once to your settings. The defaults stay until the user changes them. */
 function privacyPanel() {
   const st = SU.status;
-  if (!st) return h("div", { class: "loading" }, "Loading…");
+  if (!st) return h("div", { class: "loading" }, T("su.loading"));
   const sw = (id, key, on, label, text, note) => {
     const busy = SU.busy.has(id);
     return h(
@@ -306,42 +301,25 @@ function privacyPanel() {
           "aria-checked": on ? "true" : "false",
           "aria-label": label,
           disabled: busy,
-          onclick: () => suAct(id, () => api.setSetting(key, !on), "Saved. Applies to the next call.").then(() => loadSetup().then(suRedraw)),
+          onclick: () => suAct(id, () => api.setSetting(key, !on), T("su.saved")).then(() => loadSetup().then(suRedraw)),
         },
         h("span", { class: "knob", "aria-hidden": "true" }),
-        h("span", { class: "sl" }, on ? "On" : "Off"),
+        h("span", { class: "sl" }, on ? T("su.on") : T("su.off")),
       ),
     );
   };
   return h(
     "div",
     { class: "su-body" },
-    h(
-      "p",
-      { class: "help" },
-      "Wingman sends the call audio to Deepgram to turn it into text. It sends the text to Anthropic for the AI answers. Audio is never saved on your Mac. You decide two things:",
-    ),
-    sw(
-      "consent",
-      "privacy.requireConsentAck",
-      st.requireConsent,
-      "Ask me before listening starts",
-      "On: every call waits until you press Start listening, so no audio leaves your Mac before that. Off: listening starts together with the call.",
-    ),
+    h("p", { class: "help" }, T("su.p.intro")),
+    sw("consent", "privacy.requireConsentAck", st.requireConsent, T("su.p.ask"), T("su.p.askText")),
     suMsg("consent"),
-    sw(
-      "mip",
-      "stt.deepgram.mipOptOut",
-      st.mipOptOut,
-      "Keep my audio out of Deepgram's model training",
-      "On: Deepgram is asked not to use your audio to improve its models. Off: it may.",
-      "Cost note: Deepgram does not publish a price for opting out, and some users report a higher rate. Check your Deepgram bill after the first calls.",
-    ),
+    sw("mip", "stt.deepgram.mipOptOut", st.mipOptOut, T("su.p.mip"), T("su.p.mipText"), T("su.p.mipNote")),
     suMsg("mip"),
     h(
       "div",
       { class: "actions" },
-      btn("Done, keep these choices", {
+      btn(T("su.p.done"), {
         id: "su-privacy-ok",
         cls: "sm primary",
         icon: "check",
@@ -351,7 +329,7 @@ function privacyPanel() {
           suRedraw();
         },
       }),
-      h("span", { class: "sub" }, "You can change both later in Settings."),
+      h("span", { class: "sub" }, T("su.p.later")),
     ),
   );
 }
@@ -365,11 +343,11 @@ function permsPanel() {
     h(
       "div",
       { class: "su-row" },
-      h("div", { class: "grow" }, h("div", { class: "st-t" }, "Microphone"), h("div", { class: "faint st-w" }, "Lets Wingman hear you.")),
+      h("div", { class: "grow" }, h("div", { class: "st-t" }, T("su.a.mic")), h("div", { class: "faint st-w" }, T("su.a.micWhy"))),
       micChip(),
       m === "granted"
         ? null
-        : btn(m === "not-determined" ? "Allow microphone" : "Open Microphone settings", {
+        : btn(m === "not-determined" ? T("su.a.allowMic") : T("su.a.openMic"), {
             id: "su-mic",
             cls: "sm",
             icon: "mic",
@@ -378,10 +356,10 @@ function permsPanel() {
               suAct(
                 "mic",
                 async () => (m === "not-determined" ? api.setupAskMic() : api.setupOpenPrivacy("mic")),
-                (r) => (r && r.granted ? "Microphone allowed." : "Opened. Switch Wingman on, then press Check again."),
+                (r) => (r && r.granted ? T("su.a.micOk") : T("su.a.opened")),
               ).then(() => loadSetup().then(suRedraw)),
           }),
-      btn("Check again", { cls: "sm ghost", icon: "refresh", onclick: () => loadSetup().then(suRedraw) }),
+      btn(T("su.a.again"), { cls: "sm ghost", icon: "refresh", onclick: () => loadSetup().then(suRedraw) }),
     ),
     suMsg("mic"),
     suMac()
@@ -391,21 +369,12 @@ function permsPanel() {
           h(
             "div",
             { class: "grow" },
-            h("div", { class: "st-t" }, "System Audio Recording"),
-            h(
-              "div",
-              { class: "faint st-w" },
-              "Lets Wingman hear the other side of the call. macOS does not tell apps whether this is on, so the readiness check tests it for real.",
-            ),
-            h(
-              "div",
-              { class: "st-w" },
-              h("b", {}, "After you allow it, quit and reopen Wingman."),
-              " macOS only applies the new permission to an app that starts again.",
-            ),
+            h("div", { class: "st-t" }, T("su.a.sys")),
+            h("div", { class: "faint st-w" }, T("su.a.sysWhy")),
+            h("div", { class: "st-w" }, h("b", {}, T("su.a.reopen")), T("su.a.reopenWhy")),
           ),
-          SU.acks.audio ? chip("You said it is on", "good", { dot: true }) : null,
-          btn("Open System Audio Recording settings", {
+          SU.acks.audio ? chip(T("su.a.saidOn"), "good", { dot: true }) : null,
+          btn(T("su.a.openSys"), {
             id: "su-audio",
             cls: "sm",
             icon: "jump",
@@ -413,7 +382,7 @@ function permsPanel() {
           }),
           SU.acks.audio
             ? null
-            : btn("I allowed it", {
+            : btn(T("su.a.did"), {
                 id: "su-audio-ok",
                 cls: "sm ghost",
                 icon: "check",
@@ -553,7 +522,7 @@ const OPTIONAL_STEPS = [
     },
     why: () => (SU.profile && SU.profile.name ? T("su.about.hello", { name: SU.profile.name }) : T("su.about.why")),
     done: () => !!(SU.profile && SU.profile.name),
-    panel: () => (SU.profile ? aboutForm("su") : h("div", { class: "loading" }, "Loading…")),
+    panel: () => (SU.profile ? aboutForm("su") : h("div", { class: "loading" }, T("su.loading"))),
   },
   {
     id: "privacy",
@@ -593,11 +562,7 @@ const OPTIONAL_STEPS = [
       h(
         "div",
         { class: "su-body" },
-        h(
-          "div",
-          { class: "actions" },
-          btn("Run readiness check", { id: "setup-check", cls: "sm", icon: "mic", disabled: checking(), onclick: () => runCheck(false) }),
-        ),
+        h("div", { class: "actions" }, btn(T("su.c.run"), { id: "setup-check", cls: "sm", icon: "mic", disabled: checking(), onclick: () => runCheck(false) })),
       ),
   },
 ];
@@ -636,22 +601,18 @@ function micPanel() {
   return h(
     "div",
     { class: "su-body" },
-    h(
-      "p",
-      { class: "help" },
-      "The microphone Wingman listens to for your voice. Avoid AirPods or other Bluetooth headsets for the first calls: macOS drops the sound quality when they act as a microphone.",
-    ),
-    odd ? h("p", { class: "help" }, `Your settings use a custom device (${cur}). Choosing below replaces it.`) : null,
+    h("p", { class: "help" }, T("su.mic.help")),
+    odd ? h("p", { class: "help" }, T("su.mic.odd", { cur })) : null,
     h(
       "div",
       { class: "keyedit su-mic" },
       sel,
-      btn("Save", {
+      btn(T("su.save"), {
         id: "su-micsave",
         cls: "sm primary",
         disabled: SU.busy.has("setmic"),
         onclick: () =>
-          suAct("setmic", () => api.setupSetMic(sel.value), "Saved. Applies to the next call.").then((r) => {
+          suAct("setmic", () => api.setupSetMic(sel.value), T("su.saved")).then((r) => {
             if (r && r.ok) {
               SU.acks.mic = true;
               suSave();
@@ -659,7 +620,7 @@ function micPanel() {
             }
           }),
       }),
-      btn("Keep the default", {
+      btn(T("su.mic.keep"), {
         cls: "sm ghost",
         onclick: () => {
           SU.acks.mic = true;
@@ -667,7 +628,7 @@ function micPanel() {
           suRedraw();
         },
       }),
-      btn("Look again", {
+      btn(T("su.mic.look"), {
         cls: "sm ghost",
         icon: "refresh",
         onclick: () => {
@@ -681,51 +642,28 @@ function micPanel() {
 }
 function screenPanel() {
   const s = SU.status;
-  if (!s) return h("div", { class: "loading" }, "Loading…");
-  if (s.displays >= 2)
-    return h(
-      "div",
-      { class: "su-body" },
-      h(
-        "p",
-        { class: "help" },
-        `${s.displays} screens found. The answer window opens on the second one. When you share your screen in a call, share the other screen (or one window), never the one with the answers.`,
-      ),
-    );
+  if (!s) return h("div", { class: "loading" }, T("su.loading"));
+  if (s.displays >= 2) return h("div", { class: "su-body" }, h("p", { class: "help" }, T("su.s.many", { n: s.displays })));
   return h(
     "div",
     { class: "su-body" },
-    h(
-      "p",
-      { class: "help" },
-      "Wingman shows its answers in a small window on a second screen, because that window must never be in your screen share. You have one screen, so the answer window stays closed. The call still works, and every answer is saved in the Wingman window. If you cannot add a second screen, you can allow the window on this screen: then share one window in your call, never the whole screen.",
-    ),
-    s.allowPrimary
-      ? h(
-          "p",
-          { class: "su-note" },
-          ico("warning"),
-          h("span", {}, h("b", {}, "The answer window is allowed on this screen. "), "Do not share this screen in a call. Share a single window instead."),
-        )
-      : null,
+    h("p", { class: "help" }, T("su.s.one")),
+    s.allowPrimary ? h("p", { class: "su-note" }, ico("warning"), h("span", {}, h("b", {}, T("su.s.allowed")), T("su.s.share"))) : null,
     h(
       "div",
       { class: "actions" },
       s.allowPrimary
-        ? btn("Turn it off again", {
+        ? btn(T("su.s.turnOff"), {
             id: "su-oneoff",
             cls: "sm",
-            onclick: () =>
-              suAct("onescreen", () => api.setupSetOneScreen(false), "Off. The answer window stays closed with one screen.").then(() =>
-                loadSetup().then(suRedraw),
-              ),
+            onclick: () => suAct("onescreen", () => api.setupSetOneScreen(false), T("su.s.offMsg")).then(() => loadSetup().then(suRedraw)),
           })
-        : btn("Allow the answer window on this screen", {
+        : btn(T("su.s.allow"), {
             id: "su-oneon",
             cls: "sm",
-            onclick: () => suAct("onescreen", () => api.setupSetOneScreen(true), "On. Do not share this screen.").then(() => loadSetup().then(suRedraw)),
+            onclick: () => suAct("onescreen", () => api.setupSetOneScreen(true), T("su.s.onMsg")).then(() => loadSetup().then(suRedraw)),
           }),
-      btn("Keep it closed", {
+      btn(T("su.s.keep"), {
         cls: "sm ghost",
         onclick: () => {
           SU.acks.screen = true;
@@ -739,21 +677,21 @@ function screenPanel() {
 }
 /** Starter packs offered in setup. The first four are English; the web hosting example is Hebrew with English versions. */
 const STARTER_PACKS = [
-  ["sales", "Sales (B2B software)", "Calls with prospects: what we do, integrations, security, onboarding, next steps."],
-  ["support", "Customer support", "Calls about a problem with a software product: login, slow, sync, billing, escalate."],
-  ["interview", "Job interview practice", "Practice mode only: outlines for behavioural and technical questions."],
-  ["empty", "Empty (write your own)", "Only the safe 'check and come back' cards. You write the rest."],
-  ["example", "Web hosting (example)", "An invented web and hosting business, in Hebrew with English versions."],
+  ["sales", "su.k.sales", "su.k.sales.text"],
+  ["support", "su.k.support", "su.k.support.text"],
+  ["interview", "su.k.interview", "su.k.interview.text"],
+  ["empty", "su.k.empty", "su.k.empty.text"],
+  ["example", "su.k.example", "su.k.example.text"],
 ];
 function packPanel() {
   const s = SU.status;
-  if (!s) return h("div", { class: "loading" }, "Loading…");
+  if (!s) return h("div", { class: "loading" }, T("su.loading"));
   const p = s.pack;
   SU.pick = SU.pick || "sales";
   const picker = h(
     "fieldset",
     { class: "su-picks" },
-    h("legend", { class: "help" }, "Start from"),
+    h("legend", { class: "help" }, T("su.k.from")),
     STARTER_PACKS.map(([id, label, text]) =>
       h(
         "label",
@@ -767,26 +705,20 @@ function packPanel() {
             SU.pick = id;
           },
         }),
-        h("span", {}, h("b", {}, label), " ", h("span", { class: "muted" }, text)),
+        h("span", {}, h("b", {}, T(label)), " ", h("span", { class: "muted" }, T(text))),
       ),
     ),
   );
   return h(
     "div",
     { class: "su-body" },
-    h(
-      "p",
-      { class: "help" },
-      p.using === "user"
-        ? `Wingman prepares its answers from your own files (${p.userFiles.join(", ")}) in ${p.userDir}.`
-        : "Until you pick one, Wingman has no prepared answers; it still helps from what is said in the call. Pick a starter that is close to your work. It is copied to your own folder, and you edit the copy there.",
-    ),
+    h("p", { class: "help" }, p.using === "user" ? T("su.k.own", { files: p.userFiles.join(", "), dir: p.userDir }) : T("su.k.none")),
     p.canCopy ? picker : null,
     h(
       "div",
       { class: "actions" },
       p.canCopy
-        ? btn("Copy to my folder", {
+        ? btn(T("su.k.copy"), {
             id: "su-copypack",
             cls: "sm",
             icon: "folder",
@@ -795,14 +727,14 @@ function packPanel() {
               suAct(
                 "pack",
                 () => api.setupCopyPack(SU.pick),
-                (r) => `Copied ${r.copied.length} files to ${r.dir}. Edit them there; changes apply to the next call.`,
+                (r) => T("su.k.copied", { n: r.copied.length, dir: r.dir }),
               ).then(() => loadSetup().then(suRedraw)),
           })
         : null,
-      p.using === "user" ? btn("Show my answers folder", { cls: "sm", icon: "folder", onclick: () => api.setupRevealPack().catch(() => {}) }) : null,
+      p.using === "user" ? btn(T("su.k.show"), { cls: "sm", icon: "folder", onclick: () => api.setupRevealPack().catch(() => {}) }) : null,
       p.using === "user"
         ? null
-        : btn("Not now", {
+        : btn(T("su.k.later"), {
             cls: "sm ghost",
             onclick: () => {
               SU.acks.pack = true;

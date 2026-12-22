@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const { askClock } = require("../shared/ask.js");
+const { tt } = require("./menu-text.cjs");
 const Plans = require("../shared/plans.js");
 const PREFIX = "@@wingman ";
 const STOP_PHASES = ["saving", "summary", "done"];
@@ -17,6 +18,7 @@ function initialState() {
     startedAt: 0,
     liveAt: 0,
     quiet: false,
+    hideAll: false, // "Hide all meeting content": kept over the end of the call and into the next one
     proposed: "",
     client: "",
     notes: 0,
@@ -28,7 +30,9 @@ function initialState() {
     endedCleanly: false,
     lastError: "",
     callId: "",
-    deleted: false,
+    deleted: false, // the call and every copy of it are gone (the engine checked)
+    deleting: false, // "Stop and delete" was pressed
+    deleteFailed: [], // what could not be removed: call | rescue | people
     summaryOk: false,
     summaryState: "none",
     practice: false,
@@ -87,6 +91,7 @@ function reduce(s, m) {
         startedAt: Date.now(),
         briefReady: s.briefReady,
         plansKey: s.plansKey,
+        hideAll: s.hideAll,
         planId: typeof m.planId === "string" ? m.planId : "",
         doctor: s.doctor,
         practice: !!m.practice,
@@ -107,6 +112,9 @@ function reduce(s, m) {
       break;
     case "client":
       n.client = String(m.title || "");
+      break;
+    case "hideAll":
+      n.hideAll = !!m.on;
       break;
     case "quiet":
       n.quiet = !!m.on;
@@ -140,9 +148,10 @@ function reduce(s, m) {
       n.phase = "stopping";
       if (m.id) n.callId = String(m.id);
       if (m.deleted) n.deleted = true;
+      if (Array.isArray(m.deleteFailed)) n.deleteFailed = m.deleteFailed.map(String).slice(0, 5);
       break;
     case "stopdelete":
-      n.deleted = true;
+      n.deleting = true;
       break;
     case "summary":
       n.summaryOk = !!m.ok;
@@ -168,6 +177,10 @@ function reduce(s, m) {
       if (t) n.lastError = t;
       break;
     } // macOS Electron chatter (ApplePersistenceIgnoreState...) is not an error
+    case "deleted": // the app removed what the engine left (it was killed, or could not)
+      n.deleted = !!m.ok;
+      n.deleteFailed = m.ok ? [] : (m.failed || []).map(String).slice(0, 5);
+      break;
     case "exit":
       n.phase = "idle";
       n.stopPhase = "";
@@ -193,43 +206,21 @@ function reduce(s, m) {
   return n;
 }
 
-/** Notifications to show for the state change before -> after caused by event m. Returns [{title, body}]. */
-function notifications(before, after, m) {
+/** Notifications to show for the state change before -> after caused by event m, in the interface language. Returns [{title, body, kind}]. */
+function notifications(before, after, m, lang = "en") {
   const out = [];
-  if (m.ev === "waiting")
-    out.push({
-      title: "Wingman is ready",
-      body: "Waiting for you to start listening. Press Ctrl+Opt+Return or choose Start listening in the menu bar. Nothing is sent before that.",
-    });
+  const add = (kind, title, body) => out.push({ kind, title: tt(lang, title), body });
+  if (m.ev === "waiting") add("waiting", "nReady", tt(lang, "nReadyBody"));
   if (m.ev === "propose" && !before.proposed)
-    out.push({ title: "Client spotted", body: `Looks like ${after.proposed}. Confirm it in the Wingman window or the menu bar.` });
-  if (m.ev === "overlay" && !m.restarting)
-    out.push({
-      title: "Answer window is not showing",
-      body:
-        m.reason === "one-screen"
-          ? "Only one screen, so the answer window stays closed and never shows in a screen share. Still listening; cards are saved. Connect a second screen before the next call."
-          : "It closed. Still listening; cards are saved. Open the Wingman window to see them.",
-    });
-  if (m.ev === "summary" && m.skipped) {
-    /* the user skipped it: no notification */
-  } else if (m.ev === "summary" && m.background)
-    out.push({
-      title: "Call summary is being written",
-      body: "A long call takes more time. It is finishing in the background and will show in the call when it is ready.",
-    });
-  else if (m.ev === "summary")
-    out.push(
-      m.ok
-        ? { title: "Call summary ready", body: "Summary, next steps and a draft follow-up email: click here to open the Follow-up tab." }
-        : { title: "No call summary", body: "It could not be written. Open the call in Wingman and try again, or run: pnpm summary latest" },
-    );
-  if (m.ev === "off")
-    out.push({
-      title: "Wingman turned itself off",
-      body: `Not listening any more (${(m.reasons || []).join(", ") || "health"}). Check the Wingman window, then start a new call.`,
-    });
-  if (m.ev === "health" && m.level === "red" && !before.health[m.id]) out.push({ title: "Wingman problem", body: String(m.text || "") });
+    add("propose", "nClient", after.hideAll ? tt(lang, "nClientHidden") : tt(lang, "nClientBody", { name: after.proposed }));
+  if (m.ev === "overlay" && !m.restarting) add("overlay", "nOverlay", tt(lang, m.reason === "one-screen" ? "nOverlayOne" : "nOverlayClosed"));
+  if (m.ev === "summary" && !m.skipped) {
+    if (m.background) add("summary-later", "nSumLater", tt(lang, "nSumLaterBody"));
+    else if (m.ok) add("summary", "nSum", tt(lang, "nSumBody"));
+    else add("summary-failed", "nNoSum", tt(lang, "nNoSumBody"));
+  }
+  if (m.ev === "off") add("off", "nOff", tt(lang, "nOffBody", { why: (m.reasons || []).join(", ") || "health" }));
+  if (m.ev === "health" && m.level === "red" && !before.health[m.id]) add("health", "nProblem", String(m.text || ""));
   return out;
 }
 
@@ -239,32 +230,41 @@ const mmss = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** What the menu bar shows. */
-function view(s, now) {
+/** What the menu bar shows, in the interface language. */
+function view(s, now, lang = "en") {
+  const t = (k, p) => tt(lang, k, p);
   const red = Object.values(s.health).some((h) => h.level === "red");
   const amber = Object.values(s.health).some((h) => h.level === "amber");
   const mark = red ? "🔴" : amber ? "🟠" : "";
   let title = "",
-    status = "Wingman · no call";
+    status = t("stIdle");
   if (s.phase === "starting") {
     title = " …";
-    status = "Starting…";
+    status = t("stStarting");
   }
   if (s.phase === "waiting") {
     title = " start?";
-    status = "Waiting for you to start listening: nothing is sent yet";
+    status = t("stWaiting");
   }
   const askT = s.askArmed ? askClock(s.askUntil, now) : null;
   if (s.phase === "live") {
     title = ` ${mark}${s.practice ? "◌ practice " : "● "}${mmss(now - s.liveAt)}${s.quiet ? " quiet" : ""}${s.askArmed ? " ask" + (askT ? " " + askT.replace(" s", "s") : "") : ""}`;
-    status = `${s.askArmed ? "Listening for your question" + (askT ? ` · ${askT} left` : "") + " · " : ""}${s.practice ? "Practice call (pretend caller) · " : ""}Listening${s.client ? ` · ${s.client}` : ""}${s.notes ? ` · ${s.notes} notes` : ""}`;
+    status = [
+      s.askArmed ? t("stAsk") + (askT ? ` · ${t("askLeft", { left: askT })}` : "") : "",
+      s.practice ? t("stPractice") : "",
+      t("stLive"),
+      s.client && !s.hideAll ? s.client : "",
+      s.notes ? t("stNotes", { n: s.notes }) : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
   if (s.phase === "stopping") {
     title = " saving…";
-    status = s.summarySkipped ? "Saving the call (summary skipped)…" : "Saving the call and writing the summary…";
+    status = t(s.summarySkipped ? "stSavingShort" : "stSaving");
   }
   const healthLines = [
-    ...(s.overlayDown ? [s.overlayDown === "one-screen" ? "🟠 No answer window (only one screen): cards are saved" : "🟠 Answer window closed"] : []),
+    ...(s.overlayDown ? ["🟠 " + t(s.overlayDown === "one-screen" ? "stOneScreen" : "stOverlayClosed")] : []),
     ...Object.values(s.health).map((h) => `${h.level === "red" ? "🔴" : "🟠"} ${h.text}`.slice(0, 90)),
   ];
   return { title, statusLine: status, healthLines, tooltip: status };
@@ -397,6 +397,7 @@ function menuKey(s, running, now = 0) {
     s.proposed,
     s.client,
     s.quiet,
+    s.hideAll,
     s.askArmed,
     s.briefReady,
     s.plansKey,
@@ -480,14 +481,15 @@ function createStartKey(o) {
 /** Native confirmation before a call is erased. Cancel is the default and the Escape action. Resolves true when the call was stopped and deleted.
  *  Async on purpose: a sync dialog blocks the main process, which also reads the engine's output (a full pipe would stall the call). */
 async function confirmStopDelete(o) {
+  const t = (k) => tt(o.lang || "en", k);
   const args = [
     {
       type: "warning",
-      buttons: ["Cancel", "Stop and delete"],
+      buttons: [t("cancel"), t("qDelete")],
       defaultId: 0,
       cancelId: 0,
-      message: "Stop this call and delete it?",
-      detail: "The recording, transcript, cards and summary of this call are erased for good. This cannot be undone.",
+      message: t("qDeleteAsk"),
+      detail: t("qDeleteDetail"),
     },
   ];
   if (o.win) args.unshift(o.win); // the dashboard passes its window so the dialog sits on it
@@ -502,37 +504,38 @@ const CLI_CONFIRM_MS = 45_000;
 
 /** Native question for a call started from the command line. Resolves true only on a click on "Start". Cancel is the default; no answer in 45 s is "no". */
 function confirmCliStart(o) {
+  const t = (k) => tt(o.lang || "en", k);
   return askNative(o, {
     type: "question",
-    buttons: ["Cancel", "Start the call"],
+    buttons: [t("cancel"), t("qStart")],
     defaultId: 0,
     cancelId: 0,
-    message: "A program on this Mac wants to start a Wingman call.",
-    detail:
-      "It used the wingman command. Starting means Wingman listens to the microphone and sends the audio for transcription. Only start if you asked for this.",
+    message: t("qStartAsk"),
+    detail: t("qStartDetail"),
   });
 }
 /** Native question for "Start listening" from the command line (privacy.requireConsentAck is the consent gate). Resolves true only on a click on "Start listening". */
 function confirmCliConsent(o) {
+  const t = (k) => tt(o.lang || "en", k);
   return askNative(o, {
     type: "question",
-    buttons: ["Cancel", "Start listening"],
+    buttons: [t("cancel"), t("startListening")],
     defaultId: 0,
     cancelId: 0,
-    message: "A program on this Mac wants Wingman to start listening.",
-    detail:
-      "You asked Wingman to wait for your go-ahead. Starting means it listens to the microphone and sends the audio for transcription. Only continue if you asked for this.",
+    message: t("qListenAsk"),
+    detail: t("qListenDetail"),
   });
 }
 /** Native question for stop-and-delete from the command line. Resolves true only on a click on "Stop and delete". */
 function confirmCliStopDelete(o) {
+  const t = (k) => tt(o.lang || "en", k);
   return askNative(o, {
     type: "warning",
-    buttons: ["Cancel", "Stop and delete"],
+    buttons: [t("cancel"), t("qDelete")],
     defaultId: 0,
     cancelId: 0,
-    message: "A program on this Mac wants to stop this call and delete it.",
-    detail: "It used the wingman command. The recording, transcript, cards and summary are erased for good. Only continue if you asked for this.",
+    message: t("qCliDeleteAsk"),
+    detail: t("qCliDeleteDetail"),
   });
 }
 function askNative(o, box) {

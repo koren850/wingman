@@ -112,21 +112,33 @@ test("a patch updates the right lists, saves the file and sends the view", async
   });
 });
 
-test("an invalid patch is dropped and logged; the memory stays the same object", async () => {
+test("an invalid patch is dropped and logged, its lines are read once more, and the memory stays the same object", async () => {
   await withVClock(async (vc) => {
     const r = rig(vc);
     r.pm.reply({ role: "memory" }, '{"add":{"bogus":[{"text":"x"}]}}', { times: 1 });
     r.pm.reply({ role: "memory" }, "I could not do it, sorry.", { times: 1 });
     const before = r.loop.memory;
-    await talk(r, [{ text: words(30) }], 21);
+    await talk(r, [{ text: words(30) }], 90);
     assert.equal(r.loop.memory, before);
-    assert.equal(ev(r, "memory.patch.dropped").length, 1);
-    assert.match(String(ev(r, "memory.patch.dropped")[0].reason), /unknown|bogus/i);
-    await talk(r, [{ text: words(30) }], 21);
-    assert.equal(r.loop.memory, before);
-    assert.equal(ev(r, "memory.patch.dropped").length, 2);
+    const drops = ev(r, "memory.patch.dropped");
+    assert.equal(drops.length, 2, "one retry, not one every few seconds");
+    assert.match(String(drops[0].reason), /unknown|bogus/i);
+    assert.deepEqual(
+      ev(r, "memory.run").map((x) => x.retry),
+      [true, false],
+    );
     assert.equal(r.saved.length, 0, "a dropped patch writes nothing");
     assert.equal(r.loop.stats.dropped, 2);
+  });
+});
+
+test("one unusable answer does not lose what was said: the next run learns the same line", async () => {
+  await withVClock(async (vc) => {
+    const r = rig(vc);
+    r.pm.reply({ role: "memory" }, "I could not do it, sorry.", { times: 1 });
+    r.pm.reply({ role: "memory", user: /migration to the new office/ }, '{"topic":"migration"}', { times: 1 });
+    await talk(r, [{ text: "The migration to the new office is on the ninth " + words(30) }], 60);
+    assert.equal(r.loop.memory.topic.now, "migration");
   });
 });
 

@@ -84,7 +84,12 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [76](#adr-76-a-conversation-state-model-call-flow-tone-and-what-comes-next-proposed) | A conversation state model: call flow, tone and what comes next (proposed) |
 | [77](#adr-77-speed-shorter-speech-to-text-backstops-a-model-warm-up-and-early-start-stays-off-measured) | Speed: shorter speech-to-text backstops, a model warm-up, and early start stays off (measured) |
 | [78](#adr-78-an-answer-may-keep-a-figure-the-users-own-notes-state) | An answer may keep a figure the user's own notes state |
-| [79](#adr-79-an-update-button-of-our-own) | An update button of our own |
+| [79](#adr-79-what-leaves-the-computer-what-stays-and-when-we-say-deleted) | What leaves the computer, what stays, and when we say "deleted" |
+| [80](#adr-80-where-a-card-goes-and-what-counts-as-shown) | Where a card goes, and what counts as shown |
+| [81](#adr-81-the-answer-to-a-new-question-takes-the-main-card) | The answer to a new question takes the main card |
+| [82](#adr-82-numbered-card-rows-and-a-record-of-what-was-shown) | Numbered card rows, and a record of what was shown |
+| [83](#adr-83-a-second-evaluation-method-beside-the-first) | A second evaluation method beside the first |
+| [84](#adr-84-an-update-button-of-our-own) | An update button of our own |
 
 ---
 
@@ -1103,7 +1108,7 @@ Date: 2026-11-09
 
 **Context.** Until now a user with no pack of their own got the invented web and hosting example pack as a fallback. In the first real-model recording, questions about security reports, price and regions got hosting cards, in calls that had nothing to do with hosting. The example answers were shown as if the user had written them.
 
-**Decision.** The example pack is read only when it is asked for: the practice call and the demo, a test (`WINGMAN_EXAMPLE_PACK=1`), or to fill a file that a user pack is missing when that pack has its own `bank.yaml`. A user with no pack has no prepared cards, no topic words and no example house style. Wingman still reads the call and writes cards from what is said. The readiness check says "No pack" and lists any file that is filled in from the example. The setup guide offers starter packs to copy.
+**Decision.** The example pack is read only when it is asked for: the practice call and the demo, a test (`WINGMAN_EXAMPLE_PACK=1`), or to fill a file that a user pack is missing when that pack has its own `bank.yaml` (the last case was removed on 2026-12-21: see the next note). A user with no pack has no prepared cards, no topic words and no example house style. Wingman still reads the call and writes cards from what is said. The readiness check says "No pack" and lists any file that is filled in from the example. The setup guide offers starter packs to copy.
 
 **Why.** An answer that looks like the user's own but was written for another business is worse than no answer. An empty bank is honest, and the live reading does not need it.
 
@@ -1227,7 +1232,77 @@ Date: 2026-11-09
 
 **Consequences.** Some cards that were stall lines now show the user's own figure. A note written in a different form from the answer ("49 USD" and "$49") still blocks. The dev cassette is stale for the changed prompt, so replay numbers drop until it is recorded again.
 
-## ADR 79: An update button of our own
+## ADR 79: What leaves the computer, what stays, and when we say "deleted"
+
+Date: 2026-12-21
+
+**Context.** A review of the code found four places where the app did not do what it said. With "Ask me before listening starts" on, the speech service was contacted before the yes, and its address carried the names from the plan. With `stt.keyterms.enabled: off` those names were still sent. "Deleted" was shown when the delete was asked for, also when it failed, and rescue copies stayed. Files that a user's pack lacked were filled from the invented example pack.
+
+**Decision.**
+- A call that waits for the user opens the speech channels after the yes. What is said while they connect waits in the reconnect ring (2 seconds).
+- One function decides which words are sent as hints (`effectiveKeyterms`). The connection and the cost use its result. Off or a maximum of 0 sends nothing.
+- One operation deletes a call (`shared/delete-call.cjs`): the folder, the latest link, the rescue copies and the entries in `people.json`. It looks at the result. Only a checked success is called deleted. If the engine is killed first, the app finishes the job after the process ended. A failure shows what to do, and the same action tries again.
+- The example pack is used by the practice call, the demo and tests only. It never fills a gap in a user's pack.
+
+**Why.** These are promises about private data and about whose words an answer holds. They must hold in the failure case too.
+
+**Alternatives.** Connect early without the names (still a connection before the yes). Keep the example fallback with a warning (the warning is in the readiness check, not in the call).
+
+**Consequences.** With "Ask me before listening starts" on, a bad speech key is seen after the yes, not before it: the readiness check finds it earlier. A pack without `topics.txt` or `house-style.md` has no topic words or style until the user adds the file.
+
+## ADR 80: Where a card goes, and what counts as shown
+
+Date: 2026-12-21
+
+**Context.** Code marked a card as a chip, but the answer window used its own rule and could show it large. The scheduler wrote a card into its history when it was planned, so a card that a guard or a race stopped still blocked the next one.
+
+**Decision.** The engine sends an explicit placement (`hero`, `chip`, `quiet`) with a reason, and the window follows it. A user who picks or pins a card wins over it. The scheduler's history and the hero timer change only when a card went out (`commit`). Old saved calls, which have only `chip: true`, are read as before.
+
+**Why.** The policy must be in one place, and the history must describe what happened.
+
+**Consequences.** In the scripted evaluation: precision 79.9% to 89.1%, recall 84.6% to 84.2%, cards per hour 82 to 73, direct questions 100% both times. These are scripted replies, not a real model.
+
+## ADR 81: The answer to a new question takes the main card
+
+Date: 2026-12-22
+
+**Context.** ADR 26 says that the newest answer is the main card. In the window a check outranked every answer and stayed until it was closed. The second evaluation method (what was visible, not what was sent) showed the effect: in 11 dev meetings, 19 of 33 answers to a direct question came while an older check held the main card, up to four minutes old. The user saw a small chip with the word "answer".
+
+**Decision.** A main card is read for 8 seconds (`HOLD_MS` in `overlay/v2.js`). After that the answer of a newer question takes its place, whatever the rank. The older card becomes a chip (a check is always first in the row) and comes back when the answer is done. An answer that arrives during the 8 seconds takes over when they end. A card the user pinned or picked is never moved. A prompt, a fact, a chip and an update of an older answer do not get this right.
+
+**Why.** Somebody is waiting for the user to answer. A warning from a minute ago can wait in the chip row.
+
+**Alternatives.** Close checks after a short time (they are promises and mistakes the user still has to fix). Show two large cards (the window is read in a glance).
+
+**Consequences.** A check that the user did not read in 8 seconds is smaller when a question follows. The number is a judgement, not a measurement: real calls should decide it.
+
+## ADR 82: Numbered card rows, and a record of what was shown
+
+Date: 2026-12-22
+
+**Context.** The answer window gets every card row twice: from `cards.jsonl` and through a private pipe. It told copies apart by their text and had no order between the two. After a page reload it played the newest 300 rows from the pipe first and the older ones from the file after them, so a card that was closed long ago came back as new. The window also found its call through the `calls/latest` link, which can be missing on Windows or point at an older call. And nobody could say later which card had been on screen.
+
+**Decision.** `CallLog` numbers the card rows (`seq`) and the revisions of each card (`rev`), with `schema: 2`. The window applies each row once and never an older revision over a newer one; after a reload it puts both sources in order first. The engine sends its call id as the first row on the pipe, and the window follows that id. The window writes `exposure.jsonl`: which card, which revision, which place, when. It holds no text and stays in the call folder.
+
+**Why.** The number is given where the row is written, so both copies carry the same one. The receipt is written after the frame is drawn, by the only part that knows.
+
+**Alternatives.** One path only (the pipe is what still works when the disk is full; the file is what survives a crash). A separate event type beside the card row (two formats to keep equal).
+
+**Consequences.** Older calls have no numbers and no record: they are read as before, and what was visible in them is unknown. Only cards of the Live reading engine are in the record; the Classic engine's cards are not.
+
+## ADR 83: A second evaluation method beside the first
+
+Date: 2026-12-22
+
+**Context.** The first method takes the last text of a card and the time it first appeared, matches words by letters (50 is found in $500) and passes a class with no cases. A card that got the right words late, sat behind "+N", or was hidden by another card counted as a success.
+
+**Decision.** Method 2 (`qa/score2.ts`) plays every row through the board of the real window (`qa/exposure.ts`) and asks whether a usable answer was visible in time. It compares quantities, not letters (`qa/slots.ts`), reports each language, and calls a line with too few cases "insufficient evidence", which is not a pass. The details of the main card are behind More, so they count as sent, not as visible. Method 1, its baseline and its thresholds did not change; both tables are printed.
+
+**Why.** Changing the first method would have made old and new numbers look comparable.
+
+**Consequences.** The numbers of method 2 are lower and have no threshold yet. Two ship thresholds of method 1 cannot both pass on the present sets: recall of 80% needs about 234 cards, 40 cards an hour allows 151. That is a decision for the owner, not for the code.
+
+## ADR 84: An update button of our own
 
 Date: 2026-12-22
 

@@ -1,6 +1,6 @@
 # Early release status
 
-Wingman is an early release (v0.0.1). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
+Wingman is an early release (v0.0.2). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
 
 Every number is labelled **scripted** (the model replies are fixtures) or **recorded** (the real AI answered). A scripted number checks the plumbing and the grader, not the AI's judgement.
 
@@ -50,6 +50,12 @@ The table below is the first recording, before those fixes.
 What the failures looked like in the real calls: direct questions to the user often got no card; the prepared example answers (web hosting) showed in unrelated calls; some cards were in the wrong language; the model sometimes wrote its coaching text into the card; "Still unanswered" tips came back after the user had answered; a check card compared two unrelated numbers. Two of the numbers above are partly measurement problems and are not trusted yet: a replay of the same recording misses about 10 percent of the calls, and the model judge returned empty answers in most cases. So read the table as "card quality is not proven and probably weak", not as exact figures.
 
 What this means for v0.0.1: the app, the install, the two-key setup, the languages and the call loop work. The usefulness of the cards on a real call is unproven. Use it on calls where a wrong or missing card does no harm, and check every card before you say it.
+
+### Is the precision number fair? (December 2026)
+
+50 recorded dev cards were labelled by hand: 36 percent useful. The model judge said 33 percent and agreed on 76 percent of the cards, so the judge is not too soft. Precision (12 percent) was too strict: it wants every label word, letter for letter, so "five pages" missed "5 pages", and Hebrew prefixes missed too. A wider time window changed nothing.
+
+Method 1 stays as it is, so its history stays comparable. The second method (ADR 83, `qa/score2.ts`) reads figures and number words as the same thing, handles Hebrew prefixes, and counts what a person could see in time. A new recording has to be scored with both.
 
 ### Scripted numbers
 

@@ -1166,21 +1166,13 @@ function copyBtn(label, getText, o = {}) {
 }
 
 /* ---------- Follow-up ---------- */
-const SKIP_WHY = {
-  discard: "The call was deleted",
-  crashed: "The call crashed",
-  "no-ai": "The call ran without AI",
-  disabled: "Summary is off in settings (summary.enabled)",
-  empty: "No transcript",
-  "cost-cap": "The call's cost cap was reached",
-  user: "You skipped the summary when the call stopped",
-};
+const SKIP_WHY = ["discard", "crashed", "no-ai", "disabled", "empty", "cost-cap", "user"]; // why.<reason> in the string catalogs
 function summaryWhy(d) {
   const ev = d.events.filter((e) => e.type === "summary.skipped" || e.type === "summary.error").at(-1);
   if (!ev) return "";
-  if (ev.type === "summary.error") return "Summary failed: " + String(ev.error || "").slice(0, 160);
+  if (ev.type === "summary.error") return T("why.failed", { why: String(ev.error || "").slice(0, 160) });
   const r = String(ev.reason || "");
-  return r.startsWith("short") ? "The call was too short to summarize (summary.minWords)" : SKIP_WHY[r] || "";
+  return r.startsWith("short") ? T("why.short") : SKIP_WHY.includes(r) ? T("why." + r) : "";
 }
 // Placeholder the summary writes where it lacks a fact (Hebrew "to fill in"); shown highlighted in the email. One capture group so split() keeps the matches.
 // Next-step owners are stored in Hebrew (summary.json); the window is English.

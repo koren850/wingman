@@ -7,16 +7,30 @@ const { StringDecoder } = require("node:string_decoder");
 const defaultLib = require("./lib.cjs");
 const Plans = require("../shared/plans.js");
 const { createSlot } = require("./slot.cjs");
+const { tt } = require("./menu-text.cjs");
 
 /** The complete list of things that can ever be written to a call's stdin. Notes are cleaned and capped before they get here. */
-const COMMANDS = Object.freeze(["consent", "quiet on", "quiet off", "client", "ask", "recap", "stop", "stop-delete", "stop-no-summary", "skip-summary"]);
+const COMMANDS = Object.freeze([
+  "consent",
+  "quiet on",
+  "quiet off",
+  "hide on",
+  "hide off",
+  "client",
+  "ask",
+  "recap",
+  "stop",
+  "stop-delete",
+  "stop-no-summary",
+  "skip-summary",
+]);
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
- * notify?(title, body), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
+ * notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
  * State lives in lib.reduce; every change calls onChange so the tray and window can redraw. Only one call child at a time.
  * @param {any} o Options as listed above.
- * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, askWingman, recap, confirmClient, note, ask, speaker, mode,
+ * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, confirmClient, note, ask, speaker, mode,
  *   stop, stopDelete, stopNoSummary, skipSummary, briefSaved, briefCleared, boot, refreshPlans, runDoctor, shutdown, logLine.
  */
 const QUIT_GRACE_MS = 3000; // quit: a call asked to stop longer ago than this and still alive is killed at once
@@ -44,6 +58,7 @@ function createController(o) {
   // doctor/engine word permission hints for the installed app, not a terminal; captureEnv() = where the app's audio capture listens (tray/capture-bridge.cjs)
   const appEnv = () => (process.versions.electron ? { WINGMAN_APP: "1", ...(o.captureEnv ? o.captureEnv() : {}) } : {});
   const notify = o.notify || (() => {});
+  const lang = () => (o.uiLanguage ? o.uiLanguage() : "en"); // notifications and questions use the interface language
   const clock = o.now || Date.now;
   let stopSentAt = 0; // when the "stop" command last went to the engine (0 = never)
   const DOCTOR_TIMEOUT_MS = o.doctorTimeoutMs || 90_000;
@@ -89,12 +104,31 @@ function createController(o) {
       if (!state.endedCleanly) set({ ev: "stderr", text: `The call engine was killed (${signal}).` });
     }
     set({ ev: "exit", code });
+    finishDelete(c);
     if (code && code !== 0 && !state.endedCleanly && !state.offReason)
-      notify(
-        "Wingman stopped unexpectedly",
-        `${state.lastError ? state.lastError.slice(0, 120) : `Exit code ${code}`}. Start a new call when you are ready; Show log in the menu bar has the details.`,
-      );
+      notify(tt(lang(), "nCrash"), tt(lang(), "nCrashBody", { why: state.lastError ? state.lastError.slice(0, 120) : `Exit code ${code}` }));
     change();
+  }
+
+  /** "Stop and delete" was pressed, but the engine did not report that the call is gone (it was killed, or a file was locked): the app finishes the job once the process ended. */
+  function finishDelete(c) {
+    if (!o.deleteCall || !state.deleting || state.deleted || !state.callId) return;
+    const id = state.callId;
+    const run = () => {
+      let r;
+      try {
+        r = o.deleteCall(id);
+      } catch (e) {
+        r = { ok: false, failed: [{ what: "call", why: e.message }] };
+      }
+      logLine(`delete after exit: ${r.ok ? "ok" : r.failed.map((f) => f.what + " " + f.why).join(", ")}`);
+      if (state.callId !== id) return; // a new call owns the state
+      set({ ev: "deleted", ok: r.ok, failed: r.failed.map((f) => f.what) });
+      change();
+    };
+    if (c.exitCode === null && c.signalCode === null)
+      c.once("exit", run); // it still lingers and may write
+    else run();
   }
 
   /** A start while the controller is busy (a call, or the readiness check that uses the same mic) is refused and logged. */
@@ -111,7 +145,7 @@ function createController(o) {
     if (!mayStart()) return false;
     dropLingering();
     set({ ev: "starting", practice: !!extraEnv.WINGMAN_STT_SCRIPT, noAi: extraArgs.includes("--no-ai"), planId });
-    const env = { ...(o.env || process.env), WINGMAN_CONTROL: "1", FORCE_COLOR: "0", ...appEnv(), ...extraEnv };
+    const env = { ...(o.env || process.env), WINGMAN_CONTROL: "1", FORCE_COLOR: "0", WINGMAN_HIDE_ALL: state.hideAll ? "1" : "", ...appEnv(), ...extraEnv };
     if (logPath)
       try {
         fs.writeFileSync(logPath, "", { mode: 0o600 });
@@ -124,7 +158,7 @@ function createController(o) {
     let c;
     const spawnFailed = (e) => {
       logLine("ERR spawn " + e.message);
-      notify("Wingman could not start", `${e.message}. Quit Wingman from the menu bar and open it again; if it keeps happening, choose Show log.`);
+      notify(tt(lang(), "nNoStart"), tt(lang(), "nNoStartBody", { why: e.message }));
       if (c && slot.child === c) slot.to("idle");
       set({ ev: "stderr", text: e.message });
       if (c) finished.add(c);
@@ -163,7 +197,7 @@ function createController(o) {
       // saved its first memory ({ev:"memory"}, sent by the engine) or, for the engine without memory, when the call ends cleanly.
       if (msg.ev === "consented" && !state.practice && state.planId) usePlan("live");
       if ((msg.ev === "memory" || (msg.ev === "ended" && !msg.crashed)) && !state.practice && state.planId) usePlan("used");
-      for (const n of lib.notifications(before, state, msg)) notify(n.title, n.body);
+      for (const n of lib.notifications(before, state, msg, lang())) notify(n.title, n.body, n.kind);
       change();
       if (msg.ev === "ended") finish(c, msg.crashed ? 1 : 0); // saved: Start is allowed again while call.ts lingers about 5 s for the answer window
     };
@@ -276,8 +310,8 @@ function createController(o) {
     } else drop();
     if (ok)
       notify(
-        "Practice call",
-        `A pretend caller is talking${exp ? `, and your Plan "${Plans.label(exp.meeting).slice(0, 40)}" is in use` : ""}. Watch the answer window on your second screen. Nothing is sent anywhere.`,
+        tt(lang(), "nPractice"),
+        tt(lang(), "nPracticeBody", { plan: exp ? tt(lang(), "nPracticePlan", { name: Plans.label(exp.meeting).slice(0, 40) }) : "" }),
       );
     return ok;
   }
@@ -372,6 +406,13 @@ function createController(o) {
     consent: () => !!slot.child && state.phase === "waiting" && send("consent"),
     /** Turns quiet mode on or off during a live call. */
     setQuiet: (on) => !!slot.child && state.phase === "live" && send(on ? "quiet on" : "quiet off"),
+    /** "Hide all meeting content" on or off, with or without a call. The running answer window is told through the engine; a later one starts hidden. */
+    setHideAll: (on) => {
+      set({ ev: "hideAll", on: !!on });
+      if (slot.child) send(on ? "hide on" : "hide off");
+      change();
+      return true;
+    },
     /** "The next thing I say is for you": Ctrl+Opt+A. Works whenever the call is listening. */
     askWingman: () => !!slot.child && state.phase === "live" && send("ask"),
     /** "Catch me up" (Ctrl+Opt+U, `wingman recap`): the engine writes the five-line recap sheet. Only while the call is live. */

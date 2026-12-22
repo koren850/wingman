@@ -385,7 +385,7 @@ function v2Tick() {
   }
   nudgeTick(now);
   // Local cues that need no model: wrap-up from the memory, and the talk ratio.
-  if (now - lastLocalTipAt < 5000 || st.call.quiet) return;
+  if (!S.tips.enabled || now - lastLocalTipAt < 5000 || st.call.quiet) return; // the "Live tips" switch
   lastLocalTipAt = now;
   const lang = callLanguage(
     transcript

@@ -45,7 +45,12 @@ export function generateOnce(generate: typeof generateText | undefined, options:
 /** Loads a provider package; injected by tests. A package is a bag of exports (factories). */
 export type Importer = (pkg: string) => Promise<Record<string, unknown>>;
 type ModelFactory = (modelId: string) => LanguageModel;
-const defaultImporter: Importer = (pkg) => import(pkg);
+/** What the packaged app carries. Written out, so the bundler finds them; any other package is looked up at run time and fails as "not installed". */
+const BUNDLED: Record<string, () => Promise<Record<string, unknown>>> = {
+  "@ai-sdk/anthropic": () => import("@ai-sdk/anthropic"),
+  "./scripted.ts": () => import("./scripted.ts"),
+};
+const defaultImporter: Importer = (pkg) => (Object.hasOwn(BUNDLED, pkg) ? BUNDLED[pkg]!() : import(pkg));
 
 /** USD per million tokens for one model (cost estimates). */
 export type Price = { inUsdPerM: number; outUsdPerM: number; cacheReadUsdPerM?: number; cacheWriteUsdPerM?: number };

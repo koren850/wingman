@@ -16,7 +16,7 @@ In short: audio goes to Deepgram and text goes to Anthropic, only while a call i
 | Data | Goes to | When | Why |
 |---|---|---|---|
 | **Audio** of both channels (your microphone and the system audio, 16 kHz) | **Deepgram** (speech to text) | While a call is listening | Transcription. Also sent during the full Readiness check (a short test tone or silence) and the STT gate. |
-| **Name and term hints**: up to 100 keyterms, made of the people and company names from your Plan (who, title) plus your pack's `keyterms.txt` | **Deepgram** | When a call connects | They improve recognition of names and terms. They travel as `keyterm=` parameters in the connection URL, so they can appear in Deepgram's request logs or in a proxy you use. Leave the Plan's who and title empty, and keep names out of `keyterms.txt`, if you do not want that. |
+| **Name and term hints**: up to 100 keyterms, made of the people and company names from your Plan (who, title) plus your pack's `keyterms.txt` | **Deepgram** | When a call connects. With "Ask me before listening starts" on, that is after you press **Start listening** | They improve recognition of names and terms. They travel as `keyterm=` parameters in the connection URL, so they can appear in Deepgram's request logs or in a proxy you use. Leave the Plan's who and title empty, and keep names out of `keyterms.txt`, or set `stt.keyterms.enabled: off`, if you do not want that. |
 | **Text**: transcript lines, the Plan (who, goal, notes, must-cover items), background files you attach, the answer bank text, house style, your profile (name, "about", business), the call frame, client facts matched in the call | **Anthropic** (the Claude model) | During a call (answers, frame, notes, tips, "is this for me" classifier) and after (summary and follow-up email) | AI answers and the summary |
 | A tiny test request with your key | Deepgram, Anthropic | When you press Test on a key, or run the Readiness check | Checks the key works |
 | **Update check** (on by default, `updates.check`): the question "what is the newest version". No name, no version, no id. GitHub sees your IP address, as any web site does | **GitHub** (`api.github.com`; the download comes from `github.com`) | When the app starts, and at most once an hour when you open the window. Never during a call. The download only after you press Update | Shows the Update button. Turn it off in Settings: "Tell me when there is a new version" |
@@ -36,7 +36,7 @@ Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPD
 
 | What | Where | How long | Protection |
 |---|---|---|---|
-| Per call: `call.json`, `events.jsonl`, `transcript.jsonl`, `cards.jsonl`, `latency.jsonl`, `usage.jsonl`, `summary.json`, `tags.jsonl` | `<data folder>/calls/<id>/` | Until you delete it. The Readiness check lists calls older than `privacy.retentionDays` (30). | Owner-only file permissions (mode 600, umask 077). **Not encrypted**: use FileVault. |
+| Per call: `call.json`, `events.jsonl`, `transcript.jsonl`, `cards.jsonl`, `exposure.jsonl` (which card was on screen and when; no text), `latency.jsonl`, `usage.jsonl`, `summary.json`, `tags.jsonl` | `<data folder>/calls/<id>/` | Until you delete it. The Readiness check lists calls older than `privacy.retentionDays` (30). | Owner-only file permissions (mode 600, umask 077). **Not encrypted**: use FileVault. |
 | **Audio** | Nowhere | Never saved (there is no setting for it) | n/a |
 | Prepared meetings and their background files | `<data folder>/briefs/` (each meeting in `briefs/plans/<id>/`, with its files in `files/`) | A meeting never expires and a call does not use it up. You can delete it any time. Housekeeping removes a meeting, with its files, after 180 days with no edit and no call. | Mode 600 |
 | What Wingman remembers about the people you met (the other side's names, the last topic, open promises, a few search words) | `<data folder>/people.json` | Until you delete it. Deleting a call removes that call's entries; Settings lists the rest and lets you delete a person. | Mode 600 |
@@ -47,12 +47,12 @@ Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPD
 | Your profile (name, "about", business, time zone) | `~/.config/wingman/profile.yaml` | Until you delete it | Never in the repo |
 | Your pack (answer cards, house style, word lists) | `~/.config/wingman/pack/` | Until you delete it | Never in the repo |
 | Menu-bar app log | `<data folder>/calls/tray.log` | Until you delete it | Status lines, short error text and the matched client name; no transcript, no keys |
-| Rescue copy (only if a call folder could not be written) | `<data folder>/rescue/<call id>/`, else `<temp folder>/wingman-rescue/<call id>/` | Until you delete it (`pnpm purge --all` removes it) | Folder 700, files 600; a shared or linked temp folder is refused |
+| Rescue copy (only if a call folder could not be written) | `<data folder>/rescue/<call id>/`, else `<temp folder>/wingman-rescue/<call id>/` | Until you delete the call | Folder 700, files 600; a shared or linked temp folder is refused |
 | API keys | macOS: Keychain, service `wingman`. Windows: `<data folder>/secrets/*.dpapi`, encrypted for your Windows account. Other systems: `<data folder>/secrets/*.key`, readable by your user account only | Until you remove them | The system store, or a private file |
 
 The data folder is also where Electron keeps its own files (cache, local storage). Wingman does not put call content there.
 
-Delete a call: **Stop and delete this call** (asks first), `wingman calls purge <id> --yes`, or `pnpm purge <id> | --older-than N | --all`. Deleting a call folder removes its transcript, cards and summary.
+Delete a call: **Stop and delete this call** (asks first), `wingman calls purge <id> --yes`, or `pnpm purge <id> | --older-than N | --all`. Each of them removes the call folder (transcript, cards, summary), its rescue copies and what `people.json` remembers from it, and then looks whether everything is gone. If a part could not be removed, Wingman says so instead of "deleted", and the same action tries again.
 
 Delete everything: `wingman uninstall --purge` removes the data folder, `~/.config/wingman` and the stored keys, after you type `DELETE`. Plain `wingman uninstall` removes only the app and the command link.
 
@@ -105,6 +105,8 @@ The menu-bar app listens on `~/.config/wingman/run/control.sock`.
 These are in `.gitignore` and must never be committed: `app/calls/` and `app/data/private/` (the old in-repo locations and the optional denylist), `app/data/gold/recordings/`, `app/qa/out/`, `app/qa/cache/`, `app/qa/calls/`, `*.env`. Your real data is outside the repo, in the data folder and `~/.config/wingman`. The QA scenarios and the demo call use invented clients only. Before you publish a fork, check `git status` and your history for anything from a real call. A test (the repo guard) can check the tracked files against your own private word list: see [CONTRIBUTING.md](../CONTRIBUTING.md#the-private-word-list-repo-guard).
 
 ## The answer window and screen sharing
+
+**Hide all meeting content** (Home during a call, or the menu) is the surest way: the answer window is closed and the Wingman window is covered, so there is nothing to capture. It does not reach other apps, a picture taken before, or text you copied. The rest of this section is about windows that stay open.
 
 The answer window has content protection on, which asks macOS to hide it from screen capture. This is untested with Zoom and may not work with every sharing tool. The real protection is the second screen: with one screen, the window refuses to open. Never share the screen that shows it.
 

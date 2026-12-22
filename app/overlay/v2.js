@@ -14,6 +14,7 @@
   const DIM_BY = { answered: DIM_MS, topic: 9000, time: 12000 };
   const FACT_MS = 5 * 60 * 1000; // a fact chip lives five minutes
   const MAX_CHIPS = 4; // waiting cards (not counting checks); older ones go to history
+  const HOLD_MS = 8000; // a main card is read this long before the answer of a newer question may take its place
   const MAX_RAIL = 3; // chips on the rail row; the rest sit behind "+N"
   const MAX_CHECKS = 3; // open checks; the oldest goes to history
   const SEEN_MS = 6000; // a rail chip is "new" until it has been on the rail this long, or was tapped
@@ -59,6 +60,22 @@
       row.pinned != null ||
       !!str(row.ref)
     );
+  }
+
+  /** Where the engine put the card: "hero" or "chip". Rows from before the field: `chip: true` is a chip, anything else may be the main card (`dim` alone also meant "you already spoke"). */
+  function placementOf(row) {
+    const p = isObj(row) ? row.placement : "";
+    if (p === "hero" || p === "chip") return p;
+    return isObj(row) && row.chip === true ? "chip" : "hero";
+  }
+  /** Lines of detail: `more`, then the `facts` that say something else. New rows carry the same lines in both fields (one of them may be cut shorter), and a line shows once. */
+  function detailOf(row) {
+    const out = [];
+    for (const x of [...(Array.isArray(row.more) ? row.more : []), ...(Array.isArray(row.facts) ? row.facts : [])]) {
+      const line = str(x).trim();
+      if (line && !out.some((o) => o.startsWith(line) || line.startsWith(o))) out.push(line);
+    }
+    return out.slice(0, MAX_DETAIL);
   }
 
   const valueOf = (row) => {
@@ -132,18 +149,14 @@
     const kind = kindOf(row);
     const value = valueOf(row);
     const head = cleanSay(row.say);
-    const detail = (Array.isArray(row.more) ? row.more : [])
-      .map(str)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, MAX_DETAIL);
-    // Legacy supporting facts of a v2 row read as detail too.
-    if (Array.isArray(row.facts)) for (const f of row.facts) if (detail.length < MAX_DETAIL && str(f).trim()) detail.push(str(f).trim());
+    const detail = detailOf(row);
     return {
       id: String(row.id),
       kind,
       value,
       rank: rankOf(kind, value),
+      placement: placementOf(row),
+      picked: false, // the user made this chip the main card
       at: Number(row.at) || now,
       head,
       // longer than 14 words, or the engine says the line had to be cut: the page clamps it to 3 lines and offers More
@@ -173,11 +186,15 @@
   /** True when an answer or prompt is old enough to be only a chip. Checks, facts and pinned cards never collapse. */
   const isCollapsed = (e, now) => (e.kind === "answer" || e.kind === "prompt") && !e.pinned && !e.opened && e.state === "live" && now - e.at >= COLLAPSE_MS;
 
+  /** May hold the main card seat: the engine placed it there, or the user picked or pinned it. A fact never does. */
+  const heroAllowed = (e) => e.kind !== "fact" && (e.placement === "hero" || e.picked || e.pinned);
+
   /** The card board: one hero, the waiting chips, and the history. All times are passed in, so tests need no clock. */
   class Board {
     constructor() {
       this.cards = new Map(); // id -> entry (live or dim)
       this.heroId = "";
+      this.heroAt = 0; // when the main card took its seat
       this.history = []; // newest first: { id, kind, head, reason, at }
       this.ratings = new Map(); // id -> rating, kept after the card left
       this.pins = new Set(); // ids the user pinned (kept after a page reload from the call's overlay events, see setPins)
@@ -197,6 +214,7 @@
     apply(row, now = Date.now()) {
       if (!isObj(row) || row.id == null) return null;
       this.clock = now;
+      const before = this.heroId;
       const id = String(row.id);
       const old = this.cards.get(id);
       if (CLOSES.includes(row.closes)) {
@@ -218,6 +236,8 @@
         e.seen = old.seen;
         e.railAt = old.railAt;
         e.opened = old.opened;
+        e.picked = old.picked;
+        e.placement = old.placement; // an update never moves a card
         if (old.state === "dim") Object.assign(e, { state: "dim", reason: old.reason, dimAt: old.dimAt });
       } else {
         e.rating = this.ratings.get(id) || "";
@@ -229,6 +249,7 @@
       if (e.id !== this.heroId) this._place(e);
       else if (e.collapsed) this.heroId = "";
       this._trim(now);
+      this._seat(before, now);
       return e;
     }
     /** A new check about the same thing (same ref, or the same words) replaces the older open check: one card, not two. */
@@ -242,9 +263,18 @@
         }
       }
     }
+    /** Notes when the seat changed hands. */
+    _seat(before, now) {
+      if (this.heroId !== before) this.heroAt = now;
+    }
+    /** May this answer take the seat from an older card, whatever its rank? The user was just asked something: a warning from a minute ago must not hide the answer.
+     *  Not from a card the user pinned or brought back, and not before that card had its HOLD_MS. */
+    _yields(hero, e, now) {
+      return e.kind === "answer" && e.at > hero.at && !hero.pinned && !hero.picked && !hero.opened && now - this.heroAt >= HOLD_MS;
+    }
     /** Only the newest check can take the hero seat. Any other kind needs a higher rank, or the same rank and a newer time. */
     _place(e) {
-      if (e.kind === "fact" || e.state !== "live" || e.collapsed) return;
+      if (!heroAllowed(e) || e.state !== "live" || e.collapsed) return;
       const hero = this.hero;
       if (!hero || hero.state === "dim") {
         this.heroId = e.id;
@@ -259,7 +289,7 @@
         }
       }
       if (hero.pinned && e.kind !== "check") return;
-      if (e.rank > hero.rank || (e.rank === hero.rank && e.at >= hero.at)) this.heroId = e.id;
+      if (this._yields(hero, e, this.clock) || e.rank > hero.rank || (e.rank === hero.rank && e.at >= hero.at)) this.heroId = e.id;
     }
     /** Best waiting card for the hero seat: not a fact, not dim; a pinned card first, then the newest check, then rank, then newest. */
     _best() {
@@ -267,7 +297,7 @@
       let best = null;
       const score = (e) => e.rank + (e.pinned ? 100 : 0) + (e.kind === "check" ? e.at / 1e15 : 0);
       for (const e of this.cards.values()) {
-        if (e.kind === "fact" || e.state !== "live" || e.id === this.heroId || e.collapsed) continue;
+        if (!heroAllowed(e) || e.state !== "live" || e.id === this.heroId || e.collapsed) continue;
         if (!best || score(e) > score(best) || (score(e) === score(best) && e.at > best.at)) best = e;
       }
       return best;
@@ -341,6 +371,7 @@
     /** Moves time forward: dim cards leave after DIM_MS, facts after FACT_MS. Returns true when something changed. */
     tick(now = Date.now()) {
       let changed = false;
+      const before = this.heroId;
       this.clock = now;
       for (const e of [...this.cards.values()]) {
         const col = isCollapsed(e, now);
@@ -360,6 +391,18 @@
           changed = true;
         }
       }
+      // An answer that came while the main card was still being read takes over now.
+      const hero = this.hero;
+      if (hero && hero.state === "live") {
+        const next = [...this.cards.values()]
+          .filter((e) => heroAllowed(e) && e.state === "live" && !e.collapsed && this._yields(hero, e, now))
+          .sort((a, b) => b.at - a.at)[0];
+        if (next) {
+          this.heroId = next.id;
+          changed = true;
+        }
+      }
+      this._seat(before, now);
       return changed;
     }
     /** Tap on a chip: it takes the hero seat and the old hero waits as a chip. */
@@ -367,6 +410,7 @@
       const e = this.cards.get(String(id));
       if (!e || e.kind === "fact") return false;
       e.opened = true; // a card the user brought back does not collapse again
+      e.picked = true;
       e.collapsed = false;
       this.heroId = e.id;
       e.seen = true;
@@ -388,7 +432,7 @@
       e.collapsed = false;
       this.cards.set(e.id, e);
       const hero = this.hero;
-      if (!hero || hero.state === "dim" || e.kind === "check") this.heroId = e.id;
+      if (heroAllowed(e) && (!hero || hero.state === "dim" || e.kind === "check")) this.heroId = e.id;
       this._trim(now);
       return e;
     }
@@ -491,7 +535,45 @@
     return null;
   }
 
+  // ---- what the window shows (exposure.jsonl): ids, revisions and places, never card text ----
+  /** main: the large card. expanded: the large card with its details open. chip: on the rail. queue: behind "+N". covered: the window is paused, folded or under a sheet. gone: left the board. */
+  const PLACES = ["main", "expanded", "chip", "queue", "covered", "gone"];
+  /** Where every card of the board is now: Map id -> { rev, place }. `cover`: something hides the cards; `open(id)`: the details of that card are open. */
+  function placesOf(board, o) {
+    const cover = !!(o && o.cover);
+    /** @type {(id: string) => boolean} */
+    const open = (o && o.open) || (() => false);
+    const out = new Map();
+    const put = (e, place) => out.set(e.id, { rev: Number.isInteger(e.row && e.row.rev) ? e.row.rev : 0, place: cover ? "covered" : place });
+    if (board.hero) put(board.hero, open(board.hero.id) ? "expanded" : "main");
+    const { shown, more } = board.rail();
+    for (const e of shown) put(e, "chip");
+    for (const e of more) put(e, "queue");
+    return out;
+  }
+  /** The rows to write when `before` became `now`: only what changed. */
+  function placeChanges(before, now) {
+    const rows = [];
+    for (const [id, x] of now) {
+      const o = before.get(id);
+      if (!o || o.rev !== x.rev || o.place !== x.place) rows.push({ id, rev: x.rev, place: x.place });
+    }
+    for (const [id, o] of before) if (!now.has(id) && o.place !== "gone") rows.push({ id, rev: o.rev, place: "gone" });
+    return rows;
+  }
+  /** Validates the rows a page sent (main process). */
+  function cleanPlaces(rows) {
+    return (Array.isArray(rows) ? rows.slice(0, 50) : []).flatMap((r) =>
+      isObj(r) && typeof r.id === "string" && r.id && r.id.length <= 200 && Number.isInteger(r.rev) && r.rev >= 0 && PLACES.includes(r.place)
+        ? [{ id: r.id, rev: r.rev, place: r.place }]
+        : [],
+    );
+  }
+
   const api = {
+    placesOf,
+    placeChanges,
+    cleanPlaces,
     KINDS,
     SRC,
     MAX_RAIL,
@@ -521,6 +603,7 @@
     FACT_MS,
     MAX_CHIPS,
     kindOf,
+    placementOf,
     isV2,
     rankOf,
     makeEntry,

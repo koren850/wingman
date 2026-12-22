@@ -135,6 +135,8 @@ function runControlCommand(line: string, onConsent?: () => void) {
   const [cmd, ...rest] = line.trim().split(" ");
   if (cmd === "consent") onConsent?.();
   else if (cmd === "quiet") toggleQuiet(rest[0] === "on" ? true : rest[0] === "off" ? false : undefined);
+  else if (cmd === "hide")
+    log.write("cards", { type: "hide", on: rest[0] === "on" }); // "Hide all meeting content": the answer window closes or comes back (overlay/main.cjs)
   else if (cmd === "client") confirmClient();
   else if (cmd === "ask") {
     const q = rest.join(" ").trim();

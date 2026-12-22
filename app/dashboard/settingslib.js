@@ -21,7 +21,7 @@
    * The engine switch (Classic or New) is not in any tab but Advanced: isAdvanced() keeps it out of the lists below.
    */
   const TABS = [
-    { id: "basics", keys: ["stt.language", "@mic", "overlay.display", "ui.language"] },
+    { id: "basics", keys: ["stt.language", "@mic", "overlay.display", "overlay.layout", "ui.language"] },
     { id: "keys", keys: [] },
     { id: "engine", keys: ["run.noAi", "cards.quiet", "summary.enabled", "budget.maxUsdPerCall", "coach.nudges"] },
     { id: "privacy", keys: ["privacy.requireConsentAck", "context.pastCalls", "lookup.enabled"] },
@@ -40,6 +40,8 @@
     const t = TABS.find((x) => x.id === id);
     return t ? t.keys.filter((k) => k.startsWith("@") || !isAdvanced((items || []).find((x) => x.key === k) || { key: k })) : [];
   };
+  /** The catalog rows of the Advanced tab: everything no other tab shows, so no setting is missing and none shows twice. */
+  const advancedItems = (items) => visibleItems(items).filter((i) => isAdvanced(i) || (!i.main && !TABS.some((t) => t.keys.includes(i.key))));
   /** Which tab a focus name from outside opens: "advanced", "keys", "mic" or "tab-<id>". Unknown: Basics. */
   const tabFromFocus = (f) => {
     const x = String(f || "").replace(/^tab-/, "");
@@ -77,7 +79,22 @@
       return words.every((w) => hay.includes(w));
     });
   }
-  const api = { MAIN_ORDER, ALWAYS_ADVANCED, TABS, TAB_IDS, tabOf, tabKeys, tabFromFocus, isAdvanced, isHidden, visibleItems, normalKeys, search, fold };
+  const api = {
+    MAIN_ORDER,
+    ALWAYS_ADVANCED,
+    TABS,
+    TAB_IDS,
+    tabOf,
+    tabKeys,
+    advancedItems,
+    tabFromFocus,
+    isAdvanced,
+    isHidden,
+    visibleItems,
+    normalKeys,
+    search,
+    fold,
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WingmanSettings = api;
 })(typeof window !== "undefined" ? window : globalThis);

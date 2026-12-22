@@ -123,6 +123,8 @@ export class CostMeter {
   readonly roles: Record<string, RoleTotals> = {};
   readonly unpriced = new Set<string>();
   private sttSeconds: Record<string, number> = {};
+  /** AI spend of the same call before this meter started (a summary written after the call). It counts toward the cap of the call, not toward this meter's own totals. */
+  already = 0;
   constructor(
     private prices: Settings["budget"]["prices"],
     private budget: Pick<Settings["budget"], "maxUsdPerCall" | "warnAt" | "maxMinutesPerCall"> & { warnUsdPerCall?: number; maxLlmUsdPerHour?: number },
@@ -245,8 +247,9 @@ export class CostMeter {
   /** ok / warn (>= warnAt of the cap) / capped (>= cap). A cap of 0 means "no LLM spend allowed" (capped once anything was spent; a priced-zero call stays ok). */
   llmState(): CostState {
     const cap = this.budget.maxUsdPerCall;
-    if (this.llmUsd >= cap && (cap > 0 || this.llmUsd > 0)) return "capped";
-    if (cap > 0 && this.llmUsd >= cap * this.budget.warnAt) return "warn";
+    const spent = this.already + this.llmUsd;
+    if (spent >= cap && (cap > 0 || spent > 0)) return "capped";
+    if (cap > 0 && spent >= cap * this.budget.warnAt) return "warn";
     return "ok";
   }
   /** Same scale for call length (STT minutes). Only a warning in run.ts; it never stops the call. */

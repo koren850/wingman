@@ -92,7 +92,7 @@
     if (ref) out.ref = ref;
     if (["answered", "topic", "time", "dismissed"].includes(r.closes)) out.closes = r.closes;
     if (r.pinned === true) out.pinned = true;
-    if (r.chip === true) out.chip = true;
+    if (r.chip === true || r.placement === "chip") out.chip = true;
     const ctx = cleanCtx(r.ctx);
     if (ctx) out.ctx = ctx;
     return out;

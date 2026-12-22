@@ -84,6 +84,35 @@ class Seen {
   }
 }
 
+/** One row, one key: its number in the call, or (calls from before schema 2) its whole text. */
+const orderKey = (row) => (Number.isInteger(row && row.seq) ? `#${row.seq}` : rowKey(row));
+
+/** Decides which card rows are applied. The same row arrives by two paths (file and pipe) and counts once; an older revision of a card never replaces a newer one. */
+class RowOrder {
+  constructor() {
+    this.seen = new Seen();
+    this.revs = new Map(); // card id -> newest revision applied
+  }
+  admit(row) {
+    if (!row || typeof row !== "object" || !this.seen.add(orderKey(row))) return false;
+    if (row.id == null || !Number.isInteger(row.rev)) return true;
+    if (row.rev <= (this.revs.get(row.id) || 0)) return false;
+    this.revs.set(row.id, row.rev);
+    return true;
+  }
+  clear() {
+    this.seen.clear();
+    this.revs.clear();
+  }
+}
+
+/** After a page reload: the rows on disk plus the ones only the pipe brought, each once, in the order the engine wrote them. */
+function mergeRows(disk, pipe) {
+  const keys = new Set(disk.map(orderKey));
+  const all = [...disk, ...pipe.filter((r) => !keys.has(orderKey(r)))];
+  return all.every((r) => Number.isInteger(r.seq)) ? all.sort((a, b) => a.seq - b.seq) : all;
+}
+
 /** Bytes -> JSON rows (one per line). Bad lines and over-long lines are dropped. */
 class StdinRows {
   constructor(max = 1_000_000) {
@@ -138,4 +167,4 @@ class ReloadGate {
   }
 }
 
-module.exports = { MAX_READ, rowKey, readNewRows, Seen, StdinRows, Backlog, ReloadGate };
+module.exports = { MAX_READ, rowKey, readNewRows, mergeRows, RowOrder, Seen, StdinRows, Backlog, ReloadGate };

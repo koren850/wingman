@@ -16,10 +16,11 @@ test("pack: no user pack means no prepared cards; the example pack is read only 
   assert.equal(packPath("topics.txt", env), undefined);
   for (const on of [{ WINGMAN_EXAMPLE_PACK: "1" }, { WINGMAN_DEMO: "1" }, { WINGMAN_STT_SCRIPT: "/x.json" }])
     assert.deepEqual(packDirs({ ...env, ...on }), [empty, EXAMPLE_PACK]);
-  // a user pack with its own bank may lack other files: those come from the example pack (doctor warns)
+  // a user pack with its own bank may lack other files: they stay empty, invented content never fills them (doctor warns)
   writeFileSync(join(empty, "bank.yaml"), "[]\n");
-  assert.equal(exampleAllowed({}, empty), true);
-  assert.equal(packPath("house-style.md", env), join(EXAMPLE_PACK, "house-style.md"));
+  assert.equal(exampleAllowed({}), false);
+  assert.deepEqual(packDirs(env), [empty]);
+  for (const f of ["house-style.md", "topics.txt", "keyterms.txt", "bank.en.yaml"]) assert.equal(packPath(f, env), undefined, f);
 });
 
 test("bank: loadBank() with no pack returns no cards instead of throwing", async () => {

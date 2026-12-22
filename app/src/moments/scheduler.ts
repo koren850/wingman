@@ -1,7 +1,7 @@
 // Scheduler: what to do with a moment the model returned. Pure: decide() reads a state object and returns a decision; recordShown() and
 // recordFeedback() return the next state. No clock of its own (the state carries `now`), no globals. The model says what helps; this file
 // says whether it is shown (a full card), kept as a small chip, or dropped, so a busy call never turns into a wall of cards.
-import type { Moment, MomentMeta, MomentTag } from "./types.ts";
+import type { Moment, MomentMeta, MomentSource, MomentTag } from "./types.ts";
 import { modeProfile } from "./modes.ts";
 import type { MemoryKind } from "../session/types.ts";
 
@@ -22,6 +22,8 @@ export type SchedulerConfig = {
   /** Minimum VALUE to show a card, per tag; `default` for the rest (moments.minValue). */
   minValue: { default: number } & Partial<Record<MomentTag, number>>;
   maxPerMinute: number;
+  /** What the user set, apart from the defaults (settings file, command line). It wins over a built-in mode; see thresholdFor and capFor. */
+  user?: { minValue?: number | Partial<Record<MomentTag | "default", number>>; maxPerMinute?: number };
   noveltyMs: number;
   /** The same words again inside this time are a repeat (two turns answering one question). A shorter window than noveltyMs: a user who asks the same thing again later gets the answer again. */
   sameTextMs: number;
@@ -55,6 +57,23 @@ export function minValueFrom(setting: unknown, base = DEFAULT_SCHEDULER.minValue
   }
   return { ...base };
 }
+/** The scheduler's settings from the loaded settings: the merged numbers, and which of them the user set. */
+export function schedulerConfig(l: {
+  settings: { moments: { minValue: unknown }; cards: { maxPerMinute: number } };
+  explicit: Record<string, unknown>;
+}): SchedulerConfig {
+  const set = l.explicit["moments.minValue"];
+  const cap = l.explicit["cards.maxPerMinute"];
+  return {
+    ...DEFAULT_SCHEDULER,
+    minValue: minValueFrom(l.settings.moments.minValue),
+    maxPerMinute: l.settings.cards.maxPerMinute,
+    user: {
+      ...(typeof set === "number" ? { minValue: clampValue(set) } : set && typeof set === "object" ? { minValue: minValueFrom(set, {} as never) } : {}),
+      ...(typeof cap === "number" ? { maxPerMinute: cap } : {}),
+    },
+  };
+}
 const clampValue = (n: number) => Math.min(3, Math.max(0, Math.round(n)));
 
 export type ShownRecord = {
@@ -68,6 +87,10 @@ export type ShownRecord = {
   memVer: number;
   /** The text of the card with only letters and digits left (see textKey). A card with the same text is a repeat, whatever its id, ref or topic. */
   key?: string;
+  /** The question it answered, for a direct question. */
+  asked?: string;
+  /** Which path showed it. A card of the direct path is the reply to the question. */
+  source?: MomentSource;
   rank: number;
   exempt: boolean;
 };
@@ -100,6 +123,23 @@ export const textKey = (say: string | undefined): string =>
     .replace(/[^\p{L}\p{N}]+/gu, "")
     .slice(0, 80);
 
+const askedWords = (q: string) =>
+  new Set(
+    q
+      .normalize("NFKC")
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean),
+  );
+/** Two wordings of one question: they share at least 60% of all their words. No word list, so it works the same in every language. */
+export function sameQuestion(a: string, b: string): boolean {
+  const x = askedWords(a);
+  const y = askedWords(b);
+  const both = [...x].filter((w) => y.has(w)).length;
+  const all = x.size + y.size - both;
+  return all > 0 && both / all >= 0.6;
+}
+
 const URGENCY: Record<MomentTag, number> = { SKIP: 0, STALL: 1.3, REPLY: 1.2, ANS: 1.1, BANK: 1.1, CHECK: 1.0, PROMPT: 0.9, TERM: 0.8, NOTE: 0.6 };
 const AIM_FACTOR = { me: 1, all: 1, unclear: 0.7, other: 0 } as const;
 
@@ -123,11 +163,27 @@ export function rankOf(m: ScheduledMoment, now: number): number {
 }
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
+/** The number the user set for this tag, if any. A `default` in a map does not cover STALL and CHECK: they protect from a wrong commitment and are lower on purpose. */
+function userMin(tag: MomentTag, cfg: SchedulerConfig): number | undefined {
+  const u = cfg.user?.minValue;
+  if (u === undefined || typeof u === "number") return u;
+  return u[tag] ?? (DEFAULT_SCHEDULER.minValue[tag] === undefined ? u.default : undefined);
+}
+/** The least VALUE a card of this tag needs now. The first that says something: a mode the user wrote, the user's setting, the built-in mode of this kind of call, the default.
+ *  What was learned from earlier calls and the feedback in this call only raise it. */
 export function thresholdFor(tag: MomentTag, state: SchedulerState, cfg: SchedulerConfig = DEFAULT_SCHEDULER): number {
-  const prof = modeProfile(state.kind).minValue;
-  const base = prof ? (prof[tag] ?? prof.default ?? cfg.minValue[tag] ?? cfg.minValue.default) : (cfg.minValue[tag] ?? cfg.minValue.default);
+  const mode = modeProfile(state.kind);
+  const ofMode = mode.minValue ? (mode.minValue[tag] ?? mode.minValue.default) : undefined;
+  const base = (mode.own?.minValue ? ofMode : undefined) ?? userMin(tag, cfg) ?? ofMode ?? cfg.minValue[tag] ?? cfg.minValue.default;
   const learned = Math.max(0, Math.min(1, state.learn?.[tag] ?? 0)); // one step at most, and never down
   return Math.min(3, Math.max(base + learned, state.boost[tag] ?? 0));
+}
+
+/** Shown cards per minute, in the same order as thresholdFor. 99 = the direct path, never capped. */
+export function capFor(state: SchedulerState, cfg: SchedulerConfig = DEFAULT_SCHEDULER): number {
+  if (cfg.maxPerMinute >= 99) return cfg.maxPerMinute;
+  const mode = modeProfile(state.kind);
+  return (mode.own?.maxPerMinute ? mode.maxPerMinute : undefined) ?? cfg.user?.maxPerMinute ?? mode.maxPerMinute ?? cfg.maxPerMinute;
 }
 
 export function decide(m: ScheduledMoment, state: SchedulerState, cfg: SchedulerConfig = DEFAULT_SCHEDULER): Decision {
@@ -144,13 +200,17 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
   const key = textKey(m.say);
   // The same words again are a repeat, even if the memory moved on. The same ref, bank card or topic is a repeat until the memory changes.
   if (key.length >= 8 && state.shown.some((r) => state.now - r.at < cfg.sameTextMs && r.key === key)) return d("drop", "same-text");
+  // A topic alone says little: "how often is the backup?" and "what does the renewal cost?" are both "hosting". When both questions are known and differ, the topic is no repeat.
+  const otherQuestion = (r: ShownRecord) => !!m.asked && !!r.asked && !sameQuestion(m.asked, r.asked);
   // the NEWEST matching record decides: an older one with an older memory version must not let a repeat through
   const prior = [...state.shown]
     .reverse()
     .find(
       (r) =>
         state.now - r.at < cfg.noveltyMs &&
-        ((m.ref && r.ref === m.ref) || (m.tag === "BANK" && r.tag === "BANK" && r.bankId === m.bankId) || (topic && r.topic === topic && r.tag === m.tag)),
+        ((m.ref && r.ref === m.ref) ||
+          (m.tag === "BANK" && r.tag === "BANK" && r.bankId === m.bankId) ||
+          (topic && r.topic === topic && r.tag === m.tag && !otherQuestion(r))),
     );
   if (prior && state.memVer <= prior.memVer) return d("drop", "not-novel");
 
@@ -163,8 +223,7 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
 
   const exempt = isExempt(m);
   const recent = state.shown.filter((r) => state.now - r.at < 60_000 && !r.exempt).length;
-  const cap = cfg.maxPerMinute >= 99 ? cfg.maxPerMinute : (modeProfile(state.kind).maxPerMinute ?? cfg.maxPerMinute); // 99 = the direct path, never capped
-  if (!exempt && recent >= cap) return d("chip", "per-minute-cap");
+  if (!exempt && recent >= capFor(state, cfg)) return d("chip", "per-minute-cap");
 
   const hero = state.hero;
   if (hero && state.now - hero.at < cfg.topicLifetimeMs) {
@@ -174,7 +233,8 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
   return d("show", "ok");
 }
 
-/** The state after a card was shown (not after a chip). `id` is the card id the engine gave it. */
+/** The state after a card was shown (not after a chip). `id` is the card id the engine gave it. Call it only when the card really went out:
+ *  the content was found, the guards passed, and quiet mode did not hide it. A record of a card nobody saw blocks the next good one. */
 export function recordShown(state: SchedulerState, m: ScheduledMoment, id: string, decision: Decision): SchedulerState {
   const rec: ShownRecord = {
     id,
@@ -184,6 +244,8 @@ export function recordShown(state: SchedulerState, m: ScheduledMoment, id: strin
     ...(m.ref ? { ref: m.ref } : {}),
     ...(m.topic ? { topic: m.topic.toLowerCase() } : {}),
     ...(textKey(m.say) ? { key: textKey(m.say) } : {}),
+    ...(m.asked ? { asked: m.asked.slice(0, 300) } : {}),
+    ...(m.source ? { source: m.source } : {}),
     memVer: state.memVer,
     rank: decision.rank,
     exempt: isExempt(m),

@@ -273,7 +273,7 @@ const ITEMS = [
     max: 50,
     step: 0.5,
     unit: "USD",
-    help: "At the cap the AI stops and only Prepared cards are used for the rest of the call. Speech recognition cost is only warned about.",
+    help: 'At the cap the AI stops and only Prepared cards are used for the rest of the call. Speech recognition cost is only warned about. 0 is not "no cap": the AI stops after its first request.',
   },
   {
     key: "budget.maxLlmUsdPerHour",

@@ -5,3 +5,8 @@ allowBuilds:
   esbuild: true
   electron: true
   electron-winstaller: false # Windows installer helper pulled in by electron-builder; not used for the macOS build
+# Fixed versions of packages that only the build and lint tools bring in (security alerts). Remove a line when the tool asks for a fixed version itself.
+overrides:
+  cross-spawn: ^7.1.1
+  tar: ^8.0.2
+  "minimatch@>=7": ^11.0.8

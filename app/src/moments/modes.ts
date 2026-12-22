@@ -6,7 +6,7 @@ import type { CustomMode } from "../pack.ts";
 import type { MomentTag } from "./types.ts";
 
 export type ModeProfile = {
-  /** Least VALUE per tag for this kind of call. A tag not listed keeps the setting (moments.minValue). */
+  /** Least VALUE per tag for this kind of call. A tag not listed keeps the setting (moments.minValue). The order of all sources: scheduler.ts thresholdFor. */
   minValue?: Partial<Record<MomentTag | "default", number>>;
   /** Cards per minute before a card becomes a chip. */
   maxPerMinute?: number;
@@ -19,6 +19,8 @@ export type ModeProfile = {
    * It shows only when the user gave a planned length (settings tips.plannedMin), once per call.
    */
   timeCardLeadMin?: number;
+  /** Which of these numbers come from a mode that the user wrote (pack modes.yaml). They win over the user's general settings; those of a built-in mode do not. */
+  own?: { minValue?: true; maxPerMinute?: true };
 };
 
 /** The headings of the saved summary and of the export for a kind of call, and whether a follow-up message makes sense. */
@@ -158,6 +160,10 @@ export function modeProfile(kind: MemoryKind | undefined): ModeProfile {
     // one number for every tag: the user asked for this much quiet (or this much help)
     ...(customLayer.minValue !== undefined ? { minValue: { default: customLayer.minValue } } : {}),
     ...(customLayer.maxPerMinute !== undefined ? { maxPerMinute: customLayer.maxPerMinute } : {}),
+    own: {
+      ...(customLayer.minValue !== undefined ? { minValue: true as const } : {}),
+      ...(customLayer.maxPerMinute !== undefined ? { maxPerMinute: true as const } : {}),
+    },
   };
 }
 

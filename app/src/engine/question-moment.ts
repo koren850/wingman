@@ -4,7 +4,8 @@ import { stallSay, modelMayOverrideBank, STALL_TIER } from "../bank.ts";
 import { resolveBankId } from "../reflex.ts";
 import { ProviderError } from "../providers/errors.ts";
 import { errBrief } from "./out.ts";
-import { emitCard, recordLatency, noteModel } from "./cards.ts";
+import { emitCard, recordLatency, noteModel, type Emitted } from "./cards.ts";
+import { placementOf } from "./cards-v2.ts";
 import { stall, log, bank, sup, S, registry } from "./boot.ts";
 import {
   momentContext,
@@ -19,6 +20,7 @@ import {
   noteMomentFail,
   noteMomentSwitch,
   ensureSeeded,
+  type Admission,
 } from "./moments.ts";
 import { runMoment, type MomentDone } from "../moments/run.ts";
 import { momentFromParsed, type ParsedMoment } from "../moments/parse.ts";
@@ -127,6 +129,11 @@ function askedOfSomeoneElse(t: Turn): boolean {
   return addressedElsewhere(t.r.text, others, me);
 }
 
+/** The card is out: it becomes history under the id it was written with. A card that quiet mode hid does not. */
+const admit = (d: Admission, out: Emitted) => {
+  if (out.visible) d.commit(out.id);
+};
+
 /** One verdict with its value and aim is known: scheduler, guards, then the card. */
 function presentMoment(t: Turn, m0: Moment) {
   let m = m0;
@@ -157,21 +164,26 @@ function presentMoment(t: Turn, m0: Moment) {
     cardId: m.tag === "BANK" ? `${t.id}-bank2` : `${t.id}-m`,
     lineAt: t.speechEnd,
     hint: "strong",
+    asked: t.r.text,
   });
   if (d.action === "drop") return momentSkip(t, d.reason, "moment.drop", { tag: m.tag, value: m.value, aim: m.aim });
   const chip = d.action === "chip";
+  const place = placementOf(d);
   if (chip) logMomentRow("moment.chip", t.id, "direct", d.reason, { tag: m.tag, value: m.value });
   clearTimeout(t.stallTimer);
 
   if (m.tag === "BANK") {
     const card = resolveBankId(m.bankId, bank, t.lang);
-    if (card && t.hit?.card.id === card.id) return; // the model agrees with the card on screen
+    if (card && t.hit?.card.id === card.id) {
+      if (t.shown) d.commit(t.shown.id); // the model agrees with the card on screen
+      return;
+    }
     if (!card) return momentSkip(t, "unknown-bank-id", "moment.drop", { bankId: m.bankId });
     if (t.shown?.badge === "bank") emitCard({ ...t.shown, withdraw: true });
     if (t.shown?.id === t.stallId) emitCard({ ...t.shown, withdraw: true });
-    t.shown = bankMomentCard(card, m, { id: `${t.id}-bank2`, turnId: t.id, question: t.r.text, ctx: t.ctxRec });
+    t.shown = bankMomentCard(card, m, { id: `${t.id}-bank2`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place });
     if (chip) t.shown.dim = true;
-    emitCard(t.shown);
+    admit(d, emitCard(t.shown));
     t.lat.bankAt ??= Date.now();
     t.lat.cardAt = Date.now();
     st.q.bankShownAt.set(card.id, Date.now());
@@ -180,12 +192,12 @@ function presentMoment(t: Turn, m0: Moment) {
   if (m.tag === "STALL") {
     if (!t.shown && !t.noStall && fresh(t)) {
       t.shown = {
-        ...momentCard({ ...m, say: stallSay(stall, st.q.turnSeq, t.lang) }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec }),
+        ...momentCard({ ...m, say: stallSay(stall, st.q.turnSeq, t.lang) }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place }),
         badge: "stall",
       };
-      emitCard(t.shown);
+      admit(d, emitCard(t.shown));
       t.lat.stallAt = Date.now();
-    }
+    } else if (t.shown?.id === t.stallId) d.commit(t.stallId); // the line is already up
     return;
   }
   // A text card. ANS and REPLY are lines the user may say aloud: they pass the guards (price, date, promise) and the language check.
@@ -196,7 +208,8 @@ function presentMoment(t: Turn, m0: Moment) {
       // A blocked answer on a customer call becomes the stall line (as in the old path), unless the question opens with another person's name or a card is already up.
       if (t.shown?.id !== t.stallId && !t.shown && !t.mcard && fresh(t) && !askedOfSomeoneElse(t)) {
         t.shown = stallCardFor(t);
-        emitCard(t.shown);
+        const out = emitCard(t.shown);
+        if (out.visible) d.commit(out.id, { tag: "STALL", say: t.shown.say, bankId: undefined });
         t.lat.stallAt = Date.now();
       }
       return;
@@ -208,11 +221,11 @@ function presentMoment(t: Turn, m0: Moment) {
     emitCard({ ...t.shown, withdraw: true }); // the model card replaces the local card
     log.write("events", { type: "withdraw", turnId: t.id, why: "model-card-replaces" });
   }
-  const card = momentCard(m, { id: `${t.id}-m`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: chip || meSpokeSince(t) || undefined });
+  const card = momentCard(m, { id: `${t.id}-m`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: chip || meSpokeSince(t) || undefined, place });
   if (overrides) t.shown = card;
   t.mcard = card;
   if (!t.lat.firstWordAt) t.lat.firstWordAt = Date.now();
-  emitCard(card);
+  admit(d, emitCard(card));
   t.lat.cardAt = Date.now();
 }
 
@@ -257,7 +270,7 @@ function onMomentDone(t: Turn, d: MomentDone) {
       ...((t.mshown.conf ?? d.moment.conf) ? { conf: t.mshown.conf ?? d.moment.conf } : {}),
     };
     const up = {
-      ...momentCard(fin, { id: t.mcard.id, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: t.mcard.dim, done: true }),
+      ...momentCard(fin, { id: t.mcard.id, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: t.mcard.dim, done: true, place: t.mcard }),
       say: t.mcard.say,
       at: t.mcard.at,
     };

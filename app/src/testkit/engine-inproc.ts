@@ -8,10 +8,10 @@ import type { SttResult } from "../providers/stt/types.ts";
 export type CardRow = Record<string, unknown> & { t: number; id: string; type: string };
 export type Engine = Awaited<ReturnType<typeof setupEngine>>;
 
-/** `sets` are `--set key=value` overrides for the engine settings (moments.engine=v2 is always on). */
-export async function setupEngine(sets: Record<string, string | number | boolean> = {}) {
+/** `sets` are `--set key=value` overrides for the engine settings (moments.engine=v2 is always on). `brief`: a prepared plan file for the call. */
+export async function setupEngine(sets: Record<string, string | number | boolean> = {}, o: { brief?: string } = {}) {
   const base: Record<string, string | number | boolean> = { "moments.engine": "v2", "reflex.stall": true, "llm.reflex.model": "scripted:policy", ...sets };
-  process.argv.push("--profile", "e2e-policy", "--no-brief");
+  process.argv.push("--profile", "e2e-policy", ...(o.brief ? ["--brief", o.brief] : ["--no-brief"]));
   for (const [k, v] of Object.entries(base)) process.argv.push("--set", `${k}=${v}`);
   const boot = await import("../engine/boot.ts");
   const ingest = await import("../engine/ingest.ts");
@@ -20,7 +20,8 @@ export async function setupEngine(sets: Record<string, string | number | boolean
   const observer = await import("../engine/moments-observer.ts");
   const question = await import("../engine/question.ts");
   const sched = await import("../moments/scheduler.ts");
-  const vc: VClock = createVClock({ start: 1_800_000_000_000 });
+  const vcStart = 1_800_000_000_000;
+  const vc: VClock = createVClock({ start: vcStart });
   vc.install();
   boot.restartCallClock(); // callStart was read from the real clock at import
   // So were these two: left alone, "the other side was last heard N s ago" mixes both clocks, differs in every run, and is negative once the real date passes the virtual one.
@@ -51,9 +52,16 @@ export async function setupEngine(sets: Record<string, string | number | boolean
     observer,
     question,
     /** A final line. `side` them = the other side. Returns the wall time it was fed at. */
-    say(side: "me" | "them", text: string): number {
+    say(side: "me" | "them", text: string, voice?: number): number {
       const now = Date.now();
-      ingest.onResult({ channel: side, text, isFinal: true, speechFinal: true, words: [], arrivedAt: now, speechEndWall: now } as SttResult);
+      // `voice`: the number the speech service gives this voice (speaker labels)
+      const heard = text.split(/\s+/);
+      const end = (now - vcStart) / 1000; // the audio clock of the connection: it never goes back
+      const words =
+        voice === undefined
+          ? []
+          : heard.map((word, i) => ({ word, start: end - (heard.length - i) * 0.3, end: end - (heard.length - i - 1) * 0.3, speaker: voice }));
+      ingest.onResult({ channel: side, text, isFinal: true, speechFinal: true, words, arrivedAt: now, speechEndWall: now } as SttResult);
       return now;
     },
     /** Cards on screen by id (updates merged, withdrawn removed), in order of first appearance. */

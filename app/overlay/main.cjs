@@ -6,9 +6,11 @@ require("../shared/permissions.cjs").install(app); // no browser permission is e
 const fs = require("node:fs");
 const path = require("node:path");
 const { callPhase, pushCapture, registerCaptureKeys, unregisterCaptureKeys, readShown, writeShown, makeBye } = require("./lib.cjs");
-const { readNewRows, rowKey, Seen, StdinRows, Backlog, ReloadGate } = require("./resilient.cjs");
+const { createFollow } = require("./follow.cjs");
+const { readNewRows, mergeRows, RowOrder, StdinRows, Backlog, ReloadGate } = require("./resilient.cjs");
 const { createMemoryFeed } = require("./memfeed.cjs");
-const { applyAct, pinnedIds } = require("./act.cjs");
+const { applyAct, pinnedIds, writeExposure } = require("./act.cjs");
+const { cleanPlaces } = require("./v2.js");
 const { createDisplayFollow, pickDisplay: pickSafeDisplay, registerHotkeys, hotkeyNote, hotkeyItems, DEFAULT_HOTKEYS } = require("./window.cjs");
 const STR = require("./strings.js");
 
@@ -27,6 +29,7 @@ const BRAND_ICON = path.join(__dirname, "..", "..", "brand", "png", "icon-512.pn
 
 // WINGMAN_CALLS_DIR: point at a temp calls folder (snapshots/tests). WINGMAN_OVERLAY_SNAPSHOT=<png>: render hidden, save, quit.
 const CALLS = require("../shared/paths.cjs").callsDir();
+const current = createFollow({ calls: CALLS, since: Number(process.env.WINGMAN_CALL_SINCE) || 0 });
 const STATE_DIR = path.dirname(CALLS); // the overlay's own state file (cards shown so far) sits beside calls/
 const SNAP = process.env.WINGMAN_OVERLAY_SNAPSHOT;
 let cardsShown = SNAP ? 0 : readShown(fs, path, STATE_DIR); // snapshots never read or write the real state
@@ -108,6 +111,24 @@ function setPause(on, callId) {
   pauseState.callId = callId;
   sendPause();
 }
+// "Hide all meeting content": the window is off the screen until the person shows it again. Every way to show it goes through reveal().
+let hideAll = process.env.WINGMAN_HIDE_ALL === "1",
+  replaying = false,
+  replayedHide;
+function reveal() {
+  if (!hideAll) win.showInactive();
+}
+function setHideAll(on) {
+  if (replaying) {
+    replayedHide = on; // only the last one counts: a replay must not flash the window
+    return;
+  }
+  if (on === hideAll) return;
+  hideAll = on;
+  if (SNAP || !win || win.isDestroyed()) return;
+  if (on) win.hide();
+  else if (!(follow && follow.hidden)) reveal();
+}
 let keyNote = ""; // the note about hotkeys that did not register; shown again when the page reloads
 let win,
   timer,
@@ -152,7 +173,7 @@ if (process.env.WINGMAN_WATCH_PARENT === "1") {
   }, 2000);
   parentTimer.unref();
 }
-// Tailed files of calls/latest: cards.jsonl (cards + captures) and transcript.jsonl (for the rewind panel).
+// Tailed files of the current call: cards.jsonl (cards + captures) and transcript.jsonl (for the rewind panel).
 /** @type {Record<"cards" | "transcript" | "live", { file: string | undefined, offset: number }>} */
 const tails = { cards: { file: undefined, offset: 0 }, transcript: { file: undefined, offset: 0 }, live: { file: undefined, offset: 0 } };
 
@@ -184,7 +205,7 @@ function create() {
         win: {
           isDestroyed: () => !win || win.isDestroyed(),
           hide: () => win.hide(),
-          showInactive: () => win.showInactive(),
+          showInactive: reveal,
           setBounds: (b) => win.setBounds(b),
           getBounds: () => win.getBounds(),
           isVisible: () => win.isVisible(),
@@ -219,6 +240,8 @@ function create() {
     icon: BRAND_ICON,
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  win.on("show", () => exposure([{ window: "shown" }]));
+  win.on("hide", () => exposure([{ window: "hidden" }]));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   if (!SNAP) {
@@ -245,7 +268,7 @@ function create() {
       cardsShown,
       fit: !SNAP,
     });
-    if (!SNAP && win && !win.isVisible() && !(follow && follow.hidden)) win.showInactive(); // shown once the page is ready, never focused
+    if (!SNAP && win && !win.isVisible() && !(follow && follow.hidden)) reveal(); // shown once the page is ready, never focused
     tails.cards = { file: undefined, offset: 0 };
     tails.transcript = { file: undefined, offset: 0 };
     tails.live = { file: undefined, offset: 0 };
@@ -255,7 +278,7 @@ function create() {
     memAt = 0;
     pageReady = true;
     if (keyNote) win.webContents.send("note", { kind: "hotkey", text: keyNote });
-    replayBacklog(); // rows that only came by the pipe come back after a reload
+    replay(); // rows that only came by the pipe come back after a reload
     clearInterval(timer);
     timer = setInterval(poll, 100);
   });
@@ -322,7 +345,7 @@ function create() {
   ipcMain.on("size", (_e, h) => {
     if (typeof h !== "number" || !Number.isFinite(h) || !follow) return;
     follow.fit(h);
-    if (!follow.hidden && win && !win.isDestroyed() && !win.isVisible()) win.showInactive();
+    if (!follow.hidden && win && !win.isDestroyed() && !win.isVisible()) reveal();
   });
   // Ctrl+Opt+1..3 copy chip N (newest first). Tray registers Return/N/A only, so no collision.
   captureKeys.push(...registerCaptureKeys(globalShortcut, () => capList, copyValue, Object.values(CFG.hotkeys)));
@@ -336,12 +359,22 @@ function create() {
     cardsShown += n;
     writeShown(fs, path, STATE_DIR, cardsShown);
   });
+  // What the page shows, after it was drawn. The first failure is logged; the call goes on.
+  ipcMain.on("places", (_e, rows) => exposure(cleanPlaces(rows)));
   // Card controls from the page (rate, pin, dismiss, recap). Validated again; saved to the call folder; a failure is logged, never shown over the call.
   ipcMain.on("act", (_e, m) => {
     if (!currentDir) return;
     const r = applyAct(currentDir, m, Date.now());
     if (!r.ok) logErr("act", r.error);
   });
+}
+
+let exposureFailed = false;
+function exposure(rows) {
+  if (!currentDir) return;
+  const r = writeExposure(currentDir, rows, Date.now());
+  if (!r.ok && !exposureFailed) logErr("exposure", r.error);
+  exposureFailed = !r.ok;
 }
 
 /** Puts text on the clipboard and tells the page so it can flash "copied". */
@@ -380,33 +413,35 @@ function snapshotMode() {
   });
 }
 
-// Cards reach the page by two paths: cards.jsonl (tailed by poll) and the engine's pipe on stdin. `seen` makes each row show once.
-const seen = new Seen(),
+// Cards reach the page by two paths: cards.jsonl (tailed by poll) and the engine's pipe on stdin. `order` makes each row show once, and never an old one over a new one.
+const order = new RowOrder(),
   backlog = new Backlog();
 let pageReady = false;
 function onPipeRow(c) {
   if (!c || typeof c !== "object") return;
+  if (current.row(c)) return; // the engine says which call this is: poll() follows it
   backlog.add(c);
-  if (!seen.add(rowKey(c))) return; // the disk path already delivered it
-  if (!pageReady) return; // the backlog above keeps it: replayBacklog() sends it when the page is ready (a second buffer here grew without end)
+  if (!pageReady) return; // the backlog above keeps it: replay() sends it when the page is ready (a second buffer here grew without end)
+  showRow(c);
+}
+function showRow(c) {
+  if (!order.admit(c)) return;
   try {
     handleCardRow(c);
   } catch (e) {
     logErr("card row", e);
   }
 }
-/** After the page was reset (new call, reload): rows that came by the pipe come back (they may not be on disk), then disk rows fill in. */
-function replayBacklog() {
-  seen.clear();
-  for (const c of backlog.all()) {
-    if (seen.add(rowKey(c))) {
-      try {
-        handleCardRow(c);
-      } catch (e) {
-        logErr("card row", e);
-      }
-    }
-  }
+/** After the page was reset (new call, reload): the rows on disk and those that only the pipe brought (the disk may be full), in the order they were written. */
+function replay() {
+  order.clear();
+  const disk = [];
+  for (let rows = readNewRows(tails.cards); rows.length; rows = readNewRows(tails.cards)) disk.push(...rows);
+  replaying = true;
+  replayedHide = undefined;
+  for (const c of mergeRows(disk, backlog.all())) showRow(c);
+  replaying = false;
+  if (replayedHide !== undefined) setHideAll(replayedHide);
 }
 /** Sends one cards.jsonl row to the page. */
 function handleCardRow(c) {
@@ -414,7 +449,8 @@ function handleCardRow(c) {
     lastCapture = c.value;
     capList = pushCapture(capList, c.value);
     win.webContents.send("capture", c);
-  } else if (c.type === "ask") win.webContents.send("ask", { on: !!c.on, until: Number(c.until) || 0 });
+  } else if (c.type === "hide") setHideAll(c.on === true);
+  else if (c.type === "ask") win.webContents.send("ask", { on: !!c.on, until: Number(c.until) || 0 });
   else if (c.type === "speaker") {
     if (Number.isInteger(c.spk)) win.webContents.send("speaker", { spk: c.spk, name: typeof c.name === "string" ? c.name.slice(0, 40) : "" });
   } else if (c.type === "flow")
@@ -455,7 +491,7 @@ function handleCardRow(c) {
   }
 }
 
-/** One 100 ms tick: follows calls/latest (a new call dir resets the page), forwards new cards/captures/lines, and checks call.json at most once a second. */
+/** One 100 ms tick: follows the current call (follow.cjs; a new call dir resets the page), forwards new cards/captures/lines, and checks call.json at most once a second. */
 function poll() {
   try {
     if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) pollOnce();
@@ -464,12 +500,8 @@ function poll() {
   } // one bad tick must not stop the card feed
 }
 function pollOnce() {
-  let dir;
-  try {
-    dir = fs.realpathSync(path.join(CALLS, "latest"));
-  } catch {
-    return;
-  }
+  const dir = current.dir();
+  if (!dir) return;
   const cardsFile = path.join(dir, "cards.jsonl");
   if (cardsFile !== tails.cards.file) {
     tails.cards = { file: cardsFile, offset: 0 };
@@ -480,6 +512,7 @@ function pollOnce() {
     phaseKey = "";
     endedSent = false;
     currentDir = dir;
+    exposure([{ window: win.isVisible() ? "shown" : "hidden" }]);
     mem.reset();
     memAt = 0;
     if (dir !== pauseState.callId) {
@@ -489,11 +522,9 @@ function pollOnce() {
     win.webContents.send("reset");
     sendPause(); // the reset cleared the page's pause: put main's state back
     win.webContents.send("pins", pinnedIds(dir)); // and its pins, before the replayed rows (a replayed close must not take a pinned card away)
-    replayBacklog();
+    replay();
   }
-  for (const c of readNewRows(tails.cards)) {
-    if (seen.add(rowKey(c))) handleCardRow(c);
-  }
+  for (const c of readNewRows(tails.cards)) showRow(c);
   if (Date.now() - memAt > 1000) {
     memAt = Date.now();
     mem.fromDir(dir); // session.json: the call memory, once a second

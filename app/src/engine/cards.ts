@@ -5,8 +5,19 @@ import { sanitize } from "../guards.ts";
 import { st, callKind } from "./state.ts";
 import { isStopping } from "./phase.ts";
 import { log, tipGate, S, bank, interview, PROMPT_V, schedCfg } from "./boot.ts";
-import { capDecision, CardScheduler, CheckBook, kindOfBadge, type CardV2Extra, type CardRow, type OfferMeta, type Offered } from "./cards-v2.ts";
-import type { ScheduledMoment } from "../moments/scheduler.ts";
+import {
+  capDecision,
+  CardScheduler,
+  CheckBook,
+  kindOfBadge,
+  KIND_OF_TAG,
+  placementOf,
+  type CardV2Extra,
+  type CardRow,
+  type OfferMeta,
+  type Offered,
+} from "./cards-v2.ts";
+import type { Decision, ScheduledMoment } from "../moments/scheduler.ts";
 import { capSize, capTail } from "./capped.ts";
 
 /** Card kinds. "info"/"warn"/"tip" are system cards; "me" is an answer for the user's own question. */
@@ -45,6 +56,11 @@ export const noteModel = (turnId: string, model: string) => {
   capSize(turnModel);
 };
 const decided = new Map<string, { hidden: boolean; reason?: string }>(); // card id -> was it hidden from the overlay (a card keeps its first decision when it is updated, so it never flips)
+/** Answers (a prepared card or a model answer) that the user can see, with the time each one appeared. A withdrawn card leaves.
+ *  A prepared "I will come back to you" card (`priority`) only buys time: it is not here, so the observer may still find the real answer. */
+const onScreen = new Map<string, number>();
+/** An answer appeared at or after `at` and is still there. A stall line, a check or a note is not an answer. */
+export const answerSince = (at: number): boolean => [...onScreen.values()].some((t) => t >= at);
 let shownTimes: { id: string; t: number }[] = [];
 /** The single exit for every card. Sanitizes text, decides hidden (quiet mode, or the per-minute cap unless priority), appends to cards.jsonl
  *  (hidden cards are logged too, flagged) and prints to the terminal. Health/info/tip cards are never hidden or counted. */
@@ -56,9 +72,11 @@ const capWindow = () => (S.cards.focus && !interview ? 120_000 : S.cards.windowM
 export function focusWorthy(text: string, reason: string): boolean {
   return isClearQuestion(text, reason) || !!matchBankFor(text, bank)?.card.id.startsWith("stall-");
 }
-export function emitCard(c: Card) {
+/** What became of a row: the id it was written under (a check may merge into an open one) and whether the user can see it. */
+export type Emitted = { id: string; visible: boolean };
+export function emitCard(c: Card): Emitted {
   // After Stop only rows that take something away may still go out: a late answer must not appear while the call is being saved.
-  if (isStopping() && !c.withdraw && !c.clear) return;
+  if (isStopping() && !c.withdraw && !c.clear) return { id: c.id, visible: false };
   // Checks: at most 3 open, one card per ref, closing rows for the oldest. The closing rows go out first.
   const adm = checkBook.admit(c, Date.now());
   if (adm.merged) log.write("events", { type: "check.merged", id: c.id, into: adm.merged, ref: c.ref });
@@ -106,7 +124,13 @@ export function emitCard(c: Card) {
     ...(model ? { model, prompt: PROMPT_V } : {}),
     ...(hidden ? { hidden: true, hiddenReason: reason } : {}),
   });
-  if (c.clear) return;
+  const out: Emitted = { id: c.id, visible: !hidden && !c.withdraw && !c.closes };
+  if (c.withdraw) onScreen.delete(c.id);
+  else if (out.visible && !c.priority && (c.badge === "bank" || c.badge === "ai") && !onScreen.has(c.id)) {
+    onScreen.set(c.id, Date.now());
+    capSize(onScreen);
+  }
+  if (c.clear) return out;
   if (!hidden && !c.withdraw && (c.badge === "bank" || c.badge === "ai" || c.badge === "stall" || forMe)) tipGate.noteAnswer(Date.now()); // no tip right after an answer card
   if (!hidden && !c.withdraw && (c.badge === "bank" || c.badge === "ai" || c.badge === "stall")) st.cards.lastThemCardAt = Date.now(); // a fresh answer for the other side: answers for the user must not push it off the screen
   const badge = {
@@ -123,6 +147,7 @@ export function emitCard(c: Card) {
   console.log(
     `\n[${badge}${c.dim ? " · dimmed" : ""}${hidden ? ` · HIDDEN (${reason})` : ""}] ${c.say}${c.facts.length ? "\n   • " + c.facts.join("\n   • ") : ""}`,
   );
+  return out;
 }
 
 // One row per question; also written to latency.jsonl. Times are epoch ms: speechEnd (when they stopped talking), finalAt, bankAt/stallAt/cardAt, tagAt...
@@ -186,12 +211,32 @@ export const cardSched = new CardScheduler(
   },
   checkBook,
 );
+/** Every verdict of the scheduler in one row: what the model proposed, the kind of card the user would see, the number it was measured against, and where it goes.
+ *  Whether the card went out is in cards.jsonl. */
+export function logDecision(m: ScheduledMoment, d: Decision, mode: string | undefined, kind: string | undefined = KIND_OF_TAG[m.tag]) {
+  log.write("events", {
+    type: "moment.decision",
+    turnId: m.turnId,
+    source: m.source,
+    tag: m.tag,
+    kind,
+    value: m.value,
+    conf: m.conf,
+    mode,
+    threshold: d.threshold,
+    rank: d.rank,
+    action: d.action,
+    reason: d.reason,
+    placement: d.action === "drop" ? "none" : placementOf(d).placement,
+  });
+}
 /** The scheduler's verdict on one moment, then the rows: the card (shown or chip) and the rows that close the cards it replaces. A dropped moment is only logged (with its reason). */
 export function emitMoment(m: ScheduledMoment, meta: OfferMeta & { now?: number; offline?: boolean }): Offered {
   const now = meta.now ?? Date.now();
   cardSched.tick(now, meta.memV, meta.offline ?? false);
   cardSched.state = { ...cardSched.state, kind: callKind() };
-  const o = cardSched.offer(m, meta);
+  const o = cardSched.offer(m, { ...meta, hold: st.call.quiet });
+  logDecision(m, o.decision, cardSched.state.kind);
   if (o.action === "drop") {
     log.write("events", { type: "moment.dropped", tag: m.tag, value: m.value, reason: o.why, why: m.why, rank: o.decision.rank });
     return o;

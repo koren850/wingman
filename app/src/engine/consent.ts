@@ -22,15 +22,20 @@ export function stopConsentTimer() {
   clearInterval(reemit);
 }
 
+/** privacy.requireConsentAck ("Ask me before listening starts", default off): the call waits for Start listening. Until then nothing leaves the computer:
+ *  no audio, and no connection to the speech service either (its address carries the names from the plan). */
+export const needsConsent = () => S.privacy.requireConsentAck && !fileArg; // a call that nobody could answer does not get here (boot.ts)
+
 /** Waits for "Start listening" when privacy.requireConsentAck is on; otherwise listening starts at once. `listen` wires the keyboard or the control
- *  channel (control.ts) to the function it is given; it is passed in so that this file does not import control.ts back (an import cycle). */
-export function startConsent(listen: (startForwarding: () => void) => void) {
-  // privacy.requireConsentAck ("Ask me before listening starts", default off): wait for Start listening before any audio leaves the Mac.
-  const needAck = S.privacy.requireConsentAck && !fileArg && (process.stdin.isTTY || CONTROL);
+ *  channel (control.ts) to the function it is given; it is passed in so that this file does not import control.ts back (an import cycle).
+ *  `connect` opens the speech channels of a call that waited; a call that does not wait has opened them already. */
+export function startConsent(listen: (startForwarding: () => void) => void, connect: () => void) {
+  const needAck = needsConsent();
   const startForwarding = () => {
     if (st.call.consented || st.call.shuttingDown) return; // a "consent" queued behind Stop must not write phase "live" over "ended"
     st.call.consented = true;
     clearInterval(reemit);
+    if (needAck) connect(); // the first contact with the speech service. What is said meanwhile waits in the channel's ring (stt.reconnect.ringMs)
     log.write("events", { type: needAck ? "consent.confirmed" : "listening.start" });
     if (needAck) {
       emitCard({ ...consentCard(), id: "consent", say: consentStarted(), facts: [] });

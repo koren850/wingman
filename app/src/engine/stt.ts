@@ -88,6 +88,7 @@ export function sttRetryLoop(s: SttChannel, ch: string, permanent = false, first
  *  After 30 s the call goes on exactly like a mid-call outage (red bar, retry forever): starting is safe, the consent card and mic checks do not depend on STT. */
 export async function openChannel(ch: SttChannel, name: string) {
   const t0 = Date.now();
+  log.write("events", { type: "stt.open", ch: name });
   for (let n = 0; ; n++) {
     try {
       await ch.open();
