@@ -54,7 +54,7 @@ On Windows, the keys live in the `secrets` folder inside the data folder. If you
 
 ## No sound from the other side on a Mac
 
-Signs: a red bar that says the other side is not heard (when Zoom, Teams or a similar app is open), or a calm line "Hearing only you" (when no call app is open).
+Signs: a red bar that says the other side is not heard (no sound data arrives at all); an amber bar that names System Audio Recording (Mac: no sound has come from the computer since the call began); or a calm line "Hearing only you" (sound was heard earlier).
 
 1. (Mac) Is the other side's audio playing on this Mac? Wingman captures what the Mac plays. If the call plays on another device, there is nothing to hear.
 2. Check System Audio Recording permission (next section).
