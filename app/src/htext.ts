@@ -15,7 +15,7 @@ const M = {
     (p) => `AI is slow${p.why}. Answers keep coming; an answer that arrives too late is not shown. If it continues, check your internet connection`,
   ),
   "rung.2": m(
-    (p) => `עברנו לספק גיבוי${p.why}. אין צורך לעשות כלום; אחרי השיחה בדוק את המפתח ב-Settings`,
+    (p) => `עברנו לספק גיבוי${p.why}. אין צורך לעשות כלום; אחרי השיחה בדוק את המפתח בהגדרות`,
     (p) => `Switched to a backup provider${p.why}. Nothing to do now; after the call, check the key in Settings`,
   ),
   "rung.3.user": m(
@@ -23,7 +23,7 @@ const M = {
     "Prepared cards only (no AI). To use AI, start a new call without this choice",
   ),
   "rung.3": m(
-    (p) => `רק כרטיסים מוכנים מראש: ה-AI לא זמין${p.why}. בדוק חיבור לאינטרנט ומפתח ב-Settings`,
+    (p) => `רק כרטיסים מוכנים מראש: ה-AI לא זמין${p.why}. בדוק חיבור לאינטרנט ומפתח בהגדרות`,
     (p) => `Prepared cards only: AI is not available${p.why}. Check your internet connection and the key in Settings`,
   ),
   "rung.4": m(
@@ -52,7 +52,7 @@ const M = {
     (p) => `AI ${p.err}${p.bankOnly ? ". Prepared cards only" : ""}`,
   ),
   "ai.silent": m(
-    "AI לא עונה: מוצגים רק כרטיסים מוכנים מראש. בדוק חיבור לאינטרנט ומפתח ב-Settings",
+    "AI לא עונה: מוצגים רק כרטיסים מוכנים מראש. בדוק חיבור לאינטרנט ומפתח בהגדרות",
     "AI is not answering: only prepared cards are shown. Check your internet connection and the key in Settings",
   ),
   // moment engine: the calm "AI paused" bar and the Check card for a number you said
@@ -70,12 +70,12 @@ const M = {
   "moment.check.why": m("מספר שלא תואם את מה שנאמר קודם", "A number that does not match what was said before"),
   // watchdogs
   "mic.never": m(
-    "המיקרופון לא קולט. בדוק הרשאת מיקרופון ב-Settings ובחירת מיקרופון, ואז הרץ בדיקת מוכנות",
+    "המיקרופון לא קולט. בדוק הרשאת מיקרופון בהגדרות ובחירת מיקרופון, ואז הרץ בדיקת מוכנות",
     "The microphone is not picking up sound. Check microphone permission and selection in Settings, then run the readiness check",
   ),
   "mic.long": m("לא שמעתי אותך כמה דקות. אם דיברת, בדוק את המיקרופון", "I have not heard you for a few minutes. If you spoke, check the microphone"),
   "mic.down": m(
-    "המיקרופון נפל. מנסה להתחבר מחדש לבד (אם האוזניות נותקו, עובר למיקרופון המק). אם זה נמשך: חבר מיקרופון או בחר אחר ב-Settings",
+    "המיקרופון נפל. מנסה להתחבר מחדש לבד (אם האוזניות נותקו, עובר למיקרופון המק). אם זה נמשך: חבר מיקרופון או בחר אחר בהגדרות",
     "The microphone dropped. Reconnecting by itself (if the headset was unplugged, switching to the Mac microphone). If it continues: plug in a microphone or pick another in Settings",
   ),
   "mic.denied": m(
@@ -83,7 +83,7 @@ const M = {
     "Wingman is not allowed to use the microphone. Allow it in the system privacy settings (Microphone), then start the call again",
   ),
   "mic.busy": m(
-    "המיקרופון תפוס על ידי תוכנה אחרת. סגור אותה או בחר מיקרופון אחר ב-Settings. מנסה שוב לבד",
+    "המיקרופון תפוס על ידי תוכנה אחרת. סגור אותה או בחר מיקרופון אחר בהגדרות. מנסה שוב לבד",
     "Another program is using the microphone. Close it or pick another microphone in Settings. Trying again by itself",
   ),
   "sys.denied": m(
@@ -106,7 +106,7 @@ const M = {
   "ch.me": m("(המיקרופון שלך)", "(your microphone)"),
   "ch.them": m("(הצד השני)", "(the other side)"),
   "stt.refused": m(
-    (p) => `תמלול ${p.ch} – ${p.err}. בדוק את המפתח והקרדיט ב-Settings. מנסה שוב כל ${p.sec} שניות`,
+    (p) => `תמלול ${p.ch} – ${p.err}. בדוק את המפתח והקרדיט בהגדרות. מנסה שוב כל ${p.sec} שניות`,
     (p) => `Transcription ${p.ch}: ${p.err}. Check the key and credit in Settings. Retrying every ${p.sec} seconds`,
   ),
   "stt.noconn": m(
@@ -147,19 +147,19 @@ const M = {
     (p) => `Nobody has spoken for ${p.min} minutes. The call will stop by itself in about 2 minutes`,
   ),
   "cost.ai": m(
-    (p) => `עלות AI ${p.line}. אפשר להמשיך; לעצירה לחץ Stop call`,
+    (p) => `עלות AI ${p.line}. אפשר להמשיך; לעצירה לחץ ״עצור שיחה״`,
     (p) => `AI cost ${p.line}. You can continue; to stop, click Stop call`,
   ),
   "cost.total": m(
-    (p) => `עלות השיחה עברה $${p.limit} (${p.line}). אפשר להמשיך; לעצירה לחץ Stop call`,
+    (p) => `עלות השיחה עברה $${p.limit} (${p.line}). אפשר להמשיך; לעצירה לחץ ״עצור שיחה״`,
     (p) => `This call has cost more than $${p.limit} (${p.line}). You can continue; to stop, click Stop call`,
   ),
   minutes: m(
-    (p) => `השיחה רצה ${p.min} דקות. אם היא הסתיימה, לחץ Stop call`,
+    (p) => `השיחה רצה ${p.min} דקות. אם היא הסתיימה, לחץ ״עצור שיחה״`,
     (p) => `The call has been running ${p.min} minutes. If it is over, click Stop call`,
   ),
   quiet: m(
-    "מצב שקט: הכרטיסים נשמרים אבל לא מוצגים. לחזרה כבה את Quiet mode בתפריט",
+    "מצב שקט: הכרטיסים נשמרים אבל לא מוצגים. לחזרה כבה את ״מצב שקט״ בתפריט",
     "Quiet mode: cards are saved but not shown. To go back, turn off Quiet mode in the menu",
   ),
   orphan: m(
@@ -211,7 +211,7 @@ const M = {
     (p) => ` (${p.n} sentences replaced with [fill in])`,
   ),
   "mic.gone": m(
-    (p) => `המיקרופון "${p.name}" לא מחובר. משתמש במיקרופון ברירת המחדל; אפשר לבחור מיקרופון אחר ב-Settings`,
+    (p) => `המיקרופון "${p.name}" לא מחובר. משתמש במיקרופון ברירת המחדל; אפשר לבחור מיקרופון אחר בהגדרות`,
     (p) => `The microphone "${p.name}" is not connected. Using the default microphone; you can pick another one in Settings`,
   ),
   // engine cards the user reads (engine/strings.ts)
@@ -244,7 +244,7 @@ const M = {
     (p) => `נראה שזו שיחה עם ${p.name}`,
     (p) => `This looks like a call with ${p.name}`,
   ),
-  "side.propose.ctl": m("לאשר בתפריט למעלה (Confirm client) = ה-AI יקבל את הפרטים", "Confirm in the menu above (Confirm client) = the AI gets the details"),
+  "side.propose.ctl": m("לאשר בתפריט למעלה (״אשר לקוח״) = ה-AI יקבל את הפרטים", "Confirm in the menu above (Confirm client) = the AI gets the details"),
   "side.propose.tty": m("y בטרמינל = לאשר ולתת ל-AI את הפרטים", "y in the terminal = confirm and give the AI the details"),
   "side.reminder": m("עוד לא דיברתם על:", "Not covered yet:"),
   "side.more": m(
