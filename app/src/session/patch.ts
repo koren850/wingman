@@ -207,7 +207,8 @@ function check(raw: unknown): PatchCheck {
   }
   if (raw.kind !== undefined) {
     if (typeof raw.kind !== "string" || !(KINDS as readonly string[]).includes(raw.kind)) skip("bad kind");
-    else out.kind = raw.kind as MemoryKind;
+    // "interview" switches on candidate coaching, also for a user who is hiring: only the user or a plan may set it
+    else if (raw.kind !== "interview") out.kind = raw.kind as MemoryKind;
   }
   if (raw.summary !== undefined) {
     if (typeof raw.summary !== "string") skip("summary is not text");
