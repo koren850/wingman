@@ -14,6 +14,7 @@
   const DIM_BY = { answered: DIM_MS, topic: 9000, time: 12000 };
   const FACT_MS = 5 * 60 * 1000; // a fact chip lives five minutes
   const MAX_CHIPS = 4; // waiting cards (not counting checks); older ones go to history
+  const HOLD_MS = 8000; // a main card is read this long before the answer of a newer question may take its place
   const MAX_RAIL = 3; // chips on the rail row; the rest sit behind "+N"
   const MAX_CHECKS = 3; // open checks; the oldest goes to history
   const SEEN_MS = 6000; // a rail chip is "new" until it has been on the rail this long, or was tapped
@@ -193,6 +194,7 @@
     constructor() {
       this.cards = new Map(); // id -> entry (live or dim)
       this.heroId = "";
+      this.heroAt = 0; // when the main card took its seat
       this.history = []; // newest first: { id, kind, head, reason, at }
       this.ratings = new Map(); // id -> rating, kept after the card left
       this.pins = new Set(); // ids the user pinned (kept after a page reload from the call's overlay events, see setPins)
@@ -212,6 +214,7 @@
     apply(row, now = Date.now()) {
       if (!isObj(row) || row.id == null) return null;
       this.clock = now;
+      const before = this.heroId;
       const id = String(row.id);
       const old = this.cards.get(id);
       if (CLOSES.includes(row.closes)) {
@@ -246,6 +249,7 @@
       if (e.id !== this.heroId) this._place(e);
       else if (e.collapsed) this.heroId = "";
       this._trim(now);
+      this._seat(before, now);
       return e;
     }
     /** A new check about the same thing (same ref, or the same words) replaces the older open check: one card, not two. */
@@ -258,6 +262,15 @@
           this.remove(o.id, "merged", now, false);
         }
       }
+    }
+    /** Notes when the seat changed hands. */
+    _seat(before, now) {
+      if (this.heroId !== before) this.heroAt = now;
+    }
+    /** May this answer take the seat from an older card, whatever its rank? The user was just asked something: a warning from a minute ago must not hide the answer.
+     *  Not from a card the user pinned or brought back, and not before that card had its HOLD_MS. */
+    _yields(hero, e, now) {
+      return e.kind === "answer" && e.at > hero.at && !hero.pinned && !hero.picked && !hero.opened && now - this.heroAt >= HOLD_MS;
     }
     /** Only the newest check can take the hero seat. Any other kind needs a higher rank, or the same rank and a newer time. */
     _place(e) {
@@ -276,7 +289,7 @@
         }
       }
       if (hero.pinned && e.kind !== "check") return;
-      if (e.rank > hero.rank || (e.rank === hero.rank && e.at >= hero.at)) this.heroId = e.id;
+      if (this._yields(hero, e, this.clock) || e.rank > hero.rank || (e.rank === hero.rank && e.at >= hero.at)) this.heroId = e.id;
     }
     /** Best waiting card for the hero seat: not a fact, not dim; a pinned card first, then the newest check, then rank, then newest. */
     _best() {
@@ -358,6 +371,7 @@
     /** Moves time forward: dim cards leave after DIM_MS, facts after FACT_MS. Returns true when something changed. */
     tick(now = Date.now()) {
       let changed = false;
+      const before = this.heroId;
       this.clock = now;
       for (const e of [...this.cards.values()]) {
         const col = isCollapsed(e, now);
@@ -377,6 +391,18 @@
           changed = true;
         }
       }
+      // An answer that came while the main card was still being read takes over now.
+      const hero = this.hero;
+      if (hero && hero.state === "live") {
+        const next = [...this.cards.values()]
+          .filter((e) => heroAllowed(e) && e.state === "live" && !e.collapsed && this._yields(hero, e, now))
+          .sort((a, b) => b.at - a.at)[0];
+        if (next) {
+          this.heroId = next.id;
+          changed = true;
+        }
+      }
+      this._seat(before, now);
       return changed;
     }
     /** Tap on a chip: it takes the hero seat and the old hero waits as a chip. */

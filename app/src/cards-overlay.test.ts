@@ -125,6 +125,55 @@ test("collapse: checks, pinned cards and cards the user brought back never colla
 });
 
 // ---- announcements and keys ----
+test("main card: an older check or answer gives way to the answer of a newer question, after its own 8 seconds", () => {
+  const b = new V.Board();
+  b.apply(row({ id: "c", kind: "check", value: 3, at: T0 }), T0);
+  b.apply(row({ id: "a", kind: "answer", value: 2, at: T0 + 60_000 }), T0 + 60_000);
+  assert.equal(b.hero.id, "a", "a minute old warning does not hide the answer");
+  assert.equal(b.rail().shown[0].id, "c", "the warning stays, first on the rail");
+  b.close("a", "answered", T0 + 70_000);
+  b.tick(T0 + 70_000 + 60_000);
+  assert.equal(b.hero.id, "c", "and comes back when the answer is done");
+
+  const fresh = new V.Board();
+  fresh.apply(row({ id: "c", kind: "check", at: T0 }), T0);
+  fresh.apply(row({ id: "a", kind: "answer", at: T0 + 3000 }), T0 + 3000);
+  assert.equal(fresh.hero.id, "c", "a warning is read before it goes");
+  fresh.tick(T0 + 7000);
+  assert.equal(fresh.hero.id, "c");
+  assert.equal(fresh.tick(T0 + 8000), true);
+  assert.equal(fresh.hero.id, "a", "the waiting answer takes over by itself");
+
+  const low = new V.Board();
+  low.apply(row({ id: "a1", kind: "answer", value: 3, at: T0 }), T0);
+  low.apply(row({ id: "a2", kind: "answer", value: 2, at: T0 + 20_000 }), T0 + 20_000);
+  assert.equal(low.hero.id, "a2", "the newest answer, not the best rated old one");
+});
+
+test("main card: a pinned or picked card, and any card against a prompt, a chip or a late update of an old answer, keep their place", () => {
+  const at = T0 + 60_000;
+  const pinned = new V.Board();
+  pinned.apply(row({ id: "c", kind: "check", at: T0 }), T0);
+  pinned.togglePin("c");
+  pinned.apply(row({ id: "a", kind: "answer", at: at }), at);
+  assert.equal(pinned.hero.id, "c");
+  const picked = new V.Board();
+  picked.apply(row({ id: "c", kind: "check", at: T0 }), T0);
+  picked.promote("c");
+  picked.apply(row({ id: "a", kind: "answer", at: at }), at);
+  assert.equal(picked.hero.id, "c");
+  const other = new V.Board();
+  other.apply(row({ id: "c", kind: "check", at: T0 }), T0);
+  other.apply(row({ id: "p", kind: "prompt", value: 3, at: at }), at);
+  other.apply(row({ id: "x", kind: "answer", placement: "chip", at: at }), at);
+  assert.equal(other.hero.id, "c");
+  const update = new V.Board();
+  update.apply(row({ id: "old", kind: "answer", at: T0 }), T0);
+  update.apply(row({ id: "c", kind: "check", at: T0 + 5000 }), T0 + 5000);
+  update.apply(row({ id: "old", kind: "answer", say: "more words", at: T0 }), at);
+  assert.equal(update.hero.id, "c", "an update never moves a card");
+});
+
 test("announce: the first card, a check, and the first card after a pause; nothing else", () => {
   assert.equal(V.shouldAnnounce("answer", 0, T0), true, "the first card of the call");
   assert.equal(V.shouldAnnounce("answer", T0, T0 + 5000), false);
