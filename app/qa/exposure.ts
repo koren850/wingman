@@ -12,7 +12,7 @@ type Board = {
   rail(max?: number): { shown: Entry[]; more: Entry[] };
   has(id: string): boolean;
 };
-type V2 = { Board: new () => Board; isV2(row: unknown): boolean; chipText(e: Entry, kindWord: string): string };
+type V2 = { Board: new () => Board; isV2(row: unknown): boolean; kindOf(row: unknown): string; chipText(e: Entry, kindWord: string): string };
 const V = createRequire(import.meta.url)("../overlay/v2.js") as V2;
 
 /** One card row of a call as the engine sent it, with its time from the start of the meeting. */
@@ -33,7 +33,7 @@ export type Exposure = {
   source: string;
   revisions: Revision[];
   /** the engine took the card back */ withdrawn: boolean;
-  /** all words the card had when it was delivered, visible or not */ delivered: { atMs: number; text: string }[];
+  /** all words the card had when it was delivered, visible or not */ delivered: { atMs: number; kind: string; say: string; text: string }[];
 };
 
 const STEP = 1000; // the window redraws once a second
@@ -86,7 +86,7 @@ export function exposuresOf(rows: HistoryRow[], endMs: number): Exposure[] {
     if (row.withdraw) x.withdrawn = true;
     else if (!row.closes) {
       const text = [str(row.say), ...lines(row.more), ...lines(row.facts)].join(" ");
-      if (x.delivered.at(-1)?.text !== text) x.delivered.push({ atMs: row.atMs, text });
+      if (x.delivered.at(-1)?.text !== text) x.delivered.push({ atMs: row.atMs, kind: V.kindOf(row), say: str(row.say), text });
     }
     board.apply({ ...row, at: undefined }, row.atMs); // the board's own clock: `at` of the row is wall time
     look(row.atMs);

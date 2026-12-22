@@ -125,7 +125,8 @@ export function score2(g: Golden, rows: HistoryRow[], lengthMs: number, guard?: 
   let spoken = 0;
   for (const x of xs.filter(spokenCard)) {
     const seen = new Set<string>();
-    for (const r of x.revisions) {
+    // every line that was sent, also behind a chip: one tap and it is on the main card
+    for (const r of x.delivered) {
       if (!r.say || (r.kind !== "answer" && r.kind !== "prompt") || seen.has(r.say)) continue;
       seen.add(r.say);
       spoken++;
