@@ -1350,3 +1350,33 @@ Date: 2026-12-22
 **Decision.** The answer window reports what is on the screen (`{"ev":"window","state":"shown|hidden|gone"}`). The controller keeps what was asked (`hideAll`) apart from what is known (`hideState`: pending, hidden, failed). No answer within 3 seconds (20 while the window starts), or a dead pipe, is "failed": a notification and an alert say to stop sharing. The main window covers itself at once, also while its state is unknown, and only Show uncovers it.
 
 **Consequences.** What another person sees in a shared screen is still not checked by anything. Share one window, not the screen.
+
+## ADR 88: Each source is the user's or the other side's
+
+Date: 2026-12-22
+
+**Context.** A price in a mail from the other side could back a line for the user to say, and a dictated link could enter the follow-up. A preparation was deleted by every save, and one made from old files could still be used.
+
+**Decision.** Each attached file has an owner; mail, invites and web pages start as "theirs". Only the user's own text can back a figure said aloud or a link in a follow-up. Drafts and the agenda written by the model are nobody's proof. A digest holds a key of the inputs it was made from (`shared/digestkey.cjs`) and is not used when they changed. A digest of 0.0.2 gets its key at the first start.
+
+**Consequences.** Files attached before 0.0.3 stay the user's. Some correct figures from the other side's papers now give "let me check".
+
+## ADR 89: The call memory loses nothing in silence
+
+Date: 2026-12-22
+
+**Context.** Lists hold 20 items. The oldest open action items were dropped, summaries cut every list to 12, and one bad item in a model reply dropped the whole reply.
+
+**Decision.** What a list pushes out goes to `archive` in `session.json` (256 KiB at most, then counted in `dropped`). It is read by the summary, the export, the follow-up and the search, and never put into a prompt. A bad item is left out with a note and the rest applies. Only the live engine may move a damaged file aside; readers change nothing.
+
+**Consequences.** Replies in older recordings now apply in part, so a replay can take another path than the recorded one. The recorded numbers of earlier versions do not describe this one.
+
+## ADR 90: One job may write a release, and a person publishes it
+
+Date: 2026-12-22
+
+**Context.** The build jobs ran third-party install scripts beside a token that could change releases, and a tag could be released with failing tests.
+
+**Decision.** `release.yml` first checks the tag (on main, equal to the version, not published), then runs the whole CI on it. The build jobs only read. One last job, which installs and builds nothing, attaches the files to a draft and checks them again. A published release is never changed. The smoke mode starts the real menu-bar app, and the update button runs it before it replaces the old app.
+
+**Consequences.** A release takes longer. A version with a fault needs a new number.

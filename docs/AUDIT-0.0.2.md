@@ -16,7 +16,7 @@ Source: the release audit of 22 December 2026 (kept outside the repo), of commit
 | 4 | The score rewarded warnings, chips and flashes, and missed prepared answers | Method 3 beside the old ones (ADR 85) | `qa-score3.test.ts` | Tested |
 | 5 | Two release limits exclude each other | Marked INVALID in the output; policy 2 proposed in `qa/ship-2.json` | `qa-score3.test.ts` | **Owner decides** |
 | 5 | A memory result was trusted without its inputs | Recording, code, calls and counts are checked again | `qa-evidence.test.ts` | Tested |
-| 5 | No recording of the real model for this version | The recorder can play calls as a new user has them (`--prep none`) and shares its cap | `verify-core.test.ts` | **Open: costs money** |
+| 5 | No recording of the real model for this version | The recorder can play calls without the example pack (`--prep none`, `--prep notes`) and shares its cap | `verify-core.test.ts` | **Open: costs money** |
 | 6 | A release the update button declines could pass the check | The check asks the button's own rule | `release-files.test.ts` | Tested |
 | 6 | The old app was deleted before the new one started | Kept until the new one says so; else it comes back | `updates.test.ts` | Tested with stand-ins |
 | 6 | The summary of the release run said too much; results had a placeholder | Corrected | - | Done |
