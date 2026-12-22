@@ -8,7 +8,8 @@ import { isMeLabel, ME_LABEL } from "./profile.ts";
 import { buildContext } from "./context/build.ts";
 import { DEFAULT_BUDGETS, type Budgets } from "./context/budget.ts";
 import { renderMemory } from "./session/render.ts";
-import { isEmptyMemory, type SessionMemory } from "./session/types.ts";
+import { CAPS } from "./session/caps.ts";
+import { isEmptyMemory, withArchive, type SessionMemory } from "./session/types.ts";
 import { eventError } from "./errtext.ts";
 import { callLanguage, type CallLang } from "./calllang.ts";
 
@@ -47,6 +48,7 @@ const isMe = (who: string) => /^(me|i|אני|אני\.)$/i.test(who.trim()) || is
 
 /** What the memory alone says: decisions, next steps (open promises) and open questions (open questions and agenda items not covered). Code, no model. */
 export function memoryOpenLoops(mem: SessionMemory, lang: CallLang): Pick<Fields, "decisions" | "nextSteps" | "openQuestions"> {
+  mem = withArchive(mem);
   const decisions = mem.decisions.map((d) => d.text);
   const nextSteps: NextStep[] = mem.commitments
     .filter((c) => c.status === "open")
@@ -75,23 +77,19 @@ export function localWrapFields(mem: SessionMemory, lang: CallLang): Fields {
     "",
     en ? "Thank you for the call. A short recap:" : "תודה על השיחה. סיכום קצר:",
     ...bullets.slice(0, 3).map((b) => `- ${b}`),
-    ...(loops.decisions.length ? ["", en ? "Agreed:" : "הוסכם:", ...loops.decisions.slice(0, 4).map((d) => `- ${d}`)] : []),
+    ...(loops.decisions.length ? ["", en ? "Agreed:" : "הוסכם:", ...loops.decisions.map((d) => `- ${d}`)] : []),
     ...(loops.nextSteps.length
-      ? [
-          "",
-          en ? "Next steps:" : "הצעדים הבאים:",
-          ...loops.nextSteps.slice(0, 5).map((n) => `- ${n.who === ME_LABEL ? (en ? "Me" : ME_LABEL) : n.who}: ${n.what}`),
-        ]
+      ? ["", en ? "Next steps:" : "הצעדים הבאים:", ...loops.nextSteps.map((n) => `- ${n.who === ME_LABEL ? (en ? "Me" : ME_LABEL) : n.who}: ${n.what}`)]
       : []),
-    ...(loops.openQuestions.length ? ["", en ? "Still open:" : "עוד פתוח:", ...loops.openQuestions.slice(0, 4).map((q) => `- ${q}`)] : []),
+    ...(loops.openQuestions.length ? ["", en ? "Still open:" : "עוד פתוח:", ...loops.openQuestions.map((q) => `- ${q}`)] : []),
     "",
     en ? "Best regards" : "בברכה",
   ];
   return {
     summary: bullets,
-    decisions: loops.decisions.slice(0, 12),
-    nextSteps: loops.nextSteps.slice(0, 12),
-    openQuestions: loops.openQuestions.slice(0, 12),
+    decisions: loops.decisions.slice(0, CAPS.summaryItems),
+    nextSteps: loops.nextSteps.slice(0, CAPS.summaryItems),
+    openQuestions: loops.openQuestions.slice(0, CAPS.summaryItems),
     followUpEmail: bullets.length || loops.nextSteps.length ? lines.join("\n") : "",
   };
 }
@@ -102,12 +100,12 @@ export function mergeWrapFields(model: Fields | undefined, mem: SessionMemory, l
   const loops = memoryOpenLoops(mem, lang);
   let decisions = base.decisions,
     openQuestions = base.openQuestions;
-  for (const d of loops.decisions) decisions = addUnique(decisions, d, 12);
-  for (const q of loops.openQuestions) openQuestions = addUnique(openQuestions, q, 12);
+  for (const d of loops.decisions) decisions = addUnique(decisions, d, CAPS.summaryItems);
+  for (const q of loops.openQuestions) openQuestions = addUnique(openQuestions, q, CAPS.summaryItems);
   const nextSteps = [...base.nextSteps];
   for (const n of loops.nextSteps)
     if (
-      nextSteps.length < 12 &&
+      nextSteps.length < CAPS.summaryItems &&
       !nextSteps.some((x) => norm(x.what) === norm(n.what) || norm(x.what).includes(norm(n.what)) || norm(n.what).includes(norm(x.what)))
     )
       nextSteps.push(n);
@@ -170,7 +168,7 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
       try {
         const call = generateOnce(o.generate, {
           model: resolved,
-          maxOutputTokens: 2000,
+          maxOutputTokens: 4000,
           maxRetries: 0,
           abortSignal: abort,
           providerOptions: providerOptionsFor(model, { effort: "low", thinking: false }),

@@ -222,6 +222,15 @@
     };
   }
 
+  /** The memory with what its caps pushed into `archive` back in front of each list (the after-call pages; the live view shows the live lists). */
+  function withArchive(m) {
+    const mem = obj(m);
+    if (!mem.archive) return mem;
+    const out = Object.assign({}, mem);
+    for (const k of ["commitments", "openQuestions", "decisions", "objections"]) out[k] = arr(obj(mem.archive)[k]).concat(arr(mem[k]));
+    return out;
+  }
+
   /** What is still open: for the after-call view. Texts only; ids stay for removal. */
   function openLoops(m, o) {
     const mem = obj(m),
@@ -243,7 +252,7 @@
    * o.labels: { hello, decided, youOwe, weOwe, open, bye } the words of the note in the window's language (the caller passes them from its string table).
    */
   function followupDraft(m, o) {
-    const mem = obj(m);
+    const mem = withArchive(m);
     return draftText({ decisions: arr(mem.decisions).map((d) => str(d.text, 200)), loops: openLoops(mem, o) }, o && o.labels);
   }
   /** The same note from plain parts (what the Wingman window gets from its main process): { decisions: string[], loops: openLoops() } and the labels. */
@@ -252,9 +261,7 @@
     const loops = obj(parts).loops || { questions: [], promises: [], theirs: [] };
     const lines = [];
     if (L.hello) lines.push(L.hello, "");
-    const dec = arr(parts && parts.decisions)
-      .slice(-5)
-      .filter(Boolean);
+    const dec = arr(parts && parts.decisions).filter(Boolean);
     if (dec.length) lines.push(L.decided || "", ...dec.map((t) => "- " + t), "");
     if (arr(loops.promises).length) lines.push(L.weOwe || "", ...loops.promises.map((p) => "- " + p.text + (p.due ? " (" + p.due + ")" : "")), "");
     if (arr(loops.theirs).length)
@@ -284,6 +291,7 @@
 
   const api = {
     parseMemory,
+    withArchive,
     AI_BARS,
     aiState,
     str,

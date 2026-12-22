@@ -4,9 +4,10 @@
 //     a fact written as a plain string is the fact {text}, and a roster entry that cannot be used (side "unknown") is left out.
 //   - Ids (f1, n1, c1, q1, d1, o1, m1, p1) are assigned here, never by the model, and are never reused.
 //   - Status only moves forward: done stays done, answered stays answered, handled stays handled.
-//   - Lists stay inside their caps (caps.ts). The patch can add and update; it can never remove an item by itself.
+//   - Lists stay inside their caps (caps.ts); what a cap pushes out of commitments, questions, decisions and objections is kept in `archive`.
+//     The patch can add and update; it can never remove an item by itself.
 import { CAPS, clipWords, enforceCaps } from "./caps.ts";
-import { ADD_LISTS, KINDS, type AddList, type MemoryKind, type Person, type SessionMemory } from "./types.ts";
+import { ADD_LISTS, ARCHIVED_LISTS, KINDS, type AddList, type Archive, type ArchivedList, type MemoryKind, type Person, type SessionMemory } from "./types.ts";
 
 export type PatchCheck = { ok: true; patch: ValidPatch } | { ok: false; reason: string };
 export type ApplyResult = { mem: SessionMemory; applied: boolean; reason?: string; notes: string[] };
@@ -90,6 +91,8 @@ const norm = (s: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 const isObj = (v: unknown): v is Rec => !!v && typeof v === "object" && !Array.isArray(v);
+const archivedOf = (m: SessionMemory, list: string): Rec[] =>
+  ((ARCHIVED_LISTS as readonly string[]).includes(list) ? (m.archive?.[list as ArchivedList] ?? []) : []) as unknown as Rec[];
 
 function fieldMax(k: string): number {
   return LONG_FIELDS.has(k) ? CAPS.text : SHORT_FIELDS.has(k) ? CAPS.short : CAPS.short;
@@ -241,7 +244,7 @@ const idNum = (id: string): number => Number(id.slice(1));
 
 function nextId(mem: SessionMemory, seq: Record<string, number>, prefix: string): string {
   const list = mem[LIST_OF[prefix]] as { id: string }[];
-  const maxNow = list.reduce((m, it) => Math.max(m, idNum(it.id) || 0), 0);
+  const maxNow = [...list, ...(archivedOf(mem, LIST_OF[prefix]) as { id: string }[])].reduce((m, it) => Math.max(m, idNum(it.id) || 0), 0);
   const n = Math.max(seq[prefix] ?? 0, maxNow) + 1;
   seq[prefix] = n;
   return `${prefix}${n}`;
@@ -283,6 +286,11 @@ export function applyPatch(mem: SessionMemory, patch: unknown, ctx: ApplyCtx): A
     objections: mem.objections.map((x) => ({ ...x })),
     mustCover: mem.mustCover.map((x) => ({ ...x })),
   };
+  if (mem.archive) {
+    const a = { ...mem.archive } as Archive;
+    for (const k of ARCHIVED_LISTS) (a[k] as object[]) = (mem.archive[k] ?? []).map((x) => ({ ...x }));
+    next.archive = a;
+  }
   const seq: Record<string, number> = { ...(mem.seq ?? {}) };
   let changed = false;
   const src = ctx.src ?? "call";
@@ -319,7 +327,7 @@ export function applyPatch(mem: SessionMemory, patch: unknown, ctx: ApplyCtx): A
       notes.push(`${list} item was removed by the user, skipped`);
       continue;
     }
-    if (arr.some((it) => keyOfItem(list, it) === k && (list !== "openQuestions" || it.status === "open"))) {
+    if ([...archivedOf(next, list), ...arr].some((it) => keyOfItem(list, it) === k && (list !== "openQuestions" || it.status === "open"))) {
       notes.push(`duplicate ${list} item skipped`);
       continue;
     }
@@ -350,7 +358,7 @@ export function applyPatch(mem: SessionMemory, patch: unknown, ctx: ApplyCtx): A
 
   const find = (id: string): Rec | undefined => {
     const l = LIST_OF[id[0]];
-    return (next[l] as unknown as Rec[]).find((it) => it.id === id);
+    return (next[l] as unknown as Rec[]).find((it) => it.id === id) ?? archivedOf(next, l).find((it) => it.id === id);
   };
 
   for (const id of p.resolve) {

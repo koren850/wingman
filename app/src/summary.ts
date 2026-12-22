@@ -23,6 +23,7 @@ import { parseFrame, missedMust, frameText, isAgencyKind, type Frame, type Kind 
 import { errText, eventError } from "./errtext.ts";
 import { ht, type UiLang } from "./htext.ts";
 import { callLanguage, type CallLang } from "./calllang.ts";
+import { CAPS } from "./session/caps.ts";
 import { coachingForCall, type Coaching } from "./session/coaching.ts";
 
 // System prompt for the summary call. Product behaviour: the no-prices/no-dates/no-promises rules are enforced again in code by guardEmail().
@@ -154,12 +155,12 @@ export function parseSummary(input: unknown, ctx: { frame?: Frame } = {}): Field
       if (offClient && who === "לקוח") who = otherName(ctx.frame!); // not the user's customer: never "לקוח"
       return [{ who, what, ...(when ? { when } : {}) }];
     })
-    .slice(0, 12);
+    .slice(0, CAPS.summaryItems);
   const out: Fields = {
     summary: strList(o.summary, 6),
-    decisions: strList(o.decisions, 12),
+    decisions: strList(o.decisions, CAPS.summaryItems),
     nextSteps,
-    openQuestions: strList(o.openQuestions, 12),
+    openQuestions: strList(o.openQuestions, CAPS.summaryItems),
     followUpEmail:
       typeof o.followUpEmail === "string"
         ? o.followUpEmail
@@ -243,7 +244,7 @@ export async function generateSummary(o: GenerateOpts): Promise<{ fields: Fields
   try {
     const call = generateOnce(o.generate, {
       model,
-      maxOutputTokens: 2000,
+      maxOutputTokens: 4000,
       maxRetries: 0,
       abortSignal: abort,
       providerOptions: providerOptionsFor(o.model, { effort: "low", thinking: false }),
@@ -327,7 +328,7 @@ export async function runSummary(o: RunOpts): Promise<RunResult> {
     const missed = missedMust(o.data.frame)
       .filter((m) => !r.fields.openQuestions.some((q) => q.includes(m.item)))
       .map((m) => `${lang === "en" ? "Not covered in the call" : "לא כוסה בשיחה"}: ${m.item}`);
-    r.fields.openQuestions = [...r.fields.openQuestions, ...missed].slice(0, 12);
+    r.fields.openQuestions = [...r.fields.openQuestions, ...missed].slice(0, CAPS.summaryItems);
     const summary: CallSummary = {
       v: 1,
       callId: o.callId,

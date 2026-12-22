@@ -1,5 +1,5 @@
 // Size limits of the call memory. Code enforces them; the model is never trusted to.
-import type { SessionMemory } from "./types.ts";
+import { ARCHIVED_LISTS, type Archive, type ArchivedList, type SessionMemory } from "./types.ts";
 
 export const CAPS = {
   facts: 30,
@@ -20,6 +20,10 @@ export const CAPS = {
   addPerList: 10,
   resolvePerPatch: 20,
   updatePerPatch: 20,
+  /** items per list in a saved summary, an export and the after-call page: a safety bound, not a display limit */
+  summaryItems: 500,
+  /** session.json must stay under the 512 KiB its readers accept; the live lists need less than half of that */
+  archiveBytes: 256 * 1024,
 } as const;
 
 const KEEP_NEWEST_CALL_FACTS = 8;
@@ -73,11 +77,38 @@ function evict<T extends { id: string; at?: number }>(kind: keyof typeof LIST_CA
 /** Returns a copy of the memory with every list inside its cap, and the summary inside its word limit. Pure. */
 export function enforceCaps(m: SessionMemory): SessionMemory {
   const out: SessionMemory = { ...m };
+  const gone: Partial<Record<ArchivedList, { id: string }[]>> = {};
   for (const k of Object.keys(LIST_CAPS) as (keyof typeof LIST_CAPS)[]) {
-    (out[k] as unknown[]) = evict(k, m[k] as { id: string }[], LIST_CAPS[k]);
+    const kept = evict(k, m[k] as { id: string }[], LIST_CAPS[k]);
+    (out[k] as unknown[]) = kept;
+    if (kept.length < m[k].length && (ARCHIVED_LISTS as readonly string[]).includes(k))
+      gone[k as ArchivedList] = (m[k] as { id: string }[]).filter((x) => !kept.includes(x));
   }
+  if (Object.keys(gone).length) out.archive = archived(m.archive, gone);
   out.topic = { now: m.topic.now, history: m.topic.history.slice(-CAPS.topicHistory) };
   out.summary = clipWords(m.summary, CAPS.summaryWords).slice(0, CAPS.summaryChars);
+  return out;
+}
+
+const bytes = (x: unknown) => Buffer.byteLength(JSON.stringify(x)) + 1;
+
+/** The archive with the evicted items added. Over its byte limit the oldest finished items go first, then the oldest, and they are counted. */
+function archived(prev: Archive | undefined, gone: Partial<Record<ArchivedList, { id: string }[]>>): Archive {
+  const out: Archive = { commitments: [], openQuestions: [], decisions: [], objections: [], ...(prev?.dropped ? { dropped: prev.dropped } : {}) };
+  for (const k of ARCHIVED_LISTS) (out[k] as { id: string }[]) = [...(prev?.[k] ?? []), ...(gone[k] ?? [])];
+  let size = bytes(out);
+  if (size <= CAPS.archiveBytes) return out;
+  const all = ARCHIVED_LISTS.flatMap((k) =>
+    (out[k] as { id: string; at: number }[]).map((it) => ({ k, it, done: finished(k, it as unknown as Record<string, unknown>) })),
+  ).sort((a, b) => Number(b.done) - Number(a.done) || a.it.at - b.it.at);
+  const drop = new Set<unknown>();
+  for (const { it } of all) {
+    if (size <= CAPS.archiveBytes) break;
+    drop.add(it);
+    size -= bytes(it);
+  }
+  for (const k of ARCHIVED_LISTS) (out[k] as unknown[]) = out[k].filter((x) => !drop.has(x));
+  out.dropped = (out.dropped ?? 0) + drop.size;
   return out;
 }
 

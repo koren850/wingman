@@ -7,7 +7,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, openSync, fsyncSync, closeSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { CAPS } from "./caps.ts";
-import { emptyMemory, KINDS, type SessionMemory } from "./types.ts";
+import { ARCHIVED_LISTS, emptyMemory, KINDS, type SessionMemory } from "./types.ts";
 
 export const SESSION_FILE = "session.json";
 const PREV = "session.prev.json";
@@ -57,6 +57,14 @@ export function checkMemory(raw: unknown, o: { reading?: boolean } = {}): { ok: 
     for (const it of a) {
       if (!isObj(it) || !str(it.id) || !ID.test(it.id) || ids.has(it.id) || !ok(it)) return { ok: false, reason: `bad item in ${name}` };
       ids.add(it.id);
+    }
+  }
+  if (raw.archive !== undefined) {
+    if (!isObj(raw.archive)) return { ok: false, reason: "bad archive" };
+    for (const [name, ok] of lists) {
+      if (!(ARCHIVED_LISTS as readonly string[]).includes(name)) continue;
+      const a = raw.archive[name];
+      if (!Array.isArray(a) || a.some((it) => !isObj(it) || !str(it.id) || !ID.test(it.id) || !ok(it))) return { ok: false, reason: `bad archived ${name}` };
     }
   }
   if (raw.seq !== undefined && (!isObj(raw.seq) || Object.values(raw.seq).some((n) => !Number.isInteger(n) || (n as number) < 0 || (n as number) > 999990)))

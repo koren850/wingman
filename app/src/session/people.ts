@@ -8,7 +8,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSy
 import { join } from "node:path";
 import { cleanText } from "./patch.ts";
 import { loadMemory } from "./store.ts";
-import type { SessionMemory } from "./types.ts";
+import { withArchive, type SessionMemory } from "./types.ts";
 
 export const PEOPLE_FILE = "people.json";
 export const MAX_PAST_FACTS = 5;
@@ -138,6 +138,7 @@ const isMe = (who: string) => ME.test(who.trim());
 
 /** What one finished call says about the people on its roster (the other side only): the last topic and the promises still open. Null when there is nothing to remember. */
 export function summarizeCall(id: string, at: number, mem: SessionMemory): { names: string[]; call: PastCall } | null {
+  mem = withArchive(mem);
   const names = mem.roster.filter((p) => p.side !== "me").map((p) => p.name);
   if (!names.length) return null;
   const topic = cleanText(mem.topic.now || mem.topic.history.at(-1)?.label, 120);

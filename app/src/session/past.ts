@@ -11,6 +11,7 @@ import { cleanText } from "./patch.ts";
 import { isForgotten, loadIndex } from "./people.ts";
 import { loadMemory } from "./store.ts";
 import { numbersGrounded } from "./ask.ts";
+import { withArchive } from "./types.ts";
 
 export type PastSource = "summary" | "decision" | "promise" | "fact" | "topic";
 export type PastDoc = {
@@ -30,7 +31,7 @@ export type PastHit = PastDoc & { score: number };
 
 const MAX_CALLS = 200;
 const MAX_FILE = 600_000;
-const MAX_DOCS_PER_CALL = 60;
+const MAX_DOCS_PER_CALL = 200;
 const LINE_MAX = 220;
 
 const readJson = (f: string): unknown => {
@@ -54,7 +55,7 @@ export function docsOfCall(dir: string, callId: string, at: number): PastDoc[] {
     if (text && out.length < MAX_DOCS_PER_CALL && !out.some((d) => d.text === text)) out.push({ callId, at, source, text, people, topic, head });
   };
   try {
-    const mem = loadMemory(dir, at).mem;
+    const mem = withArchive(loadMemory(dir, at).mem);
     people = mem.roster.filter((p) => p.side !== "me").map((p) => p.name);
     topic = cleanText(mem.topic.now || mem.topic.history.at(-1)?.label, 120) ?? "";
     head = [topic, ...mem.roster.filter((p) => p.side !== "me").flatMap((p) => [p.name, p.role ?? ""])].join(" ");

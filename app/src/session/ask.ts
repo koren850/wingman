@@ -11,7 +11,7 @@ import type { CtxRecord } from "../context/record.ts";
 import { buildIndex, search, type Chunk } from "../context/retrieve.ts";
 import { ProviderError } from "../providers/errors.ts";
 import { cacheOptionsFor, providerOptionsFor, temperatureFor, withFallbacks, type ModelRegistry } from "../providers/llm.ts";
-import { isEmptyMemory, type SessionMemory } from "./types.ts";
+import { isEmptyMemory, withArchive, type SessionMemory } from "./types.ts";
 import { openLoops, promiseLine } from "./loops.ts";
 
 // ---- prompts (language neutral: the model answers in the language of the call or of the question) ----
@@ -414,7 +414,7 @@ export async function runAsk(env: AskEnv, question: string, onPartial?: (text: s
   const t0 = Date.now();
   const q = clean(question, 400);
   const notes = (why: string): AskResult => {
-    const a = answerFromNotes(env.memory, env.lines, q);
+    const a = answerFromNotes(withArchive(env.memory), env.lines, q);
     return {
       text: a.found ? a.text : env.labels.nothing,
       source: a.found ? "notes" : "none",

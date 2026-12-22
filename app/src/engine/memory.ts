@@ -23,7 +23,7 @@ import { MEMORY_UPDATER_INSTRUCTIONS, COMPACTOR_INSTRUCTIONS } from "../session/
 import { renderMemoryDetailed } from "../session/render.ts";
 import { CAPS } from "../session/caps.ts";
 import { toView } from "../session/view.ts";
-import type { MemoryView, SessionMemory } from "../session/types.ts";
+import { ARCHIVED_LISTS, type MemoryView, type SessionMemory } from "../session/types.ts";
 import { spokenNumbers } from "../claims.ts"; // only for interview calls (deps.localNumbers); the v2 path does not use its unit list
 import { generateOnce, providerOptionsFor, cacheOptionsFor, temperatureFor, type ModelRegistry } from "../providers/llm.ts";
 import type { generateText } from "ai";
@@ -374,6 +374,9 @@ export class MemoryLoop {
       }
     }
     this.mem = r.mem;
+    const moved = archivedCount(this.mem) - archivedCount(prev);
+    if (moved > 0 || (this.mem.archive?.dropped ?? 0) > (prev.archive?.dropped ?? 0))
+      this.deps.log("events", { type: "memory.archived", n: moved, dropped: this.mem.archive?.dropped ?? 0 });
     for (const p of this.mem.roster) this.learnName(p.name);
     this.stats.applied++;
     try {
@@ -622,6 +625,8 @@ export function memoryGate(role: MemRole | "final", s: MemoryGateState): boolean
   if (role === "final") return !s.discarding;
   return !s.shuttingDown;
 }
+
+const archivedCount = (m: SessionMemory): number => ARCHIVED_LISTS.reduce((n, k) => n + (m.archive?.[k]?.length ?? 0), 0);
 
 /** True when a list of the memory has room for fewer than 3 more items (CAPS in session/caps.ts). */
 export function nearCap(mem: SessionMemory): boolean {
