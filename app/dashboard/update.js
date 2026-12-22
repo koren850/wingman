@@ -44,14 +44,17 @@ function renderUpdate() {
   b.lastChild.textContent = x.label;
 }
 
-api.onUpdate((u) => onUpdate(u));
-api.onCallState((s) => {
-  callRuns = !!(s && s.running);
-  renderUpdate();
-});
-Promise.all([api.updateGet(), api.callState()])
-  .then(([u, s]) => {
+// After boot.js (the last script) has set the window language: an answer that comes sooner would be drawn in English.
+document.addEventListener("DOMContentLoaded", () => {
+  api.onUpdate((u) => onUpdate(u));
+  api.onCallState((s) => {
     callRuns = !!(s && s.running);
-    onUpdate(u);
-  })
-  .catch(() => {}); // no answer, no button
+    renderUpdate();
+  });
+  Promise.all([api.updateGet(), api.callState()])
+    .then(([u, s]) => {
+      callRuns = !!(s && s.running);
+      onUpdate(u);
+    })
+    .catch(() => {}); // no answer, no button
+});
