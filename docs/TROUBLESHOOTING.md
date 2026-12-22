@@ -2,7 +2,7 @@
 
 For anyone whose Wingman does not install, does not hear, or does not show answers. Find your problem, then follow the steps. If you installed the downloaded app, start with the sections that name your system. Developers who build from source can run `./install.sh --check` any time to see what is present and what is missing. It changes nothing. For a quick offline check of the engine itself, run `pnpm demo` in `app/` (no keys needed): if it prints cards, the engine works and the problem is audio, permissions, keys or the app.
 
-The Wingman window follows your system language (English or Hebrew). The bars in the answer window follow the setting `ui.language`: `auto` shows Hebrew unless the speech language is English, and `en` or `he` force one. The descriptions below say what each bar means.
+The Wingman window follows your system language (English or Hebrew). The bars in the answer window follow the setting `ui.language` (**Answer window language**): `auto` is your system language, and English when the call language is English only; `en` or `he` force one. A call started from a terminal without the app reads `auto` as Hebrew. The descriptions below say what each bar means.
 
 ## macOS will not open the app
 
@@ -49,7 +49,7 @@ On Windows, the keys live in the `secrets` folder inside the data folder. If you
 
 - The default setting (`stt.language: multi`) hears both. Under Settings, "Language the call is heard in", you can force `he` or `en`. A forced language can be steadier on short clips but misses the other one.
 - Speech to text is weaker on Hebrew than on English (about 77 to 83 percent of words right, against about 92 percent, in our synthetic tests), and numbers and dates in Hebrew are sometimes written in an odd way ("60 1000"). Check numbers before you say them.
-- Other languages are not supported. Wingman shows one notice and gives no cards for those lines.
+- Other languages are not supported. Wingman shows a notice and suggests no lines to say while the call is in one. Other cards may still appear.
 - A microphone that is far away or a Bluetooth headset makes it worse. Use the built-in microphone or wired headphones.
 
 ## No sound from the other side on a Mac
@@ -60,6 +60,18 @@ Signs: a red bar that says the other side is not heard (no sound data arrives at
 2. Check System Audio Recording permission (next section).
 3. Run the Readiness check (**Home, Run readiness check**). It tests the system audio.
 4. If you only wanted to test alone, the calm line is fine. Ask Wingman anything with Ctrl+Opt+A (Ctrl+Alt+Shift+A on Windows).
+
+## After an update, the other side or your voice is not heard (Mac)
+
+The app is not signed by a known developer, so macOS may ask for the microphone and system audio again after an update. Home shows **Wingman was updated: check the sound again**. Press **Check sound**, allow both and say a few words. It is free and takes about 10 seconds. If it does not pass, follow the two permission sections below.
+
+## Transcription stopped, or a part of the call is missing
+
+Signs: a red bar says that transcription has no connection, was disconnected or was refused, and later an amber bar says which minutes were not heard.
+
+- No connection: check your internet. Wingman keeps trying by itself.
+- Refused: check the Deepgram key and credit in **Settings, Keys**.
+- What was not heard is marked in the transcript and the summary. The lost audio is **not** transcribed later: ask the other side to repeat what matters.
 
 ## A phone call on speaker
 
@@ -179,6 +191,20 @@ When you close the lid or the Mac sleeps, audio and the speech connection die. A
 
 If you missed something, ask the other side to repeat it. To keep the Mac awake on purpose, leave `system.caffeinate` on (the default).
 
+## A price or date from your file shows as "let me check"
+
+Attached mail (`.eml`), invites, calendar events and web pages are marked **Theirs**: Wingman reads them but never gives you their prices, dates or promises as your own words. If a file is really yours, untick **Theirs** next to it in the meeting. Files attached before version 0.0.3 count as yours, so tick the box for the ones the other side wrote. Text you paste into the meeting box counts as yours.
+
+A meeting marked **changed: prepare again** was edited after **Prepare**. Press **Prepare** again, or what was read before is not used.
+
+## Settings says the settings file has a problem
+
+A wrong line in `settings.yaml` stops calls from starting. Open **Settings**: it names the problem. Fix the file (**Show the file in Finder**), or press **Back up and use defaults**. That renames your file to a `.bak` copy next to it and starts with the defaults. Nothing is deleted.
+
+## Hide all says "Cannot confirm"
+
+Wingman could not check that the answer window is closed. Stop sharing your screen, or stop the call to close the window.
+
 ## The answer window does not open
 
 With one screen, the answer window refuses to open, so it cannot end up in a screen share. Connect a second screen. If you must use one screen, turn on **Setup guide, Allow, Allow the answer window on this screen** (`overlay.allowPrimary`) and never share that screen.
@@ -210,7 +236,9 @@ Wingman reads pasted text, `.txt`, `.md`, `.docx`, `.eml`, `.pdf` and `.ics` fil
 
 ## Reporting a bug
 
-Run `pnpm diagnose` (or `wingman diagnose`) after the call that went wrong. Use `wingman diagnose <call id>` for an older call. It writes one JSON file and prints where it is.
+**Downloaded app:** there is no report button yet. Say which version and system you use, what you did and what you saw. The menu-bar menu has **Show log**: read it before you attach any of it, because it can name a client.
+
+**Built from source:** run `pnpm diagnose` in `app/` (or `wingman diagnose`) after the call that went wrong. Use `wingman diagnose <call id>` for an older call. It writes one JSON file and prints where it is.
 
 The file has: the Wingman, Node, Electron and macOS versions, the settings that differ from the defaults, the health, ladder, latency and error events of the call, audio device names, model and prompt ids, and counts. It has no transcript text and no card text (only their lengths). Emails, phone numbers, key-like strings and your home folder name are removed.
 
@@ -220,6 +248,6 @@ Read the file before you share it. Attach it to the issue. Do not paste transcri
 
 - Look at the menu-bar app log: menu bar icon, **Show log**.
 - Look at `events.jsonl` in the call folder. Errors are one line each.
-- Open an issue with the file from `pnpm diagnose`. Describe what you did and what you saw. **Do not paste transcripts, keys or client data.** See [SECURITY.md](../SECURITY.md) for anything security-related.
+- Open an issue (see [Reporting a bug](#reporting-a-bug)). Describe what you did and what you saw. **Do not paste transcripts, keys or client data.** See [SECURITY.md](../SECURITY.md) for anything security-related.
 
 Next: [User guide](USER-GUIDE.md) · [Development](DEVELOPMENT.md) · [Privacy and security](PRIVACY-AND-SECURITY.md)
