@@ -17,17 +17,21 @@ function writeMarker(dataDir, patch) {
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(dataDir, MARKER), JSON.stringify({ ...readMarker(dataDir), ...patch }) + "\n", { mode: 0o600 });
 }
-/** The marker, written on the first start: { used } says whether an earlier version had been used here. */
-function startMarker(dataDir, settingsFile) {
+/**
+ * The marker, written on the first start: { used } says whether an earlier version had been used here, { sound } the version whose
+ * microphone and system sound need no check (a new install does its own in the setup).
+ */
+function startMarker(dataDir, settingsFile, version) {
   const m = readMarker(dataDir);
   if (m) return m;
   const used = fs.existsSync(settingsFile) || hasUserData(dataDir);
+  const first = { used, sound: used ? "" : version };
   try {
-    writeMarker(dataDir, { used });
+    writeMarker(dataDir, first);
   } catch {
     /* read-only: nothing is remembered */
   }
-  return { used };
+  return first;
 }
 /**
  * An install that showed Hebrew under ui.language=auto keeps Hebrew: "he" is written once. A new install follows the system.
@@ -45,4 +49,18 @@ async function keepHebrew(o) {
   writeMarker(o.dataDir, { languageKept: true });
 }
 
-module.exports = { MARKER, readMarker, writeMarker, startMarker, keepHebrew };
+/**
+ * After an update of an unsigned app, macOS may ask again for the microphone and the system sound. Until a check passed (or the person
+ * said "not now") for this version, Home shows it. o: { dataDir, version, platform }.
+ */
+function soundCheck(o) {
+  return {
+    due: () => {
+      const m = readMarker(o.dataDir);
+      return o.platform === "darwin" && !!m && m.sound !== o.version;
+    },
+    done: () => writeMarker(o.dataDir, { sound: o.version }),
+  };
+}
+
+module.exports = { MARKER, readMarker, writeMarker, startMarker, keepHebrew, soundCheck };

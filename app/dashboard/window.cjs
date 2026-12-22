@@ -793,6 +793,15 @@ function create(ctx) {
   });
 
   // ---- readiness (doctor) ----
+  // After an update: is the sound still allowed? (tray/upgrade.cjs soundCheck; the check itself is free.)
+  handle("sound:due", () => !!ctx.sound && ctx.sound.due());
+  handle("sound:dismiss", () => void (ctx.sound && ctx.sound.done()));
+  handle("sound:check", async () => {
+    if (!ctx.sound) return null;
+    const r = await controller.runDoctor({ audio: true });
+    if (r.ran && r.ok) ctx.sound.done();
+    return r;
+  });
   handle("doctor:run", async (offline) => {
     if (fakeDoc) return { ...fakeDoc, at: Date.now() };
     if (SNAP) return null;

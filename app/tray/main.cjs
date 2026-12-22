@@ -365,7 +365,7 @@ app.whenReady().then(() => {
   }
   plans = createPlanStore({ dir: BRIEFS_DIR, readOnly: SNAPSHOT }); // snapshot mode never converts, sweeps or writes
   const settingsFile = process.env.WINGMAN_USER_SETTINGS || path.join(require("node:os").homedir(), ".config", "wingman", "settings.yaml");
-  const marker = SNAPSHOT ? null : upgrade.startMarker(userPaths.dataDir(), settingsFile);
+  const marker = SNAPSHOT ? null : upgrade.startMarker(userPaths.dataDir(), settingsFile, app.getVersion());
   // Interface language for the practice call: read from the settings in the background (at most every 5 s), the last known value is used now.
   let uiLang = marker && marker.used && !marker.languageKept ? "he" : lib.uiLanguageOf({}),
     uiLangAt = 0;
@@ -461,6 +461,7 @@ app.whenReady().then(() => {
     systemPreferences,
     controller: ctl,
     plans,
+    sound: SNAPSHOT ? undefined : upgrade.soundCheck({ dataDir: userPaths.dataDir(), version: app.getVersion(), platform: process.platform }),
   });
   ctl.refreshPlans();
   if (!SNAPSHOT)

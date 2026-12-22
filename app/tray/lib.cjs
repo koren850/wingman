@@ -233,7 +233,7 @@ function reduce(s, m) {
 }
 
 // Amber warnings that are lost if nobody reads them now: nothing is saved, the microphone is gone, the call is about to stop.
-const URGENT = ["disk", "disk-space", "mic-device", "idle"];
+const URGENT = ["disk", "disk-space", "mic-device", "idle", "sys-silent"];
 
 /** Notifications to show for the state change before -> after caused by event m, in the interface language. Returns [{title, body, kind}]. */
 function notifications(before, after, m, lang = "en") {

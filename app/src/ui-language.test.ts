@@ -54,10 +54,10 @@ async function run(used: "settings" | "calls" | "new", values: Record<string, st
     read: async () => ({ ok: true, values }),
     write: async (k: string, v: string) => (written.push(`${k}=${v}`), { ok: true }),
   };
-  startMarker(data, settings);
+  startMarker(data, settings, "0.0.3");
   await keepHebrew(o);
   writeFileSync(settings, "");
-  startMarker(data, settings); // the second start
+  startMarker(data, settings, "0.0.3"); // the second start
   await keepHebrew(o);
   const marker = JSON.parse(readFileSync(join(data, MARKER), "utf8"));
   rmSync(dir, { recursive: true, force: true });

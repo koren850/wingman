@@ -27,6 +27,7 @@ import { micVerdict } from "./mic-check.ts";
 const IS_APP = !!process.versions.electron || process.env.WINGMAN_APP === "1";
 const argv = process.argv.slice(2);
 const offline = argv.includes("--offline");
+const audioOnly = argv.includes("--audio"); // the microphone and system sound only: free, no keys, no network
 const blocking: string[] = [];
 let warnings = 0;
 // Result printers: ok = pass, bad = blocking (exit 1), warn = counted but not blocking.
@@ -64,6 +65,11 @@ try {
   finish();
 }
 S = S!;
+
+if (audioOnly) {
+  await audioSections();
+  finish();
+}
 
 section("Keys (source and last 4 characters only; values are never shown)");
 const keyFile = expandHome(S.keys.file) || KEYS_FILE;
@@ -317,90 +323,94 @@ if (offline) {
   finish();
 }
 
-section("Microphone (speak normally for 5 seconds)");
-{
-  const mic: AudioSource = backendFor().createMic(S.audio.mic.device);
-  let peak = 0,
-    chunks = 0;
-  const micName = S.audio.mic.device.split("|")[1] || S.audio.mic.device;
-  console.log(`  device: ${micName} (audio.mic.device; avoid AirPods for the first calls)`);
-  if (/airpods|bluetooth/i.test(micName)) warn("Bluetooth mic drops to low-quality audio", "use the Mac microphone or a wired headset");
-  mic.on("pcm", (b: Buffer) => {
-    chunks++;
-    peak = Math.max(peak, peakOf(b));
-  });
-  mic.on("error", (e: Error) => bad(`mic: ${e.message}`));
-  try {
-    await mic.start();
-    await sleep(5000);
-  } catch (e) {
-    const code = (e as { code?: string }).code;
-    bad(
-      `mic: ${(e as Error).message}`,
-      code === "permission"
-        ? "allow Wingman to use the microphone in the system privacy settings, then run the readiness check again"
-        : "check the microphone and the choice in Settings",
-    );
-  }
-  await mic.stop();
-  const v = micVerdict(chunks, peak);
-  if (v === "fail")
-    bad(
-      "no sound from the microphone: it looks blocked",
-      IS_APP
-        ? "System Settings → Privacy & Security → Microphone: allow Wingman, then restart Wingman (or choose another device in Settings)"
-        : "grant Microphone to your terminal app (Privacy & Security), restart it, or set audio.mic.device",
-    );
-  else if (v === "ok") ok(`mic level ok (peak ${peak.toFixed(2)})`);
-  else
-    warn(
-      `mic is quiet (peak ${peak.toFixed(3)}): the microphone works, but the voice was weak`,
-      "speak normally during the check, or move closer to the microphone",
-    );
-}
-if (!IS_APP && process.env.TERM_PROGRAM && process.env.TERM_PROGRAM !== "Apple_Terminal")
-  warn(`Terminal is ${process.env.TERM_PROGRAM}, not Terminal.app: permissions are per app`);
+await audioSections();
 
-section(`System audio source: ${S.audio.system.source}`);
-if (S.audio.system.source === "off") warn("audio.system.source is off: the client cannot be heard (transcript-only)");
-else {
-  const sys: AudioSource = backendFor().createSystem(S.audio.system.source === "device" ? "device" : "audiotee", S.audio.system.device);
-  let err = "",
-    peak = 0;
-  sys.on("error", (e: Error) => {
-    err = e.message;
-  });
-  sys.on("pcm", (b: Buffer) => {
-    peak = Math.max(peak, peakOf(b));
-  });
-  try {
-    await sys.start();
-    // Play a system sound and a Hebrew phrase so the system-audio tap has something to hear; the sleeps give the tap time to see it.
-    if (process.platform === "darwin") {
-      spawn("afplay", ["/System/Library/Sounds/Glass.aiff"]);
-      await sleep(400);
-      spawn("say", ["-v", "Carmit", "בדיקת שמע"]);
-      await sleep(2600);
-    } else {
-      // No built-in sound player to call on Windows: the check listens for a few seconds, so play any sound (a video, music) while it runs.
-      console.log("  play any sound on this computer now (3 seconds)");
-      await sleep(3000);
+async function audioSections() {
+  section("Microphone (speak normally for 5 seconds)");
+  {
+    const mic: AudioSource = backendFor().createMic(S.audio.mic.device);
+    let peak = 0,
+      chunks = 0;
+    const micName = S.audio.mic.device.split("|")[1] || S.audio.mic.device;
+    console.log(`  device: ${micName} (audio.mic.device; avoid AirPods for the first calls)`);
+    if (/airpods|bluetooth/i.test(micName)) warn("Bluetooth mic drops to low-quality audio", "use the Mac microphone or a wired headset");
+    mic.on("pcm", (b: Buffer) => {
+      chunks++;
+      peak = Math.max(peak, peakOf(b));
+    });
+    mic.on("error", (e: Error) => bad(`mic: ${e.message}`));
+    try {
+      await mic.start();
+      await sleep(5000);
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      bad(
+        `mic: ${(e as Error).message}`,
+        code === "permission"
+          ? "allow Wingman to use the microphone in the system privacy settings, then run the readiness check again"
+          : "check the microphone and the choice in Settings",
+      );
     }
-    await sys.stop();
-    peak > 0.01
-      ? ok(`client audio hears this computer (peak ${peak.toFixed(2)})`)
-      : bad(
-          "client audio is silent",
-          process.platform !== "darwin"
-            ? "play a sound while the check runs, and turn the volume up"
-            : S.audio.system.source === "audiotee"
-              ? IS_APP
-                ? "volume up, or System Settings → Privacy & Security → allow System Audio Recording for Wingman, then restart Wingman"
-                : "volume up, or grant System Audio Recording to your terminal, restart it"
-              : `route the Mac output to ${S.audio.system.device}`,
-        );
-  } catch (e) {
-    bad(`system source failed: ${(e as Error).message || err}`);
+    await mic.stop();
+    const v = micVerdict(chunks, peak);
+    if (v === "fail")
+      bad(
+        "no sound from the microphone: it looks blocked",
+        IS_APP
+          ? "System Settings → Privacy & Security → Microphone: allow Wingman, then restart Wingman (or choose another device in Settings)"
+          : "grant Microphone to your terminal app (Privacy & Security), restart it, or set audio.mic.device",
+      );
+    else if (v === "ok") ok(`mic level ok (peak ${peak.toFixed(2)})`);
+    else
+      warn(
+        `mic is quiet (peak ${peak.toFixed(3)}): the microphone works, but the voice was weak`,
+        "speak normally during the check, or move closer to the microphone",
+      );
+  }
+  if (!IS_APP && process.env.TERM_PROGRAM && process.env.TERM_PROGRAM !== "Apple_Terminal")
+    warn(`Terminal is ${process.env.TERM_PROGRAM}, not Terminal.app: permissions are per app`);
+
+  section(`System audio source: ${S.audio.system.source}`);
+  if (S.audio.system.source === "off") warn("audio.system.source is off: the client cannot be heard (transcript-only)");
+  else {
+    const sys: AudioSource = backendFor().createSystem(S.audio.system.source === "device" ? "device" : "audiotee", S.audio.system.device);
+    let err = "",
+      peak = 0;
+    sys.on("error", (e: Error) => {
+      err = e.message;
+    });
+    sys.on("pcm", (b: Buffer) => {
+      peak = Math.max(peak, peakOf(b));
+    });
+    try {
+      await sys.start();
+      // Play a system sound and a Hebrew phrase so the system-audio tap has something to hear; the sleeps give the tap time to see it.
+      if (process.platform === "darwin") {
+        spawn("afplay", ["/System/Library/Sounds/Glass.aiff"]);
+        await sleep(400);
+        spawn("say", ["-v", "Carmit", "בדיקת שמע"]);
+        await sleep(2600);
+      } else {
+        // No built-in sound player to call on Windows: the check listens for a few seconds, so play any sound (a video, music) while it runs.
+        console.log("  play any sound on this computer now (3 seconds)");
+        await sleep(3000);
+      }
+      await sys.stop();
+      peak > 0.01
+        ? ok(`client audio hears this computer (peak ${peak.toFixed(2)})`)
+        : bad(
+            "client audio is silent",
+            process.platform !== "darwin"
+              ? "play a sound while the check runs, and turn the volume up"
+              : S.audio.system.source === "audiotee"
+                ? IS_APP
+                  ? "volume up, or System Settings → Privacy & Security → allow System Audio Recording for Wingman, then restart Wingman"
+                  : "volume up, or grant System Audio Recording to your terminal, restart it"
+                : `route the Mac output to ${S.audio.system.device}`,
+          );
+    } catch (e) {
+      bad(`system source failed: ${(e as Error).message || err}`);
+    }
   }
 }
 

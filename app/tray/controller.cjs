@@ -518,11 +518,13 @@ function createController(o) {
           at: Date.now(),
         });
       // A check is already running: every caller gets that same check's result (the first one decides `offline`).
-      if (slot.doctor) return slot.doctor.promise;
+      // A sound check (opts.audio) and a readiness check answer different questions: one waits for the other.
+      const audio = !!opts.audio;
+      if (slot.doctor) return slot.doctor.audio === audio ? slot.doctor.promise : slot.doctor.promise.then(() => api.runDoctor(opts));
       const promise = new Promise((resolve) => {
-        const [dcmd, dargs] = binCmd("tsx", [path.join(root, "src", "doctor.ts"), ...(opts.offline ? ["--offline"] : [])]);
+        const [dcmd, dargs] = binCmd("tsx", [path.join(root, "src", "doctor.ts"), ...(audio ? ["--audio"] : opts.offline ? ["--offline"] : [])]);
         const p = o.spawn(dcmd, dargs, { cwd: root, env: { ...(o.env || process.env), FORCE_COLOR: "0", ...appEnv() }, detached: true });
-        slot.to("doctor", { proc: p, promise: undefined });
+        slot.to("doctor", { proc: p, promise: undefined, audio });
         let out = "";
         const dd = new StringDecoder("utf8"),
           de = new StringDecoder("utf8");
@@ -538,7 +540,7 @@ function createController(o) {
           if (timer) clearTimeout(timer);
           if (slot.doctor && slot.doctor.proc === p) slot.to("idle");
           const r = lib.doctorSummary(out);
-          set({ ev: "doctor.end", result: r });
+          set({ ev: "doctor.end", result: audio ? null : r });
           change();
           resolve(r);
         };

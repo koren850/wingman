@@ -217,7 +217,7 @@ function clearScreen() {
 }
 
 // ---- warnings: ONE red fault line (blind now) + ONE muted advisory line ----
-const FIRST = ["health-disk", "health-disk-space", "health-mic-device", "health-idle", "health-sleep"];
+const FIRST = ["health-disk", "health-disk-space", "health-sys-silent", "health-mic-device", "health-idle", "health-sleep"];
 const cleanText = (id, text) => WingmanText.healthText(id, text, fmtKey(HK.ask), LANG);
 function drawHealth() {
   healthBox.replaceChildren();

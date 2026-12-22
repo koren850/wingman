@@ -116,6 +116,10 @@ const M = {
     "אין שמע מהצד השני (ערוץ השמע של המערכת לא שולח כלום). התשובות אליך עדיין פועלות. בדוק שהשמע של השיחה מופעל ושהווליום למעלה",
     "No audio from the other side (the system audio channel sends nothing). Answers for you still work. Check that the call audio is on and the volume is up",
   ),
+  "sys.silent": m(
+    "עוד לא נשמע שום צליל מהמחשב. ייתכן שאין הרשאה להקלטת שמע המערכת: הגדרות המערכת ← פרטיות ואבטחה ← הקלטת שמע המערכת, אפשר את Wingman ופתח אותו מחדש",
+    "No sound has come from this computer yet. Permission to record system audio may be off: System Settings → Privacy & Security → System Audio Recording, allow Wingman, then reopen it",
+  ),
   "only.you": m(
     "אני שומע רק אותך. כדי לקבל תשובות גם לצד השני, הצטרף לשיחה או הפעל את השמע שלה. אפשר לשאול אותי כל דבר: Ctrl+Opt+A",
     "I hear only you. To get answers for the other side too, join the call or play its audio. You can ask me anything: Ctrl+Opt+A",
