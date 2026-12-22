@@ -143,6 +143,20 @@ function pastFactsBlock() {
     body.replaceChildren();
     const people = r && r.ok && Array.isArray(r.people) ? r.people : null;
     if (!people) return body.append(h("p", { class: "sub" }, T("past.list.failed")));
+    if (r.unreadable) {
+      const reset = async () => {
+        let x = null;
+        try {
+          x = await api.pastReset();
+        } catch {
+          x = null;
+        }
+        if (!x || !x.ok) return announce(T("past.list.failed"));
+        announce(T("past.list.wasReset"));
+        draw(await api.pastList());
+      };
+      return body.append(h("p", { class: "sub" }, T("past.list.unreadable")), btn(T("past.list.reset"), { id: "past-reset", cls: "sm", onclick: reset }));
+    }
     if (!people.length) return body.append(h("p", { class: "sub", id: "past-list-none" }, T("past.list.none")));
     const forget = async (key, callId, label) => {
       let x = null;

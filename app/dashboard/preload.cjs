@@ -59,6 +59,7 @@ contextBridge.exposeInMainWorld("wingman", {
   // earlier calls
   pastSearch: (q) => ipcRenderer.invoke("past:search", String(q)),
   pastList: () => ipcRenderer.invoke("past:list"),
+  pastReset: () => ipcRenderer.invoke("past:reset"),
   pastForget: (key, callId) => ipcRenderer.invoke("past:forget", String(key), callId ? String(callId) : ""),
   pastRecap: (m) =>
     ipcRenderer.invoke("past:recap", { title: String(m && m.title), who: String(m && m.who), topic: String(m && m.topic), goal: String((m && m.goal) || "") }),

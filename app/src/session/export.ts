@@ -109,7 +109,8 @@ function savedCoaching(sum: Record<string, unknown> | undefined): Coaching | und
 /** The export of a call folder as data. Throws ExportError when the folder has no summary and an empty memory. */
 export function buildExport(callDir: string): CallExport {
   const callId = basename(callDir);
-  const mem = loadMemory(callDir).mem;
+  const loaded = loadMemory(callDir);
+  const mem = loaded.mem;
   const sum = readJson(callDir, "summary.json");
   const hasSummary = !!sum && sum.v === 1;
   let summary: string[], decisions: string[], openQuestions: string[], nextSteps: ExportStep[];
@@ -138,7 +139,11 @@ export function buildExport(callDir: string): CallExport {
     openQuestions = lines(w.openQuestions, 12);
     nextSteps = w.nextSteps.map((n) => ({ who: line(n.who, 40), what: line(n.what), ...(n.when ? { when: line(n.when, 80) } : {}) })).filter((n) => n.what);
     if (!summary.length && !decisions.length && !openQuestions.length && !nextSteps.length)
-      throw new ExportError(`Call ${callId} has nothing to export yet (no summary and an empty call memory).`);
+      throw new ExportError(
+        loaded.status === "unsupported"
+          ? `Call ${callId} was saved by a newer version of Wingman. Update to export it.`
+          : `Call ${callId} has nothing to export yet (no summary and an empty call memory).`,
+      );
   }
   const shape = modeSummaryShape(mem.kind);
   const fu = shape.followUp ? followupForCall(callDir, lang) : undefined;

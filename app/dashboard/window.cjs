@@ -506,6 +506,7 @@ function create(ctx) {
     if (fake || SNAP) return { ok: true, people: require("./snapshot-fixtures.cjs").PAST_PEOPLE };
     return feat("past.list");
   });
+  handle("past:reset", async () => (fake || SNAP ? { ok: false, error: "preview" } : feat("past.reset")));
   handle("past:forget", async (key, callId) => {
     if (typeof key !== "string" || !key || key.length > 100 || (callId && !/^[0-9A-Za-z_-]{1,60}$/.test(callId))) throw new Error("bad argument");
     if (fake || SNAP) return { ok: false, error: "preview" };

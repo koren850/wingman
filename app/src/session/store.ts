@@ -1,8 +1,9 @@
 // Saves and loads calls/<id>/session.json.
 //   - Atomic: write a temp file in the same folder, then rename over session.json. A kill mid-write leaves the old file whole.
 //   - Mode 600 (the file holds what was said on a call).
-//   - The last good file is kept as session.prev.json. A file that fails the schema check is moved to session.bad and the
-//     load falls back to prev, then to an empty memory. A call never fails to start because of this file.
+//   - The last good file is kept as session.prev.json. A call never fails to start because of this file.
+//   - Reading never changes anything. Only the engine of a live call (the one writer) passes `quarantine`: a file that fails the
+//     schema check is then moved to session.bad. A file from a newer version (v above 1) is left where it is, always.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, openSync, fsyncSync, closeSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { CAPS } from "./caps.ts";
@@ -12,7 +13,7 @@ export const SESSION_FILE = "session.json";
 const PREV = "session.prev.json";
 const BAD = "session.bad";
 
-export type LoadResult = { mem: SessionMemory; status: "ok" | "missing" | "recovered" | "corrupt"; detail?: string };
+export type LoadResult = { mem: SessionMemory; status: "ok" | "missing" | "recovered" | "corrupt" | "unsupported"; detail?: string };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v: unknown) => typeof v === "string";
@@ -20,8 +21,11 @@ const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 const optStr = (v: unknown) => v === undefined || str(v);
 const ID = /^[a-z][1-9]\d{0,5}$/;
 
+/** The most items a list may hold when it is read. A file written under larger caps is still read whole. */
+const READ_CAP = 500;
+
 /** Schema check of a parsed file. Returns the memory (as is) or a reason. Strict about types, lenient about extra keys. */
-export function checkMemory(raw: unknown): { ok: true; mem: SessionMemory } | { ok: false; reason: string } {
+export function checkMemory(raw: unknown, o: { reading?: boolean } = {}): { ok: true; mem: SessionMemory } | { ok: false; reason: string } {
   if (!isObj(raw)) return { ok: false, reason: "not an object" };
   if (raw.v !== 1) return { ok: false, reason: "unknown version" };
   if (!num(raw.updatedAt) || !num(raw.ver)) return { ok: false, reason: "bad updatedAt or ver" };
@@ -48,7 +52,7 @@ export function checkMemory(raw: unknown): { ok: true; mem: SessionMemory } | { 
   for (const [name, ok, cap] of lists) {
     const a = raw[name];
     if (!Array.isArray(a)) return { ok: false, reason: `${name} is not an array` };
-    if (a.length > cap) return { ok: false, reason: `${name} is over its cap` };
+    if (a.length > (o.reading ? READ_CAP : cap)) return { ok: false, reason: `${name} is over its cap` };
     const ids = new Set<string>();
     for (const it of a) {
       if (!isObj(it) || !str(it.id) || !ID.test(it.id) || ids.has(it.id) || !ok(it)) return { ok: false, reason: `bad item in ${name}` };
@@ -99,6 +103,7 @@ export function saveMemory(callDir: string, mem: SessionMemory, fs: Fs = realFs)
   }
 }
 
+const NEWER = "made by a newer version";
 const tryRead = (f: string): { mem?: SessionMemory; reason?: string } => {
   let txt: string;
   try {
@@ -107,7 +112,11 @@ const tryRead = (f: string): { mem?: SessionMemory; reason?: string } => {
     return { reason: (e as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : `unreadable: ${(e as Error).message}` };
   }
   try {
-    const c = checkMemory(JSON.parse(txt));
+    const raw: unknown = JSON.parse(txt);
+    if (isObj(raw) && num(raw.v) && (raw.v as number) > 1) return { reason: NEWER };
+    // a kind this version does not know reads as "other": the rest of the memory is still good
+    if (isObj(raw) && str(raw.kind) && !(KINDS as readonly string[]).includes(raw.kind as string)) raw.kind = "other";
+    const c = checkMemory(raw, { reading: true });
     return c.ok ? { mem: c.mem } : { reason: c.reason };
   } catch (e) {
     return { reason: `not JSON: ${(e as Error).message}` };
@@ -121,9 +130,10 @@ function sweepTmp(callDir: string): void {
   } catch {}
 }
 
-/** Loads the memory. Never throws. A corrupt file is moved to session.bad; the last good copy is used, else an empty memory. */
-export function loadMemory(callDir: string, now = 0): LoadResult {
-  sweepTmp(callDir);
+/** Loads the memory. Never throws. A corrupt file is skipped: the last good copy is used, else an empty memory. `quarantine` (the live engine only)
+ *  also moves the corrupt file to session.bad and sweeps stray temp files; without it the call folder is not touched. */
+export function loadMemory(callDir: string, now = 0, o: { quarantine?: boolean } = {}): LoadResult {
+  if (o.quarantine) sweepTmp(callDir);
   const file = join(callDir, SESSION_FILE);
   const main = tryRead(file);
   if (main.mem) return { mem: main.mem, status: "ok" };
@@ -132,9 +142,12 @@ export function loadMemory(callDir: string, now = 0): LoadResult {
     if (prev.mem) return { mem: prev.mem, status: "recovered", detail: "session.json missing, used the previous copy" };
     return { mem: emptyMemory(now), status: "missing" };
   }
-  try {
-    renameSync(file, join(callDir, BAD));
-  } catch {}
+  if (main.reason === NEWER) return { mem: emptyMemory(now), status: "unsupported", detail: NEWER };
+  if (o.quarantine) {
+    try {
+      renameSync(file, join(callDir, BAD));
+    } catch {}
+  }
   const prev = tryRead(join(callDir, PREV));
   if (prev.mem) return { mem: prev.mem, status: "recovered", detail: `session.json was bad (${main.reason}), used the previous copy` };
   return { mem: emptyMemory(now), status: "corrupt", detail: main.reason };

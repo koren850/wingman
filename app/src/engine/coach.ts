@@ -212,7 +212,7 @@ export function memoryLoop(): MemoryLoop | undefined {
   if (st.call.shuttingDown && !st.call.consented) return undefined; // a call that never went live learns nothing and writes no session.json
   const now = Date.now();
   // A call that is resumed or restarted in its folder keeps what it learned; a new call starts from the pre-meeting brief (facts, agenda) or empty.
-  let mem: SessionMemory = loadMemory(log.dir, now).mem;
+  let mem: SessionMemory = loadMemory(log.dir, now, { quarantine: true }).mem;
   if (isEmptyMemory(mem) && brief)
     mem = seedForCall({
       mustCover: brief.mustCover ?? [],

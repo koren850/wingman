@@ -8,7 +8,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildIndex, search } from "../context/retrieve.ts";
 import { cleanText } from "./patch.ts";
-import { isForgotten, readIndex } from "./people.ts";
+import { isForgotten, loadIndex } from "./people.ts";
 import { loadMemory } from "./store.ts";
 import { numbersGrounded } from "./ask.ts";
 
@@ -81,7 +81,9 @@ export function docsOfCall(dir: string, callId: string, at: number): PastDoc[] {
 
 /** Finished live calls, newest first, at most 200. `skipId` is a call that is running. A call needs `endedAt` in call.json. */
 export function collectPast(callsDir: string, o: { skipId?: string; max?: number; peopleFile?: string } = {}): PastDoc[] {
-  const blocked = o.peopleFile ? readIndex(o.peopleFile).blocked : undefined;
+  const list = o.peopleFile ? loadIndex(o.peopleFile) : undefined;
+  if (list?.state === "unreadable") return []; // the deleted names are unknown, so nothing is searched until the list is reset
+  const blocked = list?.idx.blocked;
   let ids: string[] = [];
   try {
     ids = readdirSync(callsDir).filter((n) => n !== "latest" && n !== o.skipId);
