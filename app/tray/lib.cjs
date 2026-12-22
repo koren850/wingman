@@ -148,7 +148,8 @@ function reduce(s, m) {
       n.notes = m.count | 0;
       break;
     case "health":
-      if (m.level === "red" || m.level === "amber") n.health[m.id] = { level: m.level, text: String(m.text || "") };
+      // info rows are dropped, except the AI pause: on one screen this state is the only place it can show.
+      if (m.level === "red" || m.level === "amber" || m.id === "ai-paused") n.health[m.id] = { level: m.level, text: String(m.text || "") };
       break;
     case "health.clear":
       delete n.health[m.id];
@@ -231,6 +232,9 @@ function reduce(s, m) {
   return n;
 }
 
+// Amber warnings that are lost if nobody reads them now: nothing is saved, the microphone is gone, the call is about to stop.
+const URGENT = ["disk", "disk-space", "mic-device", "idle"];
+
 /** Notifications to show for the state change before -> after caused by event m, in the interface language. Returns [{title, body, kind}]. */
 function notifications(before, after, m, lang = "en") {
   const out = [];
@@ -245,7 +249,7 @@ function notifications(before, after, m, lang = "en") {
     else add("summary-failed", "nNoSum", tt(lang, "nNoSumBody"));
   }
   if (m.ev === "off") add("off", "nOff", tt(lang, "nOffBody", { why: (m.reasons || []).join(", ") || "health" }));
-  if (m.ev === "health" && m.level === "red" && !before.health[m.id]) add("health", "nProblem", String(m.text || ""));
+  if (m.ev === "health" && (m.level === "red" || URGENT.includes(m.id)) && !before.health[m.id]) add("health", "nProblem", String(m.text || ""));
   return out;
 }
 
@@ -290,7 +294,7 @@ function view(s, now, lang = "en") {
   }
   const healthLines = [
     ...(s.overlayDown ? ["🟠 " + t(s.overlayDown === "one-screen" ? "stOneScreen" : "stOverlayClosed")] : []),
-    ...Object.values(s.health).map((h) => `${h.level === "red" ? "🔴" : "🟠"} ${h.text}`.slice(0, 90)),
+    ...Object.values(s.health).map((h) => `${h.level === "red" ? "🔴" : h.level === "info" ? "ℹ️" : "🟠"} ${h.text}`.slice(0, 90)),
   ];
   return { title, statusLine: status, healthLines, tooltip: status };
 }

@@ -197,15 +197,23 @@ function clearCards() {
 }
 
 // ---- warnings: ONE red fault line (blind now) + ONE muted advisory line ----
+const FIRST = ["health-disk", "health-disk-space", "health-mic-device", "health-idle", "health-sleep"];
 const cleanText = (id, text) => WingmanText.healthText(id, text, fmtKey(HK.ask), LANG);
 function drawHealth() {
   healthBox.replaceChildren();
   const faults = [],
     advs = [];
+  let warn; // the one amber warning Focus keeps: the most urgent
   for (const [id, h] of bars) {
     if (id === "health-quiet") continue; // shown as the status word
     if (id === "health-cost") continue; // cost alone changes nothing; the reduced-AI notice covers a cap
-    (h.level === "red" ? faults : advs).push(cleanText(id, h.text));
+    const text = cleanText(id, h.text);
+    if (h.level === "red") faults.push(text);
+    else advs.push(text);
+    if (h.level === "amber" && !/^health-(spend|minutes)$/.test(id)) {
+      const rank = FIRST.indexOf(id);
+      if (!warn || (rank >= 0 && rank < warn.rank)) warn = { text, rank: rank < 0 ? FIRST.length : rank };
+    }
   }
   if (faults.length) {
     const el = div("fault");
@@ -214,8 +222,8 @@ function drawHealth() {
     healthBox.append(el);
   }
   if (advs.length) {
-    const el = div("adv");
-    mixed(el, advs[0] + (advs.length > 1 ? `  (+${advs.length - 1})` : ""));
+    const el = div(warn ? "adv warn" : "adv");
+    mixed(el, (warn ? warn.text : advs[0]) + (advs.length > 1 ? `  (+${advs.length - 1})` : ""));
     healthBox.append(el);
   }
   drawHealthDot();

@@ -112,3 +112,17 @@ export function pausedReason(o: {
   if (o.usable === 0 || !o.llmAllowed) return o.lastFailKind === "network" ? "net" : "down";
   return undefined;
 }
+/**
+ * The "AI paused" bar for a pause. The hour cap ends by itself and the call cap does not, so they read differently. At rung 4 with a usable
+ * model the cause is hearing or transcription, which has its own bar: no AI bar.
+ */
+export function pauseBar(o: {
+  why: "cap" | "down" | "net" | undefined;
+  costPaused: string | undefined;
+  rung: number;
+  usable: number;
+}): "cap" | "hour" | "down" | "net" | undefined {
+  if (o.why === "cap") return o.costPaused === "hour-cap" ? "hour" : "cap";
+  if (o.why && o.rung === 4 && o.usable > 0) return undefined;
+  return o.why;
+}

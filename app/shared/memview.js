@@ -268,18 +268,15 @@
     return { text, empty: !dec.length && !arr(loops.promises).length && !arr(loops.theirs).length && !arr(loops.questions).length };
   }
 
-  // Health bars that mean "the model is not helping right now". The ids are the engine's (src/engine/out.ts health(id, ...)); a ladder bar is "paused" at amber and "offline" at red.
-  const AI_BARS = { "health-ai": "paused", "health-cost": "paused", "health-spend": "paused", "health-ladder": "ladder" };
+  // Health bars that say something about the model. The ids are the engine's (src/engine/out.ts health(id, ...)).
+  // Only "AI paused" (health-ai-paused) and "AI is not answering" (health-ai) mean it is not helping: cost warnings, a backup provider or a slow one do not.
+  // A red ladder bar next to them makes it "offline"; alone it may be about hearing or transcription.
+  const AI_BARS = { "health-ai": "paused", "health-ai-paused": "paused", "health-ladder": "ladder" };
   /** bars: Map or object of health-bar id -> "red" | "amber" (only bars that are set). -> "ok" | "paused" | "offline". */
   function aiState(bars) {
-    const entries = bars instanceof Map ? [...bars] : Object.entries(obj(bars));
-    let next = "ok";
-    for (const [id, lvl] of entries) {
-      const kind = AI_BARS[id];
-      if (kind === "ladder") next = lvl === "red" ? "offline" : next === "ok" ? "paused" : next;
-      else if (kind) next = next === "offline" ? next : "paused";
-    }
-    return next;
+    const m = bars instanceof Map ? Object.fromEntries(bars) : obj(bars);
+    if (!m["health-ai"] && !m["health-ai-paused"]) return "ok";
+    return m["health-ladder"] === "red" ? "offline" : "paused";
   }
 
   const api = {
