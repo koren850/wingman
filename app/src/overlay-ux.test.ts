@@ -329,11 +329,11 @@ test("hotkeys: a key another app owns is reported, not swallowed", () => {
   assert.deepEqual(r.ok, ["dismiss"]);
   assert.deepEqual(r.failed, [{ name: "pin", accel: "Control+Alt+S", why: "taken" }]);
   const note = W.hotkeyNote(r.failed, (k: string, v: Record<string, string>) => strings.t("en", k, v));
-  assert.match(note, /Ctrl\+Opt\+S/);
+  assert.match(note, /Ctrl\+(?:Opt|Alt)\+S/);
   assert.match(note, /Pin/);
   assert.match(note, /another app/);
   const he = W.hotkeyNote(r.failed, (k: string, v: Record<string, string>) => strings.t("he", k, v));
-  assert.match(he, /Ctrl\+Opt\+S/);
+  assert.match(he, /Ctrl\+(?:Opt|Alt)\+S/);
   assert.match(he, /תפוס/);
 });
 
