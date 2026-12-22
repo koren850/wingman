@@ -27,7 +27,7 @@ const COMMANDS = Object.freeze([
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
- * notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
+ * notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, platform?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
  * State lives in lib.reduce; every change calls onChange so the tray and window can redraw. Only one call child at a time.
  * @param {any} o Options as listed above.
  * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, confirmClient, note, ask, speaker, mode,
@@ -47,7 +47,8 @@ function createController(o) {
     tmpDir = o.tmpDir || require("node:os").tmpdir();
   const st = o.setTimeout || setTimeout,
     ct = o.clearTimeout || clearTimeout,
-    killProc = o.kill || ((pid, sig) => process.kill(pid, sig));
+    killProc = o.kill || ((pid, sig) => process.kill(pid, sig)),
+    platform = o.platform || process.platform;
   const logLine = (s) => {
     if (!logPath) return;
     try {
@@ -375,7 +376,8 @@ function createController(o) {
       }
     }
   }
-  /** Asks the call to stop (and optionally delete or skip the summary), then escalates: SIGINT at 12 s, SIGKILL at 20 s if it is still the same child. */
+  /** Asks the call to stop (and optionally delete or skip the summary), then escalates: SIGINT at 12 s, SIGKILL at 20 s if it is still the same child.
+   *  Windows has no SIGINT for a child: it would end the engine at once, before it hands a slow summary to the background. There only the 20 s kill. */
   function stop(del = false, noSummary = false) {
     if (!slot.child) return false;
     if (state.phase === "stopping") {
@@ -393,9 +395,10 @@ function createController(o) {
     else if (noSummary) set({ ev: "summaryskip" });
     set({ ev: "stopping" });
     change();
-    st(() => {
-      if (slot.child === c || slot.lingering === c) killGroup(c, "SIGINT"); // (after "ended" the call lingers about 5 s: a hung one is still ended)
-    }, 12000); // call.ts: graceful stop
+    if (platform !== "win32")
+      st(() => {
+        if (slot.child === c || slot.lingering === c) killGroup(c, "SIGINT"); // (after "ended" the call lingers about 5 s: a hung one is still ended)
+      }, 12000); // call.ts: graceful stop
     st(() => {
       if (slot.child === c || slot.lingering === c) killGroup(c, "SIGKILL");
     }, 20000); // stuck: force everything off (mic included)

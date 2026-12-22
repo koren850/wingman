@@ -34,6 +34,7 @@ const { createCaptureHost } = require("./capture-host.cjs");
 const { createCaptureBridge } = require("./capture-bridge.cjs");
 const { createUpdater, confirmStart } = require("./updates.cjs");
 const upgrade = require("./upgrade.cjs");
+const { createKeepAwake } = require("./awake.cjs");
 const { isPackaged } = require("../shared/bin.cjs");
 const { tt } = require("./menu-text.cjs");
 const { pt } = require("./prompt-text.js");
@@ -61,6 +62,7 @@ let plans,
   updates, // the update button (never in snapshot mode)
   captureBridge, // serves it to the engine process
   allowQuit = false; // true once the user confirmed quitting (or no call runs): before-quit lets the quit through
+let keepAwake = (_live) => {}; // replaced in whenReady (Windows)
 let uiLanguage = () => "he"; // replaced in whenReady: the interface language (ui.language) for the menu
 
 // Single-instance guard (not in snapshot mode, so snapshots can run beside a real app).
@@ -101,6 +103,7 @@ function openWindow(o) {
 }
 /** Controller state changed: redraw the menu bar and push the new state to the window. */
 function onChange() {
+  keepAwake(state().phase === "live");
   refresh();
   host && host.push();
 }
@@ -382,6 +385,12 @@ app.whenReady().then(() => {
     captureBridge = createCaptureBridge({ host: captureHost, log: logLine });
     captureBridge.listen().catch((e) => logLine("ERR capture bridge " + e.message)); // without it the engine falls back to ffmpeg
   }
+  if (!SNAPSHOT)
+    keepAwake = createKeepAwake({
+      powerSaveBlocker: require("electron").powerSaveBlocker,
+      platform: process.platform,
+      allowed: () => readSettings().then((r) => !(r && r.ok && r.values && r.values["system.caffeinate"] === false)),
+    });
   ctl = createController({
     captureEnv: () => (captureBridge ? captureBridge.env() : {}),
     deleteCall: (id) => require("../shared/delete-call.cjs").deleteCall(CALLS_DIR, id),
