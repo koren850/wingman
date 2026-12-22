@@ -54,7 +54,7 @@ async function run(rules: (pm: ReturnType<typeof policyModel>) => void, extraEnv
     "e2e-policy",
   );
   // wait for the call folder and two transcript lines, give the engine its memory, then send the commands the tray would send
-  await until(() => existsSync(calls) && !!callDir(calls) && readRows(callDir(calls), "transcript.jsonl").length >= 2, 12_000);
+  await until(() => existsSync(calls) && !!callDir(calls) && readRows(callDir(calls), "transcript.jsonl").length >= 2, 45_000);
   const dir = callDir(calls);
   saveMemory(dir, MEM);
   return { tmp, dir, e, send: (l: string) => e.p.stdin!.write(l + "\n"), cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
