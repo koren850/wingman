@@ -82,6 +82,8 @@ type Opts = {
   version?: string;
   smoke?: boolean;
   spawnError?: boolean;
+  readable?: boolean;
+  rejects?: string;
 };
 function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
   const root = fs.mkdtempSync(join(tmpdir(), "wm-upd-"));
@@ -122,6 +124,10 @@ function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
       seen.cmds.push([cmd, ...args].join(" "));
       if (cmd === "ditto") fs.mkdirSync(args[1]!, { recursive: true });
       if (cmd === "Wingman" && o.smoke === false) throw new Error("smoke failed");
+      if (cmd === "Wingman") {
+        const userFiles = o.rejects && args.includes("--wingman-user-files") ? { file: "settings", key: o.rejects } : undefined;
+        return { stdout: `WINGMAN-SMOKE ${JSON.stringify({ ok: true, userFiles })}\n`, stderr: "" };
+      }
       if (cmd === "PlistBuddy") return { stdout: args[1]!.includes("Identifier") ? "com.wingman.app\n" : `${o.version ?? "0.2.0"}\n`, stderr: "" };
       if (cmd === "codesign" && args[0] === "-dv") {
         const team = args[1]!.endsWith("/Wingman.app") ? o.team?.[0] : o.team?.[1];
@@ -137,6 +143,7 @@ function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
     },
     enabled: async () => o.enabled ?? true,
     busy: () => world.busy,
+    readable: async () => o.readable ?? true,
     quit: () => void seen.quits++,
     openPage: (url: string) => void seen.pages.push(url),
     onChange: () => void seen.phases.push(u.state().phase),
@@ -226,6 +233,24 @@ test("a file that is not the listed one, or an app that fails a check, is delete
     assert.deepEqual([seen.spawned.length, seen.quits, left()], [0, 0, []], why);
   }
 });
+
+test(
+  "a new version that cannot read the user's settings is not installed, unless this one cannot either",
+  { skip: process.platform === "win32" },
+  async (t) => {
+    const no = setup(t, { rejects: "tips.enabled" });
+    await no.u.check();
+    await no.u.install();
+    assert.deepEqual([no.u.state().phase, no.u.state().error, no.u.state().detail], ["failed", "settings", "tips.enabled"]);
+    assert.deepEqual([no.seen.spawned.length, no.seen.quits, no.left()], [0, 0, []]);
+    // A file that is already broken today must not keep the user away from the version that may fix it.
+    const broken = setup(t, { rejects: "tips.enabled", readable: false });
+    await broken.u.check();
+    await broken.u.install();
+    await broken.tick();
+    assert.equal(broken.seen.quits, 1);
+  },
+);
 
 test("a blocked installer is reported, and the app stays open", async (t) => {
   const { u, seen, tick } = setup(t, { platform: "win32", spawnError: true });

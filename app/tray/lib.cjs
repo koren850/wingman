@@ -624,10 +624,9 @@ function settingsReader(o) {
   if ((o.platform || process.platform) === "win32")
     for (const k of ["USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "SystemDrive", "TEMP", "TMP", "ComSpec", "PATHEXT", "WINGMAN_DATA_DIR"])
       if (process.env[k]) env[k] = process.env[k];
+  const script = o.script || "src/settings-edit-cli.ts";
   // o.tsx (tests) replaces the tool path; otherwise shared/bin.cjs picks .bin/tsx, node + the tsx CLI (Windows) or the packaged app's own engine.
-  const t = o.tsx
-    ? { cmd: o.tsx, args: ["src/settings-edit-cli.ts", "read"] }
-    : require("../shared/bin.cjs").binCommand("tsx", ["src/settings-edit-cli.ts", "read"], o.root);
+  const t = o.tsx ? { cmd: o.tsx, args: [script, "read"] } : require("../shared/bin.cjs").binCommand("tsx", [script, "read"], o.root);
   return () =>
     new Promise((resolve) =>
       o.execFile(t.cmd, t.args, { cwd: o.root, timeout: 20_000, maxBuffer: 2_000_000, env }, (e, out) => {

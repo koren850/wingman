@@ -21,6 +21,7 @@
     "update.ready": "Install {version} and restart",
     "update.failed": "Update failed. Try again",
     "update.failed.download": "The download did not finish. Check the internet connection. Nothing was changed.",
+    "update.failed.settings": "The new version cannot read your settings ({key}), so it was not installed. Your current version still works.",
     "update.failed.verify": "The downloaded file did not pass the check, so it was deleted. Nothing was changed.",
     "update.failed.install": "The new version could not be put in place. Your current version still works.",
     "lf.title": "Live conversation",

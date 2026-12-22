@@ -174,7 +174,7 @@ test("smoke mode: a key saved by the app must be readable by the tool process", 
       execFile: (_e: string, _a: string[], o: { env: Record<string, string> }, cb: (e: null, out: string, err: string) => void) => {
         assert.equal(o.env.DEEPGRAM_API_KEY, ""); // a key of this machine cannot make the check pass
         const present = toolSees && store.get("deepgram") ? "present" : "missing";
-        cb(null, `Effective Wingman settings\n  DEEPGRAM_API_KEY   ${present}\n`, "");
+        cb(null, `Effective Wingman settings\n  DEEPGRAM_API_KEY   ${present}\nWINGMAN-BOOT ok\n`, "");
       },
       execPath: "C:\\Wingman.exe",
       env: { DEEPGRAM_API_KEY: "real-machine-key" },
@@ -196,6 +196,7 @@ test("smoke mode: reports every problem, tries the key store in a scratch folder
     version: "0.0.1",
     makeKeychain: (_dir: string) => null,
     execFile: (_exe: string, args: string[], o: { env: Record<string, string> }, cb: (e: Error | null, out: string, err: string) => void) => {
+      if (args[0] === "--wingman-boot-check") return cb(null, "WINGMAN-BOOT ok\n", "");
       assert.deepEqual(args, ["--wingman-tool", "settings-cli", "--"]);
       assert.match(o.env.WINGMAN_TOOL_TOKEN, /^[0-9a-f]{48}$/);
       assert.equal(o.env.WINGMAN_DATA_DIR, "/scratch"); // never the user's own folder
@@ -220,7 +221,8 @@ test("smoke mode: reports every problem, tries the key store in a scratch folder
     }),
   );
   assert.equal(bad.ok, false);
-  assert.equal(bad.problems.length, 3);
+  assert.equal(bad.problems.length, 4);
+  assert.match(bad.problems[3], /^startup failed /);
   assert.match(bad.problems[0], /missing files: .*yaml/);
   assert.match(bad.problems[1], /key store: no encryption/);
   assert.match(bad.problems[2], /tool: settings-cli failed \(exit \?, \d+ s\): stderr "wingman: not allowed"/);

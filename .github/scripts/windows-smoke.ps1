@@ -2,7 +2,7 @@
 #   -Unpacked  app/dist/win-unpacked (the app folder electron-builder made)
 #   -Installer app/dist/Wingman-Setup-<version>-x64.exe
 # Steps: 1 the Electron fuses are off in the exe; 2 `Wingman.exe --wingman-smoke` on the unpacked app; 3 silent per-user install (no admin),
-# the Start menu shortcut, `--wingman-smoke` on the installed app; 4 the tray app starts and stays up for 15 seconds (soft: a warning, not a failure);
+# the Start menu shortcut, `--wingman-smoke` on the installed app; 4 the tray app starts, stays up for 15 seconds and logs no startup error;
 # 5 silent uninstall removes the program folder. Nothing here needs a network, a microphone or an API key.
 param(
   [Parameter(Mandatory = $true)][string]$Unpacked,
@@ -46,14 +46,19 @@ else {
   if (-not (Test-Path $lnk)) { Fail "no Start menu shortcut at $lnk" }
   Invoke-Smoke $exe "installed"
 
-  # 4. The tray app starts and stays up (soft check).
+  # 4. The tray app starts and stays up.
   $data = Join-Path $temp "wingman-tray-data"
   New-Item -ItemType Directory -Force -Path $data | Out-Null
   $env:WINGMAN_DATA_DIR = $data
   $tray = Start-Process -FilePath $exe -PassThru
   Start-Sleep -Seconds 15
-  if ($tray.HasExited) { Write-Host "::warning::the tray app exited within 15 seconds (exit code $($tray.ExitCode)); see $data"; if (Test-Path "$data\calls\tray.log") { Get-Content "$data\calls\tray.log" -Tail 30 } }
+  $log = "$data\calls\tray.log"
+  if ($tray.HasExited) { Fail "the tray app exited within 15 seconds (exit code $($tray.ExitCode))" }
   else { Write-Host "the tray app is running after 15 seconds"; Stop-Process -Id $tray.Id -Force; Get-Process -Name "Wingman" -ErrorAction SilentlyContinue | Stop-Process -Force }
+  if (Test-Path $log) {
+    Get-Content $log -Tail 30
+    if (Select-String -Path $log -Pattern "ERR tray" -Quiet) { Fail "the tray app logged a startup error" }
+  }
   Remove-Item Env:WINGMAN_DATA_DIR
 
   # 5. Uninstall.

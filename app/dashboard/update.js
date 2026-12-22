@@ -19,7 +19,11 @@ function updateText(u) {
   if (u.phase === "installing") return { label: T("update.installing"), title: "", busy: true };
   if (u.phase === "ready") return { label: T("update.ready", v), title: T("update.availableTitle", v), busy: false };
   if (u.phase === "failed")
-    return { label: T("update.failed"), title: T(/^(download|verify)$/.test(u.error) ? `update.failed.${u.error}` : "update.failed.install"), busy: false };
+    return {
+      label: T("update.failed"),
+      title: T(/^(download|verify|settings)$/.test(u.error) ? `update.failed.${u.error}` : "update.failed.install", { key: u.detail || "" }),
+      busy: false,
+    };
   return u.canInstall
     ? { label: T("update.available", v), title: T("update.availableTitle", v), busy: false }
     : { label: T("update.page", v), title: T("update.pageTitle"), busy: false };
