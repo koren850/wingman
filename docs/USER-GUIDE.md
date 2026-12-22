@@ -2,7 +2,7 @@
 
 For people who have installed Wingman and use it on calls. It covers everyday use after it is installed: what Wingman does, the first run, the windows, the review step before a call, call kinds and modes, updating, where your files live, profile and pack, practice and prep mode, group call mode, words used in Wingman and the command line. For install and requirements see the [README](../README.md#install); for a first walk-through see [Getting started](GETTING-STARTED.md); for every setting and hotkey see [app/README.md](../app/README.md).
 
-Contents: [What Wingman does](#what-wingman-does) · [First run](#first-run) · [Tour of the windows](#tour-of-the-windows) · [Before a call: What Wingman knows](#before-a-call-what-wingman-knows) · [Meeting context](#meeting-context-what-you-can-add) · [Call kinds and modes](#call-kinds-and-modes) · [The menu-bar menu](#the-menu-bar-menu) · [Update and uninstall](#update-and-uninstall) · [Where your files live](#where-your-files-live) · [Profile and pack](#profile-and-pack) · [Practice and prep mode](#practice-and-prep-mode) · [Group call mode](#group-call-mode) · [Languages](#languages) · [How Wingman decides and remembers](#how-wingman-decides-and-remembers) · [Mac and Windows](#mac-and-windows) · [Words used in Wingman](#words-used-in-wingman) · [Command line](#command-line)
+Contents: [What Wingman does](#what-wingman-does) · [First run](#first-run) · [Tour of the windows](#tour-of-the-windows) · [Before a call: What Wingman knows](#before-a-call-what-wingman-knows) · [Meeting context](#meeting-context-what-you-can-add) · [Call kinds and modes](#call-kinds-and-modes) · [Long calls and lost connections](#long-calls-and-lost-connections) · [The menu-bar menu](#the-menu-bar-menu) · [Update and uninstall](#update-and-uninstall) · [Where your files live](#where-your-files-live) · [Profile and pack](#profile-and-pack) · [Practice and prep mode](#practice-and-prep-mode) · [Group call mode](#group-call-mode) · [Languages](#languages) · [How Wingman decides and remembers](#how-wingman-decides-and-remembers) · [Mac and Windows](#mac-and-windows) · [Words used in Wingman](#words-used-in-wingman) · [Command line](#command-line)
 
 ## What Wingman does
 
@@ -29,7 +29,7 @@ If you press **Set up later**, you land on Home. Start is off with the reason an
 
 The three-step setup card on Home (**Try it**, **Connect**, **Allow**) stays for people who set Wingman up the older way, and it shows what is still open.
 
-**Meeting context (optional).** Choose **Add meeting context** to give Wingman background before a call: paste an invite, an email or notes, or add a file, a web address or your next calendar event (the full list is under [Meeting context](#meeting-context-what-you-can-add)). Under **More details** you can add who is joining, the goal and what you must cover. **Prepare** shows what Wingman understood; you can fix or remove any line. A saved meeting stays until you delete it and can start many calls. **Two language settings.** The Wingman window follows your system language (English or Hebrew). Change it under Settings, Basics, Window language: Same as the system, English or Hebrew. The answer window has its own setting, `ui.language` (Answer window language): `auto` shows Hebrew unless the speech language is English; `he` and `en` force one. The text of a card keeps the language of the call.
+**Meeting context (optional).** Choose **Add meeting context** to give Wingman background before a call: paste an invite, an email or notes, or add a file, a web address or your next calendar event (the full list is under [Meeting context](#meeting-context-what-you-can-add)). Under **More details** you can add who is joining, the goal and what you must cover. **Prepare** shows what Wingman understood; you can fix or remove any line. A saved meeting stays until you delete it and can start many calls. **Two language settings.** The Wingman window follows your system language (English or Hebrew). Change it under Settings, Basics, Window language: Same as the system, English or Hebrew. The answer window, the menu and the warnings follow `ui.language` (**Answer window language**): see [Languages](#languages).
 
 Below the setup card is **Make it yours (optional)**. Nothing in it is needed to start, and each item can be skipped:
 
@@ -107,7 +107,7 @@ A **For you** card answers a question you ask Wingman: say it out loud (Ctrl+Opt
 3. **Quiet mode**: hides the cards in the answer window. They are still saved for the review.
 4. **Note for the AI** and **Ask Wingman**: type a short note, or ask a question. **Listen for my question** lets you ask by voice.
 5. **Show conversation**: the live text is hidden so it does not appear if you share your screen.
-6. **Hide all** (top of the window, or **Hide all meeting content** in the menu) closes the answer window, covers this window and keeps names out of the menu and notifications. Wingman keeps listening. **Stop call** and **Show again** stay on the cover. It stays on, also for the next call, until you press **Show again**. The cover says when the answer window is really closed. If it says **Cannot confirm**, stop sharing your screen, or stop the call.
+6. **Hide all** (top of the window, **Hide all meeting content** in the menu, or Ctrl+Opt+B; on Windows Ctrl+Alt+Shift+B) closes the answer window, covers this window and keeps names out of the menu and notifications. Wingman keeps listening. **Stop call** and **Show again** stay on the cover. It stays on, also for the next call, until you press **Show again**. The cover says when the answer window is really closed. If it says **Cannot confirm**, stop sharing your screen, or stop the call.
 7. **Stop call** ends the call. To remove a call and everything saved from it, use **Calls**, then **Delete call**.
 
 ### Calls
@@ -157,24 +157,34 @@ During the call the same lists grow in the live view (**So far**, **What Wingman
 The Meeting context box takes any of these, in any mix:
 
 - Pasted text, such as an invite, an email or notes.
-- A file: `.txt`, `.md`, `.docx`, `.eml`, `.pdf` or `.ics`. A `.docx` works on Mac and Windows. A `.pdf` needs the `pdftotext` tool (`brew install poppler` on a Mac); Windows has no such tool, so there Wingman says "Save as .txt or paste" and you paste the text instead.
+- A file: `.txt`, `.md`, `.docx`, `.eml`, `.pdf` or `.ics` (up to 12 files, 2 MB each, 40,000 characters in total). A `.docx` works on Mac and Windows. A `.pdf` needs the `pdftotext` tool (`brew install poppler` on a Mac); Windows has no such tool, so there Wingman says "Save as .txt or paste" and you paste the text instead.
 - A web address (https only).
 - A calendar link: the private `.ics` address from your calendar settings, set under Settings, "My calendar address".
 - Your next calendar event ("Use my next calendar event"). Wingman shows it and uses it only after you say yes.
 
-Everything is read on your Mac and treated as untrusted text. By default nothing else about you or your calls is sent anywhere. Three opt-in features contact the hosts you give them: a web address as context, a calendar `.ics` link, and web lookup (off by default).
+**Whose words.** A price, date or link can be suggested as yours only when your own text holds it. Mail (`.eml`), invites, calendar events and web pages are marked **Theirs**: Wingman reads them, but never gives you their prices or dates as your own words. Tick or untick **Theirs** next to a file to change it. Text you paste counts as yours, and so do files attached before version 0.0.3.
+
+If you change a meeting or its files after **Prepare**, press **Prepare** again (the meeting is marked **changed: prepare again**). Very long material is read only in part, and Wingman says so.
+
+Everything is read on your computer and treated as untrusted text. By default nothing else about you or your calls is sent anywhere. Three opt-in features contact the hosts you give them: a web address as context, a calendar `.ics` link, and web lookup (off by default).
 
 ## Call kinds and modes
 
 Wingman guesses the kind of call after about 20 words: client, support, vendor, team, consult, personal or other. It never guesses an interview: that is yours to choose, because it turns on practice coaching. The kind sets how much Wingman says: a practice call gets an answer for every question; a team call gets fewer cards. The guess is shown on the **So far** card, in the review step and on a meeting row, as a guess. Choosing a kind yourself, a picker on Home and in the live view, locking the kind so a later guess cannot change it, and your own modes (up to 6, written in your pack, see [PACK-FORMAT](PACK-FORMAT.md#custom-modes)) are in this build.
 
+## Long calls and lost connections
+
+The summary, the export and the follow-up keep every action item, decision and question of a long call. You get a warning after 72 minutes (80 percent of `budget.maxMinutesPerCall`, 90), and the call is never cut while people speak.
+
+If transcription loses its connection, a red bar says so and Wingman keeps trying. The part it did not hear is marked in the transcript and the summary. That audio is not transcribed later. If the summary could not be written, Home and the call say so. A summary made from the call notes, without the AI, says so too, and you can write it again.
+
 ## The menu-bar menu
 
-The menu-bar icon has: **Open Wingman**, **Update to Wingman x.y.z** (only when there is a new version), **Start quick call**, **Start prepared meeting**, **Prepare a meeting**, **Practice call (free)**, **Start listening** (when you asked to be asked first), **Confirm client**, **Ask Wingman: my next sentence is for you**, **Catch me up: where we are**, **Add a note for the AI**, **Quiet mode**, **Stop call**, **Stop and delete this call**, **Run readiness check**, **Show log** and **Quit Wingman**. A call without AI (prepared cards only) starts from Home: **Quick call without AI**. If you quit during a call, Wingman asks first; quitting stops the call, saves it and writes the summary (up to 20 seconds). If the engine does not answer to Stop, quitting ends it for you. The note window follows the interface language and works in the dark theme.
+The menu-bar icon has: **Open Wingman**, **Update to Wingman x.y.z** (only when there is a new version), **Start quick call**, **Start prepared meeting**, **Prepare a meeting**, **Practice call (free)**, **Start listening** (when you asked to be asked first), **Confirm client**, **Ask Wingman: my next sentence is for you**, **Catch me up: where we are**, **Add a note for the AI**, **Quiet mode**, **Stop call**, **Stop and delete this call**, **Hide all meeting content**, **Run readiness check**, **Show log** and **Quit Wingman**. A call without AI (prepared cards only) starts from Home: **Quick call without AI**. If you quit during a call, Wingman asks first; quitting stops the call, saves it and writes the summary (up to 20 seconds). If the engine does not answer to Stop, quitting ends it for you. The note window follows the interface language and works in the dark theme.
 
 ## Settings
 
-Settings has five tabs: **Basics** (window language, About you, the setup guide), **Keys**, **Help engine**, **Privacy** and **Advanced** (every other setting). Plain words are used for every status, and a message that needs an action has a button for it (Open Keys, Allow microphone).
+Settings has five tabs: **Basics** (window language, call language, microphone, answer window, About you, the setup guide), **Keys**, **Help engine** (AI on or off, quiet mode, summary, spend cap, nudges), **Privacy** and **Advanced** (every other setting, for example the size of the answer text). If the settings file has a mistake, Settings says what it is and offers **Back up and use defaults**. Plain words are used for every status, and a message that needs an action has a button for it (Open Keys, Allow microphone).
 
 ## Update and uninstall
 
@@ -183,7 +193,8 @@ Settings has five tabs: **Basics** (window language, About you, the setup guide)
 **The Update button.** When a new version is out, a button such as **Update to 0.1.0** shows at the top of the window and in the menu-bar menu. Press it. Wingman downloads the new version, checks it, installs it and opens again. This takes about a minute. Your data and settings stay.
 
 - The button is hidden during a call, and an update never interrupts one.
-- On a Mac, macOS can ask for the microphone and the system audio again after an update, because the app is not signed by a known developer yet. If the other side is not heard, open **System Settings, Privacy & Security** and turn Wingman off and on there.
+- After an update, the old app is kept until the new one has started (Mac). Wingman does not install an update that cannot start, or on a Mac one that cannot read your settings.
+- On a Mac, macOS can ask for the microphone and the system audio again after an update, because the app is not signed by a known developer yet. Home then offers a free sound check (**Check sound**). If the other side is still not heard, open **System Settings, Privacy & Security** and turn Wingman off and on there.
 - If the button says that a version is out but does not install it, this copy cannot replace itself: it was built from source, it runs from the disk image, or you may not write to its folder. The button then opens the download page.
 - To never be asked: **Settings, Advanced, Tell me when there is a new version**.
 
@@ -280,9 +291,9 @@ Limits:
 Wingman works in **English** and **Hebrew**, and in calls that mix them.
 
 - **Language of the call.** Settings, "Language the call is heard in" (`stt.language`). The default is `multi`: speech to text hears Hebrew and English in the same call. Choose `he` or `en` to force one language, which can be steadier on short clips.
-- **Language of the windows.** The Wingman window follows your system language (Settings, Basics, Window language can change it). The answer window has its own setting, `ui.language` (`auto`, `he`, `en`). Both switch to right-to-left layout for Hebrew.
+- **Language of the windows.** The Wingman window follows your system language (**Settings, Basics, Window language**: Same as the system, English or Hebrew). The answer window, the menu and the warnings follow `ui.language` (**Answer window language**: Automatic, Hebrew or English). Automatic is your system language, and English when the call language is English only. Changing Window language sets both. A call started from a terminal without the app reads Automatic as Hebrew. Hebrew is shown right to left.
 - **Language of the cards.** A card is written in the language of the call. The summary and the follow-up email follow it too.
-- **Other languages are not supported yet.** If a call is in another language, Wingman shows one notice and gives no cards for those lines. The speech service and the AI themselves handle many languages, so more can be added. What is missing is Wingman's own language file (question hints, and the price, date and promise guards) and the window texts. A developer adds a language in [Development, Adding a language](DEVELOPMENT.md#adding-a-language).
+- **Other languages are not supported yet.** If a call is in another language, Wingman shows a notice and suggests no lines to say, because its price, date and promise checks read English and Hebrew only. Other cards may still appear. The speech service and the AI themselves handle many languages, so more can be added. What is missing is Wingman's own language file (question hints, and the price, date and promise guards) and the window texts. A developer adds a language in [Development, Adding a language](DEVELOPMENT.md#adding-a-language).
 
 ## How Wingman decides and remembers
 

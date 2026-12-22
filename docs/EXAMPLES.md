@@ -179,7 +179,7 @@ Real result: `do you have a backup` shows the English `backups` card. `how much 
 
 ## C. What the guards do
 
-The guards are code (regular expressions), not a prompt. They check every sentence the **AI** writes before it reaches the answer window. They block prices, dates and deadlines, and promises, in Hebrew and English, including number words. The rules are in `app/src/guards.ts`. The labelled test sentences are in `app/src/guards-cases.ts`. Your own `say` lines are not checked at run time, so keep them clean yourself.
+The guards are code (regular expressions), not a prompt. They check every sentence the **AI** writes before it reaches the answer window. They block prices, dates and deadlines, and promises, in Hebrew and English, including number words. One exception: an answer may state a price, number or date that your own notes (or your own words in the call) state about the same thing. The rules are in `app/src/guards.ts`. The labelled test sentences are in `app/src/guards-cases.ts`. Your own `say` lines are not checked at run time, so keep them clean yourself.
 
 When a sentence is blocked on a client call, the AI text is dropped and the **Buy time** line (the `stall` card, `⏸ buy time`) is shown instead. On a call that is not with a customer, nothing is shown. A blocked sentence is logged as a `guard` row in `events.jsonl`.
 
@@ -210,7 +210,7 @@ The salary guard for practice mode is described in [section E](#e-practice-mode)
 
 ## D. A call summary and follow-up email
 
-When a call ends, Wingman makes one model call over the saved transcript and writes `summary.json` in the call folder. You can redo it later with `pnpm summary latest` or `wingman calls summary latest --generate`, and read the email with `wingman calls email latest`. The summary is written in Hebrew. Below is an invented call about a slow shop and backups, with the English meaning under each part.
+When a call ends, Wingman makes one model call over the saved transcript and writes `summary.json` in the call folder. You can redo it later with `pnpm summary latest` or `wingman calls summary latest --generate`, and read the email with `wingman calls email latest`. The summary is written in the language of the call. Below is an invented Hebrew call about a slow shop and backups, with the English meaning under each part.
 
 The file (`~/Library/Application Support/Wingman/calls/<id>/summary.json`):
 
@@ -251,7 +251,7 @@ English meaning: summary = "The client called because her shop site loads slowly
 
 ### How the email is kept safe
 
-The email goes through the same guards as the cards, one sentence at a time, and then through a link and contact check. A sentence with a price, date or promise is replaced by a gap you fill in by hand. Links, emails and phone numbers that are not in your own notes are replaced too, because the other side can say "send it to billing@evil.example" and the AI may repeat it. These are real results from `guardEmail` and `neutralizeLinks`:
+The email goes through the same guards as the cards, one sentence at a time, and then through a link and contact check. "Your own notes" means text you wrote: files marked **Theirs** do not count. A sentence with a price, date or promise is replaced by a gap you fill in by hand. Links, emails and phone numbers that are not in your own notes are replaced too, because the other side can say "send it to billing@evil.example" and the AI may repeat it. These are real results from `guardEmail` and `neutralizeLinks`:
 
 Model draft:
 
