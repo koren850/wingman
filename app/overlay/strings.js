@@ -92,6 +92,7 @@
     // ask indicator
     "ask.listening": "מקשיב לשאלה שלך… {left}",
     "ask.seconds": "{n} שנ׳",
+    "ask.looking": "מחפש תשובה…",
     // hotkey bar
     "keys.ask": "שאל אותי",
     "keys.rewind": "מה אמרו",
@@ -285,6 +286,7 @@
     "cap.domain": "Domain",
     "ask.listening": "Listening for your question… {left}",
     "ask.seconds": "{n} s",
+    "ask.looking": "Looking…",
     "keys.ask": "Ask Wingman",
     "keys.rewind": "What they said",
     "keys.checklist": "Checklist",

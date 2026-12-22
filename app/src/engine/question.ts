@@ -16,7 +16,8 @@ import { st } from "./state.ts";
 
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
-import { type Turn, type QScope, askKind, fresh, stallCardFor, showStallOrError } from "./turn.ts";
+import { type Turn, type QScope, askKind, fresh, stallCardFor, showStallOrError, takeOver, dropStall } from "./turn.ts";
+import { wordCount } from "../text-util.ts";
 import { askMoment } from "./question-moment.ts";
 import { askModel } from "./question-classic.ts";
 
@@ -118,10 +119,19 @@ function skipQuestion(r: SttResult, reason: string): boolean {
   return true;
 }
 
-/** Opens the cancel scope for a final: aborts the answers to the previous final (all of its parts). */
-export function openScope(shared = false): QScope {
-  st.turn.current?.abort();
-  return { ac: (st.turn.current = new AbortController()), parts: 0, shared };
+/** A line this short may be only a check-in ("Right?", "Does that make sense?"): it cancels nothing until the model has something to say to it. */
+const CHECK_IN_WORDS = 4;
+/** Opens the cancel scope for a final: aborts the answers to the previous final (all of its parts), at once, or for a short line on its first answer. */
+export function openScope(shared = false, line?: string): QScope {
+  const short = !!line && wordCount(line) <= CHECK_IN_WORDS;
+  const prior = st.turn.current;
+  if (short) {
+    if (prior && !prior.signal.aborted) st.turn.held.push(prior);
+  } else {
+    prior?.abort();
+    takeOver();
+  }
+  return { ac: (st.turn.current = new AbortController()), parts: 0, shared, ...(short && st.turn.held.length ? { held: true } : {}) };
 }
 
 /** Starts the turn: ids, the latency row, and aborts the answer to the previous final (a part of the same final is left alone). */
@@ -129,13 +139,13 @@ function openTurn(r: SttResult, reason: string, given?: QScope): Turn {
   const id = `q${++st.q.turnSeq}`;
   const speechEnd = r.speechEndWall ?? r.arrivedAt;
   const lat: Record<string, number | string> = { turnId: id, speechEnd, finalAt: r.arrivedAt, text: r.text };
-  const scope = given ?? openScope();
+  const scope = given ?? openScope(false, r.text);
   scope.parts++;
   // Own controller per turn, linked to the scope: the scope's abort (a newer final) reaches every part.
   const ac = new AbortController();
   if (scope.ac.signal.aborted) ac.abort();
   else scope.ac.signal.addEventListener("abort", () => ac.abort(), { once: true });
-  return {
+  const t: Turn = {
     scope,
     id,
     r,
@@ -157,6 +167,9 @@ function openTurn(r: SttResult, reason: string, given?: QScope): Turn {
     ai: { id: `${id}-ai`, turnId: id, badge: "ai", question: r.text, say: "", facts: [], at: 0 },
     v2: v2Active() && !currentPause(), // fixed for this question; a paused AI keeps the old path (bank, calc, stall line)
   };
+  // A newer question took over: the "buy time" line of this one goes with it.
+  ac.signal.addEventListener("abort", () => dropStall(t), { once: true });
+  return t;
 }
 
 /** Finds the prepared card for this question, and decides whether Wingman may speak for the user here at all (noAgency, noStall). */
@@ -210,6 +223,7 @@ function answerArithmetic(t: Turn): boolean {
   const math = evalMath(t.r.text);
   if (!math || !fresh(t)) return false;
   const card: Card = { id: `${t.id}-calc`, turnId: t.id, badge: "ai", source: "calc", question: t.r.text, say: math.say, facts: [], at: Date.now() };
+  takeOver(t);
   emitCard(card);
   t.lat.cardAt = Date.now();
   t.lat.tag = "CALC";
@@ -261,6 +275,7 @@ function showBank(t: Turn, hit: BankHit) {
     priority: hit.card.id.startsWith("stall-") || undefined,
     at: Date.now(),
   };
+  if (!t.weak) takeOver(t); // a sure prepared card is an answer to this line
   t.shownVisible = emitCard(t.shown).visible;
   t.lat.bankAt = Date.now();
   t.lat.bankId = hit.card.id;

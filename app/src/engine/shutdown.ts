@@ -108,6 +108,7 @@ async function postCallSummary() {
       contextNotes,
       aiNotes: liveNotes,
       frame: tracker.current,
+      gaps: st.stt.gaps,
     };
     // v2: the wrap-up reads the call memory (open loops, follow-up) and the last lines, with no second full pass over the transcript. If it cannot run
     // (no memory, discard, crash, AI off) or cannot save, today's transcript summary below takes over.
@@ -126,6 +127,7 @@ async function postCallSummary() {
         crashed: st.call.crashed,
         mem,
         lines: data.lines,
+        gaps: data.gaps,
         contextNotes,
         write: (stream, row) => log.write(stream, row),
       });
@@ -199,6 +201,7 @@ export async function shutdown() {
   transition("closing");
   runStopHooks(); // timers and observers of the modules stop and are not started again
   st.turn.current?.abort();
+  for (const ac of st.turn.held.splice(0)) ac.abort();
   notesAbort.abort();
   void flushMemory(); // session.json is on disk before anything slow starts (also on the crash path: crash() calls shutdown())
   endCallLearning(); // the ratings of this call go to learn.json (counts only)
@@ -225,6 +228,7 @@ export async function shutdown() {
   for (const t of meTimers2) clearTimeout(t);
   meTimers2.clear();
   st.me.current?.abort();
+  st.me.forced?.abort();
   clearTimeout(st.ask.timer);
   for (const ch of ["me", "them"] as Channel[]) {
     clearTimeout(pending[ch]?.timer);

@@ -26,13 +26,13 @@ const card = (id: string, atMs: number, say: string, x: object = {}): HistoryRow
   ...x,
 });
 /** Direct questions answered by 2.5 s when each one gets only the rows of `make`. */
-function control(make: (id: string, t: number, words: string, question: string) => HistoryRow[]): { hits: number; of: number } {
+function control(make: (id: string, t: number, words: string, question: string, notes: string) => HistoryRow[]): { hits: number; of: number } {
   let of = 0,
     hits = 0;
   for (const g of dev)
     for (const m of g.moments.filter((x) => x.direct)) {
       const line = g.lines.find((l) => l.id === m.afterLine)!;
-      const s = score3({ ...g, moments: [m] }, make("1", line.t + 100, (m.mustMention ?? []).join(" "), line.text), g.lines.at(-1)!.t);
+      const s = score3({ ...g, moments: [m] }, make("1", line.t + 100, (m.mustMention ?? []).join(" "), line.text, g.context ?? ""), g.lines.at(-1)!.t);
       of++;
       if ((s.direct[0]!.ms[1] ?? Infinity) <= 2500) hits++;
     }
@@ -110,4 +110,11 @@ test("policy 1 cannot be met on the dev meetings; policy 2 has no such pair and 
   assert.equal(feasible(moments, hours, p1.get("card.recall")!.limit, p1.get("cards.perHour")!.limit).ok, false);
   assert.ok(!p2.some((l) => l.metric === "cards.perHour" || l.metric === "card.recall"));
   for (const l of p2) if (p1.has(l.metric)) assert.equal(l.limit, p1.get(l.metric)!.limit, l.id);
+});
+
+test("saying the line back answers nothing, and pasting the notes stays under the control limit", () => {
+  assert.equal(control((id, t, _w, question) => [card(id, t, question)]).hits, 0, "echo");
+  const dump = control((id, t, _w, _q, notes) => [card(id, t, notes.replace(/\s+/g, " "))]);
+  assert.ok(dump.hits < dump.of * 0.2, `notes dump answered ${dump.hits} of ${dump.of}`);
+  assert.equal(answers("Yes, Postgres is supported.", ["Postgres"], "Do you support Postgres?"), true, "a short yes that repeats the name still adds to it");
 });

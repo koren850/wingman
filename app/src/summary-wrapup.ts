@@ -16,12 +16,14 @@ import {
   type CallData,
   type CallSummary,
   type Fields,
+  type Gap,
   type NextStep,
   type RunOpts,
   type RunResult,
   coachingField,
   fieldsSchema,
   fixGreeting,
+  gapNote,
   kindGuidance,
   parseSummary,
   summarySystem,
@@ -119,6 +121,7 @@ export type WrapupOpts = Omit<RunOpts, "data"> & {
   /** The last lines of the call (the caller passes the whole list, only the tail is used). */
   lines: CallData["lines"];
   contextNotes?: string[];
+  gaps?: Gap[];
 };
 const wrapBudgets: Budgets = { ...DEFAULT_BUDGETS, wrapup: { ...DEFAULT_BUDGETS.wrapup, roleInstructions: 1800 } };
 
@@ -157,7 +160,7 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
         roleInstructions: summarySystem(lang) + kindGuidance(kind),
         memory: o.mem,
         rawLines: tail.map((l) => ({ side: l.ch, text: l.text, ...(l.who ? { name: l.who } : {}) })),
-        trigger: "The call is over. Write the JSON object now.",
+        trigger: `${gapNote(o.gaps)}The call is over. Write the JSON object now.`,
         budgets: wrapBudgets,
       });
       const resolved = await o.registry.resolve(model, "wrapup");

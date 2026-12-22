@@ -33,7 +33,7 @@ Reading a held-out split is a one-time act. The command asks "yes?" before each 
 
 ## What it writes
 
-- The folder `data/cassettes/` is created by the run. In it: `dev.cassette.json`, `memory.cassette.json`, `judge-set.cassette.json` and one file per held-out split. These are the recordings. Keep them; later runs replay them for free.
+- The folder `data/cassettes/` is created by the run. In it: `dev-notes.cassette.json` (each meeting with its own notes prepared, and no example pack; `pnpm cassette:record --prep none` records what a new user with nothing prepared gets), `memory.cassette.json`, `judge-set.cassette.json` and one file per held-out split. These are the recordings. Keep them; later runs replay them for free.
 - `qa/recorded-baseline.json`: the `v2Recorded` numbers and the cassette they came from. Not written if the dev eval against the recording failed.
 - `qa/out/morning.md`: one page with what ran, what each step cost, the cost check, the dev eval and the held-out read. Open this first.
 
@@ -42,7 +42,7 @@ Reading a held-out split is a one-time act. The command asks "yes?" before each 
 The record command does not judge the ship lines. After it, from `app/`:
 
 ```bash
-pnpm eval --ship --cassette data/cassettes/dev.cassette.json
+pnpm eval --ship --cassette data/cassettes/dev-notes.cassette.json
 ```
 
 Each line prints pass or FAIL, and now the two recorded-only lines (memory F1, direct first card p95) count. Then run one real, low-risk call and rate its cards with `pnpm tag`. Both are on the release gate ([ADR 62](DECISIONS.md#adr-62-scripted-is-not-recorded-every-number-is-labelled-and-release-needs-the-recorded-run)).
@@ -58,7 +58,7 @@ Each line prints pass or FAIL, and now the two recorded-only lines (memory F1, d
 | Model times in the recording look 4 times too long | The recording ran faster than real time (`--pace` above 1). | Record again at pace 1. |
 | `STALE` or many cassette misses | A prompt changed after the recording. This is not a bug. | Record again (`--only dev`). `pnpm cassette:status --cassette <file>` shows the coverage. |
 | Cost check over 15 percent (total or any role above 5 percent of cost) | The budgets in `qa/budgets.json` came from modelled usage and are wrong. | Do not change the engine. Move the budgets with `pnpm eval --cassette <file> --update` after you read the diff. |
-| `recorded-baseline.json` not written | The dev eval against the recording failed. | Open the dev eval text in `qa/out/morning.md`; fix the cause, then run `pnpm eval --cassette data/cassettes/dev.cassette.json --update`. |
+| `recorded-baseline.json` not written | The dev eval against the recording failed. | Open the dev eval text in `qa/out/morning.md`; fix the cause, then run `pnpm eval --cassette data/cassettes/dev-notes.cassette.json --update`. |
 | A ship line FAILs on the recorded run | The AI's judgement is below the promise. | Do not lower `qa/ship.json`. Use `pnpm replay <call-folder> --prompt <file> --cassette <file>` to see what another prompt does, then record `dev` again. |
 | A control (null, noise, shuffled, always-answer) passes the gate | The grader can be fooled. | Stop. The numbers of that run mean nothing. Open an issue. |
 | The held-out numbers are far below dev | Dev was tuned on. Expected, to a degree. | Report both. Do not tune on the held-out split. Replace `test-c` by a split from an independent author ([ADR 61](DECISIONS.md#adr-61-ship-thresholds-are-absolute-and-the-final-read-uses-a-split-nobody-tuned-on)). |

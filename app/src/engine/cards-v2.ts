@@ -87,6 +87,7 @@ export type CapInput = {
   quiet: boolean;
   special: boolean; // health, info and tip rows: never counted, never capped
   forMe: boolean;
+  asked?: boolean;
   badge: string;
   kind?: CardKind;
   priority?: boolean;
@@ -100,7 +101,7 @@ export type CapResult = { hidden: boolean; reason?: string; counted: boolean };
 /** Whether a new card is hidden. A check is never dropped by the cap, in any mode but quiet. */
 export function capDecision(i: CapInput): CapResult {
   if (i.special) return { hidden: false, counted: false };
-  if (i.quiet) return { hidden: true, reason: "quiet", counted: false };
+  if (i.quiet && !i.asked) return { hidden: true, reason: "quiet", counted: false };
   if (i.kind === "check" || i.badge === "careful" || i.badge === "fix") return { hidden: false, counted: false };
   if (i.forMe || i.badge === "stall" || i.scheduled) return { hidden: false, counted: false };
   const recent = i.shown.filter((s) => i.now - s.t < i.capWindowMs).length;

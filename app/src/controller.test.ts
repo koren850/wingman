@@ -478,3 +478,11 @@ test("M7: no call or practice call starts while the app is stopping the call to 
   quitting = false; // the quit was cancelled
   assert.equal(ctl.start({}), true);
 });
+
+test("the ask and recap keys with no live call say so once, not on every press", () => {
+  const notes: string[] = [];
+  const { ctl } = fake({ notify: (title: string) => notes.push(title) });
+  assert.equal(ctl.askWingman(), false);
+  assert.equal(ctl.recap(), false);
+  assert.equal(notes.length, 1);
+});

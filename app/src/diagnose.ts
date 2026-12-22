@@ -338,6 +338,7 @@ function callSection(dir: string): Row {
   }
   const ch: Record<string, { lines: number; chars: number }> = {};
   for (const t of transcript) {
+    if (t.type === "gap") continue;
     const k = String(t.ch ?? "?");
     const x = (ch[k] ??= { lines: 0, chars: 0 });
     x.lines++;

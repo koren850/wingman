@@ -118,6 +118,10 @@ const M = {
     (p) => `מתחבר לשירות התמלול (${p.name})…`,
     (p) => `Connecting to the transcription service (${p.name})…`,
   ),
+  "stt.gap": m(
+    (p) => `התמלול ${p.ch} חזר. לא נשמע מ-${p.from} עד ${p.to}`,
+    (p) => `Transcription ${p.ch} is back. Not heard from ${p.from} to ${p.to}`,
+  ),
   "stt.disconnected": m(
     (p) => `תמלול ${p.ch} התנתק – מנסה להתחבר מחדש. בדוק את חיבור האינטרנט`,
     (p) => `Transcription ${p.ch} disconnected. Reconnecting. Check your internet connection`,

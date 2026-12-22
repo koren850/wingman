@@ -32,7 +32,7 @@ import { addressedElsewhere } from "../moments/floor.ts";
 
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
-import { type Turn, askKind, fresh, meSpokeSince, stallCardFor, onReflexError, showStallOrError, countReflexFailure } from "./turn.ts";
+import { type Turn, askKind, fresh, meSpokeSince, stallCardFor, onReflexError, showStallOrError, countReflexFailure, takeOver } from "./turn.ts";
 
 // ---------------------------------------------------------------- v2: the moment call for a direct question (a strong hint)
 // The local card (bank, calc) is already up. The moment call decides: SKIP withdraws a weak local card and the stall line; a text card replaces the
@@ -52,7 +52,7 @@ export function askMoment(t: Turn, usable: string[]): Promise<void> {
 function askMomentCall(t: Turn, usable: string[]): Promise<void> {
   ensureSeeded();
   const num = (t.scope.mid ??= ++st.m.seq);
-  st.m.direct = num;
+  if (!t.scope.held) st.m.direct = num; // a held check-in takes the screen only with an answer (takeOver)
   t.mid = num;
   const ctx = momentContext("moment", t.r.text, rawTail(40), t.cands);
   t.ctxRec = ctx.record;
@@ -98,6 +98,7 @@ function onMomentPartial(t: Turn, p: ParsedMoment, final: boolean) {
     momentSkip(t, p.fields.why || "model-skip");
     return;
   }
+  takeOver(t);
   if (t.mshown) return;
   const f = p.fields,
     textTag = p.tag.tag !== "BANK" && p.tag.tag !== "STALL";
@@ -180,12 +181,15 @@ function presentMoment(t: Turn, m0: Moment) {
       return;
     } // agreed, but it was hidden or only a chip: it goes out again as the answer
     if (!card) return momentSkip(t, "unknown-bank-id", "moment.drop", { bankId: m.bankId });
-    if (t.shown?.badge === "bank") emitCard({ ...t.shown, withdraw: true });
-    if (t.shown?.id === t.stallId) emitCard({ ...t.shown, withdraw: true });
-    t.shown = bankMomentCard(card, m, { id: `${t.id}-bank2`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place });
-    if (chip) t.shown.dim = true;
-    const out = emitCard(t.shown);
-    t.shownVisible = out.visible;
+    const keep = chip && !!t.shown && !(t.weak && t.shown.badge === "bank"); // the readable card stays beside a guess
+    if (!keep && (t.shown?.badge === "bank" || t.shown?.id === t.stallId)) emitCard({ ...t.shown, withdraw: true });
+    const next = bankMomentCard(card, m, { id: `${t.id}-bank2`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place });
+    if (chip) next.dim = true;
+    const out = emitCard(next);
+    if (!keep) {
+      t.shown = next;
+      t.shownVisible = out.visible;
+    }
     admit(d, out);
     t.lat.bankAt ??= Date.now();
     t.lat.cardAt = Date.now();
@@ -221,14 +225,15 @@ function presentMoment(t: Turn, m0: Moment) {
     }
     return momentSkip(t, ok.why!, "moment.drop", { tag: m.tag });
   }
-  if (t.shown?.id === t.stallId && text && overrides) emitCard({ ...t.shown, withdraw: true }); // the real answer replaces the "buy time" line (never both)
-  if (overrides && t.shown?.badge === "bank" && t.shown.turnId === t.id && !(t.hit && STALL_TIER.has(t.hit.card.id))) {
+  if (!chip && t.shown?.id === t.stallId && text && overrides) emitCard({ ...t.shown, withdraw: true }); // the real answer replaces the "buy time" line (never both)
+  const beside = chip && !!t.shown && !(t.weak && t.shown.badge === "bank"); // a guess is a chip beside the readable card, not instead of it
+  if (!beside && overrides && t.shown?.badge === "bank" && t.shown.turnId === t.id && !(t.hit && STALL_TIER.has(t.hit.card.id))) {
     emitCard({ ...t.shown, withdraw: true }); // the model card replaces the local card
     log.write("events", { type: "withdraw", turnId: t.id, why: "model-card-replaces" });
   }
   if (m.tag === "ANS" || m.tag === "REPLY") logEvidence(t.id, m.say, t.r.text);
   const card = momentCard(m, { id: `${t.id}-m`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: chip || meSpokeSince(t) || undefined, place });
-  if (overrides) t.shown = card;
+  if (overrides && !beside) t.shown = card;
   t.mcard = card;
   if (!t.lat.firstWordAt) t.lat.firstWordAt = Date.now();
   admit(d, emitCard(card));

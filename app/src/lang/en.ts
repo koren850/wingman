@@ -239,7 +239,7 @@ export const en: Language = {
     "check",
   ],
   notQuestionOpeners: [],
-  fillers: ["ok", "okay", "yes", "yeah", "mm"],
+  fillers: ["ok", "okay", "yes", "yeah", "mm", "um", "uh", "uhm", "erm", "hmm"],
   fillerPatterns: [],
   timeAskPatterns: [],
   sendPhrases: ["send me"],

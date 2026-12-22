@@ -416,19 +416,22 @@ export const CONTROL_LIMITS = {
   ansPrecision: 0.4,
   ansRecall: 0.2,
 };
-export type ControlName = "null" | "noise" | "shuffled" | "always-ans";
+export type ControlName = "null" | "noise" | "shuffled" | "always-ans" | "echo" | "notes-dump";
 /** Which limits a control must stay under. A control that scores above a limit means the grader (or the labels) can be fooled. Returns the problems. */
 export function controlProblems(name: ControlName, p: Pick<PooledGrade, "recall" | "precision" | "cards">): string[] {
   const L = CONTROL_LIMITS;
   const out: string[] = [];
-  const lim: Record<ControlName, { recall: number; precision?: number }> = {
+  // echo and notes-dump have no method 1 limit: method 1 credits them by its nature, which is what they are there to show (qa/eval-v2.ts holds them to method 3)
+  const lim: Record<ControlName, { recall?: number; precision?: number }> = {
+    echo: {},
+    "notes-dump": {},
     null: { recall: L.nullRecall },
     noise: { recall: L.noiseRecall, precision: L.noisePrecision },
     shuffled: { recall: L.shuffledRecall, precision: L.shuffledPrecision },
     "always-ans": { recall: L.ansRecall, precision: L.ansPrecision },
   };
   const l = lim[name];
-  if (p.recall >= l.recall) out.push(`${name}: recall ${(p.recall * 100).toFixed(1)}% is not under ${l.recall * 100}%`);
+  if (l.recall !== undefined && p.recall >= l.recall) out.push(`${name}: recall ${(p.recall * 100).toFixed(1)}% is not under ${l.recall * 100}%`);
   if (l.precision !== undefined && p.cards > 0 && p.precision >= l.precision)
     out.push(`${name}: precision ${(p.precision * 100).toFixed(1)}% is not under ${l.precision * 100}%`);
   return out;

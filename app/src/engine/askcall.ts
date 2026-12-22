@@ -8,7 +8,7 @@ import type { AskEnv } from "../session/ask.ts";
 import { ht } from "../htext.ts";
 import { log, cost, notesAbort, S, registry, transcript, speakers, houseStyle, bank, UI_LANG } from "./boot.ts";
 import { usableModels, llmFailed } from "./degrade.ts";
-import { emitCard } from "./cards.ts";
+import { emitCard, askLooking } from "./cards.ts";
 import { st } from "./state.ts";
 import { askError, askNoCall, askNothing, askOffline, recapEmpty } from "./strings.ts";
 
@@ -62,6 +62,7 @@ const deps = (offline = false): FlowDeps => ({
 /** A question about the call (typed, or spoken after the ask key). Always ends in a card. `offline`: skip the model (it just failed); answer from the notes. */
 export function askTheCall(question: string, o: { offline?: boolean } = {}): Promise<void> {
   if (st.call.shuttingDown) return Promise.resolve();
+  askLooking(true);
   return answerAsk(deps(!!o.offline), question);
 }
 /** Ctrl+Opt+U / the `recap` control command. */

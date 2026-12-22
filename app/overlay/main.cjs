@@ -461,7 +461,7 @@ function handleCardRow(c) {
     capList = pushCapture(capList, c.value);
     win.webContents.send("capture", c);
   } else if (c.type === "hide") setHideAll(c.on === true);
-  else if (c.type === "ask") win.webContents.send("ask", { on: !!c.on, until: Number(c.until) || 0 });
+  else if (c.type === "ask") win.webContents.send("ask", { on: !!c.on, looking: c.looking === true, until: Number(c.until) || 0 });
   else if (c.type === "speaker") {
     if (Number.isInteger(c.spk)) win.webContents.send("speaker", { spk: c.spk, name: typeof c.name === "string" ? c.name.slice(0, 40) : "" });
   } else if (c.type === "flow")
@@ -543,7 +543,7 @@ function pollOnce() {
   const partials = readNewRows(tails.live);
   const p = partials[partials.length - 1]; // only the newest words matter
   if (p) win.webContents.send("partial", { t: p.t, ch: p.ch, text: p.text, spk: p.spk, name: p.name });
-  for (const l of readNewRows(tails.transcript)) win.webContents.send("line", { t: l.t, ch: l.ch, text: l.text, spk: l.spk, name: l.name });
+  for (const l of readNewRows(tails.transcript)) if (l.ch) win.webContents.send("line", { t: l.t, ch: l.ch, text: l.text, spk: l.spk, name: l.name });
   // call.json: the real call phase (starting / waiting / live / ended). Sent when it changes; {phase:null} = no phase written, the page falls back to its timer.
   if (!endedSent && Date.now() - endedCheckAt > 1000) {
     endedCheckAt = Date.now();

@@ -38,11 +38,21 @@ export type Card = {
   clear?: boolean;
   withdraw?: boolean;
   forMe?: boolean;
+  asked?: boolean; // the user asked for this card (ask key, typed ask, recap): quiet mode does not hide it
   source?: "calc" | "ai"; // badge "me": an answer for the user (their own question). source "calc" on an "ai" card: local arithmetic, no model
   done?: boolean; // the model finished writing this answer (the answer window stops showing "Writing…")
   priority?: boolean; // "don't commit yet" bank cards (stall-price, stall-guarantee…): never hidden by the per-minute cap
   scheduled?: boolean; // v2: the scheduler (rank, per-minute cap, topic lifetime) already decided to show this card, so the old cap does not count it again
 } & CardV2Extra;
+/** How long the answer window may show "Looking..." when nothing ends it. */
+const LOOKING_MS = 45_000;
+let looking = false;
+/** The "Looking..." state of the answer window: on as soon as an ask is taken, off with the first card that answers it. */
+export function askLooking(on: boolean) {
+  if (on === looking && !on) return;
+  looking = on;
+  log.write("cards", { type: "ask", on, ...(on ? { looking: true, until: Date.now() + LOOKING_MS } : {}), at: Date.now() });
+}
 /** Writes a side card (fact, note, reminder, client proposal) that is not tied to a question. */
 export function emitSide(row: Record<string, unknown>) {
   // Quiet mode: "cards are kept but not shown". Fact, note and reminder cards are kept and flagged like every other card; only system cards (info: the client proposal) show.
@@ -85,7 +95,7 @@ export function emitCard(c: Card): Emitted {
   c.say = sanitize(c.say);
   c.facts = c.facts.map(sanitize);
   const special = (c.health || c.badge === "info" || c.badge === "tip") && !c.scheduled; // a scheduled v2 prompt/fact row uses these badges for old readers but is a real card: quiet mode hides it
-  const forMe = c.badge === "me"; // answers to the user's own questions: hidden in quiet mode, but never counted against (or hidden by) the per-minute cap of cards for the other side
+  const forMe = c.badge === "me"; // answers to the user's own questions: hidden in quiet mode unless asked for, but never counted against (or hidden by) the per-minute cap of cards for the other side
   let hidden = false,
     reason: string | undefined;
   if (c.withdraw) shownTimes = shownTimes.filter((s) => s.id !== c.id);
@@ -102,6 +112,7 @@ export function emitCard(c: Card): Emitted {
         quiet: st.call.quiet,
         special: false,
         forMe,
+        asked: c.asked,
         badge: c.badge,
         kind: c.kind ?? kindOfBadge(c.badge),
         priority: c.priority,
@@ -125,6 +136,7 @@ export function emitCard(c: Card): Emitted {
     ...(hidden ? { hidden: true, hiddenReason: reason } : {}),
   });
   const out: Emitted = { id: c.id, visible: !hidden && !c.withdraw && !c.closes };
+  if (c.asked && !c.withdraw) askLooking(false);
   if (c.withdraw) onScreen.delete(c.id);
   else if (out.visible && !c.priority && (c.badge === "bank" || c.badge === "ai") && !onScreen.has(c.id)) {
     onScreen.set(c.id, Date.now());

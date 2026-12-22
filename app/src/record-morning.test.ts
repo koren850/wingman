@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { main, plan, STEP_ORDER, type Steps, type StepName } from "../scripts/morning.ts";
+import { cassettePrepOf } from "./providers/cassette.ts";
 import { reconcileCost } from "../qa/cost-recon.ts";
 import { Cassette } from "./providers/cassette.ts";
 
@@ -270,6 +271,22 @@ test("morning without a terminal answers no to the held-out question and reads n
     );
     assert.equal(code, 0);
     assert.deepEqual(calls, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("morning records without the example pack: --prep notes, its own file, and the file says so for the replay", { timeout: 200_000 }, async () => {
+  const dir = tmp();
+  try {
+    const p = paths(dir);
+    await main(
+      ["--cap", "0.001", "--allow-partial", "--only", "dev"],
+      { ANTHROPIC_API_KEY: "k" },
+      { transport: "mock", log: () => {}, steps: { exists: stubs([]).exists }, ...p },
+    );
+    assert.equal(cassettePrepOf(join(p.cassetteDir, "dev-notes.cassette.json")), "notes");
+    assert.match(readFileSync(join(p.outDir, "morning.md"), "utf8"), /\| dev \|.*prepared with each meeting's notes/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

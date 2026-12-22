@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { main as recordMain, estimate as estimateSuite } from "./cassette-record.ts";
+import { cassettePrepOf } from "../src/providers/cassette.ts";
 import { main as memoryMain, estimateRecord as estimateMemory } from "./eval-memory.ts";
 import { main as judgeMain, estimateRecord as estimateJudge } from "./eval-judge.ts";
 import { loadSplit } from "../qa/golden-load.ts";
@@ -90,7 +91,8 @@ export function defaultSteps(deps: Deps, env: NodeJS.ProcessEnv): Steps {
     exists: (step) => existsSync(join(ROOT, "data", "meetings", step)) || !HELD_OUT.includes(step),
     async record(suite, o) {
       const c = capture(),
-        report = { spentUsd: 0, entries: 0, stopped: false, cassette: join(dir, `${suite}.cassette.json`) };
+        // Each meeting with its own notes as the plan, and no example pack: that pack is about one business, and the number must describe any user.
+        report = { spentUsd: 0, entries: 0, stopped: false, cassette: join(dir, `${suite}-notes.cassette.json`) };
       const code = await recordMain(
         [
           "--suite",
@@ -98,6 +100,8 @@ export function defaultSteps(deps: Deps, env: NodeJS.ProcessEnv): Steps {
           "--cap",
           String(o.cap),
           "--allow-partial",
+          "--prep",
+          "notes",
           "--out",
           report.cassette,
           ...(o.final ? ["--final"] : []),
@@ -110,7 +114,7 @@ export function defaultSteps(deps: Deps, env: NodeJS.ProcessEnv): Steps {
         ok: code === 0 && !report.stopped,
         spent: report.spentUsd,
         file: report.cassette,
-        note: `${report.entries} entries${report.stopped ? ", stopped at the cap" : ""}`,
+        note: `prepared with each meeting's notes, ${report.entries} entries${report.stopped ? ", stopped at the cap" : ""}`,
         text: c.lines.join("\n"),
       };
     },
@@ -144,8 +148,10 @@ export function defaultSteps(deps: Deps, env: NodeJS.ProcessEnv): Steps {
           }
         return { by, hours: runs.reduce((a, r) => a + r.lengthMs, 0) / 3_600_000 };
       };
-      const scripted = sum(await pool(meetings, 4, (g) => runMeeting(g.id, { asks: false }, 600_000)));
-      const recorded = sum(await pool(meetings, 4, (g) => runMeeting(g.id, { asks: false, replay: { cassette } }, 600_000)));
+      const prep = cassettePrepOf(cassette);
+      const how = { asks: false, ...(prep ? { prep } : {}) };
+      const scripted = sum(await pool(meetings, 4, (g) => runMeeting(g.id, how, 600_000)));
+      const recorded = sum(await pool(meetings, 4, (g) => runMeeting(g.id, { ...how, replay: { cassette } }, 600_000)));
       return { ...reconcileCost(scripted.by, recorded.by, scripted.hours, recorded.hours), hours: scripted.hours };
     },
   };
