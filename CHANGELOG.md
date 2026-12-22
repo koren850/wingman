@@ -4,9 +4,34 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.0.3 - 2026-12-22
+
+The first public version with files to download. 0.0.2 was built and checked, but an audit found the problems below before it went out. It is still an early version: card quality with the real AI is not proven. Check a price, a date or a limit against your own notes before you say it.
+
+### Added
+
+- **Hide all tells you when it is done.** The answer window confirms that it is off the screen. If it cannot, Wingman says so and asks you to stop sharing. The main window covers itself at once, and stays covered when it cannot read its own state.
+- A more honest evaluation: right answers in time, refused figures, and interruptions, as three numbers.
+- The Hebrew status lines name the Hebrew buttons.
+
+### Fixed
+
+- **A price of another customer.** "Acme hosting is $500" is no longer accepted when your notes only give the price for Globex, for another plan, or for another service. The same for dates: a planning call by Friday is not the delivery.
+- A count that your notes contradict is held back, also when it is below 10, written as a word, or came from the question ("does it include 60?").
+- A lowest price ("from $50") is not said as the price, and an expired offer does not count.
+- The "latest answer" on Home no longer jumps back to a warning that was already resolved.
+- "Cost $50" and "Cost $500" are both shown in the details of a card.
+- A prepared answer that quiet mode hid no longer counts as shown, so you get it the next time you are asked. A weak match waits as a small chip until the AI agrees.
+- Windows: the global keys use Shift too, so letters typed with AltGr stay letters.
+
+### Changed
+
+- After an update the old app is kept until the new one has started, and comes back if it does not (Mac).
+- The release check refuses files that the update button would not offer.
+
 ## 0.0.2 - 2026-12-22
 
-The first version with files to download. It is still an early version: card quality with the real AI is not proven, and nobody has made a real call with this version on Windows yet. The apps are not signed, so macOS and Windows warn at the first start.
+Not published. It is still an early version: card quality with the real AI is not proven, and nobody has made a real call with this version on Windows yet. The apps are not signed, so macOS and Windows warn at the first start.
 
 ### Added
 

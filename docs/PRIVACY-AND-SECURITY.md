@@ -106,7 +106,7 @@ These are in `.gitignore` and must never be committed: `app/calls/` and `app/dat
 
 ## The answer window and screen sharing
 
-**Hide all meeting content** (Home during a call, or the menu) is the surest way: the answer window is closed and the Wingman window is covered, so there is nothing to capture. It does not reach other apps, a picture taken before, or text you copied. The rest of this section is about windows that stay open.
+**Hide all meeting content** (Home during a call, or the menu) is the surest way: the answer window is closed and the Wingman window is covered, so there is nothing to capture. The cover first says that it is hiding the answer window and says "hidden" only after that window confirmed it. If it cannot confirm, stop sharing. It does not reach other apps, a picture taken before, or text you copied. The rest of this section is about windows that stay open.
 
 The answer window has content protection on, which asks macOS to hide it from screen capture. This is untested with Zoom and may not work with every sharing tool. The real protection is the second screen: with one screen, the window refuses to open. Never share the screen that shows it.
 

@@ -309,7 +309,7 @@ Every number is marked **scripted** (the replies in the golden files; they prove
 | `pnpm eval --only id1,id2` | Some dev meetings (numbers are not comparable with the baseline). |
 | `pnpm snapshots` | `scripts/snapshot-check.sh [outDir]`: hidden overlay checks in English and Hebrew (44 specs each) and the dashboard matrix (24 pictures, both languages, light and dark, narrow). Fails on clipping, contrast, font size, direction or a window that took focus. About 2 to 4 minutes. |
 
-**Two methods, two tables.** Method 1 is the older table with the baseline and the ship lines. Method 2 (`qa/score2.ts`, [ADR 83](DECISIONS.md#adr-83-a-second-evaluation-method-beside-the-first)) plays every card row through the board of the real answer window and asks what was **visible in time**: a line behind More or behind "+N" was sent, not seen. Never compare a number of one with a number of the other. Method 2 has no limits yet: set them from a recorded run. A ship line with fewer cases than its `min` in `qa/ship.json` says "insufficient evidence", which is not a pass. To see what a real window showed in a real call, read `exposure.jsonl` of that call with `shownIn` (`qa/exposure.ts`).
+**Three methods, three tables.** Method 1 is the older table with the baseline and the ship lines. Method 2 (`qa/score2.ts`, [ADR 83](DECISIONS.md#adr-83-a-second-evaluation-method-beside-the-first)) plays every card row through the board of the real answer window and asks whether the words of a label were **visible in time**, anywhere: a diagnostic, not a rate of right answers: a line behind More or behind "+N" was sent, not seen. Never compare a number of one with a number of the other. Method 3 (`qa/score3.ts`, [ADR 85](DECISIONS.md#adr-85-right-answers-refusals-and-interruptions-are-three-numbers)) is the one to read for quality: right answers on the main card in time, figures refused and kept, and main cards nobody asked for. Its proposed limits are in `qa/ship-2.json`; they decide nothing until the owner adopts them. A ship line with fewer cases than its `min` in `qa/ship.json` says "insufficient evidence", which is not a pass. To see what a real window showed in a real call, read `exposure.jsonl` of that call with `shownIn` (`qa/exposure.ts`).
 
 Budgets (`qa/budgets.json`): per role, USD per call and USD per hour; per card path (direct question, observer), time to card p50 and p95; the whole call per hour (release gate $0.25). A role or path over its budget by more than 20 percent fails the eval, and `src/e2e/v2-cost.test.ts` fails the same way per call. The `oneShot` entries (digest, wrap-up) are measured by `v2-cost.test.ts`.
 
@@ -322,6 +322,7 @@ Recording calls the real model and costs money. An agent never runs it, CI refus
 ```bash
 cd app
 ANTHROPIC_API_KEY=... pnpm cassette:record --suite dev --cap 1 --judge
+ANTHROPIC_API_KEY=... pnpm cassette:record --suite dev --prep none --cap 1 --judge   # as a new user: no example pack
 ANTHROPIC_API_KEY=... pnpm cassette:record --suite test-b --final --cap 0.25 --judge
 ANTHROPIC_API_KEY=... pnpm cassette:record --suite test --final --cap 0.25 --judge
 pnpm eval --cassette data/cassettes/dev.cassette.json --update      # first recorded baseline and budgets

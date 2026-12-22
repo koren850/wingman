@@ -55,7 +55,7 @@ What this means for v0.0.1: the app, the install, the two-key setup, the languag
 
 50 recorded dev cards were labelled by hand: 36 percent useful. The model judge said 33 percent and agreed on 76 percent of the cards, so the judge is not too soft. Precision (12 percent) was too strict: it wants every label word, letter for letter, so "five pages" missed "5 pages", and Hebrew prefixes missed too. A wider time window changed nothing.
 
-Method 1 stays as it is, so its history stays comparable. The second method (ADR 83, `qa/score2.ts`) reads figures and number words as the same thing, handles Hebrew prefixes, and counts what a person could see in time. A new recording has to be scored with both.
+Method 1 stays as it is, so its history stays comparable. The second method (ADR 83, `qa/score2.ts`) reads figures and number words as the same thing, handles Hebrew prefixes, and counts what a person could see in time. A new recording has to be scored with both, and with method 3 (ADR 85), which asks for a right answer and not only for its words.
 
 ### Scripted numbers
 

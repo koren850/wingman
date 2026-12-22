@@ -1318,3 +1318,35 @@ Date: 2026-12-22
 **Alternatives.** Only a link to the release page (what a copy from source still gets). electron-updater, once the builds are signed: then this module can go. An update without a click: refused, a tool for live calls must not change by itself.
 
 **Consequences.** After an update macOS can ask for the microphone and the system audio again, until the builds are signed. A version from before this change has no button and must be replaced by hand once. The checks trust the project's GitHub account.
+
+## ADR 85: Right answers, refusals and interruptions are three numbers
+
+Date: 2026-12-22
+
+**Context.** An audit of 0.0.2 fed method 2 with cards that help nobody: a warning, the label of a chip, a card that was gone after 1 ms. Each got 56 of 56. A prepared answer got 0 of 56, because its row had an older shape. And policy 1 (`qa/ship.json`) asks for 234 cards and allows 151.
+
+**Decision.** Method 3 (`qa/score3.ts`) reports three things. Right answers: an answer card in the main place within 2.5 s, for at least 500 ms, that states the figure in its currency, does not deny it and is about the question; of all direct questions. Refusals: lines with a figure the notes do not back are refused, lines with a backed one are kept (`qa/safeguard-cases.ts`, both languages). Interruptions: main cards nobody asked for, per hour and in the busiest five minutes; chips apart. A proposed policy 2 (`qa/ship-2.json`) spends the 40 cards an hour only on those. Its limits were written before the first run. Methods 1 and 2 and policy 1 did not change, and policy 1 still decides.
+
+**Why.** One headline hid which of the three was wrong. The hourly limit is about being interrupted, and an answer the user asked for is no interruption.
+
+**Consequences.** No method that compares words can tell whether a sentence is true or useful: a card with only the expected words still counts. That needs people or a judge. 500 ms is a guess; 0 and 1000 ms are printed beside it.
+
+## ADR 86: One reading of a card row
+
+Date: 2026-12-22
+
+**Context.** The answer window, the main window and the evaluation each decided for themselves what a card row means. A resolved warning became the "latest answer" in the main window, "Cost $500" vanished behind "Cost $50", and prepared answers were invisible to the evaluation.
+
+**Decision.** `shared/cardrow.js` says what a row is: kind, place, detail lines, over or not, may it lead. All three use it. Prepared answers of the Live reading engine now carry the same fields as generated ones; a weak match starts as a chip and becomes the main card when the model agrees. Only a card that could be seen enters the repeat history.
+
+**Consequences.** Rows of old calls are read by the same functions. The board itself (`overlay/v2.js`) stays the owner of which card sits in the main place.
+
+## ADR 87: Hidden means that the window said so
+
+Date: 2026-12-22
+
+**Context.** "Hide all" answered "hidden" when the command could not even be sent.
+
+**Decision.** The answer window reports what is on the screen (`{"ev":"window","state":"shown|hidden|gone"}`). The controller keeps what was asked (`hideAll`) apart from what is known (`hideState`: pending, hidden, failed). No answer within 3 seconds (20 while the window starts), or a dead pipe, is "failed": a notification and an alert say to stop sharing. The main window covers itself at once, also while its state is unknown, and only Show uncovers it.
+
+**Consequences.** What another person sees in a shared screen is still not checked by anything. Share one window, not the screen.
