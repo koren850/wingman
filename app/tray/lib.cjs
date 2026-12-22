@@ -617,6 +617,22 @@ function askNative(o, box) {
 }
 
 /** () => Promise of the settings state JSON (src/settings-edit-cli.ts read), or null. The child gets a bare environment: it never needs a key. */
+function updatesAllowed(r, fs = require("node:fs")) {
+  if (!r) return false; // the settings tool gave no answer: without a clear yes nothing is asked
+  if (r.ok) return r.values?.["updates.check"] === true;
+  // A settings file that cannot be read must not keep the release that fixes it away. An explicit "check: false" still counts.
+  let text;
+  try {
+    text = fs.readFileSync(String(r.userFile), "utf8");
+  } catch {
+    return false;
+  }
+  try {
+    return require("yaml").parse(text)?.updates?.check !== false;
+  } catch {
+    return !/\bcheck\s*:\s*false\b/.test(text);
+  }
+}
 function settingsReader(o) {
   const env = { HOME: process.env.HOME || "", PATH: process.env.PATH || "/usr/bin:/bin", TMPDIR: process.env.TMPDIR || "", NO_COLOR: "1", FORCE_COLOR: "0" };
   if (process.env.WINGMAN_TOOL_TOKEN) env.WINGMAN_TOOL_TOKEN = process.env.WINGMAN_TOOL_TOKEN; // the packaged app refuses a child without it (shared/entry-guard.cjs)
@@ -713,6 +729,7 @@ module.exports = {
   askBeforeCliStart,
   settingsReader,
   uiLanguageOf,
+  updatesAllowed,
   CLI_CONFIRM_MS,
   planMenu,
   PHASE_EDGES,

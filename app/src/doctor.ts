@@ -14,7 +14,7 @@ import { monthSpend } from "./spend.ts";
 import { readPack, packPath, packMissing, packDirs, EXAMPLE_PACK } from "./pack.ts";
 import { checkProfile, profileFile } from "./profile.ts";
 import { buildPrefix, runReflex } from "./reflex.ts";
-import { loadSettings, SettingsError, formatSettingsError, expandHome, USER_SETTINGS_FILE, type Settings } from "./settings.ts";
+import { loadSettings, SettingsError, formatSettingsError, settingsErrorLine, expandHome, USER_SETTINGS_FILE, type Settings } from "./settings.ts";
 import { ModelRegistry, parseModelRef, ConfigError, LLM_PROVIDERS } from "./providers/llm.ts";
 import { getSttProvider, sttChain, loadKeyterms } from "./providers/stt/index.ts";
 import { describe, classifyLlmError } from "./providers/errors.ts";
@@ -59,7 +59,7 @@ try {
 } catch (e) {
   if (e instanceof SettingsError) {
     console.log(formatSettingsError(e));
-    bad("settings invalid", IS_APP ? "fix the setting above, then run the readiness check again" : "fix the key above, then rerun");
+    bad(settingsErrorLine(e), IS_APP ? "fix the setting above, then run the readiness check again" : "fix the key above, then rerun");
   } else bad(`settings failed to load: ${(e as Error).message}`);
   finish();
 }

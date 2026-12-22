@@ -117,4 +117,5 @@ contextBridge.exposeInMainWorld("wingman", {
   setupCopyPack: (pick) => ipcRenderer.invoke("setup:copyPack", pick),
   setupRevealPack: () => ipcRenderer.invoke("setup:revealPack"),
   reveal: (what) => ipcRenderer.invoke("settings:reveal", String(what)),
+  resetSettings: () => ipcRenderer.invoke("settings:reset"),
 });

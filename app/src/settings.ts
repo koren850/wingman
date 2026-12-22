@@ -239,11 +239,17 @@ export class SettingsError extends Error {
     this.name = "SettingsError";
   }
 }
+/** One line that names the first bad key and its file. */
+export function settingsErrorLine(e: SettingsError): string {
+  const i = e.issues[0];
+  return i ? `settings invalid: ${i.key}: ${i.message} (${i.file})` : "settings invalid";
+}
 /** Human-readable multi-line text for a SettingsError (shown in the terminal and the app). */
 export function formatSettingsError(e: SettingsError): string {
   return [
     "Wingman settings are invalid:",
     ...e.issues.map((i) => `  file:    ${i.file}\n  key:     ${i.key}\n  problem: ${i.message}${i.allowed ? `\n  allowed: ${i.allowed}` : ""}\n`),
+    settingsErrorLine(e), // last: the menu bar's notification shows only the last line
   ].join("\n");
 }
 

@@ -826,9 +826,11 @@ function create(ctx) {
         p.stdin?.end(input);
       }
     });
+  const configDir = () => path.join(require("node:os").homedir(), ".config", "wingman");
+  const userSettingsFile = () => process.env.WINGMAN_USER_SETTINGS || path.join(configDir(), "settings.yaml");
   const readSettings = async () => {
     const r = await child(["src/settings-edit-cli.ts", "read"]);
-    if (!r.ok) return { ok: false, message: String(r.message || "unknown error").slice(0, 600) };
+    if (!r.ok) return { ok: false, message: String(r.message || "unknown error").slice(0, 600), userFile: r.userFile ? String(r.userFile) : "" };
     return {
       ok: true,
       items: catalog.describe(r),
@@ -858,12 +860,26 @@ function create(ctx) {
   handle("settings:reveal", (what) => {
     if (what !== "keys" && what !== "settings") throw new Error("bad target");
     return readSettings().then((s) => {
-      const f = what === "keys" ? s.keysFile : s.userFile;
-      if (!f) return false;
+      // With a settings file that cannot be read there is no answer to take the path from: the usual place is shown.
+      const usual = what === "keys" ? path.join(configDir(), "keys.env") : userSettingsFile();
+      const f = (what === "keys" ? s.keysFile : s.userFile) || usual;
       const p = f.startsWith("~/") ? path.join(require("node:os").homedir(), f.slice(2)) : f;
       shell.showItemInFolder(p);
       return true;
     });
+  });
+  // Only for a file that cannot be read: it is renamed, never deleted, and Wingman starts from the defaults.
+  handle("settings:reset", async () => {
+    if (fake || SNAP) return { ok: false, error: "preview" };
+    const r = await readSettings();
+    if (r.ok) return { ok: false, message: "" };
+    const file = r.userFile || userSettingsFile();
+    try {
+      await writes(async () => fs.renameSync(file, `${file}.${new Date().toISOString().replace(/[:.]/g, "-")}.bak`));
+    } catch (e) {
+      return { ok: false, message: String(e.message).slice(0, 300) };
+    }
+    return { ok: true, state: await readSettings() };
   });
   // Advanced (read-only) list for debugging.
   handle(

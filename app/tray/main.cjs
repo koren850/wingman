@@ -354,7 +354,8 @@ app.whenReady().then(() => {
   }
   plans = createPlanStore({ dir: BRIEFS_DIR, readOnly: DRY }); // snapshot mode never converts, sweeps or writes
   // Interface language for the practice call: read from the settings in the background (at most every 5 s), the last known value is used now.
-  let uiLang = "he",
+  // The system language until the settings are read, and for good when they cannot be.
+  let uiLang = /^(he|iw)\b/i.test(String(app.getLocale())) ? "he" : "en",
     uiLangAt = 0;
   const readSettings = lib.settingsReader({ execFile: require("node:child_process").execFile, root: ROOT });
   uiLanguage = () => {
@@ -414,8 +415,7 @@ app.whenReady().then(() => {
       fs,
       execFile: require("node:util").promisify(execFile),
       spawn,
-      // Not readable = not allowed: without a clear yes nothing is asked.
-      enabled: () => readForUpdates().then((r) => !!(r && r.ok && r.values && r.values["updates.check"] === true)),
+      enabled: () => readForUpdates().then((r) => lib.updatesAllowed(r)),
       // Can this version read the user's settings and profile? Only then is the new one asked the same before it replaces this one.
       readable: async () => !!(await readForUpdates())?.ok && !!(await readProfile())?.ok,
       busy: () => ctl.isRunning() || !!state().doctorRunning,
