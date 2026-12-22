@@ -305,6 +305,11 @@ function create(ctx) {
   handle("calls:get", async (id) => {
     const d = data.getCall(CALLS, id);
     if (d && d.memory) d.memory = memLib.afterCall(CALLS, id, { meNames: await meNames() });
+    // One follow-up draft: the summary's email, else the guarded one the engine code builds from the call notes.
+    if (d && d.memory && !d.callSummary?.followUpEmail && !fake && !SNAP) {
+      const r = await feat("followup", { id: String(id) });
+      d.memory.draft = r.ok && typeof r.text === "string" ? r.text : "";
+    }
     if (d) d.held = features.readHeld(CALLS, id); // ratings of held-back moments (Review), { key: "wanted" | "fine" }
     return d;
   });

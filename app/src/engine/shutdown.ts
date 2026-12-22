@@ -153,7 +153,8 @@ async function postCallSummary() {
     if (r.skipped) return;
     if (r.ok) console.log(formatShort(r.summary!, UI_LANG));
     else console.log(`\nSummary failed: ${r.error}`);
-    status("summary", { ok: r.ok, id: log.id });
+    // "fromNotes": the model was not available, so the summary is only the call notes
+    status("summary", { ok: r.ok, id: log.id, ...(r.summary?.model === "memory" ? { fromNotes: true } : {}) });
   } catch (e) {
     try {
       log.write("events", { type: "summary.error", error: eventError(e) });

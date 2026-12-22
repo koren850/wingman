@@ -25,6 +25,8 @@ export type CallExport = {
   durationMin?: number;
   /** "summary" = summary.json; "memory" = no summary file, so the lists come from the call memory. */
   source: "summary" | "memory";
+  /** The summary was made from the call notes because the model was not available: it may miss part of the call. */
+  fromNotes?: true;
   topic?: string;
   summary: string[];
   decisions: string[];
@@ -159,6 +161,7 @@ export function buildExport(callDir: string): CallExport {
     lang,
     ...durationMin(callDir),
     source,
+    ...(hasSummary && sum.model === "memory" ? { fromNotes: true as const } : {}),
     ...(topic ? { topic } : {}),
     summary,
     decisions,
@@ -184,6 +187,7 @@ const L = {
     min: "min",
     placeholders: "Sentences with a price, a date or a promise were replaced by [fill in]. Complete them before you send.",
     kind: "Kind",
+    fromNotes: "Made from the call notes because the AI was not available. It may miss part of the call.",
   },
   he: {
     call: "שיחה",
@@ -199,6 +203,7 @@ const L = {
     min: "דק׳",
     placeholders: "משפטים עם מחיר, תאריך או הבטחה הוחלפו ב-[fill in]. השלימו אותם לפני השליחה.",
     kind: "סוג",
+    fromNotes: "הסיכום נבנה מהערות השיחה כי ה-AI לא היה זמין. ייתכן שחסר בו חלק מהשיחה.",
   },
 } as const;
 
@@ -220,6 +225,7 @@ export function exportCall(callDir: string, format: ExportFormat): string {
   const list = (title: string, items: string[]) => {
     if (items.length) out.push(`## ${title}`, ...items.map((i) => `- ${i}`), "");
   };
+  if (x.fromNotes) out.push(`_${t.fromNotes}_`, "");
   list(hd("summary"), x.summary);
   list(hd("decisions"), x.decisions);
   list(

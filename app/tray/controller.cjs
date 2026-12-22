@@ -225,6 +225,7 @@ function createController(o) {
       if (msg.ev === "consented" && !state.practice && state.planId) usePlan("live");
       if ((msg.ev === "memory" || (msg.ev === "ended" && !msg.crashed)) && !state.practice && state.planId) usePlan("used");
       for (const n of lib.notifications(before, state, msg, lang())) notify(n.title, n.body, n.kind);
+      if (msg.ev === "summary" && msg.background && msg.id && o.summaryStatus) watchSummary(String(msg.id));
       change();
       if (msg.ev === "ended") finish(c, msg.crashed ? 1 : 0); // saved: Start is allowed again while call.ts lingers about 5 s for the answer window
     };
@@ -400,6 +401,19 @@ function createController(o) {
       if (slot.child === c || slot.lingering === c) killGroup(c, "SIGKILL");
     }, 20000); // stuck: force everything off (mic included)
     return true;
+  }
+
+  /** A long call's summary is finished by a process of its own that reports to nobody: look until it is ready or has failed. */
+  function watchSummary(id) {
+    st(() => {
+      const status = o.summaryStatus(id); // "pending" | "ready" | "failed"
+      if (status === "pending") return watchSummary(id);
+      const msg = { ev: "summary", ok: status === "ready", id };
+      const before = state;
+      if (state.callId === id && !slot.child) state = lib.reduce(state, msg);
+      for (const n of lib.notifications(before, state, msg, lang())) notify(n.title, n.body, n.kind, id);
+      change();
+    }, 5000);
   }
 
   const api = {

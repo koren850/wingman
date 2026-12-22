@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { CALLS, USER_DATA } from "./env.ts";
 import { learnSummary, noteWanted, resetLearning } from "./moments/learn.ts";
 import { MOMENT_TAGS, type MomentTag } from "./moments/types.ts";
+import { followupForCall } from "./session/followup.ts";
 import {
   PEOPLE_FILE,
   forgetPast,
@@ -77,6 +78,11 @@ export async function handle(i: Record<string, unknown>): Promise<Record<string,
       if (!(MOMENT_TAGS as readonly string[]).includes(tag) || tag === "SKIP") return { ok: false, reason: "bad-input" };
       noteWanted(tag as MomentTag);
       return { ok: true };
+    }
+    case "followup": {
+      const id = str(i.id, 40);
+      if (!/^[0-9A-Za-z_-]{8,40}$/.test(id)) return { ok: false, reason: "bad-input" };
+      return { ok: true, text: followupForCall(join(CALLS, id)).text };
     }
     case "past.list":
       return { ok: true, people: listPast(peopleFile), ...(loadIndex(peopleFile).state === "unreadable" ? { unreadable: true } : {}) };

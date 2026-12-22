@@ -1208,9 +1208,9 @@ function saveSteps(id, a) {
 }
 
 /** "Write summary" for a call without one: one small AI call on the saved transcript (the same as `wingman calls summary <id> --generate`). */
-function writeSummaryBtn() {
+function writeSummaryBtn(label = "fu.write") {
   const id = state.id,
-    b = btn(T("fu.write"), {
+    b = btn(T(label), {
       id: "write-summary",
       cls: "primary",
       onclick: async () => {
@@ -1228,19 +1228,30 @@ function writeSummaryBtn() {
           return;
         }
         b.disabled = false;
-        b.querySelector("span").textContent = T("fu.write");
+        b.querySelector("span").textContent = T(label);
         fail(r && r.error === "preview" ? "This is a preview, nothing was written." : (r && r.error) || "The summary could not be written.");
       },
     });
   return b;
 }
 // Tab renderers below (tFollowup, tRate, tTranscript, tMissed, tDetails) all take (pane, detail, opts) and fill the pane.
+/** While a background process writes the summary, look every few seconds and redraw the tab once it is done. */
+function awaitSummary(id) {
+  setTimeout(async () => {
+    if (state.id !== id || !$("summary-view")) return;
+    const d = await api.getCall(id).catch(() => null);
+    if (state.id !== id || !$("summary-view")) return;
+    if (d && d.summaryPending) awaitSummary(id);
+    else openCall(id, { tab: "followup" });
+  }, 5000);
+}
 function tFollowup(pane, d) {
   const s = d.callSummary,
     box = h("div", { class: "pane", id: "summary-view" });
   pane.append(box);
   if (!s) {
     const why = summaryWhy(d);
+    if (d.summaryPending) awaitSummary(state.id);
     box.append(
       h(
         "div",
@@ -1323,8 +1334,20 @@ function tFollowup(pane, d) {
       h("div", { class: "eh" }, h("h2", {}, T("fu.emailTitle"))),
       phN ? h("div", { class: "warnrow" }, chip(TP("cnt.placeholder", phN), "warn", { icon: "warning" })) : null,
       email ? h("div", { class: "email" }, emailLines(email)) : h("div", { class: "email muted" }, T("fu.noDraft")),
-      h("div", { class: "foot" }, T("fu.aiNote"), s.model ? ltr(s.model) : null, s.costUsd ? [" · ", ltr("$" + s.costUsd.toFixed(4))] : null),
+      s.model === "memory"
+        ? null
+        : h("div", { class: "foot" }, T("fu.aiNote"), s.model ? ltr(s.model) : null, s.costUsd ? [" · ", ltr("$" + s.costUsd.toFixed(4))] : null),
     );
+    if (s.model === "memory")
+      box.append(
+        h(
+          "div",
+          { class: "warnrow", id: "summary-from-notes", role: "status" },
+          ico("warning"),
+          h("span", {}, T("fu.fromNotes")),
+          writeSummaryBtn("fu.writeAgain"),
+        ),
+      );
     box.append(
       h(
         "div",

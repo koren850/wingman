@@ -28,6 +28,7 @@ const { askClock } = require("../shared/ask.js");
 const { createController } = require("./controller.cjs");
 require("../shared/permissions.cjs").install(app); // no browser permission is ever granted to a window
 const windowHost = require("../dashboard/window.cjs");
+const callData = require("../dashboard/lib.cjs");
 const { createControlServer } = require("./control-socket.cjs");
 const { createPlanStore } = require("./plans.cjs");
 const { createCaptureHost } = require("./capture-host.cjs");
@@ -392,7 +393,15 @@ app.whenReady().then(() => {
     plans,
     logPath: SNAPSHOT ? "" : LOGS,
     tmpDir: app.getPath("temp"),
-    notify: (t, b, kind) => notify(t, b, kind === "summary" ? { view: "call", id: ctl.getState().callId, tab: "followup" } : undefined),
+    notify: (t, b, kind, id) => notify(t, b, kind === "summary" ? { view: "call", id: id || ctl.getState().callId, tab: "followup" } : undefined),
+    summaryStatus: (id) => {
+      try {
+        if (fs.existsSync(path.join(CALLS_DIR, id, "summary.json"))) return "ready";
+        return callData.callSummaryPending(CALLS_DIR, id) ? "pending" : "failed";
+      } catch {
+        return "failed";
+      }
+    },
     onChange,
   });
   if (!SNAPSHOT) {

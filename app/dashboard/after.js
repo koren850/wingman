@@ -1,18 +1,8 @@
 "use strict";
 // After the call: what is still open, and a follow-up draft, both from the notes Wingman kept during the call (the call memory).
-// d.memory comes from the main process (dashboard/memlib.cjs afterCall): { ver, loops: { questions, promises, theirs, cover }, decisions, empty } or null.
-// The draft is plain text built from those lines (shared/memview.js draftText). It is not written by AI and never sent anywhere. All text goes in with textContent.
+// d.memory comes from the main process (dashboard/memlib.cjs afterCall): { ver, loops: { questions, promises, theirs, cover }, decisions, draft? } or null.
+// `draft` is the guarded follow-up from the call notes, in the call language (src/session/followup.ts). It is not written by AI and never sent anywhere. All text goes in with textContent.
 // Classic script, loaded after knows.js (uses h, T, chip, copyBtn, dirOf, langOf, WingmanMemView).
-
-/** The words of the follow-up note, in the window's language. */
-const afterDraftLabels = () => ({
-  hello: T("after.draft.hello"),
-  decided: T("after.draft.decided"),
-  weOwe: T("after.draft.weOwe"),
-  youOwe: T("after.draft.youOwe"),
-  open: T("after.draft.open"),
-  bye: T("after.draft.bye"),
-});
 
 /** The section for the Follow-up tab. Returns null when the call has no notes (an older call, or notes were off). */
 function afterMemory(d) {
@@ -50,16 +40,16 @@ function afterMemory(d) {
     );
   }
   if (!any) sec.append(h("p", { class: "muted", id: "after-loops-none" }, T("after.loops.none")));
-  const draft = WingmanMemView.draftText({ decisions: m.decisions || [], loops: L }, afterDraftLabels());
-  const box = h("div", { class: "emailbox after-draft", "aria-labelledby": "after-draft-h" });
-  box.append(h("div", { class: "eh" }, h("h3", { id: "after-draft-h" }, T("after.draft.title"))));
-  if (draft.empty) box.append(h("p", { class: "muted" }, T("after.draft.empty")));
-  else
+  // Only when the summary has no email of its own: one draft on the page, never two.
+  if (m.draft && !(d.callSummary && d.callSummary.followUpEmail)) {
+    const box = h("div", { class: "emailbox after-draft", "aria-labelledby": "after-draft-h" });
     box.append(
-      h("pre", { class: "email after-draft-text", id: "after-draft-text", dir: "auto", lang: langOf(draft.text) }, draft.text),
+      h("div", { class: "eh" }, h("h3", { id: "after-draft-h" }, T("after.draft.title"))),
+      h("pre", { class: "email after-draft-text", id: "after-draft-text", dir: "auto", lang: langOf(m.draft) }, m.draft),
       h("div", { class: "foot" }, T("after.draft.note")),
-      copyBtn(T("after.draft.copy"), () => draft.text, { cls: "primary", what: T("tab.followup") }),
+      copyBtn(T("after.draft.copy"), () => m.draft, { cls: "primary", what: T("tab.followup") }),
     );
-  sec.append(box);
+    sec.append(box);
+  }
   return sec;
 }
