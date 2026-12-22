@@ -33,7 +33,7 @@ Reading a held-out split is a one-time act. The command asks "yes?" before each 
 
 ## What it writes
 
-- The folder `data/cassettes/` is created by the run. In it: `dev-notes.cassette.json` (each meeting with its own notes prepared, and no example pack; `pnpm cassette:record --prep none` records what a new user with nothing prepared gets), `memory.cassette.json`, `judge-set.cassette.json` and one file per held-out split. These are the recordings. Keep them; later runs replay them for free.
+- Recordings in `data/cassettes/`: `dev-notes.cassette.json` (each meeting with its own notes prepared, and no example pack; `pnpm cassette:record --prep none` records what a new user with nothing prepared gets), `memory.cassette.json`, `judge-set.cassette.json` and one file per held-out split. These are the recordings. Keep them; later runs replay them for free.
 - `qa/recorded-baseline.json`: the `v2Recorded` numbers and the cassette they came from. Not written if the dev eval against the recording failed.
 - `qa/out/morning.md`: one page with what ran, what each step cost, the cost check, the dev eval and the held-out read. Open this first.
 
