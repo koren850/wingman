@@ -152,3 +152,15 @@ test("Copy summary has all four sections, headed in the language of the call", a
   assert.ok(text.includes("כמה זמן שומרים"));
   assert.ok(!/Me:|Decisions/.test(text));
 });
+
+test("every reason a moment did not become a card has words in both languages", () => {
+  const { REASONS } = req(`${ROOT}/dashboard/reviewlib.js`) as { REASONS: Record<string, string> };
+  const en = req(`${ROOT}/dashboard/strings.en.js`) as Record<string, string>,
+    he = req(`${ROOT}/dashboard/strings.he.js`) as Record<string, string>;
+  const guards = ["price", "date", "number", "promise", "unclaimed"].map((r) => `guard:${r}`); // the rules of guards.ts
+  for (const reason of [...Object.keys(REASONS), ...guards]) {
+    const key = `rev.r.${reason}`;
+    assert.match(he[key], /\p{Script=Hebrew}/u, key);
+    assert.equal(en[key], REASONS[reason], key);
+  }
+});
