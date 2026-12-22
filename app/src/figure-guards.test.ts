@@ -76,3 +76,34 @@ test("a Spanish call shows no model line to say; an English question afterwards 
     JSON.stringify(e.screen()),
   );
 });
+
+test("the same amount in other words is backed; the same number in another currency is not", () => {
+  const ok = (own: string, say: string, q = "How much is hosting?") => guardGrounded(say, own, q).ok;
+  const he = "כמה עולה אחסון?";
+  assert.ok(ok("אחסון 1,200 ₪ לחודש", 'זה 1200 ש"ח לחודש', he));
+  assert.ok(ok('אחסון 1,200 ש"ח לחודש', "זה 1,200 ₪ לחודש", he));
+  assert.ok(ok("אחסון 1200 שקל לחודש", "זה 1200 שקלים לחודש", he));
+  assert.ok(ok("Hosting is $50 per month", "It is 50 dollars per month"));
+  assert.ok(ok("Hosting is USD 50 per month", "It is $50 per month"));
+  assert.ok(ok("Hosting is €50 per month", "It is 50 euros per month"));
+  assert.ok(!ok("Hosting is €50 per month", "It is 50 dollars per month"));
+  assert.ok(!ok("Hosting is $50 per month", "It is 50 ₪ per month"));
+  assert.ok(!ok("Hosting is CAD 50 per month", "It is $50 per month"));
+  assert.ok(!ok("אחסון 1200 ₪ לחודש", 'זה 200 ש"ח לחודש', he));
+  assert.ok(!ok("אחסון 1200 ₪ לחודש", "זה 1200 דולר לחודש", he));
+});
+
+test('"it costs" before a backed price does not refuse it; a wrong price after it is still refused', () => {
+  const ok = (own: string, say: string, q: string) => guardGrounded(say, own, q).ok;
+  const he = "כמה עולה אחסון?",
+    en = "How much is hosting?";
+  assert.ok(ok("מחיר האחסון 1,200 ₪ לחודש", "זה עולה 1,200 ₪ לחודש", he));
+  assert.ok(ok("מחיר האחסון 1,200 ₪ לחודש", 'האחסון יעלה 1200 ש"ח לחודש', he));
+  assert.ok(ok("Hosting is $50 per month", "Hosting costs $50 per month", en));
+  assert.ok(!ok("מחיר האחסון 1,200 ₪ לחודש", "זה עולה 1,300 ₪ לחודש", he));
+  assert.ok(!ok("מחיר האחסון 1,200 ₪ לחודש", "זה עולה 200 ₪ לחודש", he));
+  assert.ok(!ok("מחיר האחסון 1,200 ₪ לחודש", "זה עולה 1,200 ₪ וההקמה עולה 300", he));
+  assert.ok(!ok("Hosting is $50 per month", "Hosting costs $50 and setup costs 90", en));
+  assert.ok(!ok("Hosting is $50 per month", "Hosting costs 50 euros per month", en));
+  assert.ok(!ok("Hosting is $50 per month. Setup is $90.", "Hosting costs $90 per month", en));
+});

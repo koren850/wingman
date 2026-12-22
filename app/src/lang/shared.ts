@@ -19,6 +19,14 @@ const DOTTED_DAY_MONTH = new RegExp(
 /** ISO currency codes, matched in capitals only ("CAD" is money, "a cad drawing" is not). */
 export const ISO_CODES = "AED|AUD|BRL|CAD|CHF|CNY|CZK|DKK|EUR|GBP|HKD|HUF|ILS|INR|JPY|KRW|MXN|NOK|NZD|PLN|RUB|SAR|SEK|SGD|USD|ZAR";
 
+/** The other ways to write a currency that has a sign of its own. Only names of that one currency: "pounds" is also a weight, "CAD" is not "$". */
+export const CURRENCY_NAMES: [sign: string, names: string][] = [
+  ["₪", "ש\"ח|ש״ח|ש''ח|שח|שקלים|שקל|nis|ils|shekels?"],
+  ["$", "דולרים|דולר|usd|dollars?|bucks"],
+  ["€", "יורו|אירו|eur|euros?"],
+  ["£", "gbp"],
+];
+
 /** Price patterns with no language of their own (currency symbols, amounts with a currency word). */
 export const SHARED_PRICE: RegExp[] = [
   /\p{Sc}\s?\p{Nd}/u,
