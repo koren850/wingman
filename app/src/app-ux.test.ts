@@ -172,7 +172,7 @@ test("settings tabs: Basics, Keys, Help engine, Privacy, Advanced, in this order
   assert.equal(SS.tabOf("anything.unlisted"), "advanced");
   // no tab but Advanced lists the engine switch, even if the catalog does not mark it
   for (const id of SS.TAB_IDS.filter((x: string) => x !== "advanced")) assert.ok(!SS.tabKeys(id, items).includes("moments.engine"), id);
-  assert.deepEqual(SS.tabKeys("basics", items), ["stt.language", "@mic", "overlay.display", "ui.language"]);
+  assert.deepEqual(SS.tabKeys("basics", items), ["stt.language", "@mic", "overlay.display", "overlay.layout", "ui.language"]);
   // every key of the old main page is on exactly one tab
   for (const k of SS.MAIN_ORDER.filter((x: string) => !x.startsWith("@"))) assert.notEqual(SS.tabOf(k), "advanced", k + " must stay off Advanced");
   const seen = SS.TABS.flatMap((t: { keys: string[] }) => t.keys);
@@ -311,9 +311,14 @@ test("tray menu text: every item is in English and Hebrew with the same placehol
   assert.equal(MT.tt("en", "no-such-key"), "no-such-key");
 });
 
-test("tray menu text: the menu in tray/main.cjs only uses keys that exist, and every key is used", () => {
-  const src = readFileSync(join(DASH, "..", "tray", "main.cjs"), "utf8");
-  const used = new Set([...src.matchAll(/\b(?:t|tt)\((?:uiLanguage\(\), )?"(\w+)"/g)].map((m) => m[1]));
+test("tray menu text: the tray files only use keys that exist, and every key is used", () => {
+  const src = ["main.cjs", "lib.cjs", "controller.cjs"].map((f) => readFileSync(join(DASH, "..", "tray", f), "utf8")).join("\n");
+  // t("key"), tt(lang, "key"), a choice of two keys inside the call, and add(kind, "key", ...) for the title of a notification
+  const calls = [
+    ...src.matchAll(/\b(?:t|tt)\((?:uiLanguage\(\), |lang\(\), |lang, |o\.lang \|\| "en", )?([^()]*?)[,)]/g),
+    ...src.matchAll(/\badd\("[\w-]+", ("\w+")/g),
+  ];
+  const used = new Set(calls.flatMap((m) => [...m[1].matchAll(/(?<!=== )"(\w+)"/g)].map((x) => x[1])));
   for (const k of used) assert.ok(k in MT.T, "used but missing: " + k);
   const unused = Object.keys(MT.T).filter((k) => !used.has(k));
   assert.deepEqual(unused, [], "texts nobody shows");

@@ -73,6 +73,7 @@ if (SNAPSHOT && process.platform === "darwin") {
     /* no dock */
   }
 }
+if (process.platform === "win32") app.setAppUserModelId("com.wingman.app"); // the id of the installed shortcut (electron-builder.cjs appId): Windows shows no notification without it
 if (!SNAPSHOT) {
   app.dock && app.dock.hide(); // menu-bar first: in the Dock only while the window is open
   gotLock = app.requestSingleInstanceLock(); // a second launch hands over to the first one (second-instance below) and exits
@@ -163,7 +164,7 @@ const startKey = lib.createStartKey({
   },
   log: logLine,
 });
-const confirmDelete = () => void lib.confirmStopDelete({ dialog, stopDelete: () => ctl.stopDelete() }).catch(() => {});
+const confirmDelete = () => void lib.confirmStopDelete({ dialog, lang: uiLanguage(), stopDelete: () => ctl.stopDelete() }).catch(() => {});
 // The app's quit state: "running" -> "confirmingQuit" (the dialog is open) -> "quitting" (the call is stopping, then the app exits).
 // A second quit click is ignored outside "running"; no new call starts in "quitting" (the controller asks canStart); a quit that is
 // cancelled or fails goes back to "running".
@@ -212,7 +213,7 @@ function refresh() {
   const s = state(),
     running = ctl.isRunning();
   startKey.sync(running && s.phase === "waiting");
-  const v = lib.view(s, Date.now());
+  const v = lib.view(s, Date.now(), uiLanguage());
   const L = uiLanguage(); // menu language (ui.language); it is part of the menu key, so a change rebuilds the menu
   const t = (k, p) => tt(L, k, p);
   tray.setTitle(v.title, { fontType: "monospacedDigit" });
@@ -342,13 +343,7 @@ app.whenReady().then(() => {
     });
     if (mig.status === "migrated" || mig.status === "failed")
       setTimeout(
-        () =>
-          notify(
-            "Wingman",
-            mig.status === "migrated"
-              ? `Your calls and meetings now live in ${userPaths.dataDir()}. The old copy in the Wingman folder was left in place.`
-              : "Could not copy your old data to the new folder. See Show log.",
-          ),
+        () => notify("Wingman", mig.status === "migrated" ? tt(uiLanguage(), "nMoved", { dir: userPaths.dataDir() }) : tt(uiLanguage(), "nMoveFailed")),
         1500,
       );
     fs.mkdirSync(CALLS_DIR, { recursive: true, mode: 0o700 });
@@ -396,7 +391,7 @@ app.whenReady().then(() => {
     plans,
     logPath: SNAPSHOT ? "" : LOGS,
     tmpDir: app.getPath("temp"),
-    notify: (t, b) => notify(t, b, /summary ready/i.test(t) ? { view: "call", id: ctl.getState().callId, tab: "followup" } : undefined),
+    notify: (t, b, kind) => notify(t, b, kind === "summary" ? { view: "call", id: ctl.getState().callId, tab: "followup" } : undefined),
     onChange,
   });
   if (!SNAPSHOT) {
@@ -427,6 +422,7 @@ app.whenReady().then(() => {
     });
   }
   host = windowHost.create({
+    uiLanguage,
     updates,
     listMics: captureHost ? () => captureHost.devices() : undefined,
     app,
@@ -455,9 +451,9 @@ app.whenReady().then(() => {
       info: () => ({ pid: process.pid, version: app.getVersion() }),
       askCliStart: () => lib.askBeforeCliStart({ run: askRun }),
       confirm: {
-        start: () => lib.confirmCliStart({ dialog }),
-        consent: () => lib.confirmCliConsent({ dialog }),
-        stopDelete: () => lib.confirmCliStopDelete({ dialog }),
+        start: () => lib.confirmCliStart({ dialog, lang: uiLanguage() }),
+        consent: () => lib.confirmCliConsent({ dialog, lang: uiLanguage() }),
+        stopDelete: () => lib.confirmCliStopDelete({ dialog, lang: uiLanguage() }),
       },
     });
     controlServer.start().catch((e) => logLine("control socket not started: " + e.message));

@@ -35,6 +35,102 @@ const T = {
     "Quitting stops the call first: it is saved and the summary is written (up to 20 seconds), then Wingman closes.",
     "יציאה עוצרת קודם את השיחה: היא נשמרת והסיכום נכתב (עד 20 שניות), ואז Wingman נסגר.",
   ],
+  // status line and health lines of the menu
+  stIdle: ["Wingman · no call", "Wingman · אין שיחה"],
+  stStarting: ["Starting…", "מתחיל…"],
+  stWaiting: ["Waiting for you to start listening: nothing is sent yet", "מחכה לאישור שלך להאזין: עוד לא נשלח דבר"],
+  stAsk: ["Listening for your question", "מאזין לשאלה שלך"],
+  stPractice: ["Practice call (pretend caller)", "שיחת תרגול (מתקשר מדומה)"],
+  stLive: ["Listening", "מאזין"],
+  stNotes: ["{n} notes", "{n} הערות"],
+  stSavingShort: ["Saving the call (summary skipped)…", "שומר את השיחה (בלי סיכום)…"],
+  stSaving: ["Saving the call and writing the summary…", "שומר את השיחה וכותב את הסיכום…"],
+  stOneScreen: ["No answer window (only one screen): cards are saved", "אין חלון תשובות (מסך אחד בלבד): הכרטיסים נשמרים"],
+  stOverlayClosed: ["Answer window closed", "חלון התשובות נסגר"],
+  // notifications
+  nReady: ["Wingman is ready", "Wingman מוכן"],
+  nReadyBody: [
+    "Waiting for you to start listening. Press Ctrl+Opt+Return or choose Start listening in the menu bar. Nothing is sent before that.",
+    "מחכה לאישור שלך להאזין. לחץ Ctrl+Opt+Return או בחר בתפריט ״התחל להאזין״. לפני כן לא נשלח דבר.",
+  ],
+  nClient: ["Client spotted", "זוהה לקוח"],
+  nClientBody: ["Looks like {name}. Confirm it in the Wingman window or the menu bar.", "נראה שזה {name}. אשר בחלון Wingman או בתפריט."],
+  nClientHidden: ["Confirm it in the Wingman window.", "אשר בחלון Wingman."],
+  nOverlay: ["Answer window is not showing", "חלון התשובות לא מוצג"],
+  nOverlayOne: [
+    "Only one screen, so the answer window stays closed and never shows in a screen share. Still listening; cards are saved. Connect a second screen before the next call.",
+    "יש מסך אחד בלבד, ולכן חלון התשובות נשאר סגור ולא יופיע בשיתוף מסך. ההאזנה נמשכת והכרטיסים נשמרים. חבר מסך שני לפני השיחה הבאה.",
+  ],
+  nOverlayClosed: [
+    "It closed. Still listening; cards are saved. Open the Wingman window to see them.",
+    "הוא נסגר. ההאזנה נמשכת והכרטיסים נשמרים. פתח את חלון Wingman כדי לראות אותם.",
+  ],
+  nSumLater: ["Call summary is being written", "סיכום השיחה נכתב"],
+  nSumLaterBody: [
+    "A long call takes more time. It is finishing in the background and will show in the call when it is ready.",
+    "שיחה ארוכה דורשת יותר זמן. הסיכום מסתיים ברקע ויופיע בשיחה כשיהיה מוכן.",
+  ],
+  nSum: ["Call summary ready", "סיכום השיחה מוכן"],
+  nSumBody: [
+    "Summary, next steps and a draft follow-up email: click here to open the Follow-up tab.",
+    "סיכום, צעדים הבאים וטיוטת מייל המשך: לחץ כאן כדי לפתוח את לשונית ההמשך.",
+  ],
+  nNoSum: ["No call summary", "אין סיכום לשיחה"],
+  nNoSumBody: [
+    "It could not be written. Open the call in Wingman and try again, or run: pnpm summary latest",
+    "לא הצלחנו לכתוב אותו. פתח את השיחה ב-Wingman ונסה שוב, או הרץ: pnpm summary latest",
+  ],
+  nOff: ["Wingman turned itself off", "Wingman כיבה את עצמו"],
+  nOffBody: [
+    "Not listening any more ({why}). Check the Wingman window, then start a new call.",
+    "ההאזנה הופסקה ({why}). בדוק את חלון Wingman ואז התחל שיחה חדשה.",
+  ],
+  nProblem: ["Wingman problem", "בעיה ב-Wingman"],
+  nCrash: ["Wingman stopped unexpectedly", "Wingman נעצר במפתיע"],
+  nCrashBody: [
+    "{why}. Start a new call when you are ready; Show log in the menu bar has the details.",
+    "{why}. התחל שיחה חדשה כשתהיה מוכן; הפרטים בתפריט, ״הצג יומן״.",
+  ],
+  nNoStart: ["Wingman could not start", "Wingman לא הצליח להתחיל"],
+  nNoStartBody: [
+    "{why}. Quit Wingman from the menu bar and open it again; if it keeps happening, choose Show log.",
+    "{why}. צא מ-Wingman דרך התפריט ופתח אותו שוב; אם זה חוזר, בחר ״הצג יומן״.",
+  ],
+  nPractice: ["Practice call", "שיחת תרגול"],
+  nPracticeBody: [
+    "A pretend caller is talking{plan}. Watch the answer window on your second screen. Nothing is sent anywhere.",
+    "מתקשר מדומה מדבר{plan}. הסתכל על חלון התשובות במסך השני. שום דבר לא נשלח.",
+  ],
+  nPracticePlan: [', and your Plan "{name}" is in use', ", והפגישה המוכנה ״{name}״ בשימוש"],
+  nMoved: [
+    "Your calls and meetings now live in {dir}. The old copy in the Wingman folder was left in place.",
+    "השיחות והפגישות שלך נמצאות עכשיו ב-{dir}. העותק הישן בתיקיית Wingman נשאר במקומו.",
+  ],
+  nMoveFailed: ["Could not copy your old data to the new folder. See Show log.", "לא הצלחנו להעתיק את הנתונים הישנים לתיקייה החדשה. ראה ״הצג יומן״."],
+  // questions
+  cancel: ["Cancel", "ביטול"],
+  qDelete: ["Stop and delete", "עצור ומחק"],
+  qDeleteAsk: ["Stop this call and delete it?", "לעצור את השיחה ולמחוק אותה?"],
+  qDeleteDetail: [
+    "The recording, transcript, cards and summary of this call are erased for good. This cannot be undone.",
+    "ההקלטה, התמלול, הכרטיסים והסיכום של השיחה יימחקו לתמיד. אי אפשר לבטל את זה.",
+  ],
+  qStart: ["Start the call", "התחל שיחה"],
+  qStartAsk: ["A program on this Mac wants to start a Wingman call.", "תוכנה במחשב הזה רוצה להתחיל שיחת Wingman."],
+  qStartDetail: [
+    "It used the wingman command. Starting means Wingman listens to the microphone and sends the audio for transcription. Only start if you asked for this.",
+    "היא השתמשה בפקודה wingman. אם תתחיל, Wingman יאזין למיקרופון וישלח את השמע לתמלול. התחל רק אם ביקשת את זה.",
+  ],
+  qListenAsk: ["A program on this Mac wants Wingman to start listening.", "תוכנה במחשב הזה רוצה ש-Wingman יתחיל להאזין."],
+  qListenDetail: [
+    "You asked Wingman to wait for your go-ahead. Starting means it listens to the microphone and sends the audio for transcription. Only continue if you asked for this.",
+    "ביקשת ש-Wingman יחכה לאישור שלך. אם תאשר, הוא יאזין למיקרופון וישלח את השמע לתמלול. המשך רק אם ביקשת את זה.",
+  ],
+  qCliDeleteAsk: ["A program on this Mac wants to stop this call and delete it.", "תוכנה במחשב הזה רוצה לעצור את השיחה ולמחוק אותה."],
+  qCliDeleteDetail: [
+    "It used the wingman command. The recording, transcript, cards and summary are erased for good. Only continue if you asked for this.",
+    "היא השתמשה בפקודה wingman. ההקלטה, התמלול, הכרטיסים והסיכום יימחקו לתמיד. המשך רק אם ביקשת את זה.",
+  ],
 };
 
 /** Text for `key` in `lang` ("en" or "he"; anything else = Hebrew, like src/htext.ts). {name} style placeholders are filled from `p`. */

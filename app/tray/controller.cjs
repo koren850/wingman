@@ -7,6 +7,7 @@ const { StringDecoder } = require("node:string_decoder");
 const defaultLib = require("./lib.cjs");
 const Plans = require("../shared/plans.js");
 const { createSlot } = require("./slot.cjs");
+const { tt } = require("./menu-text.cjs");
 
 /** The complete list of things that can ever be written to a call's stdin. Notes are cleaned and capped before they get here. */
 const COMMANDS = Object.freeze([
@@ -26,7 +27,7 @@ const COMMANDS = Object.freeze([
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
- * notify?(title, body), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
+ * notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
  * State lives in lib.reduce; every change calls onChange so the tray and window can redraw. Only one call child at a time.
  * @param {any} o Options as listed above.
  * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, confirmClient, note, ask, speaker, mode,
@@ -57,6 +58,7 @@ function createController(o) {
   // doctor/engine word permission hints for the installed app, not a terminal; captureEnv() = where the app's audio capture listens (tray/capture-bridge.cjs)
   const appEnv = () => (process.versions.electron ? { WINGMAN_APP: "1", ...(o.captureEnv ? o.captureEnv() : {}) } : {});
   const notify = o.notify || (() => {});
+  const lang = () => (o.uiLanguage ? o.uiLanguage() : "en"); // notifications and questions use the interface language
   const clock = o.now || Date.now;
   let stopSentAt = 0; // when the "stop" command last went to the engine (0 = never)
   const DOCTOR_TIMEOUT_MS = o.doctorTimeoutMs || 90_000;
@@ -104,10 +106,7 @@ function createController(o) {
     set({ ev: "exit", code });
     finishDelete(c);
     if (code && code !== 0 && !state.endedCleanly && !state.offReason)
-      notify(
-        "Wingman stopped unexpectedly",
-        `${state.lastError ? state.lastError.slice(0, 120) : `Exit code ${code}`}. Start a new call when you are ready; Show log in the menu bar has the details.`,
-      );
+      notify(tt(lang(), "nCrash"), tt(lang(), "nCrashBody", { why: state.lastError ? state.lastError.slice(0, 120) : `Exit code ${code}` }));
     change();
   }
 
@@ -159,7 +158,7 @@ function createController(o) {
     let c;
     const spawnFailed = (e) => {
       logLine("ERR spawn " + e.message);
-      notify("Wingman could not start", `${e.message}. Quit Wingman from the menu bar and open it again; if it keeps happening, choose Show log.`);
+      notify(tt(lang(), "nNoStart"), tt(lang(), "nNoStartBody", { why: e.message }));
       if (c && slot.child === c) slot.to("idle");
       set({ ev: "stderr", text: e.message });
       if (c) finished.add(c);
@@ -198,7 +197,7 @@ function createController(o) {
       // saved its first memory ({ev:"memory"}, sent by the engine) or, for the engine without memory, when the call ends cleanly.
       if (msg.ev === "consented" && !state.practice && state.planId) usePlan("live");
       if ((msg.ev === "memory" || (msg.ev === "ended" && !msg.crashed)) && !state.practice && state.planId) usePlan("used");
-      for (const n of lib.notifications(before, state, msg)) notify(n.title, n.body);
+      for (const n of lib.notifications(before, state, msg, lang())) notify(n.title, n.body, n.kind);
       change();
       if (msg.ev === "ended") finish(c, msg.crashed ? 1 : 0); // saved: Start is allowed again while call.ts lingers about 5 s for the answer window
     };
@@ -311,8 +310,8 @@ function createController(o) {
     } else drop();
     if (ok)
       notify(
-        "Practice call",
-        `A pretend caller is talking${exp ? `, and your Plan "${Plans.label(exp.meeting).slice(0, 40)}" is in use` : ""}. Watch the answer window on your second screen. Nothing is sent anywhere.`,
+        tt(lang(), "nPractice"),
+        tt(lang(), "nPracticeBody", { plan: exp ? tt(lang(), "nPracticePlan", { name: Plans.label(exp.meeting).slice(0, 40) }) : "" }),
       );
     return ok;
   }

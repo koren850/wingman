@@ -1,10 +1,11 @@
 "use strict";
 // Pure bidi tokenizer shared by the main window, the answer window (classic scripts) and the unit tests (require).
 // An LTR island starts and ends with a letter/digit (a leading "+" before a digit is allowed for phone numbers),
+// a currency sign before or after a number and a "%" after one belong to it: outside the island they would flip to the other side,
 // so Hebrew prefix letters + "-" (ו-webhooks, ל-CRM) and trailing punctuation stay outside the island.
 (function (root) {
   // split() with one capture group puts the matched tokens at odd indexes (used below). The lookbehind enforces the "ends with letter/digit/slash" rule.
-  const TOKEN = /(\+?[A-Za-z0-9](?:[A-Za-z0-9@+._:/#?&=%~-]|,(?=\d))*(?<=[A-Za-z0-9/]))/;
+  const TOKEN = /((?:\+|[$€£₪](?=\d))?[A-Za-z0-9](?:[A-Za-z0-9@+._:/#?&=%~-]|,(?=\d))*(?<=[A-Za-z0-9/])(?:(?<=\d)[%$€£₪])?)/;
   /**
    * Split text into [{ text, ltr }] segments; ltr segments are Latin/number/email/URL/phone tokens (3+ chars).
    * A short number or word next to an island ("8 Nov", "Node 18", "PHP 8.2", "Google Cloud Platform") joins it, so the word order never flips in a Hebrew line.

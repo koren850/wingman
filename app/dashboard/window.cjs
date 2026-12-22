@@ -440,7 +440,7 @@ function create(ctx) {
       case "skipSummary":
         return { ok: controller.skipSummary() }; // fixed command "skip-summary" to the running call
       case "stopDelete": {
-        const done = await lib.confirmStopDelete({ dialog, win, stopDelete: () => controller.stopDelete() }); // the same confirmation as the tray
+        const done = await lib.confirmStopDelete({ dialog, win, lang: ctx.uiLanguage ? ctx.uiLanguage() : "en", stopDelete: () => controller.stopDelete() }); // the same confirmation as the tray
         return { ok: done, cancelled: !done };
       }
       default:

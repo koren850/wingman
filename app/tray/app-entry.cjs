@@ -57,7 +57,7 @@ const afterDash = (list) => {
   const i = list.indexOf("--");
   return i < 0 ? [] : list.slice(i + 1);
 };
-/** Background process: no Dock icon, and its own Chromium folder per role (the menu-bar app owns the main one; helpers must not share one). */
+/** Background process: no Dock icon, and its own Chromium folder per role, inside the app's one folder (the menu-bar app owns that one; helpers must not share it). */
 function backgroundProcess(role) {
   try {
     app.setActivationPolicy("accessory");
@@ -65,7 +65,7 @@ function backgroundProcess(role) {
   } catch {
     /* no dock */
   }
-  app.setPath("userData", path.join(app.getPath("appData"), "Wingman-helper-" + role));
+  app.setPath("userData", path.join(app.getPath("appData"), "Wingman", "helpers", role));
 }
 /** Flushes stdout and stderr, then ends the process. */
 function finish(code) {
