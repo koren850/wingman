@@ -148,7 +148,7 @@ function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
 }
 
 test("check: one request without anything about the user; the button appears; asked again only after an hour", async (t) => {
-  const { u, seen, world } = setup(t);
+  const { u, seen, world } = setup(t, { platform: process.platform === "win32" ? "win32" : "darwin" }); // a Mac app path cannot be made on a Windows disk
   await u.check();
   assert.deepEqual([u.state().phase, u.state().version, u.state().canInstall], ["available", "0.2.0", true]);
   assert.deepEqual(seen.headers, [{ accept: "application/vnd.github+json", "user-agent": "Wingman" }]);
