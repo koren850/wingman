@@ -68,7 +68,7 @@ Remaining risks: grounding is a text rule, not understanding; a note in other wo
 | E4 | High | The evaluation uses the demo pack, no plan and no speaker numbers | In Progress (WIP) |
 | E5 | Medium | The noisy sample is 8 English and 0 Hebrew; a skipped case counts as no loss | In Progress (WIP) |
 | E6 | Medium | No evidence bundle per run | In Progress (WIP) |
-| R4 | Medium | Recovery is not tested per channel | Pending |
+| R4 | Medium | Recovery is not tested per channel | Already Resolved in the code: clean close, error then close, dead socket, Stop during a reopen and the bounded buffer were tested (`stt-terminal`, `stt-channel-reliability`, `stt-ring`, `stt-failback-wake`). Two gaps got tests, which passed at once: a retired stream that comes back late, and one side failing alone (`stt-retired.test.ts`) |
 | C1 | High | No versioned card event and exposure record; what was visible cannot be rebuilt | Pending |
 | U1 | Medium | Practice before keys; exact screen-share text; "Hide all meeting content"; accessibility | In Progress: the "transcript hidden" text says what can still be seen (English and Hebrew) |
 | K1 | Medium | README install text, preview and supported gates, hashes, source rewrites in packaging, fixtures in the package | Pending |
