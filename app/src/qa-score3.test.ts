@@ -89,11 +89,7 @@ test("a requested answer is no interruption; a card nobody asked for is, and a c
   const t = g.lines.find((l) => l.id === m.afterLine)!.t;
   const s = score3(
     { ...g, moments: [m] },
-    [
-      card("1", t + 100, "An answer"),
-      card("2", t + 9000, "A thought", { turnId: "o2" }),
-      card("3", t + 9500, "Small", { turnId: "o3", placement: "chip" }),
-    ],
+    [card("1", t + 100, "An answer"), card("2", t + 9000, "A thought", { turnId: "o2" }), card("3", t + 9500, "Small", { turnId: "o3", placement: "chip" })],
     g.lines.at(-1)!.t,
   );
   assert.deepEqual([s.unasked.length, s.chips], [1, 1]);
