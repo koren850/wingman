@@ -158,7 +158,7 @@ test("stage for Windows: complete, no audiotee, the smoke check finds nothing mi
 });
 
 test("smoke mode: a key saved by the app must be readable by the tool process", async () => {
-  const fsOk = { existsSync: () => true, mkdtempSync: () => "/scratch", rmSync: () => undefined };
+  const fsOk = { existsSync: () => true, mkdtempSync: () => "/scratch", mkdirSync: () => undefined, rmSync: () => undefined };
   const store = new Map<string, string>();
   const keychain = { set: (p: string, v: string) => store.set(p, v), get: (p: string) => store.get(p) ?? null, remove: (p: string) => store.delete(p) };
   const run = (toolSees: boolean) =>
@@ -185,7 +185,7 @@ test("smoke mode: a key saved by the app must be readable by the tool process", 
 });
 
 test("smoke mode: reports every problem, tries the key store in a scratch folder, runs a bundled tool", async () => {
-  const fsOk = { existsSync: () => true, mkdtempSync: () => "/scratch", rmSync: () => undefined };
+  const fsOk = { existsSync: () => true, mkdtempSync: () => "/scratch", mkdirSync: () => undefined, rmSync: () => undefined };
   const mk = (over = {}) => ({
     root: "/app",
     resources: "/res",
@@ -234,4 +234,25 @@ test("smoke mode: reports every problem, tries the key store in a scratch folder
     }),
     /unexpected/,
   );
+});
+
+test("smoke mode on Windows: the scratch profile has its AppData folders before the tool starts, and a long error keeps its first words", async () => {
+  const made: string[] = [];
+  const r = await smoke.runSmoke({
+    root: "/app",
+    resources: "/res",
+    platform: "win32",
+    fs: { existsSync: () => true, mkdtempSync: () => "/scratch", rmSync: () => undefined, mkdirSync: (d: string) => made.push(d.split("\\").join("/")) },
+    version: "0.0.1",
+    makeKeychain: () => null,
+    execFile: (_e: string, _a: string[], o: { env: Record<string, string> }, cb: (e: object, out: string, err: string) => void) => {
+      assert.equal(o.env.USERPROFILE, "/scratch");
+      assert.deepEqual(made, ["/scratch/AppData/Roaming", "/scratch/AppData/Local"]); // without them Electron throws at the first app.getPath
+      cb({ code: 1 }, "", "Error: Failed to get the path\n" + "    at somewhere\n".repeat(200));
+    },
+    execPath: "C:\\Wingman.exe",
+    env: {},
+    newToken: () => "a".repeat(48),
+  });
+  assert.match(r.problems.join(" "), /Failed to get the path/);
 });

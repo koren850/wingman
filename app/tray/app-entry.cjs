@@ -121,8 +121,8 @@ if (toolAt >= 0) {
     console.error(`wingman: unknown tool "${name.slice(0, 40)}"`);
     app.exit(2);
   } else {
+    quietCrashes(); // first: an error in the next line would otherwise open Electron's error dialog, and the tool would wait for a click
     backgroundProcess(name);
-    quietCrashes();
     globalThis.__wmTool = name; // the bundled files that run only when started directly check this
     const file = path.join(ROOT, "src", name + ".mjs");
     process.argv = [process.execPath, file, ...afterDash(argv.slice(toolAt + 2))]; // what the tool would see under node
@@ -137,8 +137,8 @@ if (toolAt >= 0) {
   }
 } else if (smoke) {
   // Install check for CI and for support: no window, no tray, no network. See shared/smoke.cjs.
-  backgroundProcess("smoke");
   quietCrashes();
+  backgroundProcess("smoke");
   const { runSmoke } = require("../shared/smoke.cjs");
   const { createSecureStore } = require("../src/securestore.cjs");
   app.whenReady().then(async () => {
