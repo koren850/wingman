@@ -9,7 +9,7 @@ Statuses: Pending, Investigating, Confirmed, In Progress, Implemented, Verified,
 - Commands, from `app/`: `pnpm check`, `pnpm test:unit`, `pnpm test:e2e`, `pnpm eval`, `pnpm eval --ship`. Never run two test runs at the same time (they share ports and files).
 - The branch starts with eight squashed commits from the open pull requests #22 to #29. Drop those that were merged into main when you rebase.
 - Never change: thresholds, expected answers, the baseline file, held-out sets.
-- Paused on 2026-12-21. The finished work is on `refactor/wingman-architecture-remediation`. The unfinished evaluation work (G2, E1 to E6) is one WIP commit on the local branch `arch-next`, which is ahead of it. Continue there, then fast-forward the main work branch.
+- State of 2026-12-22. The finished work is on `refactor/wingman-architecture-remediation`. The unfinished evaluation work (G2, E1 to E6) is one WIP commit on the local branch `arch-next`, which is ahead of it. Continue there, then fast-forward the main work branch.
 
 ### State of the WIP commit
 
@@ -19,10 +19,13 @@ Not done, in this order:
 
 1. Done: `qa-score2.test.ts`. The scorer was wrong: it only counted lines on the main card. It now counts every line that was sent.
 2. Done: the 43% was real, not a fault of the measurement. See N1.
-3. Noise loss is negative (en -6 of 69, he -2 of 69): more moments were served with noise. Find out why.
-4. `pnpm eval --prep none|notes|wrong-notes` was never run.
+3. Done: the negative noise loss was an effect of N1 (which old check held the main card was chance). After the fix: en 2 of 69, he 1 of 69 lost.
+4. Done: `--prep` was run. It found N2. With scripted replies `none` and `notes` give the same numbers, as they must; only a recorded run can show what notes are worth.
 5. The evaluation took 133 s of play on a loaded Mac; `golden.test.ts` allows 150 s in all. Measure on a quiet machine.
 6. Full unit suite: stopped at 1833 passed. Two failures, both in `docs-front.test.ts` (changelog), fixed after the run in e756bb2. Not yet run in full since. End-to-end tests and builds: not run since the first fixes.
+
+After N1 (commit 71c04db), method 2: usable answer visible by 2.5 s 48 of 56 (85.7%), before 22 of 56 (39.3%). Method 1 did not change.
+The update button is on its own branch `feature/app-update` from main (its ADR 79 becomes 82 here). Not merged into this branch yet.
 
 Last `pnpm eval --ship` (scripted replies): no regression against the baseline; 11 ship lines pass, 3 fail (answer precision 70.8%, 73 cards per hour, wrong language 0.7%). Recall of 80% (234 cards) and 40 cards an hour (151 cards) cannot both pass on dev.
 
@@ -61,6 +64,7 @@ Remaining risks: grounding is a text rule, not understanding; a note in other wo
 |---|---|---|---|
 | D3 | Medium | A mode profile wins over the user's own `moments.minValue`; the log does not say why a card was held | Implemented, 7126d61 |
 | N1 | High | New: an old check hid the answer to a new question (19 of 33 in 11 dev meetings) | Verified, 71c04db (ADR 81) |
+| N2 | Critical | New, also in main: an empty answer pack was read as a failure, so the AI stopped about a minute into every call of a user without a pack | Verified (`no-pack-engine.test.ts`). Own branch `fix/no-pack-ai` from main. Preparation run `none`: moments sent in time 26.1% before, 89.9% after |
 | G2 | High | The evaluation checks cards with another guard than the live call | In Progress (WIP) |
 | E1 | High | The ship thresholds need more data than the sets hold (cap 151, about 234 confirmed cards needed) | In Progress (WIP) |
 | E2 | High | The final board is graded as if a card was seen at once; an empty class passes | In Progress (WIP) |
