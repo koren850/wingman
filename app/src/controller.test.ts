@@ -47,6 +47,7 @@ function fake(extra: Record<string, unknown> = {}) {
     notify: (t: string) => notes.push(t),
     onChange: () => changes++,
     env: {},
+    platform: "darwin", // the signal timers checked here; Windows is in win-stop.test.ts
     ...extra,
   });
   return { ctl, spawned, kills, timers, notes, changes: () => changes };

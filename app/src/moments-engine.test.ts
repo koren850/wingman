@@ -561,3 +561,19 @@ test("language: a MORE line and a WHY line in the other language are dropped fro
   assert.deepEqual(card.more, ["גרסה 14 ומעלה"]);
   assert.equal(card.why, undefined);
 });
+
+test("over-promise: the switch in Settings (selfCheck.careful) turns the Check card about your own figure off", async () => {
+  await e.reset();
+  e.st.m.mem = { ...e.st.m.mem, numbers: [{ id: "n1", what: "quoted price for the whole project", value: "5000 ₪", at: 0 }] };
+  e.boot.S.selfCheck.careful = false;
+  try {
+    e.say("me", "So the quoted price for the project is 4000 ₪ in total");
+    await e.vc.advance(500);
+    assert.deepEqual(
+      e.screen().filter((c) => c.kind === "check"),
+      [],
+    );
+  } finally {
+    e.boot.S.selfCheck.careful = true;
+  }
+});

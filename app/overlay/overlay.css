@@ -1045,7 +1045,8 @@ kbd {
 /* ---- Focus layout (overlay.layout: focus, the default) ----
    The other side's line, one big answer, one small line for the one before it. Checklist, client and fact cards, AI notes,
    tips and captured details sit in #morebox behind the "More" strip. Full layout (overlay.layout: full) ignores all of this. */
-body.focus #health .adv {
+/* Calm notices wait; an amber warning (disk, microphone, the call about to stop) is always readable. */
+body.focus #health .adv:not(.warn) {
   display: none;
 }
 body.focus #cards {
@@ -1194,7 +1195,7 @@ body.focus #keys {
    Size S/M/L is body.size-s/m/l (--ui); theme is <html data-theme="dark|light">. Every font size is at least 12px. */
 body {
   --ui: 1;
-  --hero-pt: 22px;
+  --hero-pt: calc(var(--say-pt) * 22 / 30); /* overlay.fontPt: 30, the default, is 22px on the main card */
   font-variant-numeric: lining-nums;
 }
 body.size-s {

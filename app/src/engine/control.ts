@@ -131,7 +131,7 @@ export function setupControl(onConsent: () => void) {
   controlHandler = handler;
   for (const line of controlQueue.splice(0)) safe("control command", handler)(line);
 }
-function runControlCommand(line: string, onConsent?: () => void) {
+export function runControlCommand(line: string, onConsent?: () => void) {
   const [cmd, ...rest] = line.trim().split(" ");
   if (cmd === "consent") onConsent?.();
   else if (cmd === "quiet") toggleQuiet(rest[0] === "on" ? true : rest[0] === "off" ? false : undefined);
@@ -165,6 +165,7 @@ function runControlCommand(line: string, onConsent?: () => void) {
   } // the "Skip summary" button while the summary is being written
   else if (cmd === "stop-delete") {
     st.call.discardNow = true;
+    if (st.call.shuttingDown) lifecycle.skipSummaryNow(); // already stopping: cut the summary that is running, the call is deleted anyway
     void lifecycle.shutdown();
   }
 }

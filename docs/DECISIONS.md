@@ -1380,3 +1380,13 @@ Date: 2026-12-22
 **Decision.** `release.yml` first checks the tag (on main, equal to the version, not published), then runs the whole CI on it. The build jobs only read. One last job, which installs and builds nothing, attaches the files to a draft and checks them again. A published release is never changed. The smoke mode starts the real menu-bar app, and the update button runs it before it replaces the old app.
 
 **Consequences.** A release takes longer. A version with a fault needs a new number.
+
+## ADR 91: What an install does once after an update
+
+Date: 2026-12-22
+
+**Context.** `ui.language: auto` meant Hebrew, so new English users got Hebrew menus and warnings. An unsigned update can also lose the macOS sound permissions.
+
+**Decision.** "auto" is the system language (`shared/uilang.cjs`; the app passes it on in `WINGMAN_SYSTEM_LOCALE`). An install that was in use and showed Hebrew gets `ui.language: he` once. `.last-run.json` in the data folder records that, and the version whose sound check passed (`tray/upgrade.cjs`). Snapshot and boot-check runs never write either.
+
+**Consequences.** A call started from a terminal without the app still reads "auto" as Hebrew.

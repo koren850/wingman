@@ -686,7 +686,7 @@ function create(ctx) {
     const r = d.id ? plans.update(d.id, f) : plans.create(f, { adoptDraft: true });
     if (!r.ok) return { ok: false, error: r.error };
     try {
-      writeRecent(data.recentAdd(readRecent(), { title: "", at: "", who: "", goal: "", notes: "", mustCover: "", ...d }));
+      writeRecent(data.recentAdd(readRecent(), { title: "", at: "", who: "", goal: "", notes: "", mustCover: "", ...d, id: r.meeting.id }));
     } catch {
       /* the plan itself is saved; the recent list is a convenience */
     }
@@ -824,6 +824,15 @@ function create(ctx) {
   });
 
   // ---- readiness (doctor) ----
+  // After an update: is the sound still allowed? (tray/upgrade.cjs soundCheck; the check itself is free.)
+  handle("sound:due", () => !!ctx.sound && ctx.sound.due());
+  handle("sound:dismiss", () => void (ctx.sound && ctx.sound.done()));
+  handle("sound:check", async () => {
+    if (!ctx.sound) return null;
+    const r = await controller.runDoctor({ audio: true });
+    if (r.ran && r.ok) ctx.sound.done();
+    return r;
+  });
   handle("doctor:run", async (offline) => {
     if (fakeDoc) return { ...fakeDoc, at: Date.now() };
     if (SNAP) return null;
@@ -951,6 +960,7 @@ function create(ctx) {
   return {
     open,
     push,
+    setSetting,
     pushUpdate,
     live,
     get win() {

@@ -26,6 +26,7 @@ import { readDigestNear } from "../session/digest-file.ts";
 import { CallLog, sweepLive } from "../log.ts";
 import { PhoneRouter, isPhoneCall } from "../phone.ts";
 import { loadSettingsOrExit, expandHome, resolveUiLanguage } from "../settings.ts";
+import { ht } from "../htext.ts";
 import { CostMeter } from "../cost.ts";
 import { EchoFilter, MicGate } from "../echo.ts";
 import { HealthSupervisor, CircuitBreaker } from "../health.ts";
@@ -76,7 +77,7 @@ for (const v of KEY_ENV_VARS) delete process.env[v]; // keys now live in `keys` 
 export const registry = new ModelRegistry(keys);
 
 /** S2: consent line. Names the cloud processing and the AI assistant, and offers an opt-out (settings privacy.consentText). */
-export const CONSENT_SAY = S.privacy.consentText;
+export const CONSENT_SAY = S.privacy.consentText || ht(S.stt.language === "en" || S.stt.language === "he" ? S.stt.language : UI_LANG, "consent.line");
 export const CONTROL = process.env.WINGMAN_CONTROL === "1";
 if (S.privacy.requireConsentAck && !fileArg && !CONTROL && !process.stdin.isTTY) {
   console.error('"Ask me before listening starts" is on, and this call has no app window and no terminal to ask you in. It was not started.');

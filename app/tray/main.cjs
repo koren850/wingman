@@ -35,6 +35,8 @@ const { createPlanStore } = require("./plans.cjs");
 const { createCaptureHost } = require("./capture-host.cjs");
 const { createCaptureBridge } = require("./capture-bridge.cjs");
 const { createUpdater, confirmStart } = require("./updates.cjs");
+const upgrade = require("./upgrade.cjs");
+const { createKeepAwake } = require("./awake.cjs");
 const { isPackaged } = require("../shared/bin.cjs");
 const { tt } = require("./menu-text.cjs");
 const { pt } = require("./prompt-text.js");
@@ -64,6 +66,7 @@ let plans,
   updates, // the update button (never in snapshot mode)
   captureBridge, // serves it to the engine process
   allowQuit = false; // true once the user confirmed quitting (or no call runs): before-quit lets the quit through
+let keepAwake = (_live) => {}; // replaced in whenReady (Windows)
 let uiLanguage = () => "he"; // replaced in whenReady: the interface language (ui.language) for the menu
 
 // Single-instance guard (not in snapshot mode, so snapshots can run beside a real app).
@@ -104,6 +107,7 @@ function openWindow(o) {
 }
 /** Controller state changed: redraw the menu bar and push the new state to the window. */
 function onChange() {
+  keepAwake(state().phase === "live");
   refresh();
   host && host.push();
 }
@@ -155,6 +159,7 @@ function registerKeys() {
   )
     bad.push(KEYS.note);
   if (!globalShortcut.register(KEYS.ask, () => ctl.askWingman())) bad.push(KEYS.ask);
+  if (!globalShortcut.register(KEYS.hide, () => ctl.setHideAll(!state().hideAll))) bad.push(KEYS.hide);
   if (bad.length) logLine(`could not register ${bad.join(", ")}`);
 }
 
@@ -304,7 +309,14 @@ function refresh() {
   if (running || s.hideAll) {
     items.push({ type: "separator" });
     if (lib.hideState(s) === "failed") items.push({ label: t("nHideFailed"), enabled: false });
-    items.push({ label: t("hideAll"), type: "checkbox", checked: !!s.hideAll, click: (mi) => ctl.setHideAll(mi.checked) });
+    items.push({
+      label: t("hideAll"),
+      type: "checkbox",
+      checked: !!s.hideAll,
+      accelerator: KEYS.hide,
+      registerAccelerator: false,
+      click: (mi) => ctl.setHideAll(mi.checked),
+    });
   }
   items.push({ type: "separator" });
   items.push({
@@ -333,6 +345,8 @@ app.on("activate", () => {
 
 app.whenReady().then(() => {
   if (!gotLock) return;
+  // Every process started from here resolves ui.language=auto from the same system language (shared/uilang.cjs).
+  process.env.WINGMAN_SYSTEM_LOCALE ||= app.getPreferredSystemLanguages?.()[0] || app.getLocale?.() || "";
   if (!DRY) {
     // One-time copy of data from the old in-repo folders; the old folders stay (you can delete them). Never in snapshot mode.
     const mig = ensureUserData({
@@ -353,9 +367,10 @@ app.whenReady().then(() => {
     fs.mkdirSync(CALLS_DIR, { recursive: true, mode: 0o700 });
   }
   plans = createPlanStore({ dir: BRIEFS_DIR, readOnly: DRY }); // snapshot mode never converts, sweeps or writes
+  const settingsFile = process.env.WINGMAN_USER_SETTINGS || path.join(require("node:os").homedir(), ".config", "wingman", "settings.yaml");
+  const marker = DRY ? null : upgrade.startMarker(userPaths.dataDir(), settingsFile, app.getVersion());
   // Interface language for the practice call: read from the settings in the background (at most every 5 s), the last known value is used now.
-  // The system language until the settings are read, and for good when they cannot be.
-  let uiLang = /^(he|iw)\b/i.test(String(app.getLocale())) ? "he" : "en",
+  let uiLang = marker && marker.used && !marker.languageKept ? "he" : lib.uiLanguageOf({}),
     uiLangAt = 0;
   const readSettings = lib.settingsReader({ execFile: require("node:child_process").execFile, root: ROOT });
   uiLanguage = () => {
@@ -381,6 +396,12 @@ app.whenReady().then(() => {
     captureBridge = createCaptureBridge({ host: captureHost, log: logLine });
     if (!BOOT) captureBridge.listen().catch((e) => logLine("ERR capture bridge " + e.message)); // without it the engine falls back to ffmpeg
   }
+  if (!DRY)
+    keepAwake = createKeepAwake({
+      powerSaveBlocker: require("electron").powerSaveBlocker,
+      platform: process.platform,
+      allowed: () => readSettings().then((r) => !(r && r.ok && r.values && r.values["system.caffeinate"] === false)),
+    });
   ctl = createController({
     captureEnv: () => (captureBridge ? captureBridge.env() : {}),
     deleteCall: (id) => require("../shared/delete-call.cjs").deleteCall(CALLS_DIR, id),
@@ -395,6 +416,7 @@ app.whenReady().then(() => {
     root: ROOT,
     plans,
     logPath: DRY ? "" : LOGS,
+    version: app.getVersion(),
     tmpDir: app.getPath("temp"),
     notify: (t, b, kind, id) => notify(t, b, kind === "summary" ? { view: "call", id: id || ctl.getState().callId, tab: "followup" } : undefined),
     summaryStatus: (id) => {
@@ -451,8 +473,13 @@ app.whenReady().then(() => {
     systemPreferences,
     controller: ctl,
     plans,
+    sound: DRY ? undefined : upgrade.soundCheck({ dataDir: userPaths.dataDir(), version: app.getVersion(), platform: process.platform }),
   });
   ctl.refreshPlans();
+  if (!DRY)
+    upgrade
+      .keepHebrew({ dataDir: userPaths.dataDir(), read: readSettings, write: host.setSetting })
+      .catch((e) => logLine("ERR keeping the language " + e.message));
   uiLanguage();
   // Local control channel for the `wingman` CLI: owner-only Unix socket, fixed command list (tray/control-socket.cjs). Never in snapshot mode.
   if (!SNAPSHOT) {

@@ -9,6 +9,7 @@ const { tt } = require("./menu-text.cjs");
 const { globalKey } = require("../shared/platform.cjs");
 const { DEFAULT_HOTKEYS: OVERLAY_HOTKEYS } = require("../overlay/window.cjs");
 const Plans = require("../shared/plans.js");
+const { autoLanguage } = require("../shared/uilang.cjs");
 const PREFIX = "@@wingman ";
 const STOP_PHASES = ["saving", "summary", "done"];
 
@@ -60,6 +61,15 @@ function parseStatus(line) {
   } catch {
     return undefined;
   }
+}
+
+// Free text of a status line can name the client or a device: the log keeps only its length.
+const PRIVATE_FIELDS = ["title", "text", "name", "say", "question", "topic", "note"];
+/** A status message as it is written to the log. */
+function logStatus(m) {
+  const safe = { ...m };
+  for (const k of PRIVATE_FIELDS) if (typeof safe[k] === "string") safe[k] = `<${safe[k].length} chars>`;
+  return PREFIX + JSON.stringify(safe);
 }
 
 /**
@@ -148,7 +158,8 @@ function reduce(s, m) {
       n.notes = m.count | 0;
       break;
     case "health":
-      if (m.level === "red" || m.level === "amber") n.health[m.id] = { level: m.level, text: String(m.text || "") };
+      // info rows are dropped, except the AI pause: on one screen this state is the only place it can show.
+      if (m.level === "red" || m.level === "amber" || m.id === "ai-paused") n.health[m.id] = { level: m.level, text: String(m.text || "") };
       break;
     case "health.clear":
       delete n.health[m.id];
@@ -231,13 +242,15 @@ function reduce(s, m) {
   return n;
 }
 
+// Amber warnings that are lost if nobody reads them now: nothing is saved, the microphone is gone, the call is about to stop.
+const URGENT = ["disk", "disk-space", "mic-device", "idle", "sys-silent"];
+
 /** Notifications to show for the state change before -> after caused by event m, in the interface language. Returns [{title, body, kind}]. */
 function notifications(before, after, m, lang = "en") {
   const out = [];
   const add = (kind, title, body) => out.push({ kind, title: tt(lang, title), body });
   if (m.ev === "waiting") add("waiting", "nReady", tt(lang, "nReadyBody"));
-  if (m.ev === "propose" && !before.proposed)
-    add("propose", "nClient", after.hideAll ? tt(lang, "nClientHidden") : tt(lang, "nClientBody", { name: after.proposed }));
+  if (m.ev === "propose" && !before.proposed) add("propose", "nClient", tt(lang, "nClientBody")); // no name: a notification is not hidden from a screen share
   if (m.ev === "overlay" && !m.restarting) add("overlay", "nOverlay", tt(lang, m.reason === "one-screen" ? "nOverlayOne" : "nOverlayClosed"));
   if (m.ev === "summary" && !m.skipped) {
     if (m.background) add("summary-later", "nSumLater", tt(lang, "nSumLaterBody"));
@@ -245,7 +258,7 @@ function notifications(before, after, m, lang = "en") {
     else add("summary-failed", "nNoSum", tt(lang, "nNoSumBody"));
   }
   if (m.ev === "off") add("off", "nOff", tt(lang, "nOffBody", { why: (m.reasons || []).join(", ") || "health" }));
-  if (m.ev === "health" && m.level === "red" && !before.health[m.id]) add("health", "nProblem", String(m.text || ""));
+  if (m.ev === "health" && (m.level === "red" || URGENT.includes(m.id)) && !before.health[m.id]) add("health", "nProblem", String(m.text || ""));
   return out;
 }
 
@@ -290,7 +303,7 @@ function view(s, now, lang = "en") {
   }
   const healthLines = [
     ...(s.overlayDown ? ["🟠 " + t(s.overlayDown === "one-screen" ? "stOneScreen" : "stOverlayClosed")] : []),
-    ...Object.values(s.health).map((h) => `${h.level === "red" ? "🔴" : "🟠"} ${h.text}`.slice(0, 90)),
+    ...Object.values(s.health).map((h) => `${h.level === "red" ? "🔴" : h.level === "info" ? "ℹ️" : "🟠"} ${h.text}`.slice(0, 90)),
   ];
   return { title, statusLine: status, healthLines, tooltip: status };
 }
@@ -465,6 +478,7 @@ const KEYS = {
   consent: globalKey("Control+Alt+Return"),
   note: globalKey("Control+Alt+N"),
   ask: globalKey("Control+Alt+A"),
+  hide: globalKey("Control+Alt+B"), // B = blank: Hide all, in any phase
 };
 /** "Catch me up" belongs to the answer window, which shows the recap: the menu only names the key. */
 const RECAP_KEY = globalKey(OVERLAY_HOTKEYS.recap);
@@ -669,11 +683,11 @@ async function askBeforeCliStart(o) {
   }
 }
 
-/** Interface language ("he" or "en") from the flat settings values; "auto" is Hebrew unless the call language is English only (same rule as resolveUiLanguage in settings.ts). */
+/** Interface language ("he" or "en") from the flat settings values; same rule as resolveUiLanguage in settings.ts. */
 function uiLanguageOf(values) {
   const v = values || {};
   if (v["ui.language"] === "en" || v["ui.language"] === "he") return v["ui.language"];
-  return v["stt.language"] === "en" ? "en" : "he";
+  return autoLanguage(v["stt.language"]);
 }
 
 /** Poll until pred() is true or ms passed. Resolves true when pred became true. */
@@ -740,6 +754,7 @@ module.exports = {
   PREFIX,
   initialState,
   parseStatus,
+  logStatus,
   reduce,
   notifications,
   view,

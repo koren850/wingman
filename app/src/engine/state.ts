@@ -51,7 +51,7 @@ export const st = {
     obs: 0,
     sched: newSchedulerState(),
     mem: emptyMemory() as SessionMemory,
-    paused: undefined as "cap" | "down" | "net" | undefined,
+    paused: undefined as "cap" | "hour" | "down" | "net" | undefined,
     lastFailKind: undefined as string | undefined,
     lastPromiseAt: 0,
     promised: new Set<string>(),

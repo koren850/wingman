@@ -247,6 +247,37 @@ function createPlanStore(o) {
       /* not prepared */
     }
   }
+  /**
+   * A meeting's text leaves the "recent meetings" list with it. Entries written before they carried an id are matched by who and goal
+   * (and by the notes when both are empty).
+   */
+  function forgetRecent(id) {
+    const file = path.join(base, "recent.json"),
+      m = readMeeting(id);
+    let list;
+    try {
+      list = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      return;
+    }
+    if (!Array.isArray(list)) return;
+    const key = (p) => `${clean(p.who, LIMITS.who)}|${clean(p.goal, LIMITS.goal)}`.toLowerCase();
+    const notes = (t) =>
+      String(t || "")
+        .split(/[;\n]+/)
+        .map((x) => clean(x, LIMITS.item))
+        .filter(Boolean)
+        .join("|");
+    const same = (p) => !!m && key(p) === key(m) && (key(m) !== "|" || notes(p.notes) === m.notes.join("|"));
+    const kept = list.filter((p) => p && p.id !== id && !(!p.id && same(p)));
+    if (kept.length === list.length) return;
+    try {
+      writeAtomic(file, JSON.stringify(kept));
+    } catch {
+      fs.rmSync(file, { force: true }); // better no list than the deleted text
+    }
+  }
+
   /** Housekeeping: removes plans nobody touched for 180 days, and stale drafts. */
   function sweep() {
     if (readOnly) return;
@@ -279,6 +310,7 @@ function createPlanStore(o) {
       keyDigest(m);
       if (P.statusOf(m, t) === "expired") {
         try {
+          forgetRecent(n);
           fs.rmSync(dirOf(n), { recursive: true, force: true });
         } catch {
           /* retried next time */
@@ -421,7 +453,10 @@ function createPlanStore(o) {
   function remove(idLike) {
     const r = resolve(idLike);
     if (!r.meeting) return { ok: false, error: r.error === "ambiguous" ? "That id matches more than one meeting." : "No such prepared meeting." };
-    if (!readOnly) fs.rmSync(dirOf(r.meeting.id), { recursive: true, force: true });
+    if (!readOnly) {
+      forgetRecent(r.meeting.id);
+      fs.rmSync(dirOf(r.meeting.id), { recursive: true, force: true });
+    }
     return { ok: true, id: r.meeting.id };
   }
   /**

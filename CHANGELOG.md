@@ -18,6 +18,9 @@ The first public version with files to download. 0.0.2 was built and checked, bu
 - Settings can back up a broken settings file and start with the defaults, and names the key that is wrong.
 - Home says whether a summary is being written or failed, and a notification comes when one made in the background is ready. A summary made without the AI says so and can be written again.
 - Prices for the current Claude models.
+- **Hide all has a key**: Ctrl+Opt+B (Ctrl+Alt+Shift+B on Windows), at any time.
+- Mac: Wingman names the permission when no sound ever came from the computer, and offers a free sound check after an update.
+- The size of the answer text can be set, and practice works on a computer with one screen.
 
 ### Fixed
 
@@ -25,6 +28,11 @@ The first public version with files to download. 0.0.2 was built and checked, bu
 - **The preparation is kept** when you press Save or Start. When the meeting or its files change, Wingman says to prepare again. It also says when it read only part of long material.
 - **Long meetings keep every action item, decision and question** in the summary, the export and the follow-up. One bad item in an AI reply no longer drops the rest of it.
 - **A transcription outage is not silence.** The call no longer stops itself while people talk, the other service is tried again, and what was not heard is marked in the transcript and the summary. The lost audio is not transcribed later.
+- **The language of a new install follows the system.** An English user no longer gets Hebrew menus and warnings. An install that showed Hebrew stays Hebrew. The line you say at the start is in the language of the call.
+- "AI paused" shows only when the AI is paused, and says why. The Focus layout keeps one important warning readable.
+- Windows: Stop no longer cuts off a long summary, and the screen stays awake during a call (not tried on a real PC).
+- Deleting a prepared meeting also removes it from the recent ones. Notifications no longer name a client or a meeting. The Clear key empties the whole card area.
+- Settings say what they do, and one that did nothing is gone. Diagnose explains why a card did not show, without what was said.
 - **Voices without a name are told apart** (Speaker 1, 2, 3), so an action item does not land on "them".
 - The ask key takes your whole question. Only a newer question cancels its answer.
 - A check-in ("Right?"), a side remark or an unsure guess no longer removes the answer you are reading.
@@ -115,7 +123,7 @@ Highlights: a live agent for meetings that builds context as the call goes and s
 - **Command line and installer.** The `wingman` command drives the running app over an owner-only local socket. `install.sh` has check, dry run, update and uninstall modes and never uses sudo. `pnpm dist` builds an unsigned, self-contained `Wingman.app` and `.dmg` on a Mac, and an unsigned per-user `Wingman-Setup-<version>-x64.exe` on Windows (keys kept with Windows data protection, `Wingman --wingman-smoke` install check). The release workflow builds and attaches both on a `v*` tag. If a release has no file for your system, build from source.
 - **Evaluation tools.** `pnpm eval` with a quality baseline and ship thresholds (`pnpm eval:ship`, which fails today on purpose until a recorded run exists); 32 invented dev meetings and three held-out splits; a memory eval of 24 invented calls; a 120-case judgement set; cassette recording and replay (`pnpm morning`, `pnpm replay`); and a bad-model control that must fail the gate. See [docs/RECORDING-EVALS.md](docs/RECORDING-EVALS.md).
 - **Tests and CI.** About 2,000 unit and end-to-end tests on a virtual clock with fake models and streams, snapshot checks for the windows in English and Hebrew, and a CI workflow. Windows CI runs the type check, the unit tests and a packaging check (build, install, start, uninstall); Linux and macOS also run end-to-end tests and `pnpm eval`.
-- **Documentation.** Step-by-step install for macOS and Windows (including the unsigned-app steps), the two-key setup with costs, languages and how to add one, the call memory design, troubleshooting, architecture, 90 architecture decision records, privacy and security guide, user guide, getting started, development guide, troubleshooting, pack format, examples and the roadmap.
+- **Documentation.** Step-by-step install for macOS and Windows (including the unsigned-app steps), the two-key setup with costs, languages and how to add one, the call memory design, troubleshooting, architecture, 91 architecture decision records, privacy and security guide, user guide, getting started, development guide, troubleshooting, pack format, examples and the roadmap.
 
 ### Changed in the last round before release
 

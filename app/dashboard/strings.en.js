@@ -507,6 +507,16 @@
     "kb.note": "Add a note for the AI",
     "kb.consent": "Start listening (only if “Ask me before listening starts” is on)",
     "kb.clear": "Clear the cards in the answer window",
+    "kb.hide": "Hide all meeting content, or show it again (also before and after a call)",
+    "sound.title": "Wingman was updated: check the sound again",
+    "sound.text":
+      "After an update macOS may ask again for the microphone and for system audio. Press Check, allow both, and say a few words. It plays a short sound, takes about 10 seconds and costs nothing.",
+    "sound.check": "Check sound",
+    "sound.later": "Not now",
+    "sound.running": "Checking: say a few words",
+    "sound.ok": "The microphone and the computer's sound both work.",
+    "sound.failed": "The check did not pass. Fix this and check again:",
+    "live.allowSystemAudio": "Allow system audio",
     "kb.pause": "Pause the answer window: cards are hidden, new ones keep arriving and show on resume",
     "kb.rewind": "Rewind: show or hide what was just said (last 30 s)",
     "kb.copy": "Copy the newest phone number, email or domain",
@@ -524,7 +534,7 @@
     "kb.close": "Close",
     "kb.changeKeys": "The answer-window keys can be changed in settings.yaml under overlay.hotkeys.",
     "lang.title": "Window language",
-    "lang.help": "The language of this window. The answer window and the cards have their own setting.",
+    "lang.help": "The language of this window. Changing it also sets the answer window language.",
     "lang.auto": "Same as the system",
     "lang.en": "English",
     "lang.he": "עברית",
@@ -701,7 +711,7 @@
       "On: when the other side asks, the AI can write a short answer, not only pick a Prepared card. Off: Prepared cards and “Buy time” lines only. Your own questions use the setting above.",
     "set.cards.focus.label": "Important cards only",
     "set.cards.focus.help":
-      "On: a card only for clear questions to you (a question mark, a direct request, your name), at most 2 every 2 minutes. Price and date cards and the cards about what you said always show. Off: every likely question gets a card (cards.maxPerMinute).",
+      "On: only clear questions to you (a question mark, a request, your name) count, so fewer answers are asked for. Not a limit on cards: live-reading, price, date and your-own-words cards still show. Off: every likely question counts.",
     "set.cards.quiet.label": "Start every call in quiet mode",
     "set.cards.quiet.help": "Cards are saved for the review but not shown on the answer window until you switch quiet off.",
     "set.reflex.stall.label": "“Buy time” lines",
@@ -709,7 +719,7 @@
       "On: when no answer is ready in time, show a line like “Let me check and get back to you”. Off (default): nothing until a real answer is ready. Price, timeline and guarantee cards show either way.",
     "set.tips.enabled.label": "Live tips",
     "set.tips.enabled.help":
-      "Now and then one small tip under the answer: a question to ask, something to pin down, a term explained. Never during quiet mode or right after an answer.",
+      "Short reminders with no AI: time left, time to wrap up, and (with its own switch) when you talk too much. Not in quiet mode or right after an answer. Suggested questions and explained terms are not controlled by this.",
     "set.tips.minGapMs.label": "Time between tips, at least",
     "set.tips.minGapMs.help": "Keeps the screen calm: never more than one tip in this time.",
     "set.tips.talkRatio.label": "Tell me when I talk too much",
@@ -724,11 +734,9 @@
     "set.lookup.enabled.label": "Look a term up on the web (Ask tab and wingman lookup)",
     "set.lookup.enabled.help":
       "Off by default. On: the Ask tab and wingman lookup may read one public web page per use (https only, no private address) and show its address and the exact sentence. Never by itself during a call.",
-    "set.lookup.maxUsdPerCall.label": "Most one lookup may cost",
-    "set.lookup.maxUsdPerCall.help":
-      "Only when the AI shortens the sentence of a lookup. The sentence itself costs nothing and is the default answer. 0 means never use the AI for a lookup.",
     "set.selfCheck.careful.label": "Warn me when I commit to a price, date or promise",
-    "set.selfCheck.careful.help": "An amber card with a hedge you can use, when you say a price, a date or a promise. No AI involved.",
+    "set.selfCheck.careful.help":
+      "An amber card when you commit to a price, date or promise, or say a number that does not match your notes. Checked on this computer, with no extra AI call. The AI's own Check cards are not switched off by this.",
     "set.selfCheck.fix.label": "Correct me when I contradict the meeting background",
     "set.selfCheck.fix.help":
       "A red card with the right fact when something you said clearly differs from the prepared meeting and its files. Needs a prepared meeting.",
@@ -751,7 +759,7 @@
     "set.overlay.display.opt.primary": "Main screen",
     "set.ui.language.label": "Answer window language",
     "set.ui.language.help":
-      "Automatic uses Hebrew, unless the call language is English only. Only the answer window labels change (status, badges, hotkey bar). The Wingman window has its own setting above (Window language). The answers themselves keep the language of the call.",
+      "Automatic follows your system language, and uses English when the call language is English only. It sets the answer window, the menu and the warnings. Changing Window language sets this to the same choice. The answers themselves keep the language of the call.",
     "set.ui.language.opt.auto": "Automatic",
     "set.ui.language.opt.he": "Hebrew",
     "set.ui.language.opt.en": "English",
@@ -763,6 +771,8 @@
     "set.overlay.showLastLine.label": "Show what the other side just said",
     "set.overlay.showLastLine.help":
       "A strip at the top of the answer window with the latest sentence (yours or the other side's, labelled), so you can see which question the card below answers.",
+    "set.overlay.fontPt.label": "Size of the answer text",
+    "set.overlay.fontPt.help": "The size of the answer on the main card. 30 is the standard size; 45 is one and a half times larger.",
     "set.overlay.liveTextPt.label": "Size of the live text",
     "set.overlay.liveTextPt.help": "Font size of the live strip with the latest sentence. 22 reads well on a second screen.",
     "set.overlay.contentProtection.label": "Show answer window in screen share",

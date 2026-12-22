@@ -27,7 +27,7 @@ const COMMANDS = Object.freeze([
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
- * notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
+ * notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, platform?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
  * State lives in lib.reduce; every change calls onChange so the tray and window can redraw. Only one call child at a time.
  * @param {any} o Options as listed above.
  * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, confirmClient, note, ask, speaker, mode,
@@ -47,7 +47,8 @@ function createController(o) {
     tmpDir = o.tmpDir || require("node:os").tmpdir();
   const st = o.setTimeout || setTimeout,
     ct = o.clearTimeout || clearTimeout,
-    killProc = o.kill || ((pid, sig) => process.kill(pid, sig));
+    killProc = o.kill || ((pid, sig) => process.kill(pid, sig)),
+    platform = o.platform || process.platform;
   const logLine = (s) => {
     if (!logPath) return;
     try {
@@ -174,7 +175,18 @@ function createController(o) {
     const env = { ...(o.env || process.env), WINGMAN_CONTROL: "1", FORCE_COLOR: "0", WINGMAN_HIDE_ALL: state.hideAll ? "1" : "", ...appEnv(), ...extraEnv };
     if (logPath)
       try {
-        fs.writeFileSync(logPath, "", { mode: 0o600 });
+        // The two calls before this one stay (tray.1.log, tray.2.log): the log asked for in a bug report must outlive a retry.
+        const old = (n) => logPath.replace(/\.log$/, `.${n}.log`);
+        for (const [from, to] of [
+          [old(1), old(2)],
+          [logPath, old(1)],
+        ])
+          try {
+            fs.renameSync(from, to);
+          } catch {
+            /* not there yet */
+          }
+        fs.writeFileSync(logPath, `${new Date().toISOString()} wingman ${o.version || ""} call starting\n`, { mode: 0o600 });
         fs.chmodSync(logPath, 0o600);
       } catch {
         /* best effort */
@@ -216,8 +228,8 @@ function createController(o) {
     const handleLine = (line) => {
       const msg = lib.parseStatus(line);
       if (!msg) return;
-      if (!current()) return logLine("stale " + line.trim().slice(0, 100));
-      logLine(line.trim());
+      if (!current()) return logLine("stale " + lib.logStatus(msg).slice(0, 100));
+      logLine(lib.logStatus(msg));
       const before = set(msg);
       if (state === before) return; // not allowed in this phase: nothing else follows from it
       // A real call is live: record it on the plan (nothing is deleted; a practice call never does). The plan counts as used when the call
@@ -323,7 +335,12 @@ function createController(o) {
     lib.writeSilentWav(wav, Math.ceil((lines * gapMs) / 1000) + 12);
     const ok = startCall(
       ["--profile", en ? "demo-en" : "demo", "--file", wav, ...(exp ? ["--brief", exp.briefFile] : ["--no-brief"])],
-      { WINGMAN_STT_SCRIPT: script, WINGMAN_SCRIPT_GAP_MS: String(gapMs), ...(exp ? { WINGMAN_ATTACH_DIR: exp.attachDir } : {}) },
+      {
+        WINGMAN_STT_SCRIPT: script,
+        WINGMAN_SCRIPT_GAP_MS: String(gapMs),
+        WINGMAN_ALLOW_PRIMARY: "1", // practice shows the answer window on a one-screen laptop too; a real call does not
+        ...(exp ? { WINGMAN_ATTACH_DIR: exp.attachDir } : {}),
+      },
       exp ? exp.meeting.id : "",
     );
     const drop = () => {
@@ -340,7 +357,7 @@ function createController(o) {
     if (ok)
       notify(
         tt(lang(), "nPractice"),
-        tt(lang(), "nPracticeBody", { plan: exp ? tt(lang(), "nPracticePlan", { name: Plans.label(exp.meeting).slice(0, 40) }) : "" }),
+        tt(lang(), "nPracticeBody", { plan: exp ? tt(lang(), "nPracticePlan") : "" }), // no plan name on a system notification
       );
     return ok;
   }
@@ -387,7 +404,8 @@ function createController(o) {
       }
     }
   }
-  /** Asks the call to stop (and optionally delete or skip the summary), then escalates: SIGINT at 12 s, SIGKILL at 20 s if it is still the same child. */
+  /** Asks the call to stop (and optionally delete or skip the summary), then escalates: SIGINT at 12 s, SIGKILL at 20 s if it is still the same child.
+   *  Windows has no SIGINT for a child: it would end the engine at once, before it hands a slow summary to the background. There only the 20 s kill. */
   function stop(del = false, noSummary = false) {
     if (!slot.child) return false;
     if (state.phase === "stopping") {
@@ -405,9 +423,10 @@ function createController(o) {
     else if (noSummary) set({ ev: "summaryskip" });
     set({ ev: "stopping" });
     change();
-    st(() => {
-      if (slot.child === c || slot.lingering === c) killGroup(c, "SIGINT"); // (after "ended" the call lingers about 5 s: a hung one is still ended)
-    }, 12000); // call.ts: graceful stop
+    if (platform !== "win32")
+      st(() => {
+        if (slot.child === c || slot.lingering === c) killGroup(c, "SIGINT"); // (after "ended" the call lingers about 5 s: a hung one is still ended)
+      }, 12000); // call.ts: graceful stop
     st(() => {
       if (slot.child === c || slot.lingering === c) killGroup(c, "SIGKILL");
     }, 20000); // stuck: force everything off (mic included)
@@ -540,11 +559,13 @@ function createController(o) {
           at: Date.now(),
         });
       // A check is already running: every caller gets that same check's result (the first one decides `offline`).
-      if (slot.doctor) return slot.doctor.promise;
+      // A sound check (opts.audio) and a readiness check answer different questions: one waits for the other.
+      const audio = !!opts.audio;
+      if (slot.doctor) return slot.doctor.audio === audio ? slot.doctor.promise : slot.doctor.promise.then(() => api.runDoctor(opts));
       const promise = new Promise((resolve) => {
-        const [dcmd, dargs] = binCmd("tsx", [path.join(root, "src", "doctor.ts"), ...(opts.offline ? ["--offline"] : [])]);
+        const [dcmd, dargs] = binCmd("tsx", [path.join(root, "src", "doctor.ts"), ...(audio ? ["--audio"] : opts.offline ? ["--offline"] : [])]);
         const p = o.spawn(dcmd, dargs, { cwd: root, env: { ...(o.env || process.env), FORCE_COLOR: "0", ...appEnv() }, detached: true });
-        slot.to("doctor", { proc: p, promise: undefined });
+        slot.to("doctor", { proc: p, promise: undefined, audio });
         let out = "";
         const dd = new StringDecoder("utf8"),
           de = new StringDecoder("utf8");
@@ -560,7 +581,7 @@ function createController(o) {
           if (timer) clearTimeout(timer);
           if (slot.doctor && slot.doctor.proc === p) slot.to("idle");
           const r = lib.doctorSummary(out);
-          set({ ev: "doctor.end", result: r });
+          set({ ev: "doctor.end", result: audio ? null : r });
           change();
           resolve(r);
         };

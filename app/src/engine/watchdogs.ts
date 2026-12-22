@@ -60,10 +60,11 @@ export function startTapWatchdog(sys: SupervisedSource | undefined, deadFrameMs:
   //  2. No frames at all from the tap for deadFrameMs: the tap is really dead -> red, themDead (recovers within seconds once frames return).
   // Answers for the user keep working in both cases.
   let shownKind: "red" | "calm" | undefined,
+    quietBar = "only-you", // "sys-silent" (amber, names the permission) while no sound was ever heard from a macOS system tap
     checking = false;
   const clearThemBanner = () => {
     if (!shownKind) return;
-    healthClear(shownKind === "red" ? "them-silent" : "only-you");
+    healthClear(shownKind === "red" ? "them-silent" : quietBar);
     if (shownKind === "red") setThemDead("tap", false);
     shownKind = undefined;
   };
@@ -91,7 +92,7 @@ export function startTapWatchdog(sys: SupervisedSource | undefined, deadFrameMs:
       if (mono() - st.voice.lastSysFrame > deadFrameMs) {
         if (shownKind !== "red") {
           if (shownKind === "calm") {
-            healthClear("only-you");
+            healthClear(quietBar);
             shownKind = undefined;
           }
           shownKind = "red";
@@ -112,7 +113,10 @@ export function startTapWatchdog(sys: SupervisedSource | undefined, deadFrameMs:
         lastOnlyYouAt = Date.now();
         log.write("events", { type: "watchdog.silent-them", callApp: app ?? null });
         shownKind = "calm";
-        health("only-you", "info", ht(UI_LANG, "only.you"));
+        // A tap macOS has not allowed delivers silence, not an error: with nothing ever heard, that is the likely cause.
+        const muted = !st.voice.themSoundSeen && process.platform === "darwin" && S.audio.system.source === "audiotee";
+        quietBar = muted ? "sys-silent" : "only-you";
+        health(quietBar, muted ? "amber" : "info", ht(UI_LANG, muted ? "sys.silent" : "only.you"));
       });
     }),
     2000,

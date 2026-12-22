@@ -196,16 +196,44 @@ function clearCards() {
   emptyCheck();
 }
 
+/** Client and fact cards, AI notes and captured details: what was taken from the call and stays beside the answers. */
+function clearPanels() {
+  for (const v of sides.values()) v.remove();
+  sides.clear();
+  notes.length = 0;
+  noteList.replaceChildren();
+  notesBox.style.display = "none";
+  for (const n of caps.values()) n.remove();
+  caps.clear();
+  capBox.style.display = "none";
+  updateMore();
+}
+/** The Clear key (and Escape): the answers, chips and panels leave the screen. Restore still brings the answers back. */
+function clearScreen() {
+  setSheet("none");
+  v2.dismissAll();
+  clearCards();
+  clearPanels();
+}
+
 // ---- warnings: ONE red fault line (blind now) + ONE muted advisory line ----
+const FIRST = ["health-disk", "health-disk-space", "health-sys-silent", "health-mic-device", "health-idle", "health-sleep"];
 const cleanText = (id, text) => WingmanText.healthText(id, text, fmtKey(HK.ask), LANG);
 function drawHealth() {
   healthBox.replaceChildren();
   const faults = [],
     advs = [];
+  let warn; // the one amber warning Focus keeps: the most urgent
   for (const [id, h] of bars) {
     if (id === "health-quiet") continue; // shown as the status word
     if (id === "health-cost") continue; // cost alone changes nothing; the reduced-AI notice covers a cap
-    (h.level === "red" ? faults : advs).push(cleanText(id, h.text));
+    const text = cleanText(id, h.text);
+    if (h.level === "red") faults.push(text);
+    else advs.push(text);
+    if (h.level === "amber" && !/^health-(spend|minutes)$/.test(id)) {
+      const rank = FIRST.indexOf(id);
+      if (!warn || (rank >= 0 && rank < warn.rank)) warn = { text, rank: rank < 0 ? FIRST.length : rank };
+    }
   }
   if (faults.length) {
     const el = div("fault");
@@ -214,8 +242,8 @@ function drawHealth() {
     healthBox.append(el);
   }
   if (advs.length) {
-    const el = div("adv");
-    mixed(el, advs[0] + (advs.length > 1 ? `  (+${advs.length - 1})` : ""));
+    const el = div(warn ? "adv warn" : "adv");
+    mixed(el, (warn ? warn.text : advs[0]) + (advs.length > 1 ? `  (+${advs.length - 1})` : ""));
     healthBox.append(el);
   }
   drawHealthDot();
@@ -1202,16 +1230,8 @@ function wipe() {
   lastFrame = null;
   v2.reset();
   clearCards();
-  for (const v of sides.values()) v.remove();
-  sides.clear();
-  notes.length = 0;
-  noteList.replaceChildren();
-  notesBox.style.display = "none";
+  clearPanels();
   lines.length = 0;
-  for (const n of caps.values()) n.remove();
-  caps.clear();
-  capBox.style.display = "none";
-  updateMore();
   bars.clear();
   NAMES.clear();
   flowBox.classList.remove("on");
@@ -1262,7 +1282,7 @@ onMain("onEnded", () => {
   ui.phase = "ended";
   refreshState();
 });
-onMain("onClear", clearCards);
+onMain("onClear", clearScreen);
 /** Pause is owned by main: it sends the whole state { paused, callId } (never a toggle), so a reload or a new call cannot flip it the wrong way. */
 function setPaused(on) {
   if (ui.paused === on) return;

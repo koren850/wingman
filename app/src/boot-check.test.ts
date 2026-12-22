@@ -4,7 +4,7 @@ import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { ROOT } from "./env.ts";
@@ -37,16 +37,19 @@ Module._load = function (req, ...rest) {
 };
 `;
 
-function boot(breakAt = "") {
+function boot(breakAt = "", around?: { before: (home: string) => void; after: (home: string) => void }) {
   const home = mkdtempSync(join(tmpdir(), "wm-boot-"));
   try {
     const preload = join(home, "electron-stand-in.cjs");
     writeFileSync(preload, PRELOAD);
-    return spawnSync(process.execPath, ["--require", preload, join(ROOT, "tray", "app-entry.cjs"), "--wingman-boot-check"], {
+    around?.before(home);
+    const r = spawnSync(process.execPath, ["--require", preload, join(ROOT, "tray", "app-entry.cjs"), "--wingman-boot-check"], {
       env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home, APPDATA: home, WINGMAN_DATA_DIR: home, BREAK_AT: breakAt },
       encoding: "utf8",
       timeout: 30_000,
     });
+    around?.after(home);
+    return r;
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -65,4 +68,20 @@ test("boot check: a throw anywhere in the startup exits 1", () => {
     assert.doesNotMatch(r.stdout, /WINGMAN-BOOT ok/);
     assert.match(r.stderr, new RegExp(`broken at ${at.replace(".", "\\.")}`));
   }
+});
+
+test("boot check: the user's settings and the record of what an update did are not touched", () => {
+  const text = "ui:\n  language: auto\n";
+  const file = (home: string) => join(home, ".config", "wingman", "settings.yaml");
+  const r = boot("", {
+    before: (home) => {
+      mkdirSync(join(home, ".config", "wingman"), { recursive: true });
+      writeFileSync(file(home), text);
+    },
+    after: (home) => {
+      assert.equal(readFileSync(file(home), "utf8"), text);
+      assert.equal(existsSync(join(home, ".last-run.json")), false);
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
 });

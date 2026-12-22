@@ -11,6 +11,7 @@ const paths = require("./paths.cjs");
 const MARKER = ".migrated-from-repo.json";
 const PENDING = ".migrating.json";
 const SKIP_PRIVATE = new Set(["denylist.txt", "node_modules", ".DS_Store"]);
+const TRAY_LOG = /^tray(\.\d)?\.log$/;
 
 /** All regular files below `dir` as { rel, size, mtimeMs }. Symlinks are ignored (never followed).
  *  @param {string} dir
@@ -42,7 +43,7 @@ function walk(dir, skipTop = () => false, rel = "", out = []) {
  *  the folder is also Electron's own userData folder (Cache, Local Storage, ...), and our markers and the tray log are not data. */
 function hasUserData(root, names = ["calls", "briefs", "entities.json"]) {
   return (
-    names.some((n) => walk(path.join(root, n)).some((f) => !(n === "calls" && f.rel === "tray.log") && !f.rel.startsWith(".DS_Store"))) ||
+    names.some((n) => walk(path.join(root, n)).some((f) => !(n === "calls" && TRAY_LOG.test(f.rel)) && !f.rel.startsWith(".DS_Store"))) ||
     names.some((n) => {
       try {
         return fs.lstatSync(path.join(root, n)).isFile();
@@ -135,7 +136,7 @@ function migrateUserData(o) {
     pending = path.join(root, PENDING);
   if (fs.existsSync(marker)) return { status: "done-before", files: 0, bytes: 0, copied: 0 };
   const plan = [
-    ...walk(o.oldCalls, (n) => n === "latest" || n === "tray.log").map((f) => ({ ...f, src: path.join(o.oldCalls, f.rel), dst: path.join(newCalls, f.rel) })),
+    ...walk(o.oldCalls, (n) => n === "latest" || TRAY_LOG.test(n)).map((f) => ({ ...f, src: path.join(o.oldCalls, f.rel), dst: path.join(newCalls, f.rel) })),
     ...walk(o.oldPrivate, (n) => SKIP_PRIVATE.has(n)).map((f) => ({ ...f, src: path.join(o.oldPrivate, f.rel), dst: path.join(root, f.rel) })),
   ];
   if (!plan.length) return { status: "none", files: 0, bytes: 0, copied: 0 };

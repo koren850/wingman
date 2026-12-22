@@ -823,6 +823,14 @@ function createV2View(deps) {
     /** Where each card is shown now (see placesOf in v2.js). */
     places: (cover) => V.placesOf(board, { cover, open: (id) => expanded.has(id) }),
     hasContent: () => !!board.hero || board.chips.length > 0,
+    dismissAll() {
+      board.dismissAll(Date.now());
+      openList = "";
+      closeMenu();
+      expanded.clear();
+      drawnHero = "";
+      draw();
+    },
     reset() {
       board.clear();
       recapTurn = "";

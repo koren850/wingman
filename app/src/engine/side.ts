@@ -178,7 +178,8 @@ let checkSeq = 0;
  *  the call memory. A mismatch gives one amber Check card with the user's figure and the figure from the notes (the text comes from the user's own notes, so the price
  *  guard, which blocks model text, does not apply). Nothing to compare with = no card. No model call. */
 export function checkOwnLine(text: string) {
-  if (!S.moments.checkPromises || !st.call.consented || st.call.shuttingDown) return;
+  // selfCheck.careful is the switch the user sees (Settings); moments.checkPromises is the engine's own.
+  if (!S.moments.checkPromises || !S.selfCheck.careful || !st.call.consented || st.call.shuttingDown) return;
   const said = quantities(text);
   if (!said.length) return;
   const m = st.m.mem;

@@ -24,13 +24,19 @@ function windowLangChoice() {
     return "auto";
   }
 }
-/** Saves the choice and reloads the window so every text is drawn again in the new language. */
-function setWindowLanguage(choice) {
+/** Saves the choice and reloads the window so every text is drawn again in the new language.
+ *  The answer window, menu bar and warnings get the same choice (ui.language); they can still be set apart in Settings. */
+async function setWindowLanguage(choice) {
   try {
     if (choice === "auto") localStorage.removeItem(LANG_KEY);
     else localStorage.setItem(LANG_KEY, choice);
   } catch {
     /* the choice lasts only until the next start */
+  }
+  try {
+    await api.setSetting("ui.language", choice === "auto" ? null : choice);
+  } catch {
+    /* the window still changes */
   }
   location.replace(location.href.split("?")[0]);
 }

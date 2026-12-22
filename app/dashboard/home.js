@@ -222,6 +222,8 @@ async function viewHome(focus) {
   const recent = await api.recentPlans().catch(() => []);
   if (!current()) return;
   H.recent = recent;
+  H.soundDue = api.soundDue ? await api.soundDue().catch(() => false) : false;
+  if (!current()) return;
   renderCallSlot();
   updateCallPanel(true);
   renderSide();
@@ -1189,6 +1191,8 @@ function patchLive(s) {
             ),
           ),
         );
+      if (s.health && s.health["sys-silent"])
+        box.append(btn(T("live.allowSystemAudio"), { id: "allow-system-audio", cls: "sm", onclick: () => api.setupOpenPrivacy("audio") }));
       if (adv.length)
         box.append(
           h(
@@ -1239,7 +1243,59 @@ function issueList(list) {
     ),
   );
 }
+/** Shown in place of the readiness line after an update, until the free microphone and system sound check passed or was put off. */
+function soundCard() {
+  const s = H.sound || {};
+  const run = async () => {
+    H.sound = { running: true };
+    renderSide();
+    announce(T("sound.running"));
+    let r = null;
+    try {
+      await api.setupAskMic();
+      r = await api.soundCheck();
+    } catch {
+      r = null;
+    }
+    const ok = !!(r && r.ran && r.ok);
+    H.sound = ok ? null : { failed: true, result: r };
+    if (ok) H.soundDue = false;
+    announce(T(ok ? "sound.ok" : "sound.failed"));
+    renderSide();
+  };
+  return h(
+    "section",
+    { class: "card-big ready", "aria-labelledby": "sound-h", id: "sound-card" },
+    h("h2", { id: "sound-h" }, T("sound.title")),
+    h("p", { class: "sub" }, T(s.running ? "sound.running" : s.failed ? "sound.failed" : "sound.text")),
+    s.failed && s.result
+      ? h(
+          "ul",
+          {},
+          (s.result.failing || []).map((x) => h("li", {}, niceFix(x.text), x.fix ? " " + niceFix(x.fix) : "")),
+        )
+      : null,
+    h(
+      "div",
+      { class: "btnrow" },
+      btn(T("sound.check"), { id: "sound-check", cls: "primary", disabled: !!s.running, onclick: run }),
+      s.failed ? btn(T("live.allowSystemAudio"), { cls: "sm", onclick: () => api.setupOpenPrivacy("audio") }) : null,
+      btn(T("sound.later"), {
+        cls: "sm ghost",
+        disabled: !!s.running,
+        onclick: async () => {
+          await api.soundDismiss();
+          H.soundDue = false;
+          H.sound = null;
+          renderSide();
+        },
+      }),
+    ),
+  );
+}
+
 function readinessCard() {
+  if (H.soundDue) return soundCard();
   const d = doc(),
     running = checking();
   const quick = !!d && d.at === H.quickAt;
@@ -1433,6 +1489,7 @@ const shortcuts = () => [
       [[...GLOBAL_MOD, "Return"], T("kb.consent")],
       [[...GLOBAL_MOD, "C"], T("kb.clear")],
       [[...GLOBAL_MOD, "P"], T("kb.pause")],
+      [[...GLOBAL_MOD, "B"], T("kb.hide")],
       [[...GLOBAL_MOD, "R"], T("kb.rewind")],
       [[...GLOBAL_MOD, "K"], T("kb.copy")],
       [[...GLOBAL_MOD, "1…3"], T("kb.copyN")],

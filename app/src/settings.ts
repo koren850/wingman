@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { z } from "zod";
 import { STT_IDS } from "./providers/catalog.ts";
+import uilang from "../shared/uilang.cjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const APP_DIR = join(HERE, "..");
@@ -185,7 +186,7 @@ export const schema = z.strictObject({
   privacy: z.strictObject({
     requireConsentAck: z.boolean(),
     askBeforeCliStart: z.boolean(),
-    consentText: z.string().min(10),
+    consentText: z.string().refine((t) => t === "" || t.length >= 10, "empty (the built-in line) or at least 10 characters"),
     retentionDays: int(1, 365),
   }),
   updates: z.strictObject({ check: z.boolean() }),
@@ -220,10 +221,10 @@ export function missingMomentPrices(s: Pick<Settings, "memory" | "digest" | "bud
   return [...new Set([s.memory.model, s.digest.model])].filter((r) => !r.startsWith("scripted:") && !s.budget.prices.llm[r]);
 }
 
-/** Language of the answer window labels: ui.language, with "auto" = Hebrew unless the call language (stt.language, which a profile can set) is English only. */
+/** Interface language: ui.language, with "auto" = the system language (shared/uilang.cjs). An English-only call (stt.language, which a profile can set) is English. */
 export function resolveUiLanguage(s: Pick<Settings, "ui" | "stt">): "he" | "en" {
   if (s.ui.language !== "auto") return s.ui.language;
-  return s.stt.language === "en" ? "en" : "he";
+  return uilang.autoLanguage(s.stt.language);
 }
 
 export type LayerName = "default" | "user" | "profile" | "env" | "cli";
