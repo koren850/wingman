@@ -150,3 +150,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release upload "$GITHUB_REF_NAME" --clobber dist/Wingman-Setup-*-x64.exe
+
+  # Downloads what was attached and checks it as a whole: both files, names with the tag's version, sizes, and the hashes GitHub recorded.
+  # Then it adds SHA256SUMS.txt. The release stays a draft: a person reads this result and publishes.
+  verify:
+    name: check the attached files
+    needs: [dmg, exe]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # upload SHA256SUMS.txt
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download and check
+        run: |
+          mkdir files
+          gh release download "$GITHUB_REF_NAME" --dir files --pattern 'Wingman-*'
+          gh release view "$GITHUB_REF_NAME" --json assets > assets.json
+          node .github/scripts/check-release.cjs "$GITHUB_REF_NAME" files assets.json > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          { echo "### Files of $GITHUB_REF_NAME"; echo '```'; cat SHA256SUMS.txt; echo '```'; echo "Commit: $GITHUB_SHA. The unit tests and the install checks passed on macOS and Windows runners. Not checked here: a call on a real computer."; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach the checksums
+        run: gh release upload "$GITHUB_REF_NAME" --clobber SHA256SUMS.txt

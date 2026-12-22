@@ -12,7 +12,6 @@ const data = require("./lib.cjs");
 const { createLiveTail } = require("./livetail.cjs");
 const memLib = require("./memlib.cjs");
 const prepareLib = require("./prepare.cjs");
-const liveFixture = require("./livefixture.cjs");
 const attachments = require("../tray/attachments.cjs");
 const inputs = require("../shared/inputs.cjs");
 const Plans = require("../shared/plans.js");
@@ -360,7 +359,7 @@ function create(ctx) {
     if (fake) {
       const f =
         fake.running && fake.callId === id
-          ? liveFixture.build(fake.liveAt || fake.startedAt, id, SNAP && process.env.WINGMAN_DASHBOARD_LANG === "en" ? "en" : "he")
+          ? require("./livefixture.cjs").build(fake.liveAt || fake.startedAt, id, SNAP && process.env.WINGMAN_DASHBOARD_LANG === "en" ? "en" : "he")
           : null;
       return f || { callId: "", reset: true, lines: [], cards: [] };
     }

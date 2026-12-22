@@ -15,8 +15,8 @@ async function main() {
   const i = JSON.parse(raw) as { id?: unknown; fmt?: unknown; out?: unknown };
   if (typeof i.id !== "string" || !/^[0-9A-Za-z_-]{6,60}$/.test(i.id) || (i.fmt !== "md" && i.fmt !== "json") || typeof i.out !== "string" || !i.out)
     return out({ ok: false, reason: "bad-input" });
-  const spec = "./session/export.ts";
-  const mod = (await import(spec).catch(() => undefined)) as { exportCall?: (dir: string, fmt: "md" | "json") => string | Promise<string> } | undefined;
+  const mod = (await import("./session/export.ts").catch(() => undefined)) as
+    { exportCall?: (dir: string, fmt: "md" | "json") => string | Promise<string> } | undefined;
   if (!mod || typeof mod.exportCall !== "function") return out({ ok: false, reason: "no-export" });
   const text = await mod.exportCall(join(CALLS, i.id), i.fmt);
   if (typeof text !== "string" || !text) return out({ ok: false, reason: "failed" });

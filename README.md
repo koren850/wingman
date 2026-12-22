@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Version 0.0.1, early" src="https://img.shields.io/badge/version-0.0.1%20early-orange.svg">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-  <img alt="Platforms: macOS 14.2+ and Windows 10/11" src="https://img.shields.io/badge/platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11-lightgrey.svg">
+  <img alt="Platforms: macOS 14.2+ (Apple Silicon) and Windows 10/11 (beta)" src="https://img.shields.io/badge/platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20beta-lightgrey.svg">
 </p>
 
 <p align="center">
@@ -33,13 +33,13 @@ A **moment** is a point in the call where a short, private nudge would help: a q
 - **Live reading is the default.** The AI reads the call as it grows and decides when to help. **Classic** (the older question gate) is a fallback you turn on in the settings file: `moments: {engine: legacy}`. A language-neutral floor keeps working, without AI, when the AI is down.
 - **A memory of the call.** A small model keeps short notes: topic, people, numbers, promises, open questions. Every AI call reads them.
 - **Cards that stay short.** Answer, Check, Prompt and Fact cards. A line is shown whole. Low-confidence cards become small chips, and "Fewer like this" teaches Wingman what you do not want.
-- **Your own answers first.** A local pack of prepared answers shows with no AI call. Prices, dates and promises are checked in code, never invented.
+- **Your own answers first.** A local pack of prepared answers shows with no AI call. A price, a date or a promise that your notes do not back is held back or marked by a check in code. The check is good, not perfect: read before you say a number.
 - **A practice call first.** A pretend client plays through the real window. It is free and needs no keys.
 - **English and Hebrew**, also mixed in one call, with right-to-left text.
 
 ## Install
 
-Download the app from the [latest release](https://github.com/koren850/wingman/releases/latest). If the release has no file for your system yet, [build from source](#build-from-source) instead. You install nothing else: no Node, no Homebrew, no ffmpeg. The answer window is best on a second screen (with one screen it stays closed until you allow it), and live calls need two API keys (see [The two keys](#the-two-keys)). The practice call needs no keys.
+**There is no published download yet.** Until the [releases page](https://github.com/koren850/wingman/releases) shows a file for your system, [build from source](#build-from-source). With a download you install nothing else: no Node, no Homebrew, no ffmpeg. The answer window is best on a second screen (with one screen it stays closed until you allow it), and live calls need two API keys (see [The two keys](#the-two-keys)). The practice call needs no keys.
 
 Both downloads are **not signed yet**, so your system warns you once. This is expected. The steps are below.
 

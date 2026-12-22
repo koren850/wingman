@@ -75,7 +75,7 @@ Remaining risks: grounding is a text rule, not understanding; a note in other wo
 | R4 | Medium | Recovery is not tested per channel | Already Resolved in the code: clean close, error then close, dead socket, Stop during a reopen and the bounded buffer were tested (`stt-terminal`, `stt-channel-reliability`, `stt-ring`, `stt-failback-wake`). Two gaps got tests, which passed at once: a retired stream that comes back late, and one side failing alone (`stt-retired.test.ts`) |
 | C1 | High | No versioned card event and exposure record; what was visible cannot be rebuilt | Pending |
 | U1 | Medium | Practice before keys; exact screen-share text; "Hide all meeting content"; accessibility | In Progress: the "transcript hidden" text says what can still be seen (English and Hebrew) |
-| K1 | Medium | README install text, preview and supported gates, hashes, source rewrites in packaging, fixtures in the package | Pending |
+| K1 | Medium | README install text, preview and supported gates, hashes, source rewrites in packaging, fixtures in the package | In Progress. Done: the window gets the call id from the engine (`overlay-follow.test.ts`, and the real window with no link and with a stale one); README says there is no download yet and marks Windows as beta; two of three source rewrites are plain imports; developer files stay out of the package (`package-files.test.ts`); a release job checks both files and adds SHA256SUMS.txt (`release-files.test.ts`; the job itself runs first at the next tag). The run-directly rewrite stays: the build fails when it misses one. Open: Windows smoke becomes blocking once it is green |
 | S1 | Medium | Import side effects in `engine/boot.ts`; one call per process by module state | Pending |
 
 ## Order of work
