@@ -139,3 +139,19 @@ test("the line that backs a figure can be named", () => {
   assert.deepEqual(evidence("Hosting is $50 per month.", EN), [{ figure: "$50", line: "Hosting is $50 per month" }]);
   assert.deepEqual(evidence("Acme hosting is $500 per month.", "Globex hosting is $500 per month."), []);
 });
+
+test("every way to write a number is read, and none stops the check", () => {
+  for (const n of ["7,200", "7.200", "7200", "4.5", "1,234,567", "12,5", "2-3", "24/7", "1.", "7,200,"])
+    for (const [a, b] of [
+      [`We get ${n} visits.`, `We get ${n} visits.`],
+      [`We get 40 visits.`, `About ${n} visits, (and) [more]*+?$`],
+      [`יש לנו ${n} כניסות.`, `יש לנו ${n} כניסות.`],
+    ] as const)
+      assert.doesNotThrow(() => guardGrounded(b, a, `Is it ${n} visits?`), `${n}: ${b}`);
+  run([
+    ["comma, same", "We get 7,200 visits.", "We get 7,200 visits.", true],
+    ["comma against none", "We get 7,200 visits.", "We get 7200 visits.", true],
+    ["comma, other", "We get 7,200 visits.", "We get 9,500 visits.", false],
+    ["he comma, other", "יש לנו 7,200 כניסות.", "יש לנו 9,500 כניסות.", false],
+  ]);
+});

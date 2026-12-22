@@ -313,7 +313,7 @@ export function contradicted(text: string, own: string, asked = ""): string | un
   const q = asked ? statementsOf(asked) : [];
   const said = new Set(q.flatMap((s) => figures(s, "numbers").map(amount)));
   const counted = (s: Statement, figure: string) => {
-    const at = s.text.search(new RegExp(`(?<![\\p{Nd}.,])${figure.replace(/[.,]/g, "\\$&")}(?![\\p{Nd}])`, "u"));
+    const at = s.text.search(new RegExp(`(?<![\\p{Nd}.,])${figure.replaceAll(".", "\\.")}(?![\\p{Nd}])`, "u"));
     return at < 0 ? undefined : { before: s.text.slice(0, at), noun: tokens(s.text.slice(at + figure.length))[0] };
   };
   for (const claim of statementsOf(text)) {

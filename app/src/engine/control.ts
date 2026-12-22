@@ -104,7 +104,7 @@ function onControlClosed() {
   health("control", "amber", ht(UI_LANG, "orphan", { min: ORPHAN_IDLE_MIN }));
 }
 /** Commands that must act at once, also during startup (before the consent card exists). Everything else waits in a queue until setupControl(). */
-const IMMEDIATE = new Set(["stop", "stop-no-summary", "skip-summary", "stop-delete", "hide"]);
+const IMMEDIATE = new Set(["stop", "stop-no-summary", "skip-summary", "stop-delete"]);
 let controlReader: ReturnType<typeof createInterface> | undefined;
 let controlHandler: ((line: string) => void) | undefined;
 const controlQueue: string[] = [];
@@ -118,7 +118,7 @@ export function startControlReader() {
     "line",
     safe("control command", (line: string) => {
       const cmd = line.trim().split(" ")[0];
-      if (IMMEDIATE.has(cmd) || controlHandler) (controlHandler ?? runControlCommand)(line);
+      if (IMMEDIATE.has(cmd) || cmd === "hide" || controlHandler) (controlHandler ?? runControlCommand)(line);
       else controlQueue.push(line);
     }),
   );
