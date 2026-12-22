@@ -29,11 +29,13 @@ One cap for the whole run. `--estimate` prints (a floor, from the modelled usage
 
 Treat these as floors; plan for **3 to 5 USD** and keep `--cap 5`. Check the booked cost of the first step before you walk away. It refuses without a key, in CI, without `--cap`, and when the estimate is above the cap (`--allow-partial` stops at the cap instead). Wall time: about an hour for dev at real speed, about 10 to 15 minutes for each held-out split.
 
+The `test-c` step cannot record today: the recorder does not pass the flag the loader asks for (`--ship`), so that step fails and the others still run.
+
 Reading a held-out split is a one-time act. The command asks "yes?" before each one. Answer no if you tuned anything since the last read.
 
 ## What it writes
 
-- The folder `data/cassettes/` is created by the run. In it: `dev-notes.cassette.json` (each meeting with its own notes prepared, and no example pack; `pnpm cassette:record --prep none` records what a new user with nothing prepared gets), `memory.cassette.json`, `judge-set.cassette.json` and one file per held-out split. These are the recordings. Keep them; later runs replay them for free.
+- Recordings in `data/cassettes/`: `dev-notes.cassette.json` (each meeting with its own notes prepared, and no example pack; `pnpm cassette:record --prep none` records what a new user with nothing prepared gets), `memory.cassette.json`, `judge-set.cassette.json` and one file per held-out split. These are the recordings. Keep them; later runs replay them for free.
 - `qa/recorded-baseline.json`: the `v2Recorded` numbers and the cassette they came from. Not written if the dev eval against the recording failed.
 - `qa/out/morning.md`: one page with what ran, what each step cost, the cost check, the dev eval and the held-out read. Open this first.
 
