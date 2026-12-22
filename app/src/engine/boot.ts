@@ -22,6 +22,7 @@ import type { Channel } from "../providers/stt/types.ts";
 import { effectiveKeyterms } from "../providers/stt/index.ts";
 import { ModelRegistry, parseModelRef } from "../providers/llm.ts";
 import { CardPipe } from "../relay.ts";
+import { readDigestNear } from "../session/digest-file.ts";
 import { CallLog, sweepLive } from "../log.ts";
 import { PhoneRouter, isPhoneCall } from "../phone.ts";
 import { loadSettingsOrExit, expandHome, resolveUiLanguage } from "../settings.ts";
@@ -232,7 +233,8 @@ export const sharedCtx: SharedContext = {
     roster: [],
     agenda: [],
     facts: [],
-    likelyQuestions: [],
+    // from Prepare. Read once, before the first model call, so block A keeps the same bytes. Drafts are never proof of a figure (ownMaterial skips them).
+    likelyQuestions: readDigestNear(noBrief ? undefined : briefArg)?.likelyQuestions ?? [],
     chunks: backgroundChunks(attachFiles),
   },
 };

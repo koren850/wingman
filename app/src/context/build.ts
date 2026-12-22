@@ -102,7 +102,8 @@ export function renderDigest(d: Digest | undefined): string {
       "People:",
       ...d.roster.map((p) => `- ${esc(p.name)}${p.side || p.role ? " (" + [p.side, p.role && esc(p.role)].filter(Boolean).join(", ") + ")" : ""}`),
     );
-  if (d.likelyQuestions?.length) lines.push("Likely questions:", ...d.likelyQuestions.map((q) => `- ${esc(q.q)}${q.a ? " -> " + esc(q.a) : ""}`));
+  if (d.likelyQuestions?.length)
+    lines.push("Likely questions (draft answers, not checked by the user):", ...d.likelyQuestions.map((q) => `- ${esc(q.q)}${q.a ? " -> " + esc(q.a) : ""}`));
   return lines.length ? `<wingman_context>\n${lines.join("\n")}\n</wingman_context>` : "";
 }
 

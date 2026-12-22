@@ -16,6 +16,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const P = require("../shared/plans.js");
 const attachments = require("./attachments.cjs");
+const digestkey = require("../shared/digestkey.cjs");
 
 const ID_RE = /^m[0-9a-z]{6,12}$/;
 const DRAFT = "_draft";
@@ -138,6 +139,7 @@ function createPlanStore(o) {
       fileChars: chars,
       contextChars: ctxChars,
       preview: ctxPreview,
+      stale: staleDigest(m),
     };
   }
 
@@ -488,6 +490,13 @@ function createPlanStore(o) {
   function exportBrief(idLike) {
     const m = get(idLike);
     if (!m) return null;
+    ensure(dirOf(m.id));
+    const briefFile = path.join(dirOf(m.id), "brief.yaml");
+    writeAtomic(briefFile, briefText(m));
+    return { briefFile, attachDir: path.join(dirOf(m.id), "files"), meeting: m };
+  }
+  /** The brief.yaml of a meeting. */
+  function briefText(m) {
     const y = (v) => JSON.stringify(v); // JSON strings are valid YAML scalars
     const notes = [...(m.kind ? [KIND_PREFIX + m.kind] : []), ...(m.topic ? [TOPIC_PREFIX + m.topic] : []), ...m.notes];
     const lines = [`planId: ${y(m.id)}`];
@@ -495,10 +504,16 @@ function createPlanStore(o) {
     if (m.who) lines.push(`who: ${y(m.who)}`);
     if (m.goal) lines.push(`goal: ${y(m.goal)}`);
     lines.push(`notes: ${y(notes)}`, `mustCover: ${y(m.mustCover)}`, `createdAt: ${y(new Date(m.createdAt).toISOString())}`);
-    ensure(dirOf(m.id));
-    const briefFile = path.join(dirOf(m.id), "brief.yaml");
-    writeAtomic(briefFile, lines.join("\n") + "\n");
-    return { briefFile, attachDir: path.join(dirOf(m.id), "files"), meeting: m };
+    return lines.join("\n") + "\n";
+  }
+  /** True when the meeting was prepared and it, or its files, changed since. */
+  function staleDigest(m) {
+    try {
+      const json = JSON.parse(fs.readFileSync(path.join(dirOf(m.id), "digest.json"), "utf8"));
+      return digestkey.isStale(json, digestkey.inputsKey(briefText(m), path.join(dirOf(m.id), "files")));
+    } catch {
+      return false;
+    }
   }
 
   const nextMeeting = () => P.nextMeeting(list(), now());

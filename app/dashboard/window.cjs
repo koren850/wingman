@@ -539,6 +539,7 @@ function create(ctx) {
     atInput: Plans.toInputValue(m.at),
     createdAt: m.createdAt,
     updatedAt: m.updatedAt,
+    stale: !!m.stale,
     liveAt: m.liveAt,
     usedAt: m.usedAt,
     uses: m.uses,
@@ -656,13 +657,6 @@ function create(ctx) {
     for (const k of ["title", "who", "goal", "notes", "mustCover", "at", "context"]) if (d[k] !== undefined) f[k] = d[k];
     const r = d.id ? plans.update(d.id, f) : plans.create(f, { adoptDraft: true });
     if (!r.ok) return { ok: false, error: r.error };
-    try {
-      // the saved text may have changed: an old digest of it is stale (Prepare makes a new one)
-      const dg = digestFileOf(r.meeting.id);
-      if (dg) fs.rmSync(dg.file, { force: true });
-    } catch {
-      /* nothing to remove */
-    }
     try {
       writeRecent(data.recentAdd(readRecent(), { title: "", at: "", who: "", goal: "", notes: "", mustCover: "", ...d }));
     } catch {

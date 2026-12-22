@@ -4,6 +4,7 @@
 //   readDigestModel(file)                                       -> the "before the call" model from the saved digest.json, or null
 // exec(args, opts, cb) is execTsx from window.cjs (a test passes a fake). The child makes at most one model call (the digest) and prints one JSON line.
 const nodeFs = require("node:fs");
+const digestkey = require("../shared/digestkey.cjs");
 const K = require("./knowslib.js");
 
 const PLAN_KEYS = ["title", "who", "goal", "notes", "mustCover"];
@@ -73,7 +74,9 @@ function runPrepare(o) {
 function readDigestModel(file, fs = nodeFs) {
   try {
     if (fs.statSync(file).size > 400_000) return null;
-    const m = K.fromDigest(JSON.parse(fs.readFileSync(file, "utf8")));
+    const json = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (digestkey.isStale(json, digestkey.keyNear(file))) return null;
+    const m = K.fromDigest(json);
     return K.count(m) ? m : null;
   } catch {
     return null;

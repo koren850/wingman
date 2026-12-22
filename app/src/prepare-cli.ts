@@ -6,6 +6,7 @@
 // digest even when the model is off.
 // WINGMAN_DIGEST_MODULE replaces the digest module with one that takes the plain input (tests use a fake that makes no network call).
 import { rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { loadAttachments } from "./attachments.ts";
 import { CALLS, USER_DATA, loadKeys, type KeyName } from "./env.ts";
@@ -16,6 +17,7 @@ import { cleanDigest, writeDigestFile } from "./session/digest-file.ts";
 import { indexFinishedCalls, namesForCall, pastFactsFor, PEOPLE_FILE } from "./session/people.ts";
 import { emptyDigest, type Digest } from "./session/seed.ts";
 
+const { keyNear } = createRequire(import.meta.url)("../shared/digestkey.cjs") as typeof import("../shared/digestkey.cjs");
 const out = (o: unknown) => process.stdout.write(JSON.stringify(o) + "\n");
 const MAX_CHARS = 60_000;
 type Plan = { title?: string; who?: string; goal?: string; notes?: string; mustCover?: string };
@@ -46,6 +48,7 @@ async function main() {
     p.notes && `Notes: ${p.notes}`,
     p.mustCover && `Must cover: ${p.mustCover}`,
   ].filter(Boolean);
+  const inputs = keyNear(input.out); // before reading: a change while the model works makes this digest out of date
   const files = loadAttachments(MAX_CHARS);
   const text = [...head, ...files.map((f) => `--- ${f.name}\n${f.text}`)].join("\n").slice(0, MAX_CHARS);
   if (!text.trim()) {
@@ -99,7 +102,7 @@ async function main() {
     return out({ ok: true, digest: false, reason: reason || "raw", ...(message ? { message } : {}) });
   }
   const final: Digest = { ...(d ?? emptyDigest()), ...(past?.length ? { past } : {}) };
-  writeDigestFile(input.out, final);
+  writeDigestFile(input.out, final, inputs);
   out({
     ok: true,
     digest: !!d,

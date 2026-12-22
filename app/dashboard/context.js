@@ -504,6 +504,7 @@ function editorCard() {
     );
   else if (cur && model && KN.count(model)) prepared.append(understoodLine(model), knowsPanel(model, { id: "knows-before" }));
   else prepared.append(understoodLine(model || { sections: {} }));
+  if (cur && cur.stale && !H.prepared) prepared.prepend(h("p", { class: "sub", id: "ctx-stale", role: "status" }, T("ctx.stale")));
   // A digest saved by an earlier Prepare is shown too (not only the one made in this window session).
   if (cur && !H.prepared)
     api
