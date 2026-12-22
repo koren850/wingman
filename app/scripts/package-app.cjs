@@ -25,6 +25,35 @@ function packageDir(name) {
   while (!fs.existsSync(path.join(d, "package.json")) || JSON.parse(fs.readFileSync(path.join(d, "package.json"), "utf8")).name !== name) d = path.dirname(d);
   return d;
 }
+/** The npm packages among the bundled source files (esbuild metafile inputs), as sorted "folder" paths. */
+function bundledPackages(inputs) {
+  const dirs = new Set();
+  for (const f of inputs) {
+    const m = f
+      .split(path.sep)
+      .join("/")
+      .match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//);
+    if (m) dirs.add(path.resolve(APP, m[1]));
+  }
+  return [...dirs].sort();
+}
+/** THIRD-PARTY-NOTICES.txt: name, version, license and license text of every package that ships inside the app. Electron and Chromium bring their own files. */
+function writeNotices(dirs) {
+  const seen = new Map();
+  for (const d of dirs) {
+    const p = JSON.parse(fs.readFileSync(path.join(d, "package.json"), "utf8"));
+    const files = fs.readdirSync(d).filter((f) => /^(licen[cs]e|notice|copying)/i.test(f) && fs.statSync(path.join(d, f)).isFile());
+    if (!p.license && !files.length) throw new Error(`package-app: ${p.name} has no license information`);
+    const texts = files.map((f) => fs.readFileSync(path.join(d, f), "utf8").trim());
+    const author = typeof p.author === "string" ? p.author : p.author?.name;
+    if (!files.length) texts.push(`The package has no license file. Its package.json says: ${p.license}${author ? `, author: ${author}` : ""}.`);
+    seen.set(`${p.name} ${p.version}`, `${p.name} ${p.version} (${p.license || "see below"})\n\n${texts.join("\n\n")}`);
+  }
+  const line = "\n\n" + "-".repeat(80) + "\n\n";
+  const head =
+    "Wingman includes these third-party packages. The licenses of Electron and Chromium are in the files next to the app or in its Resources folder.";
+  fs.writeFileSync(path.join(STAGE, "THIRD-PARTY-NOTICES.txt"), [head, ...[...seen.keys()].sort().map((k) => seen.get(k))].join(line) + "\n");
+}
 const skip = (f) => !/\.test\.[cm]?[jt]s$/.test(f) && !f.endsWith("snapshot.sh") && !f.endsWith(".DS_Store");
 
 async function bundleEngine() {
@@ -67,7 +96,8 @@ async function bundleEngine() {
       });
     },
   };
-  await esbuild.build({
+  const built = await esbuild.build({
+    metafile: true,
     plugins: [selfRun],
     entryPoints: PACKED_TOOLS.map((t) => path.join(APP, "src", t + ".ts")),
     outdir: path.join(STAGE, "src"),
@@ -86,6 +116,7 @@ async function bundleEngine() {
   });
   for (const f of fs.readdirSync(path.join(STAGE, "src")).filter((n) => n.endsWith(".mjs")))
     if (/argv\[1\]\s*===\s*fileURLToPath/.test(fs.readFileSync(path.join(STAGE, "src", f), "utf8"))) throw new Error(`${f} still has a run-directly test`);
+  return bundledPackages(Object.keys(built.metafile.inputs));
 }
 
 async function main() {
@@ -118,11 +149,12 @@ async function main() {
     fs.copyFileSync(path.join(tee, "bin", "audiotee"), path.join(STAGE, "bin", "audiotee"));
     fs.chmodSync(path.join(STAGE, "bin", "audiotee"), 0o755);
   }
-  await bundleEngine();
+  const bundled = await bundleEngine();
   // The menu-bar code reads YAML with the yaml package; it is the only package the stage carries.
   const yamlDir = packageDir("yaml");
   const yamlVersion = JSON.parse(fs.readFileSync(path.join(yamlDir, "package.json"), "utf8")).version;
   fs.cpSync(yamlDir, path.join(STAGE, "node_modules", "yaml"), { recursive: true, dereference: true });
+  writeNotices([...bundled, yamlDir, ...(plan.audiotee ? [packageDir("audiotee")] : [])]);
   fs.writeFileSync(path.join(STAGE, "packaged.json"), JSON.stringify({ version: pkg.version }) + "\n"); // marks the packaged app (shared/bin.cjs isPackaged)
   fs.writeFileSync(
     path.join(STAGE, "package.json"),

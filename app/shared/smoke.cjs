@@ -15,6 +15,7 @@ function expectedFiles(platform = process.platform) {
   const inRoot = [
     "packaged.json",
     "package.json",
+    "THIRD-PARTY-NOTICES.txt",
     "tray/main.cjs",
     "tray/app-entry.cjs",
     "dashboard/window.cjs",

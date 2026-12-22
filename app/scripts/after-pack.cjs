@@ -2,6 +2,7 @@
 // electron-builder afterPack hook: turns off the Electron fuses the security notes rely on (RunAsNode, NODE_OPTIONS, --inspect), then,
 // for an unsigned macOS build, signs the app ad hoc. The fuses change the Electron binary, so this runs BEFORE any signature (ours or electron-builder's).
 // Windows: only the fuses (the .exe is not signed). Linux has no packaged app.
+const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
@@ -36,6 +37,13 @@ function stripUnusedPlistKeys(appPath) {
     }
 }
 
+/** The license files of Electron and Chromium. electron-builder puts them next to the Windows .exe but leaves them out of a macOS app. */
+const ELECTRON_LICENSES = { LICENSE: "LICENSE.electron.txt", "LICENSES.chromium.html": "LICENSES.chromium.html" };
+function copyElectronLicenses(appPath, electronDist = path.join(__dirname, "..", "node_modules", "electron", "dist")) {
+  for (const [from, to] of Object.entries(ELECTRON_LICENSES)) fs.copyFileSync(path.join(electronDist, from), path.join(appPath, "Contents", "Resources", to));
+}
+
+exports.copyElectronLicenses = copyElectronLicenses;
 exports.planFor = planFor;
 exports.UNUSED_PLIST_KEYS = UNUSED_PLIST_KEYS;
 exports.plistPaths = plistPaths;
@@ -45,7 +53,11 @@ exports.default = async function afterPack(context) {
   if (!plan) return;
   const out = execFileSync(process.execPath, [path.join(__dirname, "set-fuses.cjs"), plan.target], { encoding: "utf8" });
   process.stdout.write(`  • ${out.trim()}\n`);
-  if (context.electronPlatformName === "darwin") stripUnusedPlistKeys(plan.target); // before any signature
+  if (context.electronPlatformName === "darwin") {
+    // before any signature
+    stripUnusedPlistKeys(plan.target);
+    copyElectronLicenses(plan.target);
+  }
   if (!plan.adHoc) return; // Windows: nothing to sign. macOS with WINGMAN_SIGN=1: electron-builder signs next, with the Developer ID certificate
   execFileSync("codesign", ["--force", "--deep", "--sign", "-", plan.target], { stdio: "inherit" });
   process.stdout.write("  • ad hoc signed (unsigned build: macOS asks to confirm the first start)\n");
