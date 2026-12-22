@@ -46,6 +46,7 @@ Highlights: a live agent for meetings that builds context as the call goes and s
 - **A truer card count in the replay.** The test engine now starts the call clock on its virtual clock, so "Before you finish" reminders no longer fire in the first minute of every replayed meeting, and a replay against a recording uses the shipped `reflex.stall: false` (no generic "I will check" cards). The replay shows 123 cards (32 an hour) where it showed 178 (47 an hour). The app is unchanged. `scripts/card-breakdown.ts` lists the cards by kind, source, VALUE, CONF and silent window with the recorded judge verdict.
 
 ### Fixed
+- **Closed cards stay closed.** When the answer window had to reload late in a long call, cards that were closed long before could come back as new. Card rows now carry a number and a revision, and the window applies them in order.
 - **Answer window on Windows.** The window now gets the call's id from the engine, so the transcript, pins and call state also work when the `calls/latest` link cannot be made, and a link left from an older call is never shown.
 - **No answer pack.** Without an answer pack (a new user, or the empty starter pack), the AI stopped answering about a minute into every call. It now answers for the whole call.
 - **Practice call without ffmpeg.** The practice call and `pnpm demo` stopped with "ffmpeg not runnable" on any computer without ffmpeg (every Windows PC). A plain WAV file is now read directly.

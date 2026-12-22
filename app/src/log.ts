@@ -113,10 +113,23 @@ export class CallLog {
       }
     }
   }
+  private seq = 0;
+  private revs = new Map<string, number>();
+  /** Card rows are a versioned stream (schema 2): `seq` orders all rows of the call, `rev` the rows of one card. The window reads two copies of the stream and
+   *  needs both to put them together. Rows from before schema 2 have neither. */
+  private number(row: Record<string, unknown>): void {
+    row.schema = 2;
+    row.seq = ++this.seq;
+    if (typeof row.id !== "string") return;
+    const rev = (this.revs.get(row.id) ?? 0) + 1;
+    this.revs.set(row.id, rev);
+    row.rev = rev;
+  }
   /** Appends one JSON line (with a `t` epoch-ms timestamp) to <stream>.jsonl. Never throws. */
   write(stream: "events" | "transcript" | "cards" | "latency" | "usage" | "live", row: Record<string, unknown>) {
     if (this.closed) return;
     const full: Record<string, unknown> = { t: Date.now(), ...row };
+    if (stream === "cards") this.number(full);
     if (stream === "usage") this.enrichUsage(full);
     if (stream === "cards" && this.onCardRow) {
       try {

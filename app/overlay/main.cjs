@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { callPhase, pushCapture, registerCaptureKeys, unregisterCaptureKeys, readShown, writeShown, makeBye } = require("./lib.cjs");
 const { createFollow } = require("./follow.cjs");
-const { readNewRows, rowKey, Seen, StdinRows, Backlog, ReloadGate } = require("./resilient.cjs");
+const { readNewRows, mergeRows, RowOrder, StdinRows, Backlog, ReloadGate } = require("./resilient.cjs");
 const { createMemoryFeed } = require("./memfeed.cjs");
 const { applyAct, pinnedIds } = require("./act.cjs");
 const { createDisplayFollow, pickDisplay: pickSafeDisplay, registerHotkeys, hotkeyNote, hotkeyItems, DEFAULT_HOTKEYS } = require("./window.cjs");
@@ -257,7 +257,7 @@ function create() {
     memAt = 0;
     pageReady = true;
     if (keyNote) win.webContents.send("note", { kind: "hotkey", text: keyNote });
-    replayBacklog(); // rows that only came by the pipe come back after a reload
+    replay(); // rows that only came by the pipe come back after a reload
     clearInterval(timer);
     timer = setInterval(poll, 100);
   });
@@ -382,34 +382,31 @@ function snapshotMode() {
   });
 }
 
-// Cards reach the page by two paths: cards.jsonl (tailed by poll) and the engine's pipe on stdin. `seen` makes each row show once.
-const seen = new Seen(),
+// Cards reach the page by two paths: cards.jsonl (tailed by poll) and the engine's pipe on stdin. `order` makes each row show once, and never an old one over a new one.
+const order = new RowOrder(),
   backlog = new Backlog();
 let pageReady = false;
 function onPipeRow(c) {
   if (!c || typeof c !== "object") return;
   if (current.row(c)) return; // the engine says which call this is: poll() follows it
   backlog.add(c);
-  if (!seen.add(rowKey(c))) return; // the disk path already delivered it
-  if (!pageReady) return; // the backlog above keeps it: replayBacklog() sends it when the page is ready (a second buffer here grew without end)
+  if (!pageReady) return; // the backlog above keeps it: replay() sends it when the page is ready (a second buffer here grew without end)
+  showRow(c);
+}
+function showRow(c) {
+  if (!order.admit(c)) return;
   try {
     handleCardRow(c);
   } catch (e) {
     logErr("card row", e);
   }
 }
-/** After the page was reset (new call, reload): rows that came by the pipe come back (they may not be on disk), then disk rows fill in. */
-function replayBacklog() {
-  seen.clear();
-  for (const c of backlog.all()) {
-    if (seen.add(rowKey(c))) {
-      try {
-        handleCardRow(c);
-      } catch (e) {
-        logErr("card row", e);
-      }
-    }
-  }
+/** After the page was reset (new call, reload): the rows on disk and those that only the pipe brought (the disk may be full), in the order they were written. */
+function replay() {
+  order.clear();
+  const disk = [];
+  for (let rows = readNewRows(tails.cards); rows.length; rows = readNewRows(tails.cards)) disk.push(...rows);
+  for (const c of mergeRows(disk, backlog.all())) showRow(c);
 }
 /** Sends one cards.jsonl row to the page. */
 function handleCardRow(c) {
@@ -488,11 +485,9 @@ function pollOnce() {
     win.webContents.send("reset");
     sendPause(); // the reset cleared the page's pause: put main's state back
     win.webContents.send("pins", pinnedIds(dir)); // and its pins, before the replayed rows (a replayed close must not take a pinned card away)
-    replayBacklog();
+    replay();
   }
-  for (const c of readNewRows(tails.cards)) {
-    if (seen.add(rowKey(c))) handleCardRow(c);
-  }
+  for (const c of readNewRows(tails.cards)) showRow(c);
   if (Date.now() - memAt > 1000) {
     memAt = Date.now();
     mem.fromDir(dir); // session.json: the call memory, once a second
