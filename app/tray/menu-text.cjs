@@ -1,6 +1,7 @@
 // Texts of the menu-bar menu and its quit confirmation, in English and Hebrew (the interface language setting, ui.language).
 // Same idea as src/htext.ts: one table, both languages side by side. A test (src/tray-menu-text.test.ts) keeps the keys equal.
 "use strict";
+const { keyText } = require("../shared/platform.cjs");
 
 const T = {
   open: ["Open Wingman", "פתח את Wingman"],
@@ -137,7 +138,7 @@ const T = {
 function tt(lang, key, p = {}) {
   const row = T[key];
   if (!row) return key;
-  return row[lang === "en" ? 0 : 1].replace(/\{(\w+)\}/g, (_m, k) => (k in p ? String(p[k]) : ""));
+  return keyText(row[lang === "en" ? 0 : 1]).replace(/\{(\w+)\}/g, (_m, k) => (k in p ? String(p[k]) : ""));
 }
 
 module.exports = { tt, T };

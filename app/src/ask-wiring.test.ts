@@ -1,5 +1,6 @@
 // How an ask and a recap reach the screen, and how the hotkey and the control socket reach the engine. No engine process, no real hotkey:
 // the flow gets plain functions, the tray controller gets a fake child, the socket is a temp socket.
+import platform from "../shared/platform.cjs";
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -248,7 +249,7 @@ test("hotkey path: the recap key calls ctl.recap, which writes 'recap' to the en
   assert.equal(ctl.getState().phase, "live");
   assert.equal(ctl.recap(), true);
   assert.deepEqual(child.written.slice(-1), ["recap\n"]);
-  assert.equal(trayLib.KEYS.recap, "Control+Alt+U");
+  assert.equal(trayLib.KEYS.recap, platform.globalKey("Control+Alt+U"));
   assert.ok(!trayLib.OVERLAY_KEYS.includes(trayLib.KEYS.recap), "not a key of the answer window (Ctrl+Opt+R is rewind)");
   assert.equal(new Set(Object.values(trayLib.KEYS)).size, Object.keys(trayLib.KEYS).length, "every tray key is different");
 });

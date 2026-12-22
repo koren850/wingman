@@ -329,11 +329,11 @@ test("hotkeys: a key another app owns is reported, not swallowed", () => {
   assert.deepEqual(r.ok, ["dismiss"]);
   assert.deepEqual(r.failed, [{ name: "pin", accel: "Control+Alt+S", why: "taken" }]);
   const note = W.hotkeyNote(r.failed, (k: string, v: Record<string, string>) => strings.t("en", k, v));
-  assert.match(note, /Ctrl\+Opt\+S/);
+  assert.match(note, /Ctrl\+(?:Opt|Alt)\+S/);
   assert.match(note, /Pin/);
   assert.match(note, /another app/);
   const he = W.hotkeyNote(r.failed, (k: string, v: Record<string, string>) => strings.t("he", k, v));
-  assert.match(he, /Ctrl\+Opt\+S/);
+  assert.match(he, /Ctrl\+(?:Opt|Alt)\+S/);
   assert.match(he, /תפוס/);
 });
 
@@ -543,7 +543,7 @@ test("review: fitBounds survives bad input and tiny screens; the hotkey note tex
   assert.ok(W.inside(W.fitBounds({ content: 5000, work: tiny }), tiny));
   const t = (k: string, v?: Record<string, string>) => strings.t("en", k, v);
   const note = W.hotkeyNote([{ name: "dismiss", accel: "Control+Alt+D", why: "taken" }], t);
-  assert.match(note, /Ctrl\+Opt\+D/);
+  assert.ok(note.includes(W.fmtKey("Control+Alt+D")), note); // Opt on a Mac, Alt on Windows
   assert.match(note, /Dismiss/);
 });
 

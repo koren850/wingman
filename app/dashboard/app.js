@@ -6,7 +6,12 @@
 const api = window.wingman;
 const $ = (id) => document.getElementById(id);
 // Window texts: T("key", { name: "x" }) in the language chosen at start (boot.js). Catalogs: strings.en.js, strings.he.js. A missing Hebrew key shows English.
-const T = (key, vars) => WingmanI18n.t(WingmanI18n.lang, key, vars);
+const IS_WIN = /Win/i.test((typeof navigator !== "undefined" && (navigator.platform || navigator.userAgent)) || "");
+/** A text in the window language. A sentence that names a global key names it as Windows has it (shared/platform.cjs keyText). */
+const T = (key, vars) => {
+  const s = WingmanI18n.t(WingmanI18n.lang, key, vars);
+  return IS_WIN ? s.replace(/Ctrl\+Opt\+/g, "Ctrl+Alt+Shift+") : s;
+};
 /** "1 card" / "3 cards": T() with the .one / .other form (Hebrew has its own words). */
 const TP = (base, n, vars) => WingmanI18n.plural(WingmanI18n.lang, base, n, vars);
 const LANG_KEY = "wingman.window.lang";

@@ -198,7 +198,9 @@ test(
       ]),
     });
     try {
-      const code = await stopSoon(e, 14_000);
+      // Stop once the card of the second question is there, not at a fixed time: on a busy computer the engine starts seconds later.
+      await until(() => !!callDir(calls) && readRows(callDir(calls), "cards.jsonl").some((c) => c.badge === "bank" && /גיבוי/.test(c.say)), 45_000);
+      const code = await stopSoon(e, 500);
       assert.equal(code, 0, e.out());
       const dir = callDir(calls),
         ev = readRows(dir, "events.jsonl"),

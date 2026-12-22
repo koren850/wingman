@@ -80,10 +80,12 @@ const span = (cls, text) => {
   if (text != null) s.textContent = text;
   return s;
 };
+const IS_WIN = /Win/i.test(navigator.platform || ""); // Windows: the fixed keys need Shift too, and Alt is called Alt (shared/platform.cjs globalKey)
+const MOD = IS_WIN ? "Control+Alt+Shift+" : "Control+Alt+";
 const fmtKey = (a) =>
   String(a || "")
     .split("+")
-    .map((p) => ({ Control: "Ctrl", Alt: "Opt", Option: "Opt", Command: "Cmd" })[p] || p)
+    .map((p) => ({ Control: "Ctrl", Alt: IS_WIN ? "Alt" : "Opt", Option: "Opt", Command: "Cmd" })[p] || p)
     .join("+");
 
 // ---- v2: hero card, WATCHING chips, idle view, Catch me up sheet (v2.js model, v2view.js drawing) ----
@@ -156,7 +158,7 @@ function refreshState() {
   emptyT.textContent = T[1];
   emptyS.replaceChildren();
   if (s === "paused") mixed(emptyS, tr("state.paused.sub", { key: fmtKey(HK.pause) }));
-  else if (s === "waiting") mixed(emptyS, tr("state.waiting.sub", { key: fmtKey("Control+Alt+Return") }));
+  else if (s === "waiting") mixed(emptyS, tr("state.waiting.sub", { key: fmtKey(MOD + "Return") }));
   else if (s === "listening" && liveAt) emptyS.textContent = T[2] + tr("state.listening.for", { time: elapsed(Date.now() - liveAt) });
   else emptyS.textContent = T[2];
   refreshIdle();
@@ -1022,7 +1024,7 @@ const caps = new Map(); // value -> chip, newest first (same order as main.cjs: 
 const numberChips = () =>
   [...capBox.children].forEach((el, i) => {
     el.querySelector(".n").textContent = String(i + 1);
-    el.setAttribute("aria-label", `${el.dataset.kind} ${el.dataset.value}, ${fmtKey("Control+Alt+" + (i + 1))}`);
+    el.setAttribute("aria-label", `${el.dataset.kind} ${el.dataset.value}, ${fmtKey(MOD + (i + 1))}`);
   });
 onMain("onCapture", (c) => {
   if (caps.has(c.value)) return;
@@ -1075,7 +1077,7 @@ function drawKeys() {
   const label = (k) => tr(k === "more" ? "keys.cardmore" : focus && k === "checklist" ? "keys.more" : "keys." + k);
   let items = names.map((k) => [k, fmtKey(HK[k]).split("+"), label(k)]);
   if (focus && !keysOpen) items = items.filter(([k]) => ["ask", "checklist", "pause"].includes(k));
-  else items.splice(Math.min(3, items.length), 0, ["copy", ["Ctrl", "Opt", "1-3"], tr("keys.copy")]); // chip keys (fixed in main.cjs); Ctrl+Opt+K = chip 1, so it has no row of its own
+  else items.splice(Math.min(3, items.length), 0, ["copy", [...fmtKey(MOD + "1-3").split("+")], tr("keys.copy")]); // chip keys (fixed in main.cjs); Ctrl+Opt+K = chip 1, so it has no row of its own
   let common = items.length ? items[0][1].slice(0, -1) : [];
   for (const [, p] of items) {
     let n = 0;
@@ -1129,7 +1131,7 @@ onMain("onConfig", (c) => {
   if (!SHOW_LAST) resetStrips();
   REWIND_S = c.rewindSeconds || 30;
   MAX = c.maxCards;
-  HK = { ask: "Control+Alt+A", ...(c.hotkeys || {}) };
+  HK = { ask: MOD + "A", ...(c.hotkeys || {}) };
   if (Number.isInteger(c.cardsShown) && c.cardsShown > 0) {
     shownBase = c.cardsShown;
     drawKeys();

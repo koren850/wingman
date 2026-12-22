@@ -22,4 +22,12 @@ function trayIcon(brand, platform = process.platform) {
   return platform === "win32" ? { file: p.join(brand, "wingman.ico"), template: false } : { file: p.join(brand, "png", "trayTemplate.png"), template: true };
 }
 
-module.exports = { appPath, trayIcon };
+/**
+ * A global key as this system registers it. Windows sends Ctrl+Alt for the AltGr key, so a global Ctrl+Alt+C would swallow the letters that
+ * many keyboards type with AltGr (Polish, German, French ...). There every default key also needs Shift. macOS keeps Ctrl+Opt.
+ */
+const globalKey = (accel, platform = process.platform) => (platform === "win32" ? accel.replace(/^Control\+Alt\+(?!Shift\+)/, "Control+Alt+Shift+") : accel);
+/** The same change for a sentence that names a key ("Ctrl+Opt+A"). */
+const keyText = (text, platform = process.platform) => (platform === "win32" ? text.replace(/Ctrl\+Opt\+/g, "Ctrl+Alt+Shift+") : text);
+
+module.exports = { appPath, trayIcon, globalKey, keyText };

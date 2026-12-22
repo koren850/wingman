@@ -3,6 +3,7 @@
 
 const PHASES = ["starting", "waiting", "live", "ended"];
 const CAPTURE_MAX = 3;
+const { globalKey } = require("../shared/platform.cjs"); // Windows: with Shift
 const CAPTURE_MOD = "Control+Alt+";
 
 /** call.json text -> { phase, liveAt } | { phase: null } (file fine, no phase yet: use the timer fallback) | null (unreadable). */
@@ -27,7 +28,7 @@ function pushCapture(list, value) {
 }
 
 /** Accelerator string for capture chip n, e.g. "Control+Alt+2". */
-const captureAccel = (n) => CAPTURE_MOD + n;
+const captureAccel = (n) => globalKey(CAPTURE_MOD + n);
 
 /** Registers Ctrl+Opt+1..3 (chip N = Nth newest). Keys already used by the window's own hotkeys are skipped. Returns the accelerators it holds. */
 function registerCaptureKeys(gs, getList, onCopy, taken = []) {
