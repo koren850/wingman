@@ -263,6 +263,18 @@ For calls with several people on the other side (needs `stt.speakers`, on by def
 - When someone turns to you (says your name, or "you" right after their own discussion), an orange alert shows who.
 - Nothing is kept between calls. Names only live for the call.
 
+## A phone call on speaker
+
+For a call on your phone, put the phone on speaker next to the computer. In **Prepare**, add a note to the meeting that says **phone call on speaker**, **speakerphone** or **phone mode** (in Hebrew: **טלפון ברמקול**), and start the call from that meeting. One microphone then hears both of you, and Wingman tells the two voices apart. From the command line, `WINGMAN_PHONE=1` does the same.
+
+Limits:
+
+- A quick call has no notes, so it cannot use phone mode.
+- The louder voice is taken as you. Sit close to the computer and keep the phone a little further away. If the guess is wrong there is no button to swap the two yet.
+- It needs speaker labels from the speech service (Deepgram or Soniox, not Gladia), which adds to the speech-to-text cost.
+- Headphones do not work with it, and the echo filter is off.
+- It is new and little tested on real calls. Expect some lines to be given to the wrong person, more so in Hebrew or in a noisy room.
+
 ## Languages
 
 Wingman works in **English** and **Hebrew**, and in calls that mix them.
