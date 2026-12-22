@@ -444,12 +444,14 @@ test("the test split is held out: loadSplit refuses without final, and pnpm eval
   assert.ok(loadSplit("dev").length >= 16);
 });
 
-test("pnpm eval: v2 golden table on dev, controls, legacy smoke after it; offline in about a minute; bad flags refuse", { timeout: 240_000 }, () => {
+test("pnpm eval: v2 golden table on dev, controls, legacy smoke after it; offline in about a minute; bad flags refuse", { timeout: 640_000 }, () => {
+  // The speed target is for a real computer. The shared Macs of GitHub Actions took 60 to 195 s for the same work, so there the limit only finds a run that hangs.
+  const limit = process.env.CI ? 400 : 150;
   const t0 = Date.now();
-  const r = spawnSync(...tsx([join(ROOT, "scripts", "eval.ts")]), { cwd: ROOT, encoding: "utf8", timeout: 200_000, env: { ...process.env } });
+  const r = spawnSync(...tsx([join(ROOT, "scripts", "eval.ts")]), { cwd: ROOT, encoding: "utf8", timeout: (limit + 50) * 1000, env: { ...process.env } });
   const secs = (Date.now() - t0) / 1000;
   assert.equal(r.status, 0, `eval exited ${r.status}\n${r.stdout}\n${r.stderr}`);
-  assert.ok(secs < 150, `eval took ${secs} s (about 60 s on a quiet machine; the target is 90 s)`);
+  assert.ok(secs < limit, `eval took ${secs} s (about 60 s on a quiet machine; the target is 90 s)`);
   assert.match(r.stdout, /Golden meetings, dev: engine v2, \d+ meetings/);
   assert.match(r.stdout, /recall, no '\?' and no question word/);
   assert.match(r.stdout, /Controls on \d+ meetings/);
