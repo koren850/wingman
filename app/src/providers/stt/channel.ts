@@ -207,6 +207,17 @@ export class SttChannel extends EventEmitter {
       this.reviving = false;
     }
   }
+  /** Fresh socket on the current provider after a clean close. When that fails too, go the usual way: next provider, or "exhausted" and the retry loop. */
+  private async reopenNow(err: ProviderError) {
+    this.reviving = true;
+    try {
+      await this.reopen();
+    } catch (e) {
+      if (!this.closed) await this.switchNext(e instanceof ProviderError ? e : err);
+    } finally {
+      this.reviving = false;
+    }
+  }
 
   /** Replay buffered audio, oldest first, right after a (re)open. Each connection re-anchors its audio clock at open,
    *  so flushed audio sits at [0, flushEndSec]; results ending inside it get no speechEndWall (sent in a burst, not real time). */
@@ -265,6 +276,11 @@ export class SttChannel extends EventEmitter {
       if (s !== this.stream) return;
       this.emit("disconnected", d);
       const err = d.error ?? classifySttError(providerId, d);
+      // `final`: the adapter will not reconnect this socket (the service closed it cleanly). Open a fresh one now instead of waiting for the dead timer.
+      if (d.final && this.op.k === "idle" && !this.reviving && !(err.switchProvider && !err.retryable)) {
+        void this.reopenNow(err);
+        return;
+      }
       this.onFailure(err, s, "disconnected");
       this.armDeadTimer(s, err);
     });
