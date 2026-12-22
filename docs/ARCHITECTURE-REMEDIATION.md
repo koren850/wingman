@@ -70,7 +70,7 @@ Remaining risks: grounding is a text rule, not understanding; a note in other wo
 | E6 | Medium | No evidence bundle per run | In Progress (WIP) |
 | R4 | Medium | Recovery is not tested per channel | Pending |
 | C1 | High | No versioned card event and exposure record; what was visible cannot be rebuilt | Pending |
-| U1 | Medium | Practice before keys; exact screen-share text; "Hide all meeting content"; accessibility | Pending |
+| U1 | Medium | Practice before keys; exact screen-share text; "Hide all meeting content"; accessibility | In Progress: the "transcript hidden" text says what can still be seen (English and Hebrew) |
 | K1 | Medium | README install text, preview and supported gates, hashes, source rewrites in packaging, fixtures in the package | Pending |
 | S1 | Medium | Import side effects in `engine/boot.ts`; one call per process by module state | Pending |
 

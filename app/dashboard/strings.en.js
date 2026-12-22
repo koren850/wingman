@@ -17,7 +17,7 @@
     "lf.typesTitle": "What the card names and colours mean",
     "lf.hide": "Hide",
     "lf.hiddenTitle": "Live conversation is hidden",
-    "lf.hiddenNote": "It is hidden so nothing from the call shows if you share your screen. Wingman keeps listening and saving it.",
+    "lf.hiddenNote": "Transcript hidden. Cards and notes may still be visible. Wingman is still listening and saving this call.",
     "lf.show": "Show conversation",
     "lf.hidesAgain": "It hides again at the start of the next call.",
     "lf.following": "Following",
