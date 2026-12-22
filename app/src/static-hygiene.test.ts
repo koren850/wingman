@@ -108,7 +108,7 @@ test("overlay: preload bridge functions return nothing; page script is external;
   assert.equal(subs.length, 24); // overlay-ux added onRestore and onNote; features added onNudge; the pins channel added onPins
   assert.deepEqual(
     Object.keys(api).filter((k) => !k.startsWith("on")),
-    ["size", "copy", "shown", "act"],
+    ["size", "copy", "shown", "places", "act"],
   );
   for (const name of subs) {
     const got: unknown[] = [];

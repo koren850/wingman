@@ -1,6 +1,6 @@
 // "Hide all meeting content": one switch for the answer window, this window, the menu and the notifications (state.hideAll, owned by the controller).
 // Here: a full page over everything, with only Stop and Show again. The page below is inert, so neither the keyboard nor a screen reader reaches it.
-// The page starts covered (index.html), so content never flashes before the state is known. Loaded after boot.js, which sets the language.
+// The page starts covered (index.html), so content never flashes before the state is known. Drawn once the page is ready: boot.js, the last script, sets the language.
 // It stays through the end of the call and into the next one, until the person turns it off.
 /* global h, btn, T, act, api, $ */
 (() => {
@@ -51,8 +51,9 @@
   }
   const set = (on) => act(() => api.hideAll(on), T("hide.all"));
   if (typeof module !== "undefined" && module.exports) module.exports = { draw };
-  else {
-    api.onCallState(draw);
-    api.callState().then(draw, () => draw(null));
-  }
+  else
+    document.addEventListener("DOMContentLoaded", () => {
+      api.onCallState(draw);
+      api.callState().then(draw, () => draw(null));
+    });
 })();
