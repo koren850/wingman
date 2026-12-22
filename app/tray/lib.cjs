@@ -240,8 +240,7 @@ function notifications(before, after, m, lang = "en") {
   const out = [];
   const add = (kind, title, body) => out.push({ kind, title: tt(lang, title), body });
   if (m.ev === "waiting") add("waiting", "nReady", tt(lang, "nReadyBody"));
-  if (m.ev === "propose" && !before.proposed)
-    add("propose", "nClient", after.hideAll ? tt(lang, "nClientHidden") : tt(lang, "nClientBody", { name: after.proposed }));
+  if (m.ev === "propose" && !before.proposed) add("propose", "nClient", tt(lang, "nClientBody")); // no name: a notification is not hidden from a screen share
   if (m.ev === "overlay" && !m.restarting) add("overlay", "nOverlay", tt(lang, m.reason === "one-screen" ? "nOverlayOne" : "nOverlayClosed"));
   if (m.ev === "summary" && !m.skipped) {
     if (m.background) add("summary-later", "nSumLater", tt(lang, "nSumLaterBody"));
@@ -470,6 +469,7 @@ const KEYS = {
   note: globalKey("Control+Alt+N"),
   ask: globalKey("Control+Alt+A"),
   recap: globalKey("Control+Alt+U"),
+  hide: globalKey("Control+Alt+B"), // B = blank: Hide all, in any phase
 };
 const OVERLAY_KEYS = [
   "Control+Alt+C",

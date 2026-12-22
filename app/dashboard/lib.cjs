@@ -403,14 +403,17 @@ function cleanPlan(p) {
     if (typeof p[k] !== "string" || p[k].length > 1500) return null;
     o[k] = p[k].replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim();
   }
-  return PLAN_KEYS.some((k) => o[k]) ? o : null;
+  if (!PLAN_KEYS.some((k) => o[k])) return null;
+  // The meeting it came from, so deleting that meeting takes this copy too (tray/plans.cjs).
+  if (typeof p.id === "string" && /^m[0-9a-z]{6,12}$/.test(p.id)) o.id = p.id;
+  return o;
 }
 // Two plans with the same "who|goal" count as the same plan (the newer one replaces the older in the recent list).
 const planKey = (p) => (p.who + "|" + p.goal).toLowerCase();
 function recentAdd(list, plan) {
   const p = cleanPlan(plan);
   if (!p) return recentClean(list);
-  return [p, ...recentClean(list).filter((x) => planKey(x) !== planKey(p))].slice(0, RECENT_MAX);
+  return [p, ...recentClean(list).filter((x) => planKey(x) !== planKey(p) && !(p.id && x && x.id === p.id))].slice(0, RECENT_MAX);
 }
 function recentClean(raw) {
   return (Array.isArray(raw) ? raw : []).map(cleanPlan).filter(Boolean).slice(0, RECENT_MAX);

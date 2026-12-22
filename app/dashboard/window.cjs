@@ -664,7 +664,7 @@ function create(ctx) {
       /* nothing to remove */
     }
     try {
-      writeRecent(data.recentAdd(readRecent(), { title: "", at: "", who: "", goal: "", notes: "", mustCover: "", ...d }));
+      writeRecent(data.recentAdd(readRecent(), { title: "", at: "", who: "", goal: "", notes: "", mustCover: "", ...d, id: r.meeting.id }));
     } catch {
       /* the plan itself is saved; the recent list is a convenience */
     }

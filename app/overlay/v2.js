@@ -332,10 +332,7 @@
       const e = this.cards.get(String(id));
       if (!e) return;
       this.cards.delete(e.id);
-      if (toHistory && e.kind !== "fact") {
-        this.history.unshift({ id: e.id, kind: e.kind, head: e.head, label: e.label, reason: reason || e.reason || "", at: now, entry: e });
-        this.history.length = Math.min(this.history.length, MAX_HISTORY);
-      }
+      if (toHistory) this._toHistory(e, reason || e.reason || "", now);
       if (this.heroId === e.id) {
         this.heroId = "";
         this._fill();
@@ -444,6 +441,23 @@
       if (e) e.rating = next;
       this.ratings.set(String(id), next);
       return next;
+    }
+    /** The Clear key: every card leaves the screen and waits in the history, so Restore still brings it back. */
+    dismissAll(now = Date.now()) {
+      const hero = this.hero;
+      for (const e of this.chips.reverse()) {
+        this.cards.delete(e.id);
+        this._toHistory(e, "dismissed", now);
+      }
+      this.heroId = "";
+      if (!hero) return;
+      this.cards.delete(hero.id);
+      this._toHistory(hero, "dismissed", now);
+    }
+    _toHistory(e, reason, now) {
+      if (e.kind === "fact") return;
+      this.history.unshift({ id: e.id, kind: e.kind, head: e.head, label: e.label, reason, at: now, entry: e });
+      this.history.length = Math.min(this.history.length, MAX_HISTORY);
     }
     clear() {
       this.cards.clear();

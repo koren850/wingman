@@ -55,8 +55,7 @@ const T = {
     "מחכה לאישור שלך להאזין. לחץ Ctrl+Opt+Return או בחר בתפריט ״התחל להאזין״. לפני כן לא נשלח דבר.",
   ],
   nClient: ["Client spotted", "זוהה לקוח"],
-  nClientBody: ["Looks like {name}. Confirm it in the Wingman window or the menu bar.", "נראה שזה {name}. אשר בחלון Wingman או בתפריט."],
-  nClientHidden: ["Confirm it in the Wingman window.", "אשר בחלון Wingman."],
+  nClientBody: ["Confirm it in the Wingman window or the menu bar.", "אשר בחלון Wingman או בתפריט."],
   nOverlay: ["Answer window is not showing", "חלון התשובות לא מוצג"],
   nOverlayOne: [
     "Only one screen, so the answer window stays closed and never shows in a screen share. Still listening; cards are saved. Connect a second screen before the next call.",
@@ -104,7 +103,7 @@ const T = {
     "A pretend caller is talking{plan}. Watch the answer window on your second screen. Nothing is sent anywhere.",
     "מתקשר מדומה מדבר{plan}. הסתכל על חלון התשובות במסך השני. שום דבר לא נשלח.",
   ],
-  nPracticePlan: [', and your Plan "{name}" is in use', ", והפגישה המוכנה ״{name}״ בשימוש"],
+  nPracticePlan: [", and your prepared meeting is in use", ", והפגישה המוכנה שלך בשימוש"],
   nMoved: [
     "Your calls and meetings now live in {dir}. The old copy in the Wingman folder was left in place.",
     "השיחות והפגישות שלך נמצאות עכשיו ב-{dir}. העותק הישן בתיקיית Wingman נשאר במקומו.",

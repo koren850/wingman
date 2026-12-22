@@ -196,6 +196,26 @@ function clearCards() {
   emptyCheck();
 }
 
+/** Client and fact cards, AI notes and captured details: what was taken from the call and stays beside the answers. */
+function clearPanels() {
+  for (const v of sides.values()) v.remove();
+  sides.clear();
+  notes.length = 0;
+  noteList.replaceChildren();
+  notesBox.style.display = "none";
+  for (const n of caps.values()) n.remove();
+  caps.clear();
+  capBox.style.display = "none";
+  updateMore();
+}
+/** The Clear key (and Escape): the answers, chips and panels leave the screen. Restore still brings the answers back. */
+function clearScreen() {
+  setSheet("none");
+  v2.dismissAll();
+  clearCards();
+  clearPanels();
+}
+
 // ---- warnings: ONE red fault line (blind now) + ONE muted advisory line ----
 const FIRST = ["health-disk", "health-disk-space", "health-mic-device", "health-idle", "health-sleep"];
 const cleanText = (id, text) => WingmanText.healthText(id, text, fmtKey(HK.ask), LANG);
@@ -1207,16 +1227,8 @@ function wipe() {
   lastFrame = null;
   v2.reset();
   clearCards();
-  for (const v of sides.values()) v.remove();
-  sides.clear();
-  notes.length = 0;
-  noteList.replaceChildren();
-  notesBox.style.display = "none";
+  clearPanels();
   lines.length = 0;
-  for (const n of caps.values()) n.remove();
-  caps.clear();
-  capBox.style.display = "none";
-  updateMore();
   bars.clear();
   NAMES.clear();
   flowBox.classList.remove("on");
@@ -1267,7 +1279,7 @@ onMain("onEnded", () => {
   ui.phase = "ended";
   refreshState();
 });
-onMain("onClear", clearCards);
+onMain("onClear", clearScreen);
 /** Pause is owned by main: it sends the whole state { paused, callId } (never a toggle), so a reload or a new call cannot flip it the wrong way. */
 function setPaused(on) {
   if (ui.paused === on) return;

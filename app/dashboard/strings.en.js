@@ -400,6 +400,7 @@
     "kb.note": "Add a note for the AI",
     "kb.consent": "Start listening (only if “Ask me before listening starts” is on)",
     "kb.clear": "Clear the cards in the answer window",
+    "kb.hide": "Hide all meeting content, or show it again (also before and after a call)",
     "kb.pause": "Pause the answer window: cards are hidden, new ones keep arriving and show on resume",
     "kb.rewind": "Rewind: show or hide what was just said (last 30 s)",
     "kb.copy": "Copy the newest phone number, email or domain",

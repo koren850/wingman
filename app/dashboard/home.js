@@ -1428,6 +1428,7 @@ const shortcuts = () => [
       [[...GLOBAL_MOD, "Return"], T("kb.consent")],
       [[...GLOBAL_MOD, "C"], T("kb.clear")],
       [[...GLOBAL_MOD, "P"], T("kb.pause")],
+      [[...GLOBAL_MOD, "B"], T("kb.hide")],
       [[...GLOBAL_MOD, "R"], T("kb.rewind")],
       [[...GLOBAL_MOD, "K"], T("kb.copy")],
       [[...GLOBAL_MOD, "1…3"], T("kb.copyN")],

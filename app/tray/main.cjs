@@ -156,6 +156,7 @@ function registerKeys() {
     bad.push(KEYS.note);
   if (!globalShortcut.register(KEYS.ask, () => ctl.askWingman())) bad.push(KEYS.ask);
   if (!globalShortcut.register(KEYS.recap, () => ctl.recap())) bad.push(KEYS.recap);
+  if (!globalShortcut.register(KEYS.hide, () => ctl.setHideAll(!state().hideAll))) bad.push(KEYS.hide);
   if (bad.length) logLine(`could not register ${bad.join(", ")}`);
 }
 
@@ -305,7 +306,14 @@ function refresh() {
   if (running || s.hideAll) {
     items.push({ type: "separator" });
     if (lib.hideState(s) === "failed") items.push({ label: t("nHideFailed"), enabled: false });
-    items.push({ label: t("hideAll"), type: "checkbox", checked: !!s.hideAll, click: (mi) => ctl.setHideAll(mi.checked) });
+    items.push({
+      label: t("hideAll"),
+      type: "checkbox",
+      checked: !!s.hideAll,
+      accelerator: KEYS.hide,
+      registerAccelerator: false,
+      click: (mi) => ctl.setHideAll(mi.checked),
+    });
   }
   items.push({ type: "separator" });
   items.push({

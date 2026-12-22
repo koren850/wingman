@@ -340,7 +340,7 @@ function createController(o) {
     if (ok)
       notify(
         tt(lang(), "nPractice"),
-        tt(lang(), "nPracticeBody", { plan: exp ? tt(lang(), "nPracticePlan", { name: Plans.label(exp.meeting).slice(0, 40) }) : "" }),
+        tt(lang(), "nPracticeBody", { plan: exp ? tt(lang(), "nPracticePlan") : "" }), // no plan name on a system notification
       );
     return ok;
   }
