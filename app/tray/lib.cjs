@@ -7,6 +7,7 @@ const path = require("node:path");
 const { askClock } = require("../shared/ask.js");
 const { tt } = require("./menu-text.cjs");
 const { globalKey } = require("../shared/platform.cjs");
+const { DEFAULT_HOTKEYS: OVERLAY_HOTKEYS } = require("../overlay/window.cjs");
 const Plans = require("../shared/plans.js");
 const PREFIX = "@@wingman ";
 const STOP_PHASES = ["saving", "summary", "done"];
@@ -464,18 +465,10 @@ const KEYS = {
   consent: globalKey("Control+Alt+Return"),
   note: globalKey("Control+Alt+N"),
   ask: globalKey("Control+Alt+A"),
-  recap: globalKey("Control+Alt+U"),
 };
-const OVERLAY_KEYS = [
-  "Control+Alt+C",
-  "Control+Alt+P",
-  "Control+Alt+R",
-  "Control+Alt+K",
-  "Control+Alt+L",
-  "Control+Alt+1",
-  "Control+Alt+2",
-  "Control+Alt+3",
-].map((k) => globalKey(k));
+/** "Catch me up" belongs to the answer window, which shows the recap: the menu only names the key. */
+const RECAP_KEY = globalKey(OVERLAY_HOTKEYS.recap);
+const OVERLAY_KEYS = [...Object.values(OVERLAY_HOTKEYS), "Control+Alt+1", "Control+Alt+2", "Control+Alt+3"].map((k) => globalKey(k));
 
 /**
  * The Start listening key exists only while a call is waiting. sync(true/false) registers or unregisters it; it never throws.
@@ -617,6 +610,22 @@ function askNative(o, box) {
 }
 
 /** () => Promise of the settings state JSON (src/settings-edit-cli.ts read), or null. The child gets a bare environment: it never needs a key. */
+function updatesAllowed(r, fs = require("node:fs")) {
+  if (!r) return false; // the settings tool gave no answer: without a clear yes nothing is asked
+  if (r.ok) return r.values?.["updates.check"] === true;
+  // A settings file that cannot be read must not keep the release that fixes it away. An explicit "check: false" still counts.
+  let text;
+  try {
+    text = fs.readFileSync(String(r.userFile), "utf8");
+  } catch {
+    return false;
+  }
+  try {
+    return require("yaml").parse(text)?.updates?.check !== false;
+  } catch {
+    return !/\bcheck\s*:\s*false\b/.test(text);
+  }
+}
 function settingsReader(o) {
   const env = { HOME: process.env.HOME || "", PATH: process.env.PATH || "/usr/bin:/bin", TMPDIR: process.env.TMPDIR || "", NO_COLOR: "1", FORCE_COLOR: "0" };
   if (process.env.WINGMAN_TOOL_TOKEN) env.WINGMAN_TOOL_TOKEN = process.env.WINGMAN_TOOL_TOKEN; // the packaged app refuses a child without it (shared/entry-guard.cjs)
@@ -624,10 +633,9 @@ function settingsReader(o) {
   if ((o.platform || process.platform) === "win32")
     for (const k of ["USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "SystemDrive", "TEMP", "TMP", "ComSpec", "PATHEXT", "WINGMAN_DATA_DIR"])
       if (process.env[k]) env[k] = process.env[k];
+  const script = o.script || "src/settings-edit-cli.ts";
   // o.tsx (tests) replaces the tool path; otherwise shared/bin.cjs picks .bin/tsx, node + the tsx CLI (Windows) or the packaged app's own engine.
-  const t = o.tsx
-    ? { cmd: o.tsx, args: ["src/settings-edit-cli.ts", "read"] }
-    : require("../shared/bin.cjs").binCommand("tsx", ["src/settings-edit-cli.ts", "read"], o.root);
+  const t = o.tsx ? { cmd: o.tsx, args: [script, "read"] } : require("../shared/bin.cjs").binCommand("tsx", [script, "read"], o.root);
   return () =>
     new Promise((resolve) =>
       o.execFile(t.cmd, t.args, { cwd: o.root, timeout: 20_000, maxBuffer: 2_000_000, env }, (e, out) => {
@@ -714,11 +722,13 @@ module.exports = {
   askBeforeCliStart,
   settingsReader,
   uiLanguageOf,
+  updatesAllowed,
   CLI_CONFIRM_MS,
   planMenu,
   PHASE_EDGES,
   canMove,
   KEYS,
+  RECAP_KEY,
   OVERLAY_KEYS,
   createStartKey,
   confirmStopDelete,

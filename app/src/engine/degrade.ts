@@ -107,7 +107,8 @@ export const sttAddonSeconds = () => {
     }
   return out;
 };
-let costWarned = false,
+let priceWarned = false,
+  costWarned = false,
   totalWarned = false,
   minutesWarned = false;
 /** Free-space check of the calls folder (at start and every 15 s): amber < 500 MB, red < 100 MB. The red bar also becomes a macOS notification (tray). */
@@ -194,6 +195,12 @@ export function tickHealth() {
   cost.setSttSeconds(sttSeconds(), [chans.me, chans.them].filter(Boolean).length);
   cost.setSttAddonSeconds(sttAddonSeconds());
   sup.set({ sttOnFallback: sttSwitchedCh.size > 0 });
+  const unpriced = priceWarned ? [] : [...cost.unpriced].filter((m) => !m.startsWith("scripted:"));
+  if (unpriced.length) {
+    priceWarned = true;
+    health("price", "amber", ht(UI_LANG, "cost.unpriced", { models: unpriced.join(", ") }));
+    log.write("events", { type: "cost.unpriced", models: unpriced });
+  }
   const costState = cost.llmState();
   if (costState === "warn" && !costWarned) {
     costWarned = true;

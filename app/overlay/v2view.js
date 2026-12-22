@@ -594,6 +594,8 @@ function createV2View(deps) {
   // and an old recap replayed after a reload or a new call cannot open it. Whether the sheet is on screen is the sheet value (d.sheet), not this object.
   // live: null = nothing asked; { phase: start | delta | done | error, text, recap, offline, notes } = the engine's answer so far.
   const recap = { status: "closed", reqId: 0, live: null };
+  let recapTurn = "", // the engine's recap that was seen last
+    askedAt = 0; // when this window asked for one
   const recapShown = () => d.sheet() === "recap";
   /** `arrived` = how many of the five sections have started to come in (the rest show a skeleton while loading). */
   const liveRecap = () => {
@@ -675,6 +677,7 @@ function createV2View(deps) {
   /** Opens the sheet (from notes at once) and asks the engine for a fresh recap. */
   function requestRecap() {
     recap.reqId++;
+    askedAt = Date.now();
     recap.live = { phase: "start", text: "", recap: null, offline: false, notes: false };
     recap.status = "loading";
     d.controls.recap();
@@ -752,7 +755,22 @@ function createV2View(deps) {
     handleView(row) {
       view = V.normView(row);
       hasView = true;
+      // "Catch me up" asked from the menu bar or the command line: the first row of a new recap opens the sheet. Not a replayed old row, and
+      // not one this window asked for and the user has closed since.
+      if (row.showRecap && row.turn && row.turn !== recapTurn) {
+        recapTurn = row.turn;
+        if (recap.status === "closed" && !recapShown() && Date.now() - row.at < 15000 && Date.now() - askedAt > 15000) {
+          recap.live = null;
+          recap.status = "open";
+          d.setSheet("recap");
+        }
+      }
+      if (row.done && (recap.status === "loading" || recap.status === "streaming")) {
+        recap.live = null;
+        recap.status = "done";
+      }
       draw();
+      if (row.showRecap && recapShown()) drawRecap();
     },
     get view() {
       return view;
@@ -807,6 +825,7 @@ function createV2View(deps) {
     hasContent: () => !!board.hero || board.chips.length > 0,
     reset() {
       board.clear();
+      recapTurn = "";
       view = V.normView({});
       hasView = false;
       openList = "";

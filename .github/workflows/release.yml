@@ -1,8 +1,10 @@
 name: Release
 
 # A tag like v0.0.1 builds the macOS app (.dmg, Apple Silicon) and the Windows installer (.exe, x64), both unsigned for now, and attaches
-# both to the release of that tag. The publish script creates the release first (with the notes); if there is none, a DRAFT is created
-# and nothing is published until someone reviews it and clicks "Publish release".
+# both, with SHA256SUMS.txt, to a DRAFT release of that tag. This workflow is the only thing that creates releases, it never changes a published
+# one, and nothing is published until someone reviews the draft and clicks "Publish release".
+# Before any build: the tagged commit is on main and the whole CI (types, lint, unit and end-to-end tests, evaluation) passes on it.
+# Only the last job can write to the repository, and it installs and builds nothing.
 # A public repository has free minutes for the macOS and Windows runners; a private one pays 10x and 2x.
 on:
   push:
@@ -11,32 +13,45 @@ on:
 permissions:
   contents: read
 
+# One run per tag at a time.
+concurrency:
+  group: release-${{ github.ref }}
+
 jobs:
-  # Makes sure the release exists once, so the two build jobs below do not both try to create it.
-  release:
-    name: release for the tag
+  gate:
+    name: check the tag
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: write
     steps:
-      - name: Create a draft release if there is none
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: The commit is on main, the tag is the app's version, and the tag has no published release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Wingman $GITHUB_REF_NAME" \
-              --notes "Unsigned builds. macOS (Apple Silicon, macOS 14.2 or newer): open the .dmg, drag Wingman to Applications, and confirm the first start. Windows 10 or 11 (64-bit): run the .exe; if SmartScreen shows 'Windows protected your PC', choose More info, then Run anyway. See the README."
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_REF_NAME is not on main"; exit 1; }
+          version="$(node -p 'require("./app/package.json").version')"
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "Tag $GITHUB_REF_NAME does not match app/package.json version $version"; exit 1; }
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+            echo "$GITHUB_REF_NAME is already published. Its files are never replaced: raise the version instead."; exit 1
           fi
+
+  ci:
+    name: CI on the tagged commit
+    needs: gate
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
 
   dmg:
     name: build the .dmg (macOS, arm64)
-    needs: release
+    needs: [gate, ci]
     runs-on: macos-latest
     timeout-minutes: 30
-    permissions:
-      contents: write # upload the .dmg
     defaults:
       run:
         working-directory: app
@@ -56,16 +71,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: app/pnpm-lock.yaml
+          package-manager-cache: false # a release is built from a fresh download
 
       - name: Enable pnpm for Node 24
         run: corepack enable
-
-      - name: Check that the tag matches the version
-        run: |
-          version="$(node -p 'require("./package.json").version')"
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "Tag $GITHUB_REF_NAME does not match app/package.json version $version"; exit 1; }
 
       - name: Install
         run: pnpm install --frozen-lockfile
@@ -73,6 +82,7 @@ jobs:
       - name: Type check
         run: pnpm typecheck
 
+      # CI ran them on this commit too, but a private repository runs it on Linux only.
       - name: Unit tests
         run: pnpm test:unit
 
@@ -82,22 +92,20 @@ jobs:
       - name: Check the fuses of the built app
         run: node scripts/set-fuses.cjs dist/mac-arm64/Wingman.app --check
 
-      - name: Start the built app (install check, no window)
+      - name: Start the built app (install check and menu-bar startup, no window)
         run: '"$PWD/dist/mac-arm64/Wingman.app/Contents/MacOS/Wingman" --wingman-smoke' # the full path: the app compares it with its parent's
 
-      - name: Attach the .dmg to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release upload "$GITHUB_REF_NAME" --clobber dist/Wingman-*-arm64.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: app/dist/Wingman-*-arm64.dmg
+          if-no-files-found: error
 
   exe:
     name: build the installer (Windows, x64)
-    needs: release
+    needs: [gate, ci]
     runs-on: windows-latest
     timeout-minutes: 40
-    permissions:
-      contents: write # upload the installer
     defaults:
       run:
         working-directory: app
@@ -118,21 +126,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: app/pnpm-lock.yaml
+          package-manager-cache: false # a release is built from a fresh download
 
       - name: Enable pnpm for Node 24
         run: corepack enable
 
-      - name: Check that the tag matches the version
-        run: |
-          version="$(node -p 'require("./package.json").version')"
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "Tag $GITHUB_REF_NAME does not match app/package.json version $version"; exit 1; }
-
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # The unit tests gate the release on macOS (the dmg job). Windows runs only the checks that are about Windows.
+      # CI ran the tests on this commit (on Windows they may still fail). This job checks the installer itself.
       - name: Type check
         run: pnpm typecheck
 
@@ -145,21 +147,21 @@ jobs:
           $installer = Get-ChildItem dist/Wingman-Setup-*-x64.exe | Select-Object -First 1
           ../.github/scripts/windows-smoke.ps1 -Unpacked dist/win-unpacked -Installer $installer.FullName
 
-      - name: Attach the installer to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh release upload "$GITHUB_REF_NAME" --clobber dist/Wingman-Setup-*-x64.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: app/dist/Wingman-Setup-*-x64.exe
+          if-no-files-found: error
 
-  # Downloads what was attached and checks it as a whole: both files, names with the tag's version, sizes, and the hashes GitHub recorded.
-  # Then it adds SHA256SUMS.txt. The release stays a draft: a person reads this result and publishes.
-  verify:
-    name: check the attached files
+  # The only job with a write token: it installs and builds nothing. It puts both files in a draft release, downloads them again and checks them
+  # as a whole (names with the tag's version, sizes, the hashes GitHub recorded), then adds SHA256SUMS.txt. A person reads this and publishes.
+  publish:
+    name: attach and check the files
     needs: [dmg, exe]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # upload SHA256SUMS.txt
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -168,6 +170,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: built
+          merge-multiple: true
+
+      - name: Attach to a draft release
+        run: |
+          if ! draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Wingman $GITHUB_REF_NAME" \
+              --notes "Unsigned builds. macOS (Apple Silicon, macOS 14.2 or newer): open the .dmg, drag Wingman to Applications, and confirm the first start. Windows 10 or 11 (64-bit): run the .exe; if SmartScreen shows 'Windows protected your PC', choose More info, then Run anyway. See the README."
+            draft=true
+          fi
+          [ "$draft" = "true" ] || { echo "$GITHUB_REF_NAME is published. Its files are never replaced."; exit 1; }
+          gh release upload "$GITHUB_REF_NAME" --clobber built/Wingman-*
+
       - name: Download and check
         run: |
           mkdir files
@@ -175,7 +192,7 @@ jobs:
           gh release view "$GITHUB_REF_NAME" --json assets > assets.json
           node .github/scripts/check-release.cjs "$GITHUB_REF_NAME" files assets.json > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          { echo "### Files of $GITHUB_REF_NAME"; echo '```'; cat SHA256SUMS.txt; echo '```'; echo "Commit: $GITHUB_SHA. This run passed: unit tests, fuses and a start of the built app on macOS; type check, install, start and uninstall on Windows (the Windows unit tests run in the CI workflow, not here); names, sizes and hashes of both files, and that the update button would offer them. Not checked here: a call on a real computer."; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Files of $GITHUB_REF_NAME"; echo '```'; cat SHA256SUMS.txt; echo '```'; echo "Commit: $GITHUB_SHA. This run passed: CI on this commit; fuses and a start of the built app, menu-bar startup included, on macOS; install, start and uninstall on Windows (the Windows unit tests may fail without failing CI); names, sizes and hashes of both files, and that the update button would offer them. Not checked here: a call on a real computer."; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attach the checksums
         run: gh release upload "$GITHUB_REF_NAME" --clobber SHA256SUMS.txt

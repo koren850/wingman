@@ -33,7 +33,7 @@ import { topicChanged } from "./moments-observer.ts";
 import { parseTags } from "./cards-v2.ts";
 import { recentWindow, capTail } from "./rules.ts";
 import { MemoryLoop, engineV2, makeModelRunner, memoryConfigFrom, memoryGate } from "./memory.ts";
-import { emitMemoryView, safe, survived } from "./out.ts";
+import { emitMemoryView, safe, survived, status } from "./out.ts";
 import { loadMemory, saveMemory } from "../session/store.ts";
 import { UserEditQueue } from "../session/useredit.ts";
 import { seedForCall } from "../session/callseed.ts";
@@ -205,6 +205,15 @@ export function setCallMode(mode: string): { ok: boolean; reason?: string } {
   return { ok: true };
 }
 
+let memoryAnnounced = false;
+/** Saves the call memory. The first save of a live call tells the menu bar, which then counts the prepared meeting as used, even if the call dies later. */
+function persistMemory(m: SessionMemory) {
+  saveMemory(log.dir, m);
+  if (memoryAnnounced || !st.call.consented) return;
+  memoryAnnounced = true;
+  status("memory");
+}
+
 /** The v2 memory loop of this call (created on first use), or undefined when the call is not v2, has no AI, or memory.enabled is false. */
 export function memoryLoop(): MemoryLoop | undefined {
   if (!engineV2(S) || noAi || !memCfg.enabled) return undefined;
@@ -251,7 +260,7 @@ export function memoryLoop(): MemoryLoop | undefined {
       run,
       localNumbers: interview,
       onTopicChange: () => topicChanged(),
-      save: (m) => saveMemory(log.dir, m),
+      save: persistMemory,
       sendView: emitMemoryView,
       log: (stream, row) => log.write(stream, row),
       allowed: (role) =>
@@ -282,7 +291,7 @@ export function memoryLoop(): MemoryLoop | undefined {
   );
   st.m.mem = mem;
   try {
-    saveMemory(log.dir, mem); // the seed is on disk from the first second
+    persistMemory(mem); // the seed is on disk from the first second
   } catch (e) {
     log.write("events", { type: "memory.save.error", error: eventError(e).slice(0, 160) });
   }

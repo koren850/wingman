@@ -1,6 +1,6 @@
 # Live call checklist
 
-A checklist for using Wingman on a real call. For first-time setup see the [user guide](../docs/USER-GUIDE.md#first-run). The keys below are for macOS (Ctrl+Opt+...). On Windows use Ctrl+Alt+... (Alt is Option).
+A checklist for using Wingman on a real call. For first-time setup see the [user guide](../docs/USER-GUIDE.md#first-run). The keys below are for macOS (Ctrl+Opt+...). On Windows use Ctrl+Alt+Shift+... (the same letters; Shift keeps them apart from AltGr).
 
 ## Before the call (about 10 minutes)
 

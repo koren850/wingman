@@ -59,7 +59,11 @@ Signs: a red bar that says the other side is not heard (when Zoom, Teams or a si
 1. (Mac) Is the other side's audio playing on this Mac? Wingman captures what the Mac plays. If the call plays on another device, there is nothing to hear.
 2. Check System Audio Recording permission (next section).
 3. Run the Readiness check (**Home, Run readiness check**). It tests the system audio.
-4. If you only wanted to test alone, the calm line is fine. Ask Wingman anything with Ctrl+Opt+A (Ctrl+Alt+A on Windows).
+4. If you only wanted to test alone, the calm line is fine. Ask Wingman anything with Ctrl+Opt+A (Ctrl+Alt+Shift+A on Windows).
+
+## A phone call on speaker
+
+Signs: the call is on your phone, and Wingman says it hears only you, or it shows no cards for what the other person says. The Mac or PC cannot capture a phone, so both voices arrive on the microphone. Prepare the meeting and add a note that says **phone call on speaker** (in Hebrew: **טלפון ברמקול**), then start the call from that meeting. See [A phone call on speaker](USER-GUIDE.md#a-phone-call-on-speaker) for the limits.
 
 ## System Audio Recording permission
 

@@ -118,6 +118,9 @@ export const SHED_ORDER = Object.entries(SHED_AT)
   .map(([role]) => role);
 const HOUR_MS = 3_600_000;
 
+/** USD per million tokens for a model that has no line in budget.prices.llm: the price of the dearest common models, never $0. */
+export const UNPRICED_STAND_IN = { inUsdPerM: 10, outUsdPerM: 50 };
+
 /** Per-call spend tracker. One instance per call (run.ts). */
 export class CostMeter {
   readonly roles: Record<string, RoleTotals> = {};
@@ -132,7 +135,7 @@ export class CostMeter {
   /** Spend rows of the last hours, for the rolling hourly cap: [wall ms, usd]. Older than one hour are dropped when read. */
   private spend: [number, number][] = [];
 
-  /** Cost of one LLM call in USD (also added to the role total). Unknown models cost 0 and are listed in `unpriced`. */
+  /** Cost of one LLM call in USD (also added to the role total). A model with no price is counted at a high stand-in price, so the caps still hold, and is listed in `unpriced`. */
   addLlm(role: string, modelRef: string, usage: unknown, providerMetadata?: unknown): { usd: number; tokens: Omit<RoleTotals, "calls" | "usd"> } {
     const t = usageTokens(usage, providerMetadata);
     const input = t.inputTokens,
@@ -140,8 +143,11 @@ export class CostMeter {
       read = t.cacheReadTokens,
       write = t.cacheWriteTokens,
       plain = t.noCacheTokens;
-    const p = this.prices.llm[modelRef];
-    if (!p) this.unpriced.add(modelRef);
+    let p = this.prices.llm[modelRef];
+    if (!p) {
+      this.unpriced.add(modelRef);
+      if (!modelRef.startsWith("scripted:")) p = UNPRICED_STAND_IN; // the offline test double costs nothing
+    }
     const usd = p
       ? (plain * p.inUsdPerM + read * (p.cacheReadUsdPerM ?? p.inUsdPerM) + write * (p.cacheWriteUsdPerM ?? p.inUsdPerM) + output * p.outUsdPerM) / 1e6
       : 0;

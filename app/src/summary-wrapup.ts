@@ -26,6 +26,7 @@ import {
   gapNote,
   kindGuidance,
   parseSummary,
+  summaryOutputTokens,
   summarySystem,
 } from "./summary.ts";
 import { guardEmail } from "./summary-email.ts";
@@ -173,7 +174,7 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
       try {
         const call = generateOnce(o.generate, {
           model: resolved,
-          maxOutputTokens: 2000,
+          maxOutputTokens: summaryOutputTokens(memText.length + tail.reduce((n, l) => n + l.text.length, 0)),
           maxRetries: 0,
           abortSignal: abort,
           providerOptions: providerOptionsFor(model, { effort: "low", thinking: false }),
@@ -183,8 +184,9 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
         });
         call.catch(() => {});
         const r = await Promise.race([call, hard]);
-        fields = parseSummary(r.output) ?? parseSummary(r.text);
-        if (!fields) modelFailed = "unusable-output";
+        const cut = r.finishReason === "length"; // reading `output` of a cut answer throws in the SDK
+        fields = (cut ? undefined : parseSummary(r.output)) ?? parseSummary(r.text);
+        if (!fields) modelFailed = cut ? "truncated" : "unusable-output";
         const c = o.cost.addLlm("wrapup", model, r.usage ?? r.totalUsage, r.providerMetadata);
         usd = c.usd;
         o.write("usage", { role: "wrapup", model, usage: r.usage ?? r.totalUsage, usd: c.usd });

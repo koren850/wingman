@@ -231,7 +231,7 @@ Model strings are `provider:model`. Only Anthropic is installed. For others run 
 
 ## Keys, stopping and quitting (menu-bar app)
 
-The keys are written for macOS (Ctrl+Opt). On Windows the same keys are Ctrl+Alt+... (Alt is Option).
+The keys are written for macOS (Ctrl+Opt). On Windows the same keys are Ctrl+Alt+Shift+... (Shift keeps them apart from AltGr).
 
 | Key | What it does |
 |---|---|

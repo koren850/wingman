@@ -88,7 +88,7 @@ The menu-bar app listens on `~/.config/wingman/run/control.sock`.
 ## The app itself
 
 - The window and the answer window load no web content. They run with a strict Content-Security-Policy (every page loads only its own script and style files: no inline script, no inline style, no `unsafe-inline`), navigation is blocked, and the preload bridge exposes only a fixed list of commands.
-- The built `Wingman.app` has three Electron fuses turned off: `RunAsNode`, the `NODE_OPTIONS` variable and `--inspect`. So the app cannot be used as a general Node runtime or attached to a debugger from outside.
+- The built `Wingman.app` has three Electron fuses turned off: `RunAsNode`, the `NODE_OPTIONS` variable and `--inspect`. So the app cannot be used as a general Node runtime through these, and the app refuses start-up switches that open a debugging port. This does not stop other software running as you from attaching a system debugger or reading the app's files: the builds are not signed or hardened yet.
 - Errors are printed as short text, never as the raw error object, because it can contain prompts.
 - Text the AI reads (transcript, background, notes) is wrapped in tags. Any tag-like text inside it is stripped until none is left, so a spoken or pasted payload cannot close the wrapper.
 - Your profile file is checked on load. A bad file at start gives a clear error. A bad edit during a call keeps the last good profile.

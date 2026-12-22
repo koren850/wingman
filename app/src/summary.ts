@@ -234,9 +234,13 @@ export type GenerateOpts = {
   timeoutMs: number;
   generate?: typeof generateText; // test hook
   language?: CallLang; // output language; default: from the transcript
+  /** An answer that was cut at the length limit and asked again: it was billed, so the caller books it. */
+  onCut?: (usage: unknown, providerMetadata: unknown, limit: number) => void;
 };
+/** Output room for the summary object: long meetings have more to record, and only the tokens used are billed. */
+export const summaryOutputTokens = (inputChars: number) => Math.min(12_000, 6000 + Math.round(inputChars / 20));
 /**
- * The single model call. Two timers on purpose: the AbortSignal timeout asks the SDK to stop, and the hard timer rejects the race
+ * The model call (a second one, with twice the room, only when the first answer was cut at the length limit). Two timers on purpose: the AbortSignal timeout asks the SDK to stop, and the hard timer rejects the race
  * shortly after in case the provider ignores the abort, so shutdown never hangs on the summary. maxRetries is 0: a retry would
  * double the cost, and the user can regenerate with `pnpm summary`.
  */
@@ -250,22 +254,30 @@ export async function generateSummary(o: GenerateOpts): Promise<{ fields: Fields
     hardTimer.unref?.();
   });
   try {
-    const call = generateOnce(o.generate, {
-      model,
-      maxOutputTokens: 2000,
-      maxRetries: 0,
-      abortSignal: abort,
-      providerOptions: providerOptionsFor(o.model, { effort: "low", thinking: false }),
-      // AI SDK 7: native structured output via `output`; `instructions` carries the system text (no cache marker: one call per call, a cache write would cost more).
-      output: Output.object({ schema: fieldsSchema(lang), name: "call_summary" }),
-      instructions: { role: "system", content: summarySystem(lang) + kindGuidance(o.data.frame?.kind) },
-      messages: [{ role: "user", content: buildPrompt(o.data, lang) }],
-    });
-    call.catch(() => {}); // a late rejection after the timeout must not become an unhandled rejection
-    const r = await Promise.race([call, hard]);
-    const fields = parseSummary(r.output, { frame: o.data.frame }) ?? parseSummary(r.text, { frame: o.data.frame });
-    if (!fields) throw new Error("summary: the model answer had no usable fields");
-    return { fields, usage: r.usage ?? r.totalUsage, providerMetadata: r.providerMetadata };
+    const prompt = buildPrompt(o.data, lang);
+    let limit = summaryOutputTokens(prompt.length);
+    for (let attempt = 1; ; attempt++, limit *= 2) {
+      const call = generateOnce(o.generate, {
+        model,
+        maxOutputTokens: limit,
+        maxRetries: 0,
+        abortSignal: abort,
+        providerOptions: providerOptionsFor(o.model, { effort: "low", thinking: false }),
+        // AI SDK 7: native structured output via `output`; `instructions` carries the system text (no cache marker: one call per call, a cache write would cost more).
+        output: Output.object({ schema: fieldsSchema(lang), name: "call_summary" }),
+        instructions: { role: "system", content: summarySystem(lang) + kindGuidance(o.data.frame?.kind) },
+        messages: [{ role: "user", content: prompt }],
+      });
+      call.catch(() => {}); // a late rejection after the timeout must not become an unhandled rejection
+      const r = await Promise.race([call, hard]);
+      const cut = r.finishReason === "length";
+      // A cut answer has no structured output; reading `output` then throws in the SDK.
+      const fields = (cut ? undefined : parseSummary(r.output, { frame: o.data.frame })) ?? parseSummary(r.text, { frame: o.data.frame });
+      if (fields) return { fields, usage: r.usage ?? r.totalUsage, providerMetadata: r.providerMetadata };
+      if (!cut || attempt === 2)
+        throw new Error(cut ? `summary: the model answer was cut off at ${limit} tokens` : "summary: the model answer had no usable fields");
+      o.onCut?.(r.usage ?? r.totalUsage, r.providerMetadata, limit);
+    }
   } finally {
     clearTimeout(hardTimer);
   }
@@ -325,6 +337,11 @@ export async function runSummary(o: RunOpts): Promise<RunResult> {
       timeoutMs,
       generate: o.generate,
       language: lang,
+      onCut: (usage, meta, limit) => {
+        const c = o.cost.addLlm("summary", model, usage, meta);
+        o.write("usage", { role: "call-summary", model, usage, usd: c.usd });
+        o.write("events", { type: "summary.truncated", limit });
+      },
     });
     if (o.signal?.aborted) return { ok: false, skipped: "user" }; // Skip summary was pressed: nothing is written
     const c = o.cost.addLlm("summary", model, r.usage, r.providerMetadata);

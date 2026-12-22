@@ -182,6 +182,27 @@ function create(ctx) {
   }
 
   /** Open (or focus) the window. Only called from a user action: a menu click, a second launch, or `pnpm dashboard`. */
+  /** A page that dies or hangs must leave a line in the log, and a dead one is loaded again once. Never call text: names, codes and places only. */
+  function watch(w) {
+    const log = (s) => controller.logLine?.(`ERR window: ${s}`);
+    let reloaded = false;
+    w.webContents.on("render-process-gone", (_e, d) => {
+      if (d.reason === "clean-exit" || w.isDestroyed()) return;
+      log(`the page process ended (${d.reason})`);
+      if (!reloaded) {
+        reloaded = true;
+        w.webContents.reload();
+      } else w.destroy(); // the next open starts fresh
+    });
+    w.webContents.on("did-fail-load", (_e, code, description) => log(`the page did not load (${code} ${description})`));
+    w.on("unresponsive", () => log("the page stopped answering"));
+    w.webContents.on("console-message", (e) => {
+      if (e.level !== "error") return;
+      const kind = /^Uncaught (?:\(in promise\) )?(\w*(?:Error|Exception))\b/.exec(String(e.message))?.[1] || "error";
+      log(`script ${kind} at ${path.basename(String(e.sourceId || "?"))}:${e.lineNumber || 0}`);
+    });
+  }
+
   function open(o = {}) {
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();
@@ -221,6 +242,7 @@ function create(ctx) {
     // The window only ever shows the local page: no popups, no navigation away (a stray link cannot load remote content).
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
+    watch(win);
     win.on("closed", () => {
       win = undefined;
       if (!SNAP && app.dock) {
@@ -826,9 +848,11 @@ function create(ctx) {
         p.stdin?.end(input);
       }
     });
+  const configDir = () => path.join(require("node:os").homedir(), ".config", "wingman");
+  const userSettingsFile = () => process.env.WINGMAN_USER_SETTINGS || path.join(configDir(), "settings.yaml");
   const readSettings = async () => {
     const r = await child(["src/settings-edit-cli.ts", "read"]);
-    if (!r.ok) return { ok: false, message: String(r.message || "unknown error").slice(0, 600) };
+    if (!r.ok) return { ok: false, message: String(r.message || "unknown error").slice(0, 600), userFile: r.userFile ? String(r.userFile) : "" };
     return {
       ok: true,
       items: catalog.describe(r),
@@ -858,12 +882,26 @@ function create(ctx) {
   handle("settings:reveal", (what) => {
     if (what !== "keys" && what !== "settings") throw new Error("bad target");
     return readSettings().then((s) => {
-      const f = what === "keys" ? s.keysFile : s.userFile;
-      if (!f) return false;
+      // With a settings file that cannot be read there is no answer to take the path from: the usual place is shown.
+      const usual = what === "keys" ? path.join(configDir(), "keys.env") : userSettingsFile();
+      const f = (what === "keys" ? s.keysFile : s.userFile) || usual;
       const p = f.startsWith("~/") ? path.join(require("node:os").homedir(), f.slice(2)) : f;
       shell.showItemInFolder(p);
       return true;
     });
+  });
+  // Only for a file that cannot be read: it is renamed, never deleted, and Wingman starts from the defaults.
+  handle("settings:reset", async () => {
+    if (fake || SNAP) return { ok: false, error: "preview" };
+    const r = await readSettings();
+    if (r.ok) return { ok: false, message: "" };
+    const file = r.userFile || userSettingsFile();
+    try {
+      await writes(async () => fs.renameSync(file, `${file}.${new Date().toISOString().replace(/[:.]/g, "-")}.bak`));
+    } catch (e) {
+      return { ok: false, message: String(e.message).slice(0, 300) };
+    }
+    return { ok: true, state: await readSettings() };
   });
   // Advanced (read-only) list for debugging.
   handle(

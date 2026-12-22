@@ -145,6 +145,14 @@ function drawSettingsBody(body) {
           "div",
           { class: "actions" },
           btn(T("set.showFile"), { icon: "folder", onclick: () => api.reveal("settings") }),
+          btn(T("set.fileProblem.reset"), {
+            icon: "refresh",
+            onclick: async () => {
+              const x = await api.resetSettings();
+              if (x && x.ok) announce(T("set.fileProblem.resetDone"));
+              viewSettings();
+            },
+          }),
           btn(T("app.tryAgain"), { icon: "refresh", onclick: () => viewSettings() }),
         ),
       ),

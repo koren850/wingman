@@ -21,5 +21,6 @@ try {
     out(applyEdits(file, edits));
   } else out({ ok: false, message: "mode must be read or write" });
 } catch (e) {
-  out({ ok: false, message: e instanceof SettingsError ? formatSettingsError(e) : (e as Error).message });
+  if (e instanceof SettingsError) out({ ok: false, message: formatSettingsError(e), key: e.issues[0]?.key ?? "", userFile: file });
+  else out({ ok: false, message: (e as Error).message, userFile: file });
 }
