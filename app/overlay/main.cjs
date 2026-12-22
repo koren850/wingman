@@ -6,6 +6,7 @@ require("../shared/permissions.cjs").install(app); // no browser permission is e
 const fs = require("node:fs");
 const path = require("node:path");
 const { callPhase, pushCapture, registerCaptureKeys, unregisterCaptureKeys, readShown, writeShown, makeBye } = require("./lib.cjs");
+const { createFollow } = require("./follow.cjs");
 const { readNewRows, rowKey, Seen, StdinRows, Backlog, ReloadGate } = require("./resilient.cjs");
 const { createMemoryFeed } = require("./memfeed.cjs");
 const { applyAct, pinnedIds } = require("./act.cjs");
@@ -27,6 +28,7 @@ const BRAND_ICON = path.join(__dirname, "..", "..", "brand", "png", "icon-512.pn
 
 // WINGMAN_CALLS_DIR: point at a temp calls folder (snapshots/tests). WINGMAN_OVERLAY_SNAPSHOT=<png>: render hidden, save, quit.
 const CALLS = require("../shared/paths.cjs").callsDir();
+const current = createFollow({ calls: CALLS, since: Number(process.env.WINGMAN_CALL_SINCE) || 0 });
 const STATE_DIR = path.dirname(CALLS); // the overlay's own state file (cards shown so far) sits beside calls/
 const SNAP = process.env.WINGMAN_OVERLAY_SNAPSHOT;
 let cardsShown = SNAP ? 0 : readShown(fs, path, STATE_DIR); // snapshots never read or write the real state
@@ -152,7 +154,7 @@ if (process.env.WINGMAN_WATCH_PARENT === "1") {
   }, 2000);
   parentTimer.unref();
 }
-// Tailed files of calls/latest: cards.jsonl (cards + captures) and transcript.jsonl (for the rewind panel).
+// Tailed files of the current call: cards.jsonl (cards + captures) and transcript.jsonl (for the rewind panel).
 /** @type {Record<"cards" | "transcript" | "live", { file: string | undefined, offset: number }>} */
 const tails = { cards: { file: undefined, offset: 0 }, transcript: { file: undefined, offset: 0 }, live: { file: undefined, offset: 0 } };
 
@@ -386,6 +388,7 @@ const seen = new Seen(),
 let pageReady = false;
 function onPipeRow(c) {
   if (!c || typeof c !== "object") return;
+  if (current.row(c)) return; // the engine says which call this is: poll() follows it
   backlog.add(c);
   if (!seen.add(rowKey(c))) return; // the disk path already delivered it
   if (!pageReady) return; // the backlog above keeps it: replayBacklog() sends it when the page is ready (a second buffer here grew without end)
@@ -455,7 +458,7 @@ function handleCardRow(c) {
   }
 }
 
-/** One 100 ms tick: follows calls/latest (a new call dir resets the page), forwards new cards/captures/lines, and checks call.json at most once a second. */
+/** One 100 ms tick: follows the current call (follow.cjs; a new call dir resets the page), forwards new cards/captures/lines, and checks call.json at most once a second. */
 function poll() {
   try {
     if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) pollOnce();
@@ -464,12 +467,8 @@ function poll() {
   } // one bad tick must not stop the card feed
 }
 function pollOnce() {
-  let dir;
-  try {
-    dir = fs.realpathSync(path.join(CALLS, "latest"));
-  } catch {
-    return;
-  }
+  const dir = current.dir();
+  if (!dir) return;
   const cardsFile = path.join(dir, "cards.jsonl");
   if (cardsFile !== tails.cards.file) {
     tails.cards = { file: cardsFile, offset: 0 };

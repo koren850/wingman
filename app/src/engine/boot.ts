@@ -147,6 +147,7 @@ try {
 // be written (disk full, folder gone), the cards and the health bars still reach the screen. No socket (pnpm start alone) = disk only.
 if (process.env.WINGMAN_OVERLAY_SOCK) {
   const pipe = new CardPipe(process.env.WINGMAN_OVERLAY_SOCK);
+  pipe.send({ type: "call", id: log.id }); // first: the window follows this id, not the calls/latest link
   log.onCardRow = (row) => pipe.send(row);
 }
 sweepLive(CALLS, log.id); // live.jsonl (interim words) that a hard exit left in an older call folder

@@ -33,6 +33,7 @@ try {
 }
 
 // U1: the answer window is reopened if it crashes (overlay.restartMax). Exit code 3 = it refused a single shared screen.
+const startedAt = Date.now();
 let overlay: ReturnType<typeof spawnOverlay>,
   restarts = 0,
   overlayStartedAt = 0;
@@ -45,7 +46,7 @@ const status = (ev: string, data: Record<string, unknown> = {}) => {
 };
 /** Starts the answer window; on a crash it reopens it after 1 s (up to overlay.restartMax). Code 0 = closed by the user, code 3 = refused a single shared screen: no restart. */
 function openOverlay() {
-  overlay = spawnOverlay(S, true);
+  overlay = spawnOverlay(S, true, startedAt);
   overlayStartedAt = Date.now();
   if (overlay?.stdin) relay.attach(overlay.stdin);
   overlay?.on("exit", (code, sig) => {
