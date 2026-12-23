@@ -63,6 +63,9 @@
   }
   const wordCount = (t) => (t ? t.split(" ").length : 0);
 
+  /** Who wrote an answer card, from its badge: "bank" (you prepared it), "stall" (a buy-time line) or "ai". "" for every other kind (ADR 15). */
+  const answerSource = (e) => (e && e.kind === "answer" && e.row && ["bank", "stall", "ai"].includes(e.row.badge) ? e.row.badge : "");
+
   /** Cuts at a word boundary: at most `words` words and `chars` characters. Never inside a word (a single word longer than `chars` stays whole). */
   function cutWords(text, words, chars) {
     const w = str(text).replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
@@ -573,6 +576,7 @@
     cleanSay,
     cutWords,
     ageParts,
+    answerSource,
     staleLevel,
     isCollapsed,
     shouldAnnounce,

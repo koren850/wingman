@@ -114,7 +114,7 @@ Press **Start practice call** in the setup, or **Practice call (offline, free)**
 
 What you see:
 
-- The **answer window** (second screen): one big card, and older cards as small chips. Each card has a label: Prepared (from your pack, you wrote it), AI (check it before you say it), Buy time (a safe stalling line), Check (a number does not match), Prompt (a topic you wanted to cover), For you (an answer to something you asked), Math. Bars at the top show problems, such as the other side not being heard.
+- The **answer window** (second screen): one big card, and older cards as small chips. Each card has a label: Prepared (from your pack, you wrote it), AI (check it before you say it), Buy time (a safe stalling line), Careful (a number does not match), Suggestion (a topic you wanted to cover), For you (an answer to something you asked), Math. Bars at the top show problems, such as the other side not being heard.
 - The **Wingman window** (Home, Calls, Settings): the live call, the readiness state, and after the call the summary and a follow-up email draft.
 
 The price question is the main idea: the client asks "how much" and Wingman shows a safe line, never an invented number. Prices, dates and promises are checked in code.

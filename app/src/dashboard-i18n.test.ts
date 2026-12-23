@@ -127,9 +127,9 @@ test("plain words: the window no longer says Plan / Prepared meeting; the ended 
   }
   void bad;
   assert.match(en["after.openSummary"], /^Open summary$/);
-  assert.match(en["after.followReady"], /^Follow-up ready/);
+  assert.match(en["after.followReady"], /^Summary ready/);
   assert.doesNotMatch(en["after.openSummary"], /email/i);
-  assert.match(he["after.followReady"], /מעקב/);
+  assert.match(he["after.followReady"], /הסיכום/);
 });
 
 test("english text of the home helpers is unchanged (they now read the catalog)", () => {

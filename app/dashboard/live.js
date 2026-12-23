@@ -72,7 +72,7 @@ function liveLatestRender() {
   b._sig = sig;
   b.textContent = "";
   if (!c) {
-    b.append(h("p", { class: "sub", id: "latest-empty" }, T("latest.empty")));
+    b.append(h("p", { class: "sub", id: "latest-empty" }, state.call && state.call.phase === "waiting" ? T("lf.waitStart") : T("latest.empty")));
     return;
   }
   b.append(liveCardEl(c));
@@ -135,11 +135,10 @@ function liveHiddenPanel() {
     "section",
     { class: "card-big lf-off", "aria-labelledby": "lf-h" },
     h("h2", { id: "lf-h" }, ico("transcript"), T("lf.hiddenTitle")),
-    h("p", { class: "sub" }, T("lf.hiddenNote")),
+    h("p", { class: "sub" }, state.call && state.call.phase === "waiting" ? T("lf.waitStart") : T("lf.hiddenNote")), // nothing is heard before Start listening
     btn(T("lf.show"), {
       id: "lf-show",
       icon: "transcript",
-      cls: "primary",
       onclick: () => {
         H.showConv = true;
         renderSide();

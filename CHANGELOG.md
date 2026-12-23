@@ -20,6 +20,7 @@ The first public version with files to download. 0.0.2 was built and checked, bu
 - Prices for the current Claude models.
 - **Hide all has a key**: Ctrl+Opt+B (Ctrl+Alt+Shift+B on Windows), at any time.
 - Mac: Wingman names the permission when no sound ever came from the computer, and offers a free sound check after an update.
+- **Every answer says who wrote it** in the answer window: Prepared, AI · unverified, or Buy time. The text is larger, and so is the newest card on Home.
 - The size of the answer text can be set, and practice works on a computer with one screen.
 
 ### Fixed
@@ -30,6 +31,11 @@ The first public version with files to download. 0.0.2 was built and checked, bu
 - **A transcription outage is not silence.** The call no longer stops itself while people talk, the other service is tried again, and what was not heard is marked in the transcript and the summary. The lost audio is not transcribed later.
 - **The language of a new install follows the system.** An English user no longer gets Hebrew menus and warnings. An install that showed Hebrew stays Hebrew. The line you say at the start is in the language of the call.
 - "AI paused" shows only when the AI is paused, and says why. The Focus layout keeps one important warning readable.
+- **A call that stopped early shows what was saved.** It said "Nothing was saved" and offered only Delete.
+- The Privacy page says what is sent: the sound of both sides goes to Deepgram during a call. The choice to keep it out of Deepgram's training is on that page.
+- An answer that the AI labelled in an unexpected way is shown, not dropped. The summary lists a question or a task once.
+- The Summary tab opens with the summary and what was agreed. The key bar names the right key for More. When the AI is paused, the answer window says why.
+- Hebrew: bullets are no longer cut off, the arrow keys move the right way, and "suggestion" no longer reads as a price offer.
 - Windows: Stop no longer cuts off a long summary, and the screen stays awake during a call (not tried on a real PC).
 - Deleting a prepared meeting also removes it from the recent ones. Notifications no longer name a client or a meeting. The Clear key empties the whole card area.
 - Settings say what they do, and one that did nothing is gone. Diagnose explains why a card did not show, without what was said.

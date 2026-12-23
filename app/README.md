@@ -186,7 +186,7 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 
 
 Notes on a few of them:
-- The groups above follow the settings catalog. The window shows them on five tabs: Basics, Keys, Help engine, Privacy and Advanced.
+- The groups above follow the settings catalog. The window shows them on five tabs: Basics, Keys, AI and cost, Privacy and Advanced.
 - `moments.engine` (Live reading or Classic) is set in the settings file (`moments: {engine: legacy}`). The page shows its row, under Advanced, only when the file already set Classic.
 - `cards.focus` ("Important cards only"): only clear questions to you (a question mark, a direct request, your name) count. Local cards are also held to 2 every 2 minutes; live-reading cards, price and date cards and the cards about what you said are not. Off: every likely question counts. New cards are limited to `cards.maxPerMinute` (3). Interview mode ignores the limit.
 - `reflex.stall` (“Buy time” lines): off by default. Price, timeline and guarantee cards always show. `reflex.stallAfterMs` (1.8 s) is the wait before a stall line when `reflex.stall` is on; it is not on the Settings page.

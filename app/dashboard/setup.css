@@ -34,7 +34,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 12px 4px 4px;
+  padding-block: 4px;
+  padding-inline: 4px 12px;
   border: 1px solid var(--line);
   border-radius: var(--r-pill);
   font-size: 13px;
@@ -123,6 +124,10 @@
   border-color: var(--input-line);
   direction: ltr;
   text-align: start;
+}
+/* The hint in an empty box is a sentence in the window language; a key is always left to right. */
+[dir="rtl"] .wiz-input .keyin:placeholder-shown {
+  direction: rtl;
 }
 .wiz-err {
   display: flex;

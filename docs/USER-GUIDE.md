@@ -60,10 +60,10 @@ This is the window you read during a call. Put it on the second screen. With liv
 
 1. **Header.** **Listening** means Wingman hears the call (it says **Paused** when you pause it). The dot next to it is the health dot: green means everything works, amber means something is weaker than usual (for example a weak microphone), red means something does not work. Point at it to read the reason. The pill at the end is the kind of call, for example **Client (auto)**. "(auto)" means Wingman is guessing.
 2. **What was said.** The last line of the other side and your own last line, small, so you can see what the card is about.
-3. **The card.** One big card with its line in full. The mark and the word say what it is: **Answer**, **Check**, **Prompt** or **Fact**. A line under it says why ("Because: ...") and what it is about ("about: ..."). Check the answer before you say it.
+3. **The card.** One big card with its line in full. The mark and the word say what it is. An answer says who wrote it: **Prepared** (you did), **AI · unverified** or **Buy time**. The other cards are **Careful**, **Suggestion** and **Fact**. A line under it says why ("Because: ...") and what it is about ("about: ..."). Check the answer before you say it.
 4. **Chips.** The cards that wait. Each chip has its label, its kind mark and its age. A bold dot means you have not seen it yet.
 5. **Context** and **Catch me up.** Context opens the open questions, the promises, the topics you wanted to cover and the earlier cards. Catch me up writes a short recap of the call so far.
-6. **Key bar.** Ctrl+Opt+A asks Wingman, L opens More, P pauses. Press **?** to see all keys.
+6. **Key bar.** Ctrl+Opt+A asks Wingman, M opens the rest of the card, P pauses. Press **?** to see all keys.
 
 #### More on a card
 
@@ -85,9 +85,9 @@ A **For you** card answers a question you ask Wingman: say it out loud (Ctrl+Opt
 
 - **The card is the biggest thing on screen.** What they said is one small line above it. The card shows its line in full. A long line shows three lines and a **More** button; More opens the rest. A card never ends in a cut sentence.
 - **A card Wingman is unsure about** becomes a chip, not a card. Wingman shows a card only when it is useful enough; the bar is higher for kinds of cards you rated down.
-- **Chips** are the waiting cards. A chip shows its label, or the kind word (Answer, Check, Prompt, Fact) when it has no label. A fact chip reads "label: value". Every chip has a small mark for its kind, its age, and a bold dot while you have not seen it yet.
-- **Old cards fade.** After 3 minutes an answer fades, its age turns amber, and a line "about: ..." says which question it answered. After 6 minutes an answer or a prompt becomes a chip. A Check and a pinned card stay until you handle them.
-- **Check.** A new Check flashes amber and takes the card seat. The card it replaced moves to the chips.
+- **Chips** are the waiting cards. A chip shows its label, or the kind word (Answer, Careful, Suggestion, Fact) when it has no label. A fact chip reads "label: value". Every chip has a small mark for its kind, its age, and a bold dot while you have not seen it yet.
+- **Old cards fade.** After 3 minutes an answer fades, its age turns amber, and a line "about: ..." says which question it answered. After 6 minutes an answer or a suggestion becomes a chip. A Careful card and a pinned card stay until you handle them.
+- **Careful.** A number, date or promise does not match what was said. A new one flashes amber and takes the card seat. The card it replaced moves to the chips.
 - **Context** is one button with a count. It opens a small list: open questions, promises, topics not covered yet, and earlier cards. **Catch me up** is the one highlighted button.
 - **Buttons on a card** (useful, not useful, more) appear when you point at the card, when the card has the keyboard focus, or when it is a minute old. Under the three dots: Pin, Copy, **Fewer like this** and Dismiss. Fewer like this tells Wingman that this kind of card was not worth showing. The card leaves, and Wingman raises the bar for that kind for the rest of the call. Undo brings the card back for 30 seconds. Wingman also remembers across calls which kinds of cards you rate down, and shows fewer of them. It keeps only counts, no text.
 - **Keys.** The window never takes the focus by itself, so the global keys (Ctrl+Opt+S pin, Ctrl+Opt+H useful, Ctrl+Opt+X not useful, Ctrl+Opt+D dismiss, Ctrl+Opt+M more, Ctrl+Opt+Z undo, Ctrl+Opt+U catch me up; on Windows Opt is Alt) are the normal way. If you give the window the keyboard focus, Tab moves between the card, its buttons and the chips, with a clear ring. Enter opens More, Esc dismisses (or closes a list first), P pins, 1 and 2 rate.
@@ -117,7 +117,7 @@ A **For you** card answers a question you ask Wingman: say it out loud (Ctrl+Opt
 1. **Next up**: the call that most needs you. **Review** opens it.
 2. **Card usefulness**: a meter of useful cards per hour, built from the calls you rated. It shows a dash until you have rated a few calls, and it names how many more it needs for a final result.
 3. **Search transcripts**: find a word in all your calls.
-4. **To do** column: **3 to rate** means three cards wait for a rating. **Follow-up ready** opens the written summary and email draft.
+4. **To do** column: **3 to rate** means three cards wait for a rating. **Summary ready** opens the written summary and email draft.
 5. **Useful per h**: the useful cards per hour of that call. It stays empty until you rate its cards. A call is marked **Real call** or **Practice**.
 
 ### One call: Summary
@@ -184,7 +184,7 @@ The menu-bar icon has: **Open Wingman**, **Update to Wingman x.y.z** (only when 
 
 ## Settings
 
-Settings has five tabs: **Basics** (window language, call language, microphone, answer window, About you, the setup guide), **Keys**, **Help engine** (AI on or off, quiet mode, summary, spend cap, nudges), **Privacy** and **Advanced** (every other setting, for example the size of the answer text). If the settings file has a mistake, Settings says what it is and offers **Back up and use defaults**. Plain words are used for every status, and a message that needs an action has a button for it (Open Keys, Allow microphone).
+Settings has five tabs: **Basics** (window language, call language, microphone, answer window, About you, the setup guide), **Keys**, **AI and cost** (AI on or off, quiet mode, summary, spend cap, nudges), **Privacy** and **Advanced** (every other setting, for example the size of the answer text). If the settings file has a mistake, Settings says what it is and offers **Back up and use defaults**. Plain words are used for every status, and a message that needs an action has a button for it (Open Keys, Allow microphone).
 
 ## Update and uninstall
 

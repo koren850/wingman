@@ -71,7 +71,7 @@ const T = {
     "שיחה ארוכה דורשת יותר זמן. הסיכום מסתיים ברקע ויופיע בשיחה כשיהיה מוכן.",
   ],
   nSum: ["Call summary ready", "סיכום השיחה מוכן"],
-  nSumBody: ["Summary, next steps and a draft follow-up email: click here to open it.", "סיכום, צעדים הבאים וטיוטת מייל המשך: לחץ כאן כדי לפתוח."],
+  nSumBody: ["Summary, next steps and a draft follow-up email: click here to open it.", "סיכום, צעדים הבאים וטיוטת מייל מעקב: לחץ כאן כדי לפתוח."],
   nSumNotesBody: [
     "Made from the call notes because the AI was not available. Click here to check it or write it again.",
     "נבנה מהערות השיחה כי ה-AI לא היה זמין. לחץ כאן כדי לבדוק אותו או לכתוב מחדש.",
@@ -89,9 +89,9 @@ const T = {
   nProblem: ["Wingman problem", "בעיה ב-Wingman"],
   nCrash: ["Wingman stopped unexpectedly", "Wingman נעצר במפתיע"],
   nNotLive: ["Wingman is not listening yet", "Wingman עוד לא מקשיב"],
-  nNotLiveBody: ["Start listening first, then press the key again.", "התחילו להאזין ואז לחצו שוב על המקש."],
+  nNotLiveBody: ["Start listening first, then press the key again.", "התחל להאזין ואז לחץ שוב על המקש."],
   nHideFailed: ["Cannot confirm the answer window is hidden", "אי אפשר לוודא שחלון התשובות מוסתר"],
-  nHideFailedBody: ["Stop sharing your screen, or stop the call to close the window.", "הפסיקו את שיתוף המסך, או עצרו את השיחה כדי לסגור את החלון."],
+  nHideFailedBody: ["Stop sharing your screen, or stop the call to close the window.", "הפסק את שיתוף המסך, או עצור את השיחה כדי לסגור את החלון."],
   nCrashBody: [
     "{why}. Start a new call when you are ready; Show log in the menu bar has the details.",
     "{why}. התחל שיחה חדשה כשתהיה מוכן; הפרטים בתפריט, ״הצג יומן״.",

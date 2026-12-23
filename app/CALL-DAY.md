@@ -32,7 +32,7 @@ A checklist for using Wingman on a real call. For first-time setup see the [user
 
 ## After the call
 
-- Home shows **Follow-up ready** under **Waiting for you**. Rate the cards there (or `pnpm tag`) soon after the call.
+- Home shows **Summary ready** under **Waiting for you**. Rate the cards there (or `pnpm tag`) soon after the call.
 - Delete calls you do not need: **Calls, Delete call**, or `pnpm purge <id>`. Calls are stored in `~/Library/Application Support/Wingman/calls/` (Mac) or `%APPDATA%\Wingman\calls\` (Windows).
 
 ## First-run order (from a terminal)

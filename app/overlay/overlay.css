@@ -1046,7 +1046,7 @@ kbd {
    The other side's line, one big answer, one small line for the one before it. Checklist, client and fact cards, AI notes,
    tips and captured details sit in #morebox behind the "More" strip. Full layout (overlay.layout: full) ignores all of this. */
 /* Calm notices wait; an amber warning (disk, microphone, the call about to stop) is always readable. */
-body.focus #health .adv:not(.warn) {
+body.focus #health .adv:not(.warn):not([data-id="health-ai-paused"]) {
   display: none;
 }
 body.focus #cards {
@@ -1195,7 +1195,7 @@ body.focus #keys {
    Size S/M/L is body.size-s/m/l (--ui); theme is <html data-theme="dark|light">. Every font size is at least 12px. */
 body {
   --ui: 1;
-  --hero-pt: calc(var(--say-pt) * 22 / 30); /* overlay.fontPt: 30, the default, is 22px on the main card */
+  --hero-pt: calc(var(--say-pt) * 28 / 30); /* overlay.fontPt: 30, the default, is 28px on the main card */
   font-variant-numeric: lining-nums;
 }
 body.size-s {
@@ -1293,6 +1293,14 @@ body.paused #watch {
   border: 1.5px solid var(--kc);
   font-size: max(12px, calc(14px * var(--ui)));
   padding: 1px 10px;
+}
+.hcard .pill[data-src="bank"] {
+  color: var(--good);
+  border-color: var(--good);
+}
+.hcard .pill[data-src="stall"] {
+  color: var(--muted);
+  border-color: var(--muted);
 }
 .hcard .pill .gl {
   font-size: max(12px, calc(14px * var(--ui)));
@@ -1633,7 +1641,7 @@ body.paused #watch {
   unicode-bidi: plaintext;
 }
 #nudge.on {
-  display: flex;
+  display: block; /* running text: as a flex row the number stood apart from its words */
 }
 /* Idle: what Wingman understands so far */
 #idle {
@@ -1984,15 +1992,15 @@ body.fit.bar #wrap {
 }
 /* Check arrival: an amber flash (animated), on top of a static amber frame while it is new (reduced motion keeps the frame) */
 .hcard.flash {
-  box-shadow: 0 0 0 3px var(--t-careful);
+  box-shadow: inset 0 0 0 3px var(--t-careful); /* inside: #stage cuts what is outside the card */
   animation: cflash 0.9s ease-out 2;
 }
 @keyframes cflash {
   from {
-    box-shadow: 0 0 0 8px var(--t-careful);
+    box-shadow: inset 0 0 0 8px var(--t-careful);
   }
   to {
-    box-shadow: 0 0 0 3px var(--t-careful);
+    box-shadow: inset 0 0 0 3px var(--t-careful);
   }
 }
 /* the old hero joins the rail with a short slide */

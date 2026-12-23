@@ -69,6 +69,11 @@ function createV2View(deps) {
     return b;
   };
   const kindLabel = (k) => tr("v2.kind." + k);
+  /** Who wrote the answer (ADR 15): your prepared card, a buy-time line, or the AI. The word is on the card, not only a colour. */
+  const SOURCE = { bank: "✔", stall: "◷", ai: "✦" };
+  const sourceOf = V.answerSource;
+  const glyphOf = (e) => SOURCE[sourceOf(e)] || GLYPH[e.kind];
+  const nameOf = (e) => (sourceOf(e) ? tr("badge." + sourceOf(e)) : kindLabel(e.kind));
   const dimLabel = (r) => tr("v2.dim." + (r === "answered" || r === "topic" ? r : "time"));
   const ageText = (ms) => {
     const a = V.ageParts(ms);
@@ -249,7 +254,7 @@ function createV2View(deps) {
     el.tabIndex = 0;
     el.dataset.fk = "card";
     el.setAttribute("role", "group");
-    el.setAttribute("aria-label", kindLabel(e.kind) + (lvl ? ", " + tr("v2.stale") : ""));
+    el.setAttribute("aria-label", nameOf(e) + (lvl ? ", " + tr("v2.stale") : ""));
     if (expandable(e)) {
       el.classList.add("tappable");
       el.title = tr("v2.tap");
@@ -263,7 +268,8 @@ function createV2View(deps) {
     });
     const top = div("htop", cd);
     const pill = span("pill");
-    pill.append(span("gl", GLYPH[e.kind]), document.createTextNode(kindLabel(e.kind)));
+    if (sourceOf(e)) pill.dataset.src = sourceOf(e);
+    pill.append(span("gl", glyphOf(e)), document.createTextNode(nameOf(e)));
     top.append(pill);
     const age = ageSpan("hage" + (lvl ? " warn" : ""), now - e.at);
     age.setAttribute("aria-hidden", "true");
@@ -289,7 +295,7 @@ function createV2View(deps) {
     if (isExp && e.detail.length) {
       const ul = document.createElement("ul");
       ul.className = "hmore";
-      ul.dir = "auto";
+      ul.dir = cd; // not "auto": that skips items with their own direction, and Hebrew bullets were cut off
       for (const t of e.detail) {
         const li = document.createElement("li");
         li.dir = "auto";
@@ -389,7 +395,7 @@ function createV2View(deps) {
       },
     );
     c.dataset.fk = "chip-" + e.id;
-    const mk = span("kmark", GLYPH[e.kind]); // the kind is a shape (a glyph), not only a colour
+    const mk = span("kmark", glyphOf(e)); // the kind is a shape (a glyph), not only a colour
     mk.setAttribute("aria-hidden", "true");
     c.append(mk);
     const t = span("ct");
@@ -655,7 +661,7 @@ function createV2View(deps) {
         }
       } else if (Array.isArray(content) && content.length) {
         const ul = document.createElement("ul");
-        ul.dir = "auto";
+        ul.dir = WingmanText.isLatin(content[0]) ? "ltr" : "rtl";
         for (const t of content.slice(0, 3)) {
           const li = document.createElement("li");
           li.dir = "auto";

@@ -529,7 +529,7 @@ async function loadKeyState() {
 }
 function keyStatusChip(st) {
   if (!st || st.source === "missing") return chip(T("key.missing"), "bad", { dot: true });
-  const tail = "\u2026" + st.last4;
+  const tail = "\u2066\u2026" + st.last4 + "\u2069"; // isolated left to right, or Hebrew shows the dots at the wrong end
   if (st.source === "keychain") return chip(T("key.keychain") + " \u00b7 " + tail, "good", { dot: true });
   if (st.source === "file") return chip(T("key.file") + " \u00b7 " + tail, "warn", { dot: true });
   return chip(T("key.env") + " \u00b7 " + tail, "", { dot: true });

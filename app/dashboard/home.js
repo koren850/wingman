@@ -810,14 +810,15 @@ function afterCard(s, kind) {
       dismiss,
     );
   const known = state.calls.some((c) => c.id === s.callId);
+  const bad = !s.summaryOk && (!s.endedCleanly || s.summaryState === "failed");
   const go = (tab) => async () => {
     await loadList();
     openCall(s.callId, { tab });
   };
   return h(
     "section",
-    { class: "afterbar good", role: "status" },
-    ico("check"),
+    { class: "afterbar" + (bad ? "" : " good"), role: "status" },
+    ico(bad ? "warning" : "check"),
     h(
       "div",
       { class: "grow" },
@@ -925,8 +926,6 @@ function livePanel(s) {
         "div",
         { class: "stoprow" },
         btn(ph === "stopping" ? T("live.stopping") : T("live.stop"), { id: "stop", icon: "stop", cls: "", onclick: () => stopCall() }),
-        h("span", { class: "grow" }),
-        shortcutsBtn(),
       ),
     );
   if (ph === "stopping") {

@@ -242,8 +242,10 @@ function drawHealth() {
     healthBox.append(el);
   }
   if (advs.length) {
+    const paused = bars.has("health-ai-paused") ? cleanText("health-ai-paused", bars.get("health-ai-paused").text) : "";
     const el = div(warn ? "adv warn" : "adv");
-    mixed(el, (warn ? warn.text : advs[0]) + (advs.length > 1 ? `  (+${advs.length - 1})` : ""));
+    if (paused) el.dataset.id = "health-ai-paused"; // why the AI stopped is readable in Focus too
+    mixed(el, (warn ? warn.text : paused || advs[0]) + (advs.length > 1 ? `  (+${advs.length - 1})` : ""));
     healthBox.append(el);
   }
   drawHealthDot();
@@ -359,8 +361,9 @@ function setLayout(l) {
   drawKeys();
 }
 /** Number of things behind the More strip: checklist, tips, client/fact cards, AI notes, captured details. */
+const moreCount = () => (ui.frame ? 1 : 0) + tipEls.size + sides.size + notes.length + caps.size;
 function updateMore() {
-  const n = (ui.frame ? 1 : 0) + tipEls.size + sides.size + notes.length + caps.size;
+  const n = moreCount();
   moreBtn.replaceChildren(span("mt", tr("more.title", { n })));
   if (HK.checklist) moreBtn.append(Object.assign(document.createElement("kbd"), { textContent: fmtKey(HK.checklist).split("+").pop() }));
   moreBtn.style.display = LAYOUT === "focus" && n > 0 ? "" : "none";
@@ -374,6 +377,7 @@ function setSheet(name) {
   let next = name in SHEET_MS ? name : "none";
   if (next === "more" && LAYOUT !== "focus") next = "none"; // the More strip exists only in Focus
   if (next === "checklist" && LAYOUT === "focus") next = "more"; // in Focus the checklist lives behind More
+  if (next === "more" && !moreCount()) next = "none"; // nothing behind it: no empty box
   const was = ui.sheet;
   if (next === was) return;
   ui.sheet = next;
@@ -1100,11 +1104,12 @@ function drawKeys() {
     "checklist",
     "pause",
     "clear",
-    ...(!focus || keysOpen ? ["recap", "more", "pin", "useful", "notUseful", "dismiss"] : []),
+    "more",
+    ...(!focus || keysOpen ? ["recap", "pin", "useful", "notUseful", "dismiss"] : []),
   ].filter((k) => HK[k]);
-  const label = (k) => tr(k === "more" ? "keys.cardmore" : focus && k === "checklist" ? "keys.more" : "keys." + k);
+  const label = (k) => tr(k === "more" ? "keys.cardmore" : "keys." + k);
   let items = names.map((k) => [k, fmtKey(HK[k]).split("+"), label(k)]);
-  if (focus && !keysOpen) items = items.filter(([k]) => ["ask", "checklist", "pause"].includes(k));
+  if (focus && !keysOpen) items = items.filter(([k]) => ["ask", "more", "pause"].includes(k));
   else items.splice(Math.min(3, items.length), 0, ["copy", [...fmtKey(MOD + "1-3").split("+")], tr("keys.copy")]); // chip keys (fixed in main.cjs); Ctrl+Opt+K = chip 1, so it has no row of its own
   let common = items.length ? items[0][1].slice(0, -1) : [];
   for (const [, p] of items) {

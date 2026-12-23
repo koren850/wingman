@@ -969,7 +969,7 @@ function renderCall(tab) {
   const isLive = !!(state.call && state.call.running && state.call.callId === state.id && state.call.phase !== "idle");
   const delBtn = isLive ? null : btn(T("call.delete"), { icon: "trash", cls: "danger sm", onclick: deleteCurrent });
   const title = s.name ? `${s.name} · ${fullDay(s.startedAt)}, ${tm(s.startedAt)}` : `${fullDay(s.startedAt)}, ${tm(s.startedAt)}`;
-  if (s.crashed) {
+  if (s.crashed && empty) {
     main.append(
       h("div", { class: "crumb", id: "callview" }, back),
       h(
@@ -1001,6 +1001,9 @@ function renderCall(tab) {
       h("div", { class: "crumb" }, back, h("span", { class: "grow" }), empty ? null : delBtn),
       h("div", { class: "callhead" }, h("h1", {}, title), chips),
       h("p", { class: "statsline", id: "stats" }),
+      s.crashed
+        ? h("div", { class: "afterbar", role: "status", id: "stopped-early" }, ico("warning"), h("div", { class: "grow" }, T("call.stoppedEarly")))
+        : null,
     ),
   );
   renderStats();
@@ -1046,8 +1049,9 @@ function renderCall(tab) {
     const ks = TABS.map((t) => t[0]),
       i = ks.indexOf(state.tab);
     let j = -1;
-    if (e.key === "ArrowRight") j = (i + 1) % ks.length;
-    else if (e.key === "ArrowLeft") j = (i - 1 + ks.length) % ks.length;
+    const next = document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight"; // the next tab is to the left in Hebrew
+    if (e.key === next) j = (i + 1) % ks.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") j = (i - 1 + ks.length) % ks.length;
     else if (e.key === "Home") j = 0;
     else if (e.key === "End") j = ks.length - 1;
     if (j >= 0) {
@@ -1273,18 +1277,6 @@ function tFollowup(pane, d) {
         h("h2", {}, d.summaryPending ? T("fu.writing") : T("fu.noSummary")),
         d.summaryPending ? h("span", {}, T("fu.writingNote")) : why ? h("span", {}, why) : null,
         d.summaryPending ? null : writeSummaryBtn(),
-        h(
-          "span",
-          { class: "faint" },
-          T("fu.orTerminal"),
-          h("code", {}, "wingman calls summary " + state.id + " --generate"),
-          " ",
-          copyBtn(T("fu.copy"), () => "wingman calls summary " + state.id + " --generate", {
-            cls: "ghost sm",
-            what: T("cv.command"),
-            aria: T("cv.copyCommand"),
-          }),
-        ),
       ),
       typeof afterMemory === "function" ? afterMemory(d) : null, // the open loops and a draft from the call notes, even when no summary was written
     );
@@ -1355,9 +1347,7 @@ function tFollowup(pane, d) {
       h("div", { class: "eh" }, h("h2", {}, T("fu.emailTitle"))),
       phN ? h("div", { class: "warnrow" }, chip(TP("cnt.placeholder", phN), "warn", { icon: "warning" })) : null,
       email ? h("div", { class: "email" }, emailLines(email)) : h("div", { class: "email muted" }, T("fu.noDraft")),
-      s.model === "memory"
-        ? null
-        : h("div", { class: "foot" }, T("fu.aiNote"), s.model ? ltr(s.model) : null, s.costUsd ? [" · ", ltr("$" + s.costUsd.toFixed(4))] : null),
+      s.model === "memory" ? null : h("div", { class: "foot" }, T("fu.aiNote")),
     );
     if (s.model === "memory")
       box.append(
@@ -1382,9 +1372,8 @@ function tFollowup(pane, d) {
         h(
           "div",
           { class: "fu-main" },
-          frameSection(d),
-          typeof afterMemory === "function" ? afterMemory(d) : null,
           sec(T("fu.summary"), s.summary.length ? list(s.summary) : none(T("fu.none"))),
+          sec(T("fu.decisions"), s.decisions.length ? list(s.decisions) : none(T("fu.noDecisions")), s.decisions.length || null),
           h(
             "section",
             {},
@@ -1397,8 +1386,9 @@ function tFollowup(pane, d) {
             ),
             s.nextSteps.length ? stepsUl : none(T("fu.noSteps")),
           ),
-          sec(T("fu.decisions"), s.decisions.length ? list(s.decisions) : none(T("fu.noDecisions")), s.decisions.length || null),
           sec(T("fu.open"), s.openQuestions.length ? list(s.openQuestions) : none(T("fu.noOpen")), s.openQuestions.length || null),
+          frameSection(d),
+          typeof afterMemory === "function" ? afterMemory(d) : null, // the notes behind it, after what the user came for
           capturesSection(d),
           todo.length
             ? h(
@@ -1708,7 +1698,7 @@ function cardEl(c, d, idx, total) {
     c.facts && c.facts.length
       ? h(
           "ul",
-          { dir: "rtl", lang: "he" },
+          { dir: dirOf(c.facts[0]) },
           c.facts.map((f) => h("li", { dir: dirOf(f), lang: langOf(f) }, rich(f))),
         )
       : null,

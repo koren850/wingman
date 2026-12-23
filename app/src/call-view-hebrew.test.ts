@@ -164,3 +164,20 @@ test("every reason a moment did not become a card has words in both languages", 
     assert.equal(en[key], REASONS[reason], key);
   }
 });
+
+test("a call that stopped early shows what was saved; only one with nothing in it says there is nothing to show", () => {
+  const draw = (d: ReturnType<typeof detail>) => {
+    const { dash } = page();
+    const main = node();
+    dash.g.$ = (id: string) => (id === "main" ? main : node());
+    dash.g.detail = { ...d, summary: { ...d.summary, startedAt: d.meta.startedAt, crashed: true } };
+    dash.run('state.id = "01ARZ3NDEKTSV4RRFFQ69G5FAV"; state.detail = detail; state.call = null; renderCall("followup")');
+    return shown(main).join(" ");
+  };
+  const he = req(`${ROOT}/dashboard/strings.he.js`) as Record<string, string>;
+  const saved = draw(detail());
+  assert.ok(saved.includes(he["call.stoppedEarly"]), saved);
+  assert.ok(!saved.includes(he["call.crashedNote"]));
+  const none = draw({ ...detail(), transcript: [], cards: [], events: [] });
+  assert.ok(none.includes(he["call.crashedNote"]), none);
+});
