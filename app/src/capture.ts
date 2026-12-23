@@ -3,6 +3,7 @@
 // Speech-to-text may write them as digits/Latin ("054-1234567", "gmail.com") or as Hebrew words
 // ("אפס חמש ארבע...", "דן שטרודל ג'ימייל נקודה קום"); both are handled.
 
+/** Something from the call worth copying. `value` is cleaned up: spoken digits are figures. */
 export type Capture = { kind: "phone" | "email" | "domain"; value: string };
 
 const DIGITS: Record<string, string> = {

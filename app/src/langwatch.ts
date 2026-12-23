@@ -25,6 +25,7 @@ const OTHER = new Set(
 );
 const words = (t: string) => t.toLowerCase().match(/[\p{L}']+/gu) ?? [];
 
+/** foreign: another script. latin: Latin letters, not English. neutral: too short to say. */
 export type FinalKind = "foreign" | "latin" | "supported" | "neutral";
 
 /** What one final says about the call language. Short or empty lines are neutral (they decide nothing). */

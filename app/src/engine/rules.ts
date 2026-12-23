@@ -24,6 +24,7 @@ export { wordCount } from "../text-util.ts";
 export function recentWindow<T extends { at: number }>(lines: readonly T[], now: number, minutes: number, maxLines = 80): T[] {
   return lines.filter((l) => now - l.at <= minutes * 60_000).slice(-maxLines);
 }
+/** Longest transcript text in a model prompt, in characters. */
 export const TRANSCRIPT_MAX_CHARS = 6000;
 /** Keeps the newest part of a transcript when it is longer than the prompt budget. */
 export const capTail = (text: string, max = TRANSCRIPT_MAX_CHARS) => (text.length > max ? text.slice(-max) : text);
@@ -45,6 +46,7 @@ export function llmFailurePolicy(kind: string): { hard: boolean; parkMs: number;
 export const isFresh = (speechEnd: number, now: number, dropStaleMs: number) => now - speechEnd < dropStaleMs;
 /** The same prepared card twice in one call is almost always a keyword echo. A repeat shows only for a clear question at least 2 minutes after the last time. */
 export const REPEAT_BANK_MS = 120_000;
+/** True when this prepared card was shown already and should not show again now. */
 export function isBankRepeat(o: { shownAt: number | undefined; now: number; clearQuestion: boolean }): boolean {
   return o.shownAt !== undefined && !(o.clearQuestion && o.now - o.shownAt > REPEAT_BANK_MS);
 }

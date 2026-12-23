@@ -7,7 +7,9 @@
 import { normalize, tokenVariants } from "./normalize.ts";
 import type { BankCard } from "./bank.ts";
 
+/** `coverage`: the share of the question that is inside the card (0 to 1). */
 export type Candidate = { card: BankCard; score: number; coverage: number };
+/** A sure hit. `margin`: how many times better it scored than the next card. */
 export type ScoredHit = { card: BankCard; score: number; coverage: number; margin: number };
 
 const K1 = 1.2,

@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { ROOT, CALLS, BRIEFS } from "../env.ts";
 
 const req = createRequire(import.meta.url);
+// CommonJS modules of the app that the CLI reuses, so a command and a click in the window follow the same rules.
 export const trayLib = req("../../tray/lib.cjs");
 export const dataLib = req("../../dashboard/lib.cjs");
 export const feedLib = req("../../dashboard/livefeed.js");
@@ -29,6 +30,7 @@ export class CliError extends Error {
     super(message);
   }
 }
+/** A wrong command line: exit code 2, with a pointer to the help. */
 export const usage = (m: string) => new CliError("usage", m, EXIT.USAGE, "Run: wingman help");
 
 /** What a command returns: data for --json, text for humans, optional non-zero exit. data.streamed = output already written. */
@@ -97,7 +99,9 @@ export function parse<T extends ParseArgsConfig["options"]>(args: string[], opti
 
 /** m:ss from ms (shared with the tray). */
 export const mmss = (ms: number) => trayLib.mmss(ms) as string;
+/** Cuts to `n` characters, the "…" included. */
 export const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+/** An age in ms, in words: "just now", "12 min", "3 h". */
 export const ago = (ms: number) => {
   const m = Math.round(ms / 60000);
   return m < 1 ? "just now" : m < 90 ? `${m} min` : `${Math.round(m / 60)} h`;

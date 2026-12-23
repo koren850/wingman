@@ -1,5 +1,6 @@
 // One error model for every provider (STT and LLM). Decides: retry here, switch provider, or stop.
 // Used by providers/llm.ts (withFallbacks), providers/stt/* (adapters, SttChannel) and src/reflex.ts. Classifiers never throw.
+/** What went wrong, the same names for every provider. Retry, fallback and the health ladder decide on this, not on the message. */
 export type ErrorKind = "auth" | "quota" | "spend_cap" | "rate" | "overload" | "network" | "timeout" | "bad_request" | "refusal" | "unsupported" | "unknown";
 
 /** retryable: the same request may work later. switchProvider: moving to a fallback is a sensible response. */

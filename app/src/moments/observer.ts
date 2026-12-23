@@ -9,6 +9,7 @@ import type { HintLevel } from "./types.ts";
 import type { Side } from "./intake.ts";
 import { wordCount } from "../text-util.ts";
 
+/** A kept line on its way into a window. */
 export type ObserverLine = {
   id: string;
   text: string;
@@ -22,7 +23,9 @@ export type ObserverLine = {
   /** A line that is only kept for the window (and for the topic and silence looks): its words do not add to the "12 new words" trigger. */
   quiet?: boolean;
 };
+/** Why a window fired (see the triggers at the top). */
 export type Trigger = "ask" | "strong" | "silence" | "monologue" | "topic" | "cue" | "words" | "weak";
+/** What one observer call of the model is about. */
 export type ObserverWindow = {
   firedAt: number;
   trigger: Trigger;
@@ -64,6 +67,7 @@ const RESERVED = new Set<Trigger>(["ask", "strong", "silence", "monologue", "cue
 /** Priority order of the triggers. */
 const ORDER: readonly Trigger[] = ["ask", "strong", "silence", "monologue", "topic", "cue", "words", "weak"];
 
+/** One per call. Every method that may make a call due returns the window, or undefined when it is not time yet. */
 export class Observer {
   private pending: ObserverLine[] = [];
   private sent: ObserverLine[] = [];

@@ -33,10 +33,10 @@ export type ChannelOpts = {
   now?: () => number;
 };
 
-/** Events: result · gap {from,to} (wall ms of talk that never reached the service) · disconnected · reconnected · switched {from,to,kind,reason} · exhausted (ProviderError) · stt_error (ProviderError) · keyterms_off */
 /** idle | opening (first open) | switching (to the next provider) | failback (to the primary) | reopen (same provider) | closed. */
 type ChannelOp = { k: "idle" | "opening" | "switching" | "failback" | "reopen" | "closed" };
 
+/** Events: result · gap {from,to} (wall ms of talk that never reached the service) · disconnected · reconnected · switched {from,to,kind,reason} · exhausted (ProviderError) · stt_error (ProviderError) · keyterms_off */
 export class SttChannel extends EventEmitter {
   private idx = 0;
   private stream?: SttStreamLike;

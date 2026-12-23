@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { wordCount } from "../text-util.ts";
 
+/** The numbers explained at the top of this file. */
 export type Coaching = {
   talkSharePct: number;
   longestMonologueSec: number;
@@ -19,6 +20,7 @@ export type Coaching = {
   interruptions: number;
 };
 
+/** A row of transcript.jsonl. `t` in epoch ms, word times in seconds on the clock of the speech connection. */
 export type Row = { ch: "me" | "them"; text: string; t: number; words?: { start?: number; end?: number }[] };
 /** `timed`: the speaking time came from word times (not from the average pace). */
 export type Span = { ch: "me" | "them"; start: number; end: number; words: number; q: number; timed: boolean };
@@ -33,6 +35,7 @@ const STILL_TALKING_MS = 700;
 
 const questions = (s: string) => (s.match(/[?？؟]+/g) ?? []).length;
 
+/** The time a row took, or undefined for a row without words. */
 export function spanOf(r: Row): Span | undefined {
   const n = wordCount(r.text);
   if (!n || !Number.isFinite(r.t)) return undefined;
@@ -124,7 +127,9 @@ export function coachingForCall(dir: string): Coaching | undefined {
 //   - interruptions: the user's last 3 turns inside the last 2 minutes all started over the other side.
 // The nudge carries kind and numbers only. The window writes the words in its own language.
 export type NudgeKind = "pace" | "share" | "interrupt";
+/** `value` is what was measured, `limit` the setting it went over. */
 export type Nudge = { kind: NudgeKind; value: number; limit: number };
+/** The rules above as numbers. Shares in percent, pace in words a minute, windows in ms. */
 export type NudgeCfg = {
   enabled: boolean;
   talkShareMax: number;
@@ -237,4 +242,5 @@ export class SpeechRing {
     this.list = [];
   }
 }
+/** The last minutes of speech of this call. engine/ingest.ts fills it, engine/coach.ts reads it. */
 export const speechRing = new SpeechRing();

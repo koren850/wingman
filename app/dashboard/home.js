@@ -3,6 +3,20 @@
 // Main sends call state through api.onCallState (boot.js -> onCallState below); this file never keeps its own copy of the call, only state.call.
 // The page only asks the main process for fixed commands (start, start listening, quiet, client, note, stop). All call text goes in via textContent.
 
+//
+// Two columns and one state:
+//   state (app.js)   shared by all pages: state.call is the last call state that the main process pushed, state.view the open page, state.gen its number
+//   H (below)        what only Home needs
+//   #call-col        during a call the live panel, after it the "call ended" card. updateCallPanel rebuilds it only when the phase changes;
+//                    between that patchLive changes texts in place, so a note being typed is never lost
+//   #side-col        during a call: newest card, "So far", what Wingman knows, the conversation
+//   #ready-slot      with no call: the Start card, the plan editor, setup, readiness, waiting calls. renderSide draws this one and #side-col
+//
+// The way of a click on Start: startFlow -> savePlanFirst (an open editor) -> showStartGate (the last readiness check failed) -> reviewBeforeStart
+// (what Wingman knows) -> api. From then on everything comes back as pushes: onCallState -> renderCallSlot, updateCallPanel, renderSide.
+//
+// The decisions without a page (may Start be pressed, the flow states, the texts of a problem) are in homelib.js. These files draw parts of Home:
+// context.js (plan editor), knows.js, live.js, setup.js, setupwizard.js, prestart.js, after.js, past.js, mode.js.
 const HL = window.WingmanHome;
 // Home view state. panelKey/sideKey are "what was drawn last": a re-render happens only when they change, so typing is never wiped.
 // (H.timer and H.fullAt are not read anywhere.)
@@ -47,17 +61,19 @@ const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 };
+/** "3 min ago", for a time in ms. */
 const ago = (t) => {
   const m = Math.round((Date.now() - t) / 60000);
   return m < 1 ? T("time.justNow") : m < 60 ? T("time.minAgo", { n: m }) : T("time.hAgo", { n: Math.round(m / 60) });
 };
+/** A length in ms as "1 h 20 min", at least "1 min". */
 const hrs = (ms) => {
   const m = Math.max(1, Math.round(ms / 60000));
   return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`;
 };
 
-/** Run a controller command; say plainly when it did not happen. */
-/** failCode: the error to show when the app refuses. Without it the text is matched, which goes wrong when `what` holds a meeting title ("Network review"). */
+/** Run a controller command; say plainly when it did not happen. True only when it did.
+ *  failCode: the error to show when the app refuses. Without it the text is matched, which goes wrong when `what` holds a meeting title ("Network review"). */
 async function act(fn, what, failCode) {
   let r;
   try {
@@ -291,7 +307,6 @@ function renderSide() {
       slot.append(h("div", { class: "hcol seqcol" }, wz));
       return;
     }
-    // Before a call, Home reads as a sequence: 1 Readiness check, 2 Start (a quick call, or one of the prepared meetings). The Plan editor opens above when it is in use.
     // Idle Home is one calm column: set up (only until it is done), Start (the one primary button), the readiness line, then what is waiting.
     const sc = setupCard();
     const d0 = doc();
@@ -402,14 +417,14 @@ function updateCallPanel(force) {
       if (running) col.append(livePanel(s));
       else {
         if (after) col.append(afterCard(s, after));
-      } // Home draws the Start card as step 3 in renderSide
+      } // with no call the Start card is drawn by renderSide
     });
     if (!force && wasRunning !== running) renderSide();
   }
   if (running) patchLive(s);
 }
 
-/* ---- idle: the Start card is step 3 ---- */
+/* ---- no call: the Start card and what decides if Start is on ---- */
 /** Shortcut keys: symbols on macOS (control, option), words elsewhere. The word stays as the tooltip. */
 const IS_MAC = /Mac/i.test((typeof navigator !== "undefined" && (navigator.platform || navigator.userAgent)) || "");
 const GLOBAL_MOD = IS_WIN ? ["Ctrl", "Alt", "Shift"] : ["Ctrl", "Opt"]; // the keys held for a global shortcut (shared/platform.cjs globalKey)
@@ -426,8 +441,11 @@ const shortcutsBtn = () =>
     ico("keyboard"),
     h("span", {}, T("home.shortcuts")),
   );
+/** The last readiness check, or null before the first one. */
 const doc = () => (state.call && state.call.doctor) || null;
+/** Is a check running, here or started from the tray? */
 const checking = () => !!(state.call && state.call.doctorRunning) || HL.checkRunning(H.check);
+/** A start is under way: every Start button is off. */
 const startHeld = () => HL.startBusy(H.start);
 /** 1 Readiness check, 2 Start: which one needs the user now. */
 function curStep() {
@@ -618,6 +636,7 @@ function idleCard() {
   );
 }
 
+/** Asks first (a native dialog in the main process), deletes the prepared meeting and moves the focus to a button that is still there. */
 async function deletePlan(id, name) {
   let r;
   try {
@@ -653,6 +672,7 @@ async function savePlanFirst(planId) {
   announce(T("ctx.savedFirst"));
   return true;
 }
+/** The last readiness check when it said NOT READY, else null. */
 const blockedBy = () => HL.blockedBy(doc());
 /** Puts the Start buttons in line with the Start flow state (they are also drawn from it by every redraw). */
 const syncStartButtons = () => {
@@ -1218,7 +1238,6 @@ const keysMissing = () =>
 /* ---------- Readiness check (doctor) ---------- */
 const niceFix = (t) => HL.issueText(t, WingmanI18n.lang),
   keyRelated = HL.keyRelated; // doctor text says Settings → Keys and Wingman, not keys.env and the terminal
-/** One list style for readiness problems (card, Start warning). Only the status icon is red or amber; the words stay neutral. */
 /** The one button under a readiness problem: from the errors table (keys, permissions, ...), or the Keys link for a key problem. */
 function issueButton(x) {
   const raw = String(x.text || "") + " " + String(x.fix || "");
@@ -1228,6 +1247,7 @@ function issueButton(x) {
   if (!f.action && !f.reason) return null;
   return h("div", { class: "fixrow" }, fixControl(code, {}));
 }
+/** One list style for readiness problems (card, Start warning). Only the status icon is red or amber; the words stay neutral. */
 function issueList(list) {
   return h(
     "ul",
@@ -1478,7 +1498,7 @@ function waitingCard() {
 }
 
 /* ---------- Shortcuts and card types (one place for every key) ---------- */
-// Read from tray/main.cjs (KEYS) and overlay/main.cjs (overlay.hotkeys defaults). Global keys work from any app during a call.
+// The same keys as in tray/lib.cjs (KEYS) and overlay/window.cjs (DEFAULT_HOTKEYS). Global keys work from any app during a call.
 const shortcuts = () => [
   [
     T("kb.g.call"),

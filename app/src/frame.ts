@@ -10,6 +10,7 @@ import { KINDS, type MemoryKind } from "./session/types.ts";
 /** The call kinds. The list itself is in session/types.ts (KINDS); this is only the old name of the type. */
 export type Kind = MemoryKind;
 export type ChecklistItem = { item: string; done: boolean; must: boolean };
+/** What a call is about, as tips, the summary and old call folders read it. */
 export type Frame = { kind: Kind; topic: string; goal: string; people: { who: string; role: string }[]; entities: string[]; checklist: ChecklistItem[] };
 
 /** Kinds where the agency answer bank is the right source. Everything else treats keyword bank hits as weak. */

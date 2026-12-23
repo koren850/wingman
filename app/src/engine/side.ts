@@ -69,6 +69,7 @@ export function confirmClient() {
   console.log(`\n✓ client confirmed: ${proposed.title}`);
   status("client", { title: proposed.title });
 }
+/** The live notes written so far, oldest first. The summary reads them. */
 export const liveNotes: string[] = [];
 let notesLines: string[] = [],
   notesBusy = false;
@@ -147,6 +148,7 @@ export function reminderTick() {
 }
 const lastFinals: Partial<Record<Channel, string[]>> = {};
 const captured = new Set<string>();
+/** Looks for a phone number, an email or a domain in the last two lines of a channel (people say a number in pieces) and shows it as a chip to copy. */
 export function capture(ch: Channel, text: string) {
   if (!S.capture.enabled) return;
   const lf = (lastFinals[ch] ??= []);

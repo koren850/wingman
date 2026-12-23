@@ -4,8 +4,11 @@
 //     a turn about something else returns nothing, so unrelated text never reaches a prompt.
 import { estimateTokens, RETRIEVE, truncateToTokens } from "./budget.ts";
 
+/** A piece of text that can be found. */
 export type Chunk = { id: string; text: string; source?: string };
+/** `matched`: how many of the words of the query are in the chunk. */
 export type Hit = { chunk: Chunk; score: number; matched: number };
+/** Word counts for BM25, the usual ranking for word search. */
 export type Bm25Index = {
   chunks: Chunk[];
   tf: Map<string, number>[]; // per chunk: term -> count

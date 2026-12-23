@@ -36,6 +36,7 @@ export function rmsOf(pcm: Buffer): number {
  *  A measured real call: the user about 0.046, the phone speaker about 0.013; 0.025 sits between them. */
 export const NEAR_MIN = 0.025;
 
+/** Tells the user's voice from the other one on a single microphone (see the top of the file). */
 export class PhoneRouter {
   private frames: Frame[] = [];
   private stats = new Map<number, Stat>();

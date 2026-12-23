@@ -11,6 +11,7 @@ import { masculine } from "./tips.ts";
 import { wordCount } from "./text-util.ts";
 import { callLanguage, type CallLang } from "./calllang.ts";
 
+// MIN_WORDS: a shorter line of the user is not checked. The others cut the texts of the card (characters): what was said, the correction, the source.
 export const MIN_WORDS = 5;
 export const MAX_QUOTE = 90;
 export const MAX_CORRECT = 120;
@@ -29,6 +30,7 @@ export function quoteOf(text: string, max = MAX_QUOTE): string {
         .replace(/[,;:\-–]+$/, "") + "…";
 }
 
+/** A line of the user that states a price, a date or a promise: worth a card that says so, without a model. */
 export type Careful = { kind: "price" | "date" | "promise"; question: string; say: string };
 const NUDGE = {
   price: "התחייבת למחיר. אפשר לסייג: 'אבדוק ואחזור עם הצעה מסודרת'",
@@ -60,6 +62,7 @@ export function looksFactual(text: string): boolean {
   return /(?<![א-ת])(כולל|כוללת|לא כולל|לא כוללת|יש לנו|אין לנו|אנחנו (עושים|בונים|מספקים|תומכים)|אנחנו לא|אפשר|אי אפשר|לא תומכים|תומכים)(?![א-ת])/.test(text);
 }
 
+/** What the model says about a line of the user. "fix": it goes against the user's own background, `source` names where. */
 export type Verdict = { verdict: "ok" } | { verdict: "fix"; said: string; correct: string; source: string };
 /** Defensive parse of the model reply. Anything that is not a well-formed "fix" is "ok". */
 export function parseVerdict(input: unknown): Verdict {

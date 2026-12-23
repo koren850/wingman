@@ -22,6 +22,7 @@ const PRICE = [...SHARED_PRICE, ...LANGUAGES.flatMap((l) => l.guards.price)];
 const DATE = [...SHARED_DATE, ...LANGUAGES.flatMap((l) => l.guards.date)];
 const PROMISE = LANGUAGES.flatMap((l) => l.guards.promise);
 
+/** `rule`: what was hit ("price", "date", "promise", "number", ...). Set only when `ok` is false. */
 export type GuardResult = { ok: boolean; rule?: string };
 
 /** Promises only (a promise is never allowed, even where a price or a date is: guardMe checks this first). */
@@ -47,6 +48,7 @@ const termRe = (w: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(w)}(?![\
 export function unclaimedTerm(text: string, allowed: string): string | undefined {
   return CLAIMABLE.find((w) => termRe(w).test(text) && !termRe(w).test(allowed));
 }
+/** The looser guard of practice mode: only a salary figure, and a skill the user never claimed (when `allowed` is given). */
 export function guardInterview(text: string, allowed?: string): GuardResult {
   if (/\d/.test(text) && SALARY.test(text)) return { ok: false, rule: "price" };
   if (SALARY_FIGURE.some((r) => r.test(text))) return { ok: false, rule: "price" };

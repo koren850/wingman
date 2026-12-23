@@ -29,6 +29,7 @@ import { buildIndex, search, type Bm25Index, type Chunk } from "./retrieve.ts";
 
 /** `spk`: the number of an other-side voice, shown while it has no name. */
 export type RawLine = { side: "me" | "them"; text: string; name?: string; spk?: number; /** Wall ms. */ at?: number };
+/** Block A: what is the same for every call of the model. The same bytes each time, so the provider's prompt cache hits. */
 export type SharedContext = {
   rules?: string;
   profile?: string;
@@ -41,9 +42,11 @@ export type SharedContext = {
   /** the chunks are files the user attached: a small set is sent whole */
   filesWhole?: boolean;
 };
+/** One system message. `cache`: the prompt up to and with this block may be cached for this long. */
 export type Block = { name: "shared" | "role" | "memory" | "data"; text: string; cache?: "1h" | "5m" };
 /** A part of the user message. Only used when the tail is cached in chunks. */
 export type MessagePart = { type: "text"; text: string; providerOptions?: { anthropic: { cacheControl: { type: "ephemeral"; ttl: "1h" | "5m" } } } };
+/** Everything one model call may see. */
 export type ContextInput = {
   role: Role;
   roleInstructions: string;
@@ -58,6 +61,7 @@ export type ContextInput = {
   /** Cache markers for this call. Defaults to CACHE_POLICY[role]. */
   cache?: Partial<CachePolicy>;
 };
+/** What to send, and `record`: what was sent, for the log. */
 export type ContextOutput = {
   system: Block[];
   /** The user message as one text (always set; this is what tests and logs read). */
@@ -70,6 +74,7 @@ export type ContextOutput = {
 export const modelMessages = (ctx: Pick<ContextOutput, "messages" | "parts">): { role: "user"; content: string | MessagePart[] }[] =>
   ctx.parts ? [{ role: "user", content: ctx.parts }] : ctx.messages;
 
+/** What is cut first when the whole is over the total budget of the role. */
 export const TRIM_STEPS = ["retrievedRest", "rawTail", "memory", "retrievedTop", "memoryAll", "roleInstructions", "trigger", "shared"] as const;
 
 const indexCache = new WeakMap<object, Bm25Index>();
@@ -229,6 +234,7 @@ const renderTrigger = (t: string, allowance: number, ending = ""): string => {
   return wrap(truncateToTokens(body, allowance - frame));
 };
 
+/** Builds the messages of one model call inside the token budget of its role. Pure: no network, no clock. */
 export function buildContext(inp: ContextInput): ContextOutput {
   const rb: RoleBudget = (inp.budgets ?? DEFAULT_BUDGETS)[inp.role];
   const trimmed: string[] = [];

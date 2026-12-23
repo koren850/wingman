@@ -1,13 +1,22 @@
 // The check of a finished answer to "ask the call", before any of it is shown. A recalled figure must stand in the call, the notes or the files: with its currency,
 // and about the thing that was asked. The question is no source: "Is it $999?" does not make "Yes, $999" true. What someone proposed or asked may be recalled, so this
 // is not the strict check of a line to say aloud (guards.ts). Local and deterministic: no model.
+//
+// recallProblem goes through the answer in this order, and the first problem ends it:
+//   1. "number"    a number that nobody said ("$999", or "five users" where the call said 3 users)
+//   2. "number"    a date or a weekday that nobody said; "subject" when it is the date of another thing
+//   3. "currency"  the call said $50, the answer says €50
+//   4. "subject"   the price of another thing: the call said "the renewal is $40, the setup is $50", the answer says "the renewal is $50"
+// `known` numbers and `said` statements come from the material (call, notes, files); `claims` are the statements of the answer.
 import { shareWord, statementsOf } from "../grounding.ts";
 import { numbersIn, signed, ungroup } from "../guards.ts";
 
+/** Statements of a text, with currency words as signs and without separators of thousands, so all three texts are compared in one form. */
 const read = (s: string) => statementsOf(signed(ungroup(s)));
 type Said = ReturnType<typeof read>[number];
 const signOf = (figure: string) => figure.match(/[\p{Sc}%％٪]/u)?.[0] ?? "";
 const isRate = (figure: string) => /[%％٪]/u.test(figure);
+/** "$50.00" -> "50" */
 const numberOf = (figure: string) => (numbersIn(figure)[0] ?? "").replace(/\.0+$/, "");
 /** The dates, each with its day: a Hebrew date is read as the month alone, with the day as a number before it. */
 const datesOf = (s: Said) =>
@@ -16,8 +25,10 @@ const datesOf = (s: Said) =>
     const day = /\p{Nd}/u.test(d) ? "" : (/(?<!\p{Nd})\p{Nd}{1,2}(?=\s+$)/u.exec(s.text.slice(0, Math.max(0, at)))?.[0] ?? "");
     return day ? `${day} ${d}` : d;
   });
+/** The numbers without a currency or percent sign. */
 const plain = (s: Said) => [...s.numbers, ...s.small];
 const lettersOf = (s: string) => s.match(/\p{L}{3,}/gu) ?? [];
+/** "50.0" -> "50" */
 const bare = (n: string) => n.replace(/\.0+$/, "");
 /** "$9k" is $9,000, and the Hebrew "on-12 March" is read as a date like "12 March". */
 const plainly = (s: string) => s.replace(/(?<![\p{L}\p{Nd}.,])(\p{Nd}{1,3})k(?!\p{L})/giu, "$1000").replace(/(?<=(?<!\p{L})\p{L})[-־](?=\p{Nd})/gu, " ");
@@ -39,8 +50,12 @@ export function recallProblem(reply: string, material: string, question: string,
   const inQuestion = new Set(asked.flatMap((s) => [...s.money, ...plain(s)].map(numberOf)));
   const claims = read(answer);
   const refused = new Set(claims.filter((c) => c.withdrawn).flatMap((c) => [...c.money, ...plain(c)].map(numberOf))); // "$40, not $999"
+
+  // ---------- 1. numbers
   // Every number, also inside a date, a time or a year. A number word only when the call counts the same thing: "five users" where it said 3 users.
   if (!general && numbersIn(answer).some((n) => !known.has(bare(n)) && !(refused.has(bare(n)) && inQuestion.has(bare(n))))) return "number";
+
+  // ---------- 2. dates
   const days = said.flatMap(datesOf);
   // "17:00" in the call does not make "March 17" true, nor does "12 users" make it March 12. A weekday that nobody named is a guess.
   const inDays = new Set(numbersIn(source.replace(/\p{Nd}{1,2}:\p{Nd}{2}/gu, " ")).map(bare));
@@ -61,6 +76,7 @@ export function recallProblem(reply: string, material: string, question: string,
   if (!general && countsOf(claims).some((c) => !known.has(c.n) && !inQuestion.has(c.n) && other(c))) return "number";
   for (const claim of claims) {
     const about = [...new Set([...claim.words, ...askedWords])];
+    // how many words of the answer and its question the statement has
     const closeness = (s: Said) => about.filter((w) => shareWord([w], s.words)).length;
     const closest = (list: Said[]) => Math.max(0, ...list.map(closeness));
     const denied = (n: string) => claim.withdrawn && inQuestion.has(n); // "$40, not $999"
@@ -70,6 +86,8 @@ export function recallProblem(reply: string, material: string, question: string,
       const others = said.filter((s) => s.dates.length && !datesOf(s).includes(day));
       if (!general && same.length && closest(others) > closest(same) + 1) return "subject"; // the day of another thing; one word more is not enough to say so
     }
+
+    // ---------- 3 and 4. prices and percentages
     for (const figure of claim.money) {
       const n = numberOf(figure);
       if (denied(n)) continue;

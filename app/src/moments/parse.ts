@@ -25,6 +25,7 @@ import { wordCount } from "../text-util.ts";
 /** The verdict from line 1. */
 export type TagInfo = { tag: MomentTag; bankId?: string; stall?: StallKind };
 
+/** The reply as far as it can be read. The parser never throws. */
 export type ParsedMoment = {
   /** Known once line 1 is complete (or the reply is final). */
   tag?: TagInfo;

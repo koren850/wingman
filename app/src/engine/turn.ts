@@ -92,6 +92,7 @@ export function dropStall(t: Turn) {
 }
 /** Answers older than reflex.dropStaleMs are never shown. */
 export const fresh = (t: Turn) => isFresh(t.speechEnd, Date.now(), S.reflex.dropStaleMs);
+/** The user has started talking after the question: they answer it themselves. */
 export const meSpokeSince = (t: Turn) => st.voice.lastMeVoiced > t.speechEnd;
 /** The "buy time" line for this question. */
 export const stallCardFor = (t: Turn): Card => ({

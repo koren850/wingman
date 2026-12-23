@@ -11,6 +11,7 @@ import { scoreBank, topCandidates, type Candidate } from "./bank-score.ts";
 
 export { topCandidates, type Candidate } from "./bank-score.ts";
 
+/** One prepared card of the user (bank.yaml). `triggers`: words that call it up, `say`: the line to say, `facts`: small lines below it. */
 export type BankCard = {
   id: string;
   title: string;
@@ -22,6 +23,7 @@ export type BankCard = {
   priority?: number;
   en?: { say: string; facts?: string[]; alts?: string[] };
 };
+/** `matched`: the triggers that were found. */
 export type BankHit = { card: BankCard; score: number; matched: string[] };
 
 /** Reads and validates the YAML bank. Throws on a card without id/say/triggers or a duplicate id. */

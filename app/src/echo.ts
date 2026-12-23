@@ -7,6 +7,7 @@ import type { AudioDevice } from "./devices.ts";
 import { isBluetooth } from "./devices.ts";
 
 export type EchoMode = "gate" | "filter" | "both" | "off";
+/** What the setting may say; "auto" is turned into a mode by the output device (resolveEchoMode). */
 export type EchoSetting = EchoMode | "auto";
 
 /**

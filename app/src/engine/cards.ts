@@ -79,11 +79,13 @@ let shownTimes: { id: string; t: number }[] = [];
 // what the user said are not affected.
 const capMax = () => (interview ? 99 : S.cards.focus ? Math.min(2, S.cards.maxPerMinute) : S.cards.maxPerMinute); // an interview: every question gets its card
 const capWindow = () => (S.cards.focus && !interview ? 120_000 : S.cards.windowMs);
+/** Is this line worth a card in "Important cards only" mode? A clear question, or a price, date or promise. */
 export function focusWorthy(text: string, reason: string): boolean {
   return isClearQuestion(text, reason) || !!matchBankFor(text, bank)?.card.id.startsWith("stall-");
 }
 /** What became of a row: the id it was written under (a check may merge into an open one) and whether the user can see it. */
 export type Emitted = { id: string; visible: boolean };
+/** The one exit for cards: decides if a card may show (cap, quiet mode, open checks), then writes the row that the answer window reads. */
 export function emitCard(c: Card): Emitted {
   // After Stop only rows that take something away may still go out: a late answer must not appear while the call is being saved.
   if (isStopping() && !c.withdraw && !c.clear) return { id: c.id, visible: false };

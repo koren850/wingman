@@ -196,6 +196,7 @@ export function applyFeedback(rows: readonly unknown[]): number {
 
 /** The call is over: the negative ratings of this call (per kind of card) go to learn.json (counts only), once. Safe to call twice. */
 let learnedThisCall = false;
+/** After the call: the ratings of this call go into the learn file, once. */
 export function endCallLearning(): void {
   if (learnedThisCall) return;
   learnedThisCall = true;
@@ -463,6 +464,7 @@ export function noteMomentFail(model: string, e: ProviderError) {
   st.m.lastFailKind = e?.kind;
   llmFailed(model, e);
 }
+/** Another model of the fallback chain took over a turn: it is logged, and the card names the model that really answered. */
 export function noteMomentSwitch(turnId: string, from: string, to: string, e: ProviderError) {
   noteModel(turnId, to);
   log.write("events", { type: "llm.switch", turnId, from, to, kind: e.kind });

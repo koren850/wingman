@@ -116,9 +116,9 @@ function wizReopen() {
 }
 
 /* ---------- keys ---------- */
-/** Sends one pasted key to be checked and saved. The answer is a result word and the saved-key status, never the key. */
 /** The newest connect per service: an older answer that comes back late says nothing. */
 const WZ_SEQ = {};
+/** Sends one pasted key to be checked and saved. The answer is a result word and the saved-key status, never the key. */
 async function wizConnect(p, value) {
   WZ.started = true; // the window stays through its steps once the person has started it
   const mine = (WZ_SEQ[p] = (WZ_SEQ[p] || 0) + 1);

@@ -131,6 +131,7 @@ export function setupControl(onConsent: () => void) {
   controlHandler = handler;
   for (const line of controlQueue.splice(0)) safe("control command", handler)(line);
 }
+/** One line from the menu-bar app, "command rest" ("quiet on", "consent"). An unknown command does nothing. */
 export function runControlCommand(line: string, onConsent?: () => void) {
   const [cmd, ...rest] = line.trim().split(" ");
   if (cmd === "consent") onConsent?.();

@@ -4,6 +4,7 @@
 // character counts that the context record keeps in `chars`) and prints a new table to commit here. Tests use fixture rows, never a live call.
 // The fit is least squares on the three counts; a script that is missing from the rows keeps its default. Pure.
 
+/** How many characters make a token, by script. Used to estimate without a tokenizer. */
 export type Calibration = {
   asciiCharsPerToken: number;
   hebrewTokensPerChar: number;
@@ -43,6 +44,7 @@ export function estimateFromCounts(c: CharCounts, cal: Calibration = current): n
   return Math.ceil(c.ascii / cal.asciiCharsPerToken + rest);
 }
 
+/** One real call: its characters and the input tokens the provider counted. */
 export type CalSample = { chars: CharCounts; actual: number };
 
 /** Solves a 3x3 system by Gaussian elimination with partial pivoting. Undefined when it is singular. */

@@ -13,10 +13,14 @@ import { STT_IDS } from "./providers/catalog.ts";
 import uilang from "../shared/uilang.cjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+/** The app/ folder (or its copy inside the packaged app). */
 export const APP_DIR = join(HERE, "..");
+/** Every setting with its default value and a comment. The list of settings that exist. */
 export const DEFAULTS_FILE = join(APP_DIR, "config", "defaults.yaml");
 export const PROFILES_DIR = join(APP_DIR, "profiles");
+/** The user's own settings. Only what differs from the defaults needs to stand here. */
 export const USER_SETTINGS_FILE = join(homedir(), ".config", "wingman", "settings.yaml");
+/** "~/x" -> a path in the home folder. Any other path stays as it is. */
 export const expandHome = (p: string) => (p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
@@ -214,6 +218,7 @@ export const schema = z.strictObject({
   keys: z.strictObject({ file: z.string().min(1) }),
   run: z.strictObject({ file: z.string().nullable(), noAi: z.boolean(), discard: z.boolean() }),
 });
+/** All settings after the merge, as the schema types them. */
 export type Settings = z.infer<typeof schema>;
 
 /** The model settings of the moment engine need a price, or the cost meter and the hourly cap would read $0. The offline test doubles (scripted:*) need none. */
@@ -227,11 +232,15 @@ export function resolveUiLanguage(s: Pick<Settings, "ui" | "stt">): "he" | "en" 
   return uilang.autoLanguage(s.stt.language);
 }
 
+/** The layers, lowest first. "profile" is a settings profile (profiles/<name>.yaml), not the user's own profile. */
 export type LayerName = "default" | "user" | "profile" | "env" | "cli";
+/** Where a value came from. `detail`: the flag or variable that set it. */
 export type Source = { layer: LayerName; file?: string; detail?: string };
+/** Settings by dotted key ("llm.reflex.model"), not checked yet. */
 export type Flat = Record<string, unknown>;
 type Layer = { name: LayerName; file?: string; flat: Flat; details?: Record<string, string> };
 
+/** One bad key. `allowed` says in words what would be accepted. */
 export type SettingsIssue = { file: string; key: string; layer: LayerName; message: string; allowed?: string };
 /** Thrown for any invalid settings; `issues` carries file, key and layer so the message points at the culprit. */
 export class SettingsError extends Error {
@@ -279,7 +288,6 @@ export function unflatten(flat: Flat): Record<string, unknown> {
   return root;
 }
 
-/** Reads a settings YAML into flat keys. An empty file is fine; invalid YAML or a non-mapping top level throws SettingsError. */
 /** Keys that existed and were removed because nothing read them. A settings file or profile that still has one loads; the key is ignored.
  *  A removed or renamed key MUST be listed here, and a removed option value needs an old-to-new mapping: src/upgrade.test.ts holds 0.0.2 to that. */
 export const RETIRED_KEYS: ReadonlySet<string> = new Set([
@@ -292,6 +300,7 @@ export const RETIRED_KEYS: ReadonlySet<string> = new Set([
   "privacy.storeAudio",
 ]);
 
+/** Reads a settings YAML into flat keys. An empty file is fine; invalid YAML or a non-mapping top level throws SettingsError. */
 function readYaml(file: string, label: string, defaults?: Flat): Flat {
   let doc: unknown;
   try {
@@ -381,7 +390,9 @@ export function parseCli(rawArgv: string[], defaults: Flat): Cli {
   return { profile, flat, details };
 }
 
+/** Every field has a default from the real process; tests pass their own paths. */
 export type LoadOptions = { argv?: string[]; env?: NodeJS.ProcessEnv; userFile?: string; defaultsFile?: string; profilesDir?: string; createStarter?: boolean };
+/** Checked settings, plus where each one came from. */
 export type Loaded = {
   settings: Settings;
   sources: Record<string, Source>;

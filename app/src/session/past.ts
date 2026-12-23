@@ -13,7 +13,9 @@ import { loadMemory } from "./store.ts";
 import { numbersGrounded } from "./ask.ts";
 import { withArchive } from "./types.ts";
 
+/** Which part of a past call a text comes from. */
 export type PastSource = "summary" | "decision" | "promise" | "fact" | "topic";
+/** One searchable text of one finished call. */
 export type PastDoc = {
   callId: string;
   /** end of the call (epoch ms) */
@@ -148,6 +150,7 @@ export function searchPast(docs: PastDoc[], question: string, o: { topK?: number
   return out;
 }
 
+/** Words around the answer. The app passes them in the interface language; PAST_LABELS_EN is the default. */
 export type PastLabels = { offline: string; nothing: string; sources: Record<PastSource, string>; date: (at: number) => string };
 export const PAST_LABELS_EN: PastLabels = {
   offline: "AI offline: from notes",
@@ -172,6 +175,7 @@ export function guardPastAnswer(model: string, hits: PastHit[]): string | undefi
   return t;
 }
 
+/** `found` false: nothing matched. `offline`: `text` was put together from the hits without the AI. */
 export type PastAnswer = { ok: true; question: string; found: boolean; text: string; ai: boolean; offline: boolean; hits: PastHit[] };
 /** Search the finished calls and answer from the best lines. `synthesize` (optional) is a model that writes the answer from those lines; the answer is used only when its numbers are in them. */
 export async function askPast(

@@ -10,7 +10,6 @@ import { WsStream } from "./ws-base.ts";
 
 export const GLADIA_API = "https://api.gladia.io";
 
-/** Gladia adapter on WsStream. connectUrl() does the init POST once; reconnects reuse the returned session url. */
 /** A Gladia socket message: only the fields read here. */
 interface GladiaMessage {
   type?: string;
@@ -22,6 +21,7 @@ interface GladiaMessage {
   };
 }
 
+/** Gladia adapter on WsStream. connectUrl() does the init POST once; reconnects reuse the returned session url. */
 export class GladiaStream extends WsStream {
   private url?: string;
   constructor(opts: SttOptions) {

@@ -5,6 +5,7 @@
 // In an interview a number that grows under pressure ("almost 5 years", "70-80 customers", "over 100 sites") is checked later against
 // the CV. This is local (no AI): find "<number> <unit>" in the user's line, compare with the claim for the same unit, and return a
 // quiet correction when the spoken number is clearly bigger (or, for an exact claim, different).
+/** "8+ years" -> value 8, plus true. `unit` is one name for all forms of the word. */
 export type Claim = { text: string; value: number; plus: boolean; unit: string };
 export type ClaimMiss = { unit: string; said: number; claim: Claim };
 

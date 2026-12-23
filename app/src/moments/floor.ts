@@ -23,6 +23,7 @@ export type FloorCtx = {
   /** The legacy detector's level for this line, or undefined when the hint is off. A tiebreak only. */
   hint?: HintLevel;
 };
+/** `via` "hint": only the old detector said so. `reason` is logged. */
 export type FloorOut = { isQuestion: boolean; reason: string; via: "floor" | "hint" };
 
 /** A line this short (tokens) from someone speaking to the user, with no full stop at the end, is a request or a question. */

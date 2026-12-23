@@ -11,8 +11,10 @@ import YAML from "yaml";
 import { escapeRe } from "./text-util.ts";
 import { KINDS } from "./session/types.ts";
 
+/** The invented pack for the practice call, the demo and the tests. Never mixed into the user's own pack. */
 export const EXAMPLE_PACK = join(DATA, "example-pack");
 export const USER_PACK = join(homedir(), ".config", "wingman", "pack");
+/** The files a pack may have. Each one is optional. */
 export const PACK_FILES = ["bank.yaml", "bank.en.yaml", "house-style.md", "keyterms.txt", "topics.txt"] as const;
 
 /** Pack folders in look-up order. */
@@ -42,6 +44,7 @@ export function readPack(name: string, env: NodeJS.ProcessEnv = process.env): st
   return f ? readFileSync(f, "utf8") : "";
 }
 
+/** Words that mean "this is about the user's own services" (topics.txt). `strict` holds only the unmistakable ones; undefined = no words. */
 export type Topics = { loose: RegExp | undefined; strict: RegExp | undefined };
 const compile = (terms: string[]): RegExp | undefined => {
   // "=term" is a whole-word match. \b is ASCII-only in JS (it never sees a Hebrew word edge), so the edges are Unicode letters/digits.
@@ -75,6 +78,7 @@ export function parseTopics(raw: string): Topics {
   return { loose: compile([...loose, ...strict]), strict: compile(strict) };
 }
 let topicsCache: { key: string; t: Topics } | undefined;
+/** Reads topics.txt again only when it changed. */
 export function loadTopics(env: NodeJS.ProcessEnv = process.env): Topics {
   const f = packPath("topics.txt", env) ?? "";
   const raw = f ? readFileSync(f, "utf8") : "";
@@ -87,6 +91,7 @@ export function loadTopics(env: NodeJS.ProcessEnv = process.env): Topics {
 // ---------- custom call modes (modes.yaml) ----------
 /** A mode the user wrote in their pack (modes.yaml). It adds text to the moment prompt and can set two numbers. The text is the user's own, but still untrusted. */
 export type CustomMode = { id: string; label: string; instructions: string; minValue?: number; maxPerMinute?: number };
+// Limits for modes.yaml: modes after the sixth are ignored, instructions are cut to this many characters.
 export const MAX_CUSTOM_MODES = 6;
 export const MAX_MODE_TEXT = 600;
 /** Names a custom mode cannot take: the built-in kinds (the list is in session/types.ts) and the control word "auto". */

@@ -8,6 +8,7 @@ export const STRAY_WARN_ABOVE = 3;
 /** This many in the window means a loop is spinning: end the call so the saved files stay small and the machine stays usable. */
 export const STRAY_RUNAWAY = 200;
 
+/** crash: end the call. warn: log it and tell the user. */
 export type StrayAction = "crash" | "log" | "warn";
 
 /** Counts errors in a sliding window. */

@@ -90,6 +90,7 @@ export type CallSummary = {
   /** Talk share, longest monologue, questions, pace and interruptions, worked out from the transcript with no model call (session/coaching.ts). Absent when the call had too little speech. */
   coaching?: Coaching;
 };
+/** The part of the summary that the model writes. */
 export type Fields = Pick<CallSummary, "summary" | "decisions" | "nextSteps" | "openQuestions" | "followUpEmail">;
 
 // Loose on purpose: a strict schema makes generateText throw (and drop the usage) on a small deviation; parseSummary cleans up.
@@ -200,6 +201,7 @@ export function fixGreeting(email: string, transcript: string, notes: string[]):
 
 // ---------- inputs ----------
 export type Gap = { ch: "me" | "them"; from: number; to: number };
+/** What a summary is made from. */
 export type CallData = { lines: { ch: "me" | "them"; text: string; who?: string }[]; contextNotes: string[]; aiNotes: string[]; frame?: Frame; gaps?: Gap[] };
 const WHO = { me: ME_LABEL, them: "לקוח" } as const;
 /** The label of the other side in the transcript: "לקוח" only on a client call (or when the kind is not known). */
@@ -302,6 +304,7 @@ export type RunOpts = {
   write: (stream: "events" | "usage", row: Record<string, unknown>) => void;
   generate?: typeof generateText;
 };
+/** `skipped` says why no summary was tried, `error` why it failed. */
 export type RunResult = { ok: boolean; skipped?: string; error?: string; summary?: CallSummary };
 
 /** Why no summary should be made (undefined = go). The cost-cap check keeps the summary from adding spend once the LLM budget is used up. */

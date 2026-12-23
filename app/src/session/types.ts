@@ -1,9 +1,15 @@
 // Call memory: one small JSON object that is patched during a call and read by every model call.
 // The shapes below are the contract of the Wingman v2 plan (section 3.1). `seq` is the only addition (see below).
 
+//
+// All times (`at`, `from`, `updatedAt`) are epoch ms. Ids are a letter and a number ("q12"); the letter says which list the item is in.
+// `who`, `asker` and `to` hold "me", a name from the roster, or "Speaker N" for a voice without a name.
+
+/** The kinds of call. "other" also means: not known yet. */
 export const KINDS = ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"] as const;
 export type MemoryKind = (typeof KINDS)[number];
 
+/** Something worth remembering that is not a number, a promise or a decision. `src` says who brought it in. */
 export type Fact = {
   id: string;
   text: string;
@@ -12,7 +18,9 @@ export type Fact = {
   src: "brief" | "call" | "user" | "past";
   /** a brief fact taken from the other side's material */ theirs?: boolean;
 };
+/** A figure with what it counts: what "renewal", value "$500". */
 export type NumberItem = { id: string; what: string; value: string; who?: string; at: number };
+/** A promise by either side. `due` is free text, as it was said ("by Friday"). */
 export type Commitment = { id: string; who: string; what: string; due?: string; at: number; status: "open" | "done" };
 export type OpenQuestion = { id: string; asker: string; to?: string; text: string; at: number; status: "open" | "answered" | "dropped" };
 export type Decision = { id: string; text: string; at: number };
@@ -20,6 +28,7 @@ export type Objection = { id: string; who: string; text: string; at: number; han
 export type MustCover = { id: string; text: string; done: boolean };
 export type Person = { id: string; name: string; side: "me" | "them"; role?: string; stance?: string };
 
+/** The whole call memory, as it is saved in session.json. Never changed in place: applyPatch (patch.ts) returns a new one. */
 export type SessionMemory = {
   v: 1;
   updatedAt: number;
@@ -67,6 +76,7 @@ export function withArchive(m: SessionMemory): SessionMemory {
 export const ADD_LISTS = ["facts", "numbers", "commitments", "openQuestions", "decisions", "objections"] as const;
 export type AddList = (typeof ADD_LISTS)[number];
 
+/** What the model may change in one step. It comes from a model, so it is checked (patch.ts) before it is applied. */
 export type MemoryPatch = {
   add?: Partial<Record<AddList, object[]>>;
   resolve?: string[]; // ids

@@ -181,7 +181,6 @@ function create(ctx) {
     if (win && !win.isDestroyed()) win.webContents.send("call:state", view());
   }
 
-  /** Open (or focus) the window. Only called from a user action: a menu click, a second launch, or `pnpm dashboard`. */
   /** A page that dies or hangs must leave a line in the log, and a dead one is loaded again once. Never call text: names, codes and places only. */
   function watch(w) {
     const log = (s) => controller.logLine?.(`ERR window: ${s}`);
@@ -203,6 +202,7 @@ function create(ctx) {
     });
   }
 
+  /** Open (or focus) the window. Only called from a user action: a menu click, a second launch, or `pnpm dashboard`. */
   function open(o = {}) {
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();

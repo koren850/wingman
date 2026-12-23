@@ -59,6 +59,7 @@ export async function waitForEvent(ctx: Ctx, callId: string, since: number, pick
 
 const uiLang = (text: string): UiLang => (callLanguage(text) === "en" ? "en" : "he");
 
+/** `wingman recap`: Catch me up. During a call the app answers; for a finished call it is made from the saved memory, without a model. */
 export async function recap(ctx: Ctx, args: string[]): Promise<Result> {
   const { values } = parse(args, { id: { type: "string" }, wait: { type: "string" }, "no-wait": { type: "boolean" } });
   const waitMs = values.wait === undefined ? 20_000 : Math.max(1, Number(values.wait) || 20) * 1000;
@@ -97,6 +98,7 @@ export async function recap(ctx: Ctx, args: string[]): Promise<Result> {
   };
 }
 
+/** `wingman followup`: the draft of the follow-up message. Never sends anything. */
 export async function followup(ctx: Ctx, args: string[]): Promise<Result> {
   const { values, positionals } = parse(args, { id: { type: "string" } });
   const id = resolveId(ctx, values.id ?? positionals[0] ?? "latest");

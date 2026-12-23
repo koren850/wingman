@@ -50,6 +50,7 @@ export function errBrief(e: unknown): string {
 }
 /** A handler failed but the call must go on: log it (`error.survived`) and carry on. Floods are thinned (first 20 per place, then every 100th). Does not count towards the "too many strays" crash. */
 const survivedCount: Record<string, number> = {};
+/** Logs an error that the call survived (event error.survived). After 20 from one place only every hundredth is written: a loop cannot fill the disk. */
 export function survived(where: string, e: unknown) {
   const n = (survivedCount[where] = (survivedCount[where] ?? 0) + 1);
   if (n > 20 && n % 100) return;

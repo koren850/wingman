@@ -1,10 +1,17 @@
 // "Support is included": a claim without a figure. The user's notes are read for what they say is included and what is not, and a "not" (or a question, or a
 // "maybe") about the same thing blocks the claim, unless another line says yes and is closer to what was asked ("included in Pro, not in Basic").
+//
+// How `denied` works:
+//   1. coverageOf reads a sentence into items: which things, and is it a yes or a no ("backup is included but not support" gives one of each).
+//   2. That is done for the user's notes (ownCoverage) and for the line to say (claimed).
+//   3. For each thing the line says is included, the items of the notes about the same thing are compared. A no blocks it, unless a yes is closer.
+// "Included", "covered" and "free" are one claim here. Used by guards.ts (denied) and engine/moments.ts (elsewhere).
 import { LANGUAGES } from "./lang/index.ts";
 import type { ClaimWords } from "./lang/index.ts";
 import { above, counts, hasFigure, isWithdrawnBefore, otherScope, parsedOwn, strangersIn, shared, shareWord, statementsOf, subjectOf } from "./grounding.ts";
 import type { Statement } from "./grounding.ts";
 
+/** One thing (or a few) that a sentence says is included or not. */
 type Item = {
   /** The things that are included or not. */
   words: string[];
@@ -16,8 +23,10 @@ type Item = {
   /** The part of the sentence, with the headings above it and the words of the whole sentence. */
   s: Statement;
 };
+/** The text on both sides of the words that matched. */
 type Hit = { before: string; after: string };
 const CLAIMS = LANGUAGES.map((l) => l.claims);
+/** The first pattern that matches, in any language. The order of `picks` is the order of preference. */
 const find = (text: string, ...picks: ((c: ClaimWords) => RegExp)[]): Hit | undefined => {
   for (const pick of picks)
     for (const c of CLAIMS) {
@@ -26,6 +35,9 @@ const find = (text: string, ...picks: ((c: ClaimWords) => RegExp)[]): Hit | unde
     }
   return undefined;
 };
+
+// ---------- reading what a sentence says is included
+/** The patterns of a no and of a yes. In both the passive one comes first ("X is not included", then "does not include X"). */
 const NO = [(c: ClaimWords) => c.excluded, (c: ClaimWords) => c.excludes];
 const YES = [(c: ClaimWords) => c.covered, (c: ClaimWords) => c.includes];
 /** "Support is not included" names the thing before the claim, "Not included: support" after it. "It is included in Pro" names none: the question does. */
@@ -81,6 +93,7 @@ function coverageOf(group: readonly Statement[], top: Statement): Item[] {
   return out;
 }
 
+/** Kept for as long as the statements of that version of the notes are (parsedOwn makes a new array for a new text). */
 const read = new WeakMap<Statement[], Item[]>();
 /** What the user's material says is included, read once for each version of it. */
 function ownCoverage(own: string): Item[] {
@@ -96,6 +109,7 @@ function ownCoverage(own: string): Item[] {
 const sentences = (text: string): Statement[][] => [...new Set(statementsOf(text).map((s) => s.group))];
 const claimed = (text: string): Item[] => sentences(text).flatMap((g) => coverageOf(g, g[0]!));
 
+// ---------- the checks of a line to say
 /** The thing that `text` says is included, covered or free while the user's own material says it is not, or leaves it open. */
 export function denied(text: string, own: string, asked = ""): string | undefined {
   // our notes say nothing about what their offer includes

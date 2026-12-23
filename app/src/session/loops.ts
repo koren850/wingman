@@ -15,6 +15,7 @@ export function isMine(who: string | undefined, mem: SessionMemory): boolean {
   return isMeLabel(w);
 }
 
+/** What is still open on both sides. */
 export type Loops = {
   /** what the user promised and has not done */
   youPromised: Commitment[];

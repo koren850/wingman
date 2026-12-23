@@ -37,6 +37,7 @@ import type { HintLevel } from "../moments/types.ts";
 // Buffer is_final segments per channel and handle the joined utterance on speech_final (or a short fallback timer, stt.flushFallbackMs,
 // for when the end-of-speech mark never arrives).
 type Pending = { texts: string[]; words: Word[]; last: SttResult; timer?: NodeJS.Timeout; spk?: number };
+/** What each channel has said since its last finished utterance. */
 export const pending: Partial<Record<Channel, Pending>> = {};
 let lastThem: (PrevUtterance & { spk?: number }) | undefined; // S10: the previous client utterance, for split questions
 /** Handles one buffered utterance: "me" -> handleMe; "them" -> glue split questions, split merged ones, detect, onQuestion. */
@@ -219,6 +220,7 @@ function flushNeutral(joined: SttResult, spk: number | undefined, endWall: numbe
 // after 300 ms when it ends in a "?", after a 600 ms pause otherwise. One early start per utterance (a flapping partial never starts twice). The final then
 // either has the same text (deduped, no second call) or a different one (the early turn is aborted and the final runs the normal way).
 export const EARLY_STABLE_MS = 300;
+// How long an unfinished line must stay the same before its answer starts early: EARLY_STABLE_MS when it ends with "?", else this.
 export const EARLY_PAUSE_MS = 600;
 type Early = { text: string; timer?: NodeJS.Timeout; startedAt?: number; started?: { key: string; ac: AbortController | undefined } };
 /** An early start whose final never came (lost, or never flushed) is forgotten after this long, so the next utterance can start early. */

@@ -11,7 +11,9 @@ import { loadMemory } from "./store.ts";
 import { voiceNumber } from "../speakers.ts";
 import { withArchive, type SessionMemory } from "./types.ts";
 
+/** The index of people from finished calls, in the data folder. */
 export const PEOPLE_FILE = "people.json";
+/** At most this many "last time" facts for one meeting. */
 export const MAX_PAST_FACTS = 5;
 const MAX_PEOPLE = 300;
 const MAX_CALLS_PER_PERSON = 3;
@@ -24,6 +26,7 @@ const MAX_PROMISES = 3;
 /** `kw`: up to 12 plain words that say what the call was about (company, topic, summary). Local bag of words, no model.
  *  `company`: what stood in brackets after this person's name in the meeting plan ("Dana Levi (Acme)"). */
 export type PastCall = { id: string; at: number; topic?: string; promises: { who: string; text: string }[]; kw?: string[]; company?: string };
+/** One person and the finished calls they were on. */
 export type PersonRec = { name: string; calls: PastCall[] };
 /** `blocked`: names (normalised) the user deleted from the list. A later call does not bring them back. */
 export type PeopleIndex = { v: 1; people: Record<string, PersonRec>; done: string[]; blocked?: string[] };
@@ -100,6 +103,7 @@ export function loadIndex(file: string): { state: "ok" | "missing" | "unreadable
     return (e as NodeJS.ErrnoException).code === "ENOENT" ? { state: "missing", idx: empty() } : bad;
   }
 }
+/** The index, or an empty one when the file is missing or bad. */
 export const readIndex = (file: string): PeopleIndex => loadIndex(file).idx;
 
 /**
@@ -286,6 +290,7 @@ function samePerson(recs: PersonRec[], name: string, hint: string[], about: Set<
   return fits.length === 1 ? fits[0] : undefined;
 }
 
+/** Who is asked about, and in which index file. */
 export type PastQuery = {
   file: string;
   max?: number;

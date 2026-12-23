@@ -15,6 +15,7 @@
 //   messages          the raw tail and the trigger   no marker (optional append-only chunks: see build.ts `tailChunk`)
 import type { Role } from "./budget.ts";
 
+/** Which parts of a prompt get a cache marker, and for how long. */
 export type CachePolicy = {
   /** marker on the role's fixed instructions */
   rules?: "1h" | "5m";
@@ -52,8 +53,8 @@ export function cacheMinTokens(ref: string): number {
   return 1024;
 }
 
-/** Splits a role text into its fixed rules and the per-call data that follows (the facts block and the call frame). Without a marker the whole text is rules. */
 const DATA_MARKERS = ["\n\n<call_facts>", "\n\nCall frame ("];
+/** Splits a role text into its fixed rules and the per-call data that follows (the facts block and the call frame). Without a marker the whole text is rules. */
 export function splitRoleText(text: string): { rules: string; data: string } {
   let at = -1;
   for (const m of DATA_MARKERS) {
