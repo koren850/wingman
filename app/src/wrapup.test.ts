@@ -301,8 +301,10 @@ test("no email at all when the memory holds only private notes", () => {
 test("runWrapup: a prepared meeting where nobody spoke, or only a few words were said, gets no summary, no email and no paid call", async () => {
   const t = setup(MODEL_JSON);
   assert.equal((await t.run({ lines: [] })).skipped, "empty");
-  assert.match((await t.run({ lines: [{ ch: "them", text: "Hello? Is anybody there?" }] })).skipped ?? "", /^short/);
+  const prepared = { ...mem(), ver: 0 }; // from the plan only: nothing was learned in the call
+  assert.match((await t.run({ mem: prepared, lines: [{ ch: "them", text: "Hello? Is anybody there?" }] })).skipped ?? "", /^short/);
   assert.equal(t.pm.calls.length, 0);
   assert.equal(existsSync(join(t.dir, "summary.json")), false);
-  assert.ok((await t.run({ lines: [{ ch: "them", text: "Hello? Is anybody there?" }], force: true })).ok, "asked for by hand");
+  assert.ok((await t.run({ mem: prepared, lines: [{ ch: "them", text: "Hello? Is anybody there?" }], force: true })).ok, "asked for by hand");
+  assert.ok((await t.run({ lines: [{ ch: "me", text: "I will send the offer on Tuesday." }] })).ok, "a short call with a promise keeps its summary");
 });

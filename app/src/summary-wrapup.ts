@@ -202,7 +202,8 @@ const wrapBudgets: Budgets = { ...DEFAULT_BUDGETS, wrapup: { ...DEFAULT_BUDGETS.
 
 /**
  * Why the wrap-up from memory cannot run (the caller then uses the transcript summary): undefined = go.
- * A prepared meeting fills the memory before anybody speaks, so the words that were said are counted too, with the limits of skipReason in summary.ts.
+ * A prepared meeting fills the memory before anybody speaks, so the words that were said are counted too.
+ * A short call from which the memory learned something (a promise, say: `ver` counts those updates) still gets its summary.
  */
 export function wrapupSkipReason(
   o: Pick<WrapupOpts, "mem" | "S" | "noAi" | "discard" | "crashed" | "force"> & Partial<Pick<WrapupOpts, "lines">>,
@@ -215,7 +216,7 @@ export function wrapupSkipReason(
   if (o.lines) {
     const words = o.lines.reduce((n, l) => n + wordCount(l.text), 0);
     if (words === 0) return "empty";
-    if (!o.force && words < o.S.summary.minWords) return `short (${words} < ${o.S.summary.minWords} words)`;
+    if (!o.force && o.mem.ver === 0 && words < o.S.summary.minWords) return `short (${words} < ${o.S.summary.minWords} words)`;
   }
   return undefined;
 }
