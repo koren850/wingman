@@ -150,7 +150,7 @@ function reduce(s, m) {
       if (!["shown", "hidden", "gone"].includes(m.state)) return s;
       n.window = m.state;
       n.windowReq = Number(m.req) || 0;
-      if (m.state !== "shown") n.hideFailed = false;
+      if (m.state === "gone" || (m.state === "hidden" && n.windowReq === n.hideReq)) n.hideFailed = false;
       break;
     case "hide.unsent": // the call could not be told: whatever its window said before counts for nothing now
       if (!s.hideAll) return s;

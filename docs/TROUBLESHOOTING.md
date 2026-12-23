@@ -203,7 +203,7 @@ A wrong line in `settings.yaml` stops calls from starting. Open **Settings**: it
 
 ## Hide all says "Cannot confirm"
 
-Wingman could not check that the answer window is closed. Stop sharing your screen, or stop the call to close the window.
+Wingman could not check that the answer window is closed. Stop sharing your screen first. Then press **Try to hide again**, or stop the call to close the window.
 
 ## The answer window does not open
 

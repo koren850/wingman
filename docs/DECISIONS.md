@@ -1404,7 +1404,7 @@ Date: 2026-12-23
 - The language of a reply is judged by the Ask question, else by the call. The window's own words are judged by the interface language, and chip titles by the call.
 - Every miss is printed with its reason, and so is every credit that a person should read.
 
-Methods 1 to 3, the baseline and both ship policies did not change. No limit rests on method 4.
+Methods 1 to 3, the baseline and both ship policies did not change. No quality limit rests on method 4; the bad-model controls must stay under 20 percent on it.
 
 **Why.** Two readers that share a parser share its mistakes. One number cannot say whether an answer was late, about something else, or wrong.
 
