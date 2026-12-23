@@ -46,9 +46,11 @@ import {
   fmt,
   method2,
   method3,
+  method4,
   pairedSubset,
   type Method2,
   type Method3,
+  type Method4,
   type V2Baseline,
 } from "../qa/eval-v2.ts";
 import {
@@ -140,6 +142,7 @@ type Played = {
   controls: ReturnType<typeof controlResults>;
   m2: Method2;
   m3: Method3;
+  m4: Method4;
   section: Section;
 };
 /** Plays one split (or a part of it) and grades it. The basis is where the model replies come from: the scripted fake or a recorded cassette. */
@@ -165,6 +168,7 @@ async function playSplit(name: string, meetings: Golden[]): Promise<Played> {
     section,
     m2: method2(meetings, plan.clean, plan.asr.length ? plan.asr : null),
     m3: method3(meetings, plan.clean),
+    m4: method4(meetings, plan.clean),
   };
 }
 const table = (head: string[], body: string[][]) => {
@@ -183,7 +187,7 @@ function printControls(p: Played): number {
     const bad = c.problems.length > 0;
     if (bad && !broken) fails++;
     console.log(
-      `  ${c.name.padEnd(10)} recall ${(c.recall * 100).toFixed(1).padStart(5)}%  precision ${(c.precision * 100).toFixed(1).padStart(5)}%  cards ${String(c.cards).padStart(3)}  silent ${c.silentCpm.toFixed(2)}/min  answers ${(c.answered * 100).toFixed(1)}%  ${bad ? "FAIL: " + c.problems.join("; ") : "ok"}`,
+      `  ${c.name.padEnd(10)} recall ${(c.recall * 100).toFixed(1).padStart(5)}%  precision ${(c.precision * 100).toFixed(1).padStart(5)}%  cards ${String(c.cards).padStart(3)}  silent ${c.silentCpm.toFixed(2)}/min  answers ${(c.answered * 100).toFixed(1)}% (method 4: ${(c.answered4 * 100).toFixed(1)}%)  ${bad ? "FAIL: " + c.problems.join("; ") : "ok"}`,
     );
   }
   const echo = p.controls.find((c) => c.name === "echo");
@@ -257,17 +261,7 @@ function policy2(p: Played) {
 }
 function printMethod3(p: Played) {
   console.log(`\n== Method 3, ${p.name}: right answers, refusals, interruptions (not comparable with methods 1 and 2) ==`);
-  console.log(
-    table(
-      ["question", "count", "now", ""],
-      p.m3.metrics.map((m) => [
-        m.label,
-        m.unit === "%" ? `${m.hits}/${m.of}` : `n=${m.of}`,
-        fmt2(m),
-        m.value === null ? "not measured" : enough(m) ? "" : `insufficient evidence (needs ${m.min})`,
-      ]),
-    ),
-  );
+  console.log(metricTable(p.m3.metrics));
   const g = safeguards();
   for (const c of [...g.refused.wrong, ...g.kept.wrong]) console.log(`  the figure check is wrong here (${c.lang}, ${c.about}): "${c.say}" from "${c.notes}"`);
   const j = policy2(p);
@@ -278,20 +272,27 @@ function printMethod3(p: Played) {
     ),
   );
 }
+/** Methods 2, 3 and 4 have the same shape of table. */
+const metricTable = (metrics: Method4["metrics"]) =>
+  table(
+    ["question", "count", "now", ""],
+    metrics.map((m) => [
+      m.label,
+      m.unit === "%" ? `${m.hits}/${m.of}` : `n=${m.of}`,
+      fmt2(m),
+      m.value === null ? "not measured" : enough(m) ? "" : `insufficient evidence (needs ${m.min})`,
+    ]),
+  );
+/** Method 4 (qa/score4.ts): seen, belongs to the question, says what was expected. Decides nothing yet: no limit rests on it. */
+function printMethod4(p: Played) {
+  console.log(`\n== Method 4, ${p.name}: direct questions step by step, and languages (not comparable with the other methods) ==`);
+  console.log(metricTable(p.m4.metrics));
+  for (const l of p.m4.lines) console.log(`  ${l}`);
+}
 /** The second method (qa/score2.ts): visible label coverage. Were the words of a label anywhere on the screen, and when. A diagnostic, not a rate of right answers. It gates nothing. */
 function printMethod2(p: Played) {
   console.log(`\n== Method 2, ${p.name}: visible label coverage: were the words on the screen, and when (not a rate of right answers; see method 3) ==`);
-  console.log(
-    table(
-      ["question", "count", "now", ""],
-      p.m2.metrics.map((m) => [
-        m.label,
-        m.unit === "%" ? `${m.hits}/${m.of}` : `n=${m.of}`,
-        fmt2(m),
-        m.value === null ? "not measured" : enough(m) ? "" : `insufficient evidence (needs ${m.min})`,
-      ]),
-    ),
-  );
+  console.log(metricTable(p.m2.metrics));
   const odd = p.m2.commitments.filter((c) => c.unknown.length);
   for (const c of odd.slice(0, 8)) console.log(`  figure nobody gave (${c.unknown.join(", ")}): ${c.meeting}: ${c.say}`);
   const flagged = p.m2.commitments.filter((c) => !c.unknown.length);
@@ -354,6 +355,7 @@ async function runFinal(): Promise<number> {
     );
     printMethod2(p);
     printMethod3(p);
+    printMethod4(p);
     failed += printControls(p);
     // the blind split decides the ship verdict; the other two are printed for comparison and do not add failures
     if (ship) {
@@ -380,6 +382,7 @@ async function runFinal(): Promise<number> {
               controls: p.controls,
               method2: p.m2,
               method3: p.m3,
+              method4: p.m4,
               policy2: policy2(p),
               evidence: evidenceOf(p),
               rubric: p.res.rubric,
@@ -444,6 +447,7 @@ async function runV2(): Promise<{ failed: number; baseline?: V2Baseline; section
   );
   printMethod2(p);
   printMethod3(p);
+  printMethod4(p);
   for (const r of rows.filter((x) => x.verdict !== "ok" && x.verdict !== "" && x.why && !(cassette && !baseline)))
     console.log(`  ${r.verdict} ${r.id}: ${r.why}`);
   const stale = rows.filter((r) => r.stale).map((r) => r.id);
@@ -520,6 +524,7 @@ async function runV2(): Promise<{ failed: number; baseline?: V2Baseline; section
         rubric,
         method2: p.m2,
         method3: p.m3,
+        method4: p.m4,
         policy2: policy2(p),
         evidence: evidenceOf(p),
         section: p.section,
@@ -678,6 +683,7 @@ if (prep) {
   console.log(basisLine());
   printMethod2(p);
   printMethod3(p);
+  printMethod4(p);
 } else if (has("--final")) {
   process.exitCode = (await runFinal()) ? 1 : 0;
 } else {
