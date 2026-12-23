@@ -375,7 +375,11 @@ export function strangersIn(claim: Statement, asked: readonly Statement[]): Stra
   const hebrew = all.flatMap((s) =>
     s.names.filter((run) => run.length > 1).flatMap((run) => run.filter((w) => /^ל[א-ת]{3,}$/.test(w) && !forms(w).some((f) => !real(f)))),
   );
-  const inside = all.flatMap((s) => [...s.text.matchAll(CAPITAL)].flatMap((m) => tokens(m[0])).filter((w) => real(w) && s.words.includes(w)));
+  // "Hi Tom, how much ...": the one who is spoken to
+  const greeting = (s: Statement) => s === s.group[0] && s.group.length > 1 && s.text.split(" ").length <= 3;
+  const inside = all
+    .filter((s) => !greeting(s))
+    .flatMap((s) => [...s.text.matchAll(CAPITAL)].flatMap((m) => tokens(m[0])).filter((w) => real(w) && s.words.includes(w)));
   const opens = /^\P{L}*(\p{Lu}\p{Ll}[\p{L}\p{N}]*)\s+\p{Ll}/u.exec(claim.text)?.[1]?.toLowerCase();
   const first = opens && real(opens) && claim.words.includes(opens) && !asked.some((q) => wordsOf(q.text).includes(opens)) ? [opens] : [];
   return { names: [...new Set([...all.flatMap((s) => whomOf(s.text)), ...hebrew, ...inside])], first, words: all.flatMap((s) => s.words) };

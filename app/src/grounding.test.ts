@@ -677,6 +677,7 @@ test("another client needs a real name in the question and a sign of a client in
     ]),
     ["a brand in the question", "# Tires\n- Oil change: $60", "An oil change is $60.", true, "How much is an oil change for a Toyota?"],
     ["a qualifier under a client", "Client: Globex\nHosting: $50 per month", HOST, true, "How much is managed hosting?"],
+    ["the one who is spoken to", "Client: Globex\nHosting: $50 per month", HOST, true, "Hi Tom, how much is hosting?"],
     ["a name alone", FAQ("Globex"), HOST, false, "How much is hosting for Acme?"],
     ["a name alone, a qualifier", FAQ("Globex"), ...SITE],
     ["my rates end the client", RATES, "A logo is $300.", true, "How much is a logo for Dana?"],
