@@ -587,7 +587,8 @@ test("each request ends with the language to answer in: the question's, not anot
     await e.vc.advance(2500);
     return e.pm.callsFor("moment").at(-1)!.view.user.trimEnd().split("\n").at(-1);
   };
-  const start = "There are no bank cards for this: do not write BANK. Begin with the verdict word, no remark before it. ";
+  const start =
+    "The card is about the text in the trigger; earlier questions are only background. There are no bank cards for this: do not write BANK. Begin with the verdict word, no remark before it. ";
   assert.equal(await last("Can you give us a twenty percent discount?"), start + "Write SAY, LABEL, ABOUT, WHY and MORE in English only.");
   assert.equal(await last("כמה עולה החבילה העסקית לחודש?"), start + "Write SAY, LABEL, ABOUT, WHY and MORE in Hebrew only.");
 });
@@ -705,4 +706,28 @@ test("a whole answer under a taken-back card number is used when the reply was c
     e.screen().some((c) => c.say === "We check the terms and tell you."),
     JSON.stringify(e.screen().map((c) => c.say)),
   );
+});
+
+test("stall lines off: a price the model cannot back still gets a line to say, in the language of the question; another stall is logged", async () => {
+  const { S } = await import("./engine/boot.ts"); // after setupEngine
+  const before = S.reflex.stall;
+  try {
+    S.reflex.stall = false;
+    for (const [verdict, asked, shown] of [
+      ["STALL guarantee", "Which databases can the reporting tool connect to?", /^[^\u05d0-\u05ea]+$/],
+      ["STALL guarantee", "לאילו מסדי נתונים הכלי מתחבר?", /[\u05d0-\u05ea]/],
+      ["STALL other", "Which databases can the reporting tool connect to?", undefined],
+    ] as const) {
+      await e.reset();
+      e.pm.reply({ role: "observer" }, "SKIP");
+      e.pm.reply({ role: "moment" }, `${verdict}\nVALUE: 3\nAIM: me\nCONF: high\nSAY: Let me check.\n`);
+      e.say("them", asked);
+      await e.vc.advance(3000);
+      const lines = e.screen().filter((c) => c.badge === "stall");
+      assert.equal(lines.length, shown ? 1 : 0, `${verdict} ${asked}`);
+      if (shown) assert.match(String(lines[0]!.say), shown);
+    }
+  } finally {
+    S.reflex.stall = before;
+  }
 });

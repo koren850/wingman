@@ -15,6 +15,7 @@ import { localCue } from "../moments/cue.ts";
 import { speedHint, speedReason, SHORT_LINE_WORDS, type SpeedCtx } from "../moments/hint.ts";
 import type { TurnFeatures } from "../moments/intake.ts";
 import type { HintLevel, Moment } from "../moments/types.ts";
+import { detect } from "../detector.ts";
 import { runMoment, type MomentDone } from "../moments/run.ts";
 import type { ParsedMoment } from "../moments/parse.ts";
 import type { ObserverWindow } from "../moments/observer.ts";
@@ -370,7 +371,9 @@ type ObsPresent = {
 };
 function presentObserver(m: Moment, o: ObsPresent) {
   const num = Number(o.turnId.slice(1));
-  const d = decideMoment(m, { source: "observer", turnId: num, cardId: o.cardId, lineAt: o.lineAt });
+  // Only a line that is a question can be another question. Under a statement the observer repeats an older answer, and there the topic rule must hold.
+  const asked = m.tag === "ANS" && detect(o.question).isQuestion ? o.question : undefined;
+  const d = decideMoment(m, { source: "observer", turnId: num, cardId: o.cardId, lineAt: o.lineAt, ...(asked ? { asked } : {}) });
   o.lat.value = m.value;
   if (d.action === "drop") {
     logMomentRow("moment.drop", o.turnId, "observer", d.reason, { tag: m.tag, value: m.value, aim: m.aim });

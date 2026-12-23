@@ -6,7 +6,7 @@ import { ProviderError } from "../providers/errors.ts";
 import { errBrief } from "./out.ts";
 import { emitCard, recordLatency, noteModel, type Emitted } from "./cards.ts";
 import { placementOf } from "./cards-v2.ts";
-import { stall, log, bank, sup, S, registry, speakers } from "./boot.ts";
+import { stall, log, bank, sup, S, registry, speakers, interview } from "./boot.ts";
 import {
   momentContext,
   rawTail,
@@ -234,7 +234,9 @@ function presentMoment(t: Turn, m0: Moment) {
     return;
   }
   if (m.tag === "STALL") {
-    if (!t.shown && !t.noStall && fresh(t)) {
+    // The setting that turns stall lines off hides the general one, not the one for a price, a date or a promise: the user would see nothing at all.
+    const commits = !!m.stall && m.stall !== "other" && !interview && !askedOfSomeoneElse(t);
+    if (!t.shown && (!t.noStall || commits) && fresh(t)) {
       t.shown = {
         ...momentCard({ ...m, say: stallSay(stall, st.q.turnSeq, t.lang) }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place }),
         badge: "stall",
@@ -243,7 +245,9 @@ function presentMoment(t: Turn, m0: Moment) {
       t.shownVisible = out.visible;
       admit(d, out);
       t.lat.stallAt = Date.now();
-    } else if (t.shown?.id === t.stallId && t.shownVisible) d.commit(t.stallId); // the line is already up
+    } else if (t.shown?.id === t.stallId && t.shownVisible)
+      d.commit(t.stallId); // the line is already up
+    else if (!t.shown) logMomentRow("moment.drop", t.id, "direct", fresh(t) ? "stall-off" : "stale-answer", { tag: m.tag });
     return;
   }
   // A text card. ANS and REPLY are lines the user may say aloud: they pass the guards (price, date, promise) and the language check.

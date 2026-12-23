@@ -7,7 +7,7 @@ import { runDigest } from "./digest.ts";
 import { DEFAULT_ASK_CFG, runAsk } from "./session/ask.ts";
 import { emptyMemory } from "./session/types.ts";
 
-const ctxFor = (files: { name: string; text: string }[], trigger: string, role: "moment" | "ask" = "moment") =>
+const ctxFor = (files: { name: string; text: string }[], trigger: string, role: "moment" | "ask" | "observer" = "moment") =>
   buildContext({
     role,
     roleInstructions: "Answer.",
@@ -28,6 +28,12 @@ test("one, two or three small files are all sent, whatever the question shares w
       for (const f of files) assert.ok(c.messages[0].content.includes(f.text), `${files.length} files, ${role}: ${f.name}`);
     }
   assert.match(ctxFor([HE], "כמה עולה האחסון בחודש?").messages[0].content, /450 שקלים/);
+});
+
+test("a line that is no direct question also sees small files, and searches nothing in a large set", () => {
+  assert.ok(ctxFor([PRICE], "we also need the setup", "observer").messages[0].content.includes(PRICE.text));
+  const big = Array.from({ length: 40 }, (_, i) => ({ name: `file ${i}`, text: `Setup ${i}. ${"word ".repeat(400)}` }));
+  assert.deepEqual(ctxFor(big, "we also need the setup", "observer").record.chunks, []);
 });
 
 test("every chunk carries its own file name, in the prompt and in the card record", () => {

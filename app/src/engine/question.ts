@@ -209,6 +209,7 @@ function pickBank(t: Turn) {
   if (!hit && !t.noAgency && matchBank(r.text, bank)?.card.id === "stall-price")
     log.write("events", { type: "stall.suppressed", turnId, why: priceOffTopic(r.text) ?? "off-topic" });
   t.hit = hit;
+  if (hit && t.v2 && !STALL_TIER.has(hit.card.id)) t.cands = toCandidates([hit]); // the model may confirm the card that is on screen: it needs its id
 }
 
 function smartHit(t: Turn): BankHit | undefined {

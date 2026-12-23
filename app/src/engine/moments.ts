@@ -145,6 +145,7 @@ export function momentContext(
     trigger,
     // The last thing the model reads. Without a card list it still tried BANK, took it back in words, and the answer under those words was lost.
     ending: [
+      role === "moment" ? "The card is about the text in the trigger; earlier questions are only background." : "",
       cands.length ? "" : "There are no bank cards for this: do not write BANK.",
       "Begin with the verdict word, no remark before it.",
       languageLine(question) ?? "",

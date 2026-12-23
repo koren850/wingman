@@ -133,6 +133,7 @@
       rank: rankOf(kind, value),
       placement: placementOf(row),
       picked: false, // the user made this chip the main card
+      pickedAt: 0,
       at: Number(row.at) || now,
       head,
       // longer than 14 words, or the engine says the line had to be cut: the page clamps it to 3 lines and offers More
@@ -213,6 +214,7 @@
         e.railAt = old.railAt;
         e.opened = old.opened;
         e.picked = old.picked;
+        e.pickedAt = old.pickedAt;
         e.placement = old.placement; // an update never moves a card
         if (old.state === "dim") Object.assign(e, { state: "dim", reason: old.reason, dimAt: old.dimAt });
       } else {
@@ -246,7 +248,9 @@
     /** May this answer take the seat from an older card, whatever its rank? The user was just asked something: a warning from a minute ago must not hide the answer.
      *  Not from a card the user pinned or brought back, and not before that card had its HOLD_MS. */
     _yields(hero, e, now) {
-      return e.kind === "answer" && e.at > hero.at && !hero.pinned && !hero.picked && !hero.opened && now - this.heroAt >= HOLD_MS;
+      // A tap keeps the card for STALE_MS; then an answer that came after the tap may take its place. A pin keeps it for good.
+      if ((hero.picked || hero.opened) && (now - hero.pickedAt < STALE_MS || e.at <= hero.pickedAt)) return false;
+      return e.kind === "answer" && e.at > hero.at && !hero.pinned && now - this.heroAt >= HOLD_MS;
     }
     /** Only the newest check can take the hero seat. Any other kind needs a higher rank, or the same rank and a newer time. */
     _place(e) {
@@ -384,6 +388,8 @@
       if (!e || e.kind === "fact") return false;
       e.opened = true; // a card the user brought back does not collapse again
       e.picked = true;
+      e.pickedAt = this.clock;
+      this.heroAt = this.clock;
       e.collapsed = false;
       this.heroId = e.id;
       e.seen = true;
@@ -402,6 +408,7 @@
       e.seen = false;
       e.railAt = 0;
       e.opened = true; // the user asked for it back: it does not collapse again
+      e.pickedAt = now;
       e.collapsed = false;
       this.cards.set(e.id, e);
       const hero = this.hero;
