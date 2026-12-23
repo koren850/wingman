@@ -240,7 +240,7 @@ const ITEMS = [
     group: "call",
     label: "Remember people from earlier calls",
     kind: "bool",
-    help: "A new call can start with up to 5 notes about people you met before: what was promised and the last topic. They come from your own saved calls on this Mac. No AI call.",
+    help: "A new call can start with up to 5 notes about people you met before: what was promised and the last topic. They come from your own saved calls on this computer. During the new call they go to your AI service with the rest of the call.",
   },
 
   {

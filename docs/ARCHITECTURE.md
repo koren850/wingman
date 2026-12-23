@@ -99,6 +99,8 @@ The tray app starts one call at a time through the controller, which runs `call.
 - `main.cjs`: Electron main process. Tray icon and menu, global shortcuts, notifications, the single window.
 - `controller.cjs`: the one call controller. Starts and stops the engine child process, tracks the call phase, rate-limits start/stop, handles Quit during a call. Unit-tested with a fake child process.
 - `slot.cjs`: the controller's one slot (`idle`, `doctor`, `call`) and its allowed edges. The call phase edges are `PHASE_EDGES` in `lib.cjs`; an event that does not fit is ignored and logged. Lines from a child that is no longer the current call are dropped. See [ADR 75](DECISIONS.md#adr-75-explicit-state-for-the-tray-call-slot-and-the-capture-channels).
+- `../shared/running-call.cjs`: the record of the running call (`running-call.json`: process and call id). When the app dies during a call, the engine goes on (`onControlClosed` in `engine/control.ts`) and stops after 5 minutes without speech, or at once when `call.ts` is gone too. The microphone was recorded by the app, so it is lost. An app that is opened again finds the record and takes the call into its slot (`adopt` in `controller.cjs`): it can only stop it, with a signal. It cannot ask the answer window anything, so "Hide all" says that it cannot confirm until the call and its window are gone.
+- `unfinished-calls.cjs`: writes the end of calls that were cut off with the computer, at a later start.
 - `capture-host.cjs` and `capture-chan.cjs`: the hidden capture window and the per-channel state (`idle`, `permission`, `starting`, `live`, `stopping`). Each start has a token; a stop cancels it, also while the macOS prompt is open.
 - `control-socket.cjs`: the local control socket (see below).
 - `attachments.cjs`: background files for a Plan (the accepted types are listed once, in the [User guide](USER-GUIDE.md#meeting-context-what-you-can-add)). One store per prepared meeting. A file can be the other side's ("theirs": an empty `<id>.theirs` beside it; mail, invites and web pages start that way). The model reads it, but it never backs a figure to say or a link in the follow-up ([ADR 88](DECISIONS.md#adr-88-each-source-is-the-users-or-the-other-sides)).
@@ -378,6 +380,7 @@ Outside the call folders:
 | `~/.config/wingman/profile.yaml` | Your profile: name, spellings, how to address you, your business. Never in the repo. |
 | `<data folder>/briefs/`, `<data folder>/entities.json` | Saved prepared meetings with their background files (and `digest.json`), and the optional client snapshot. |
 | `<data folder>/people.json`, `<data folder>/learn.json` | What is remembered about people from earlier calls, and counts learned from your ratings. |
+| `<data folder>/running-call.json` | The process and call id of the running call, for an app that is opened after a crash. Removed when the call has ended. |
 | `<data folder>/.last-run.json` | What the app already did once on this install (see `tray/upgrade.cjs`). |
 
 ## Latency budget and cost model

@@ -33,6 +33,8 @@ export type PeopleIndex = { v: 1; people: Record<string, PersonRec>; done: strin
 /** A fact about an earlier call, before it becomes a memory fact. `at` is the end of that call (epoch ms). */
 export type PastFact = { text: string; who: string; at: number; callId: string; kind: "promise" | "topic" };
 
+/** The person kept under this key. Own keys only: "constructor" is also a name that every object has. */
+const stored = (idx: PeopleIndex, key: string): PersonRec | undefined => (Object.hasOwn(idx.people, key) ? idx.people[key] : undefined);
 const empty = (): PeopleIndex => ({ v: 1, people: {}, done: [] });
 
 /** Lower case, no accents or punctuation, single spaces. Works for Hebrew and Latin letters. */
@@ -235,7 +237,7 @@ export function indexFinishedCalls(o: IndexOptions): number {
       for (const name of s.names) {
         const k = normName(name);
         if (!k || blocked.has(k)) continue;
-        const rec = idx.people[k] ?? { name, calls: [] };
+        const rec = stored(idx, k) ?? { name, calls: [] };
         const company = s.company(name);
         rec.calls = [{ ...s.call, ...(company ? { company } : {}) }, ...rec.calls.filter((c) => c.id !== id)]
           .sort((a, b) => b.at - a.at)
@@ -267,9 +269,10 @@ export function pastText(kind: "promise" | "topic", name: string, text: string, 
 }
 
 /**
- * The one stored person that `name` surely means, with their newest fitting call. A full name of two or more words is enough. A first name or a part
- * of a name needs one single stored person AND a word in common: the company in brackets when the meeting gives one, else the meeting's topic words.
- * Another company never matches. In doubt: nothing, because a wrong match shows one client's business on another client's call.
+ * The one stored person that `name` surely means, with their newest fitting call. A first name or a part of a name needs one single stored person AND a word
+ * in common: the company in brackets when the meeting gives one, else the meeting's words (`about`). A full name of two or more words is enough, but not
+ * against what the meeting says: when the stored call has a company and the meeting has words ("Dana Levi, Acme", "hosting for Acme"), one of them must be that
+ * company or the topic of that call. Another company never matches. In doubt: nothing, because a wrong match shows one client's business on another client's call.
  */
 function samePerson(recs: PersonRec[], name: string, hint: string[], about: Set<string>, exclude: string | undefined) {
   const named = recs.filter((r) => sameName(name, r.name));
@@ -280,7 +283,8 @@ function samePerson(recs: PersonRec[], name: string, hint: string[], about: Set<
       const theirs = plainWords(call.company ?? "");
       if (hint.length && theirs.length && !hint.some((w) => theirs.includes(w))) continue;
       const known = [...theirs, ...(call.kw ?? [])];
-      if (!full.length && !(hint.length ? hint.some((w) => known.includes(w)) : known.some((w) => about.has(w)))) continue;
+      const enough = full.length && (hint.length || !theirs.length || !about.size); // (another company in brackets has been left out above)
+      if (!enough && !(hint.length ? hint.some((w) => known.includes(w)) : known.some((w) => about.has(w)))) continue;
       return [{ rec, call }];
     }
     return [];
@@ -315,8 +319,12 @@ export function pastFactsFor(names: string[], o: PastQuery): PastFact[] {
   const planned = companies(o.who ?? "");
   // a name is not a topic: it would match every call with that person
   const nameWords = new Set(names.flatMap(plainWords));
-  const about = new Set(plainWords((o.about ?? []).join(" ")).filter((w) => !nameWords.has(w)));
+  const text = plainWords((o.about ?? []).join(" "));
+  // "Dana Levi, Acme": a part of "who joins" that is nobody we have met may be the company, so its words count as words of the meeting
+  const strangers = namesForCall(undefined, o.who).filter((p) => !recs.some((r) => sameName(p, r.name)));
   for (const name of names) {
+    const others = strangers.filter((p) => !sameName(p, name)).flatMap(plainWords);
+    const about = new Set([...text.filter((w) => !nameWords.has(w) || others.includes(w)), ...others]);
     const hint = plainWords(planned.find((p) => sameName(p.name, name))?.company ?? "");
     const hit = samePerson(recs, name, hint, about, o.exclude);
     if (!hit || seenPerson.has(normName(hit.rec.name))) continue;
@@ -383,8 +391,12 @@ export function listPast(file: string): { key: string; name: string; calls: Omit
  */
 export function forgetPast(file: string, key: string, callId?: string): boolean {
   const idx = readIndex(file);
-  const rec = idx.people[key];
+  const rec = stored(idx, key);
   if (!rec) return false;
+  // The other people of those calls keep their own notes, without what the forgotten person promised
+  const gone = new Set(callId ? [callId] : rec.calls.map((c) => c.id));
+  for (const other of Object.values(idx.people))
+    if (other !== rec) for (const c of other.calls) if (gone.has(c.id)) c.promises = c.promises.filter((p) => isMe(p.who) || !sameName(p.who, rec.name));
   if (callId) {
     rec.calls = rec.calls.filter((c) => c.id !== callId);
     if (!rec.calls.length) delete idx.people[key];

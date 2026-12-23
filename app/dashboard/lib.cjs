@@ -444,4 +444,5 @@ module.exports = {
   deleteCall,
   deleteRefusal,
   idTime,
+  summarize,
 };

@@ -184,6 +184,12 @@ A wrong line in `settings.yaml` stops calls from starting. Open **Settings**: it
 
 Wingman could not check that the answer window is closed. Stop sharing your screen first. Then press **Try to hide again**, or stop the call to close the window.
 
+## "A call is still running" after I opened Wingman again
+
+Wingman was closed by the system or crashed during a call. The call goes on without it: the other side is still heard and everything is saved, but your microphone is usually not heard any more, and on Windows the other side is not heard either. It stops by itself after 5 minutes without speech.
+
+From the new window you can only stop the call. Press **Stop call**, wait until it is saved, and start a new one. Until then **Hide all** cannot confirm that the answer window is hidden: stop sharing your screen first.
+
 ## The answer window does not open
 
 With one screen, the answer window refuses to open, so it cannot end up in a screen share. Connect a second screen. If you must use one screen, press **Allow the answer window on this screen** in **Settings, Setup guide, Allow**, and never share that whole screen: share one window. In a practice call the answer window also opens with one screen.

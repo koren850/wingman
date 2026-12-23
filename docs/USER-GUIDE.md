@@ -251,7 +251,7 @@ The summary keeps every action item, decision and question of a long call. A war
 
 If the speech service loses its connection, a red bar says so and Wingman keeps trying. The part that it did not hear is marked in the transcript and the summary. It is not transcribed later, so ask the other side to repeat what matters.
 
-**People you met before.** A new call can start with up to 5 short notes from earlier calls with the same person, such as a promise that is still open. They come from your own saved calls, with no AI. To turn this off: **Settings, Privacy, Remember people from earlier calls**.
+**People you met before.** A new call can start with up to 5 short notes from earlier calls with the same person, such as a promise that is still open. They come from your own saved calls on this computer. During the new call they go to your AI service with the rest of the call. Write the company in brackets, as in "Dana Levi (Acme)", so that notes about another client with the same name do not show. To turn this off: **Settings, Privacy, Remember people from earlier calls**.
 
 ## Settings
 
@@ -405,7 +405,7 @@ The `wingman` command is for developers on a Mac. The downloaded app and Windows
 ```bash
 wingman help                       # everything it can do
 wingman status                     # is the app running, is there a call
-wingman plan new --title "Hosting move" --at "2027-01-12 14:30" --who "Dana, Levy Studio" --kind client \
+wingman plan new --title "Hosting move" --at "2027-01-12 14:30" --who "Dana Levi (Levy Studio)" --kind client \
   --goal "agree migration date" --must "price" --must "downtime window"
 wingman plan list                  # shows the id of each meeting
 wingman start --plan <id>          # or: wingman start --quick, wingman start --practice

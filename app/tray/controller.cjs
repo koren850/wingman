@@ -3,24 +3,27 @@
 // No electron import: it is unit-tested with a fake child process (src/controller.test.ts).
 const nodeFs = require("node:fs");
 const nodePath = require("node:path");
+const { EventEmitter } = require("node:events");
 const { StringDecoder } = require("node:string_decoder");
 const defaultLib = require("./lib.cjs");
 const Plans = require("../shared/plans.js");
 const { createSlot } = require("./slot.cjs");
 const { tt } = require("./menu-text.cjs");
+const running = require("../shared/running-call.cjs");
 
 /** The complete list of things that can ever be written to a call's stdin. Notes are cleaned and capped before they get here. */
 const COMMANDS = Object.freeze(["consent", "quiet on", "quiet off", "client", "ask", "recap", "stop", "stop-delete", "stop-no-summary", "skip-summary"]);
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
- * notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, platform?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
+ * runningFile? (shared/running-call.cjs), callEnded?(id), notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, platform?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
  * State lives in lib.reduce; every change calls onChange so the tray and window can redraw. Only one call child at a time.
  * @param {any} o Options as listed above.
  * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, confirmClient, note, ask, speaker, mode,
- *   stop, stopDelete, stopNoSummary, skipSummary, briefSaved, briefCleared, boot, refreshPlans, runDoctor, shutdown, logLine.
+ *   stop, stopDelete, stopNoSummary, skipSummary, briefSaved, briefCleared, boot, refreshPlans, runDoctor, adopt, shutdown, logLine.
  */
 const QUIT_GRACE_MS = 3000; // quit: a call asked to stop longer ago than this and still alive is killed at once
+const LEFT_WINDOW_MS = 3000; // the answer window closes itself at most this long after its call is gone (overlay/main.cjs looks every 2 s)
 const MAX_LINE = 1024 * 1024; // longest stdout line the controller keeps while waiting for its newline
 
 function createController(o) {
@@ -213,6 +216,12 @@ function createController(o) {
       return false;
     }
     slot.to("call", { child: c });
+    if (o.runningFile)
+      try {
+        running.write(o.runningFile, { leader: c.pid, startedAt: clock(), id: "", practice: state.practice });
+      } catch (e) {
+        logLine("ERR running-call.json " + e.message); // only an app that is reopened after a crash would miss it
+      }
     stopSentAt = 0; // a new call: an earlier Stop must not make a quit kill this one at once
     // 'error' is a spawn failure only when there is no pid; a later kill or pipe error on a running child must not end the call in the state.
     c.on("error", (e) => (c.pid ? logLine("ERR child " + e.message) : spawnFailed(e)));
@@ -276,6 +285,7 @@ function createController(o) {
         finish(c, code, signal);
         if (!slot.child) set({ ev: "window", state: "gone" }); // call.ts closes its window before it exits
         if (slot.lingering === c) slot.lingering = undefined; // (after finish: an exited process is not lingering)
+        if (o.runningFile) running.clear(o.runningFile, c.pid);
       };
       // Node can report "exit" before the last stdout bytes (the "ended" line) are read. Wait for the pipe to end, but not for long:
       // a child process of the call may keep the pipe open. A stream without `readable` (a test double) is not waited for.
@@ -292,6 +302,66 @@ function createController(o) {
     });
     change();
     return true;
+  }
+
+  /**
+   * At the start of the app: a call that outlived the app before this one (it crashed or was killed) takes the slot, so no second call starts beside it.
+   * Its pipes ended with that app. All that is left is to ask it to stop (askLeftToStop) and to see that it is gone; nothing it shows or hears can be asked, so
+   * "Hide all" says that it cannot confirm (hideNotSent), until the call and its answer window have ended. Returns true when there was such a call.
+   */
+  function adopt() {
+    const found = o.runningFile && slot.kind === "idle" ? running.find(o.runningFile, clock(), killProc) : null;
+    if (!found) return false;
+    /** @type {any} stands in for the child process */
+    const c = Object.assign(new EventEmitter(), {
+      pid: found.leader,
+      left: true,
+      exitCode: null,
+      signalCode: null,
+      stdin: { writable: false },
+      kill: (sig) => killProc(found.leader, sig),
+    });
+    logLine(`a call from before this app still runs (process ${found.leader})`);
+    slot.to("call", { child: c });
+    stopSentAt = 0;
+    set({ ev: "starting", practice: found.practice });
+    set({ ev: "left", id: found.id, startedAt: found.startedAt });
+    notify(tt(lang(), "nLeft"), tt(lang(), "nLeftBody"));
+    change();
+    const look = () => {
+      if (running.alive(c.pid, killProc)) {
+        if (state.phase === "live" && state.callId && o.callEnded && o.callEnded(state.callId)) {
+          set({ ev: "stopping" }); // it stopped by itself and is writing the summary
+          change();
+        }
+        return later(look, 1000);
+      }
+      later(gone, LEFT_WINDOW_MS);
+    };
+    const gone = () => {
+      c.exitCode = 0;
+      finish(c, 0);
+      slot.lingering = undefined;
+      set({ ev: "window", state: "gone" });
+      running.clear(o.runningFile, c.pid);
+      change();
+    };
+    later(look, 1000);
+    return true;
+  }
+  /** Stop for a call that this app did not start. The signal is only for a disk that cannot be written: in the packaged app it ends the call unsaved. */
+  function askLeftToStop(c) {
+    try {
+      running.askStop(o.runningFile, c.pid);
+    } catch (e) {
+      logLine("ERR running-call.json " + e.message);
+      killGroup(c, "SIGINT");
+    }
+  }
+  /** A timer that does not keep the app alive. */
+  function later(fn, ms) {
+    const t = st(fn, ms);
+    if (t && t.unref) t.unref();
   }
 
   /** Records on the live call's plan that the call went live ("live") or saved its first memory ("used"). The plan and its files are kept. Tells the menu and window. */
@@ -366,10 +436,10 @@ function createController(o) {
   let notLiveAt = -Infinity;
   /** A key that needs a live call: without one it says so (once in a while) instead of doing nothing. */
   function liveKey(cmd) {
-    if (slot.child && state.phase === "live") return send(cmd);
+    if (slot.child && state.phase === "live" && !state.left) return send(cmd);
     if (clock() - notLiveAt > 10_000) {
       notLiveAt = clock();
-      notify(tt(lang(), "nNotLive"), tt(lang(), "nNotLiveBody"));
+      notify(tt(lang(), state.left ? "nLeft" : "nNotLive"), tt(lang(), state.left ? "nLeftBody" : "nNotLiveBody"));
     }
     return false;
   }
@@ -419,13 +489,17 @@ function createController(o) {
       return true;
     }
     const c = slot.child;
-    send(del ? "stop-delete" : noSummary ? "stop-no-summary" : "stop");
+    if (c.left) {
+      askLeftToStop(c); // no pipe to write to. It stops and is saved like with Stop, with its summary
+      noSummary = false;
+    } else send(del ? "stop-delete" : noSummary ? "stop-no-summary" : "stop");
     stopSentAt = clock();
     if (del) set({ ev: "stopdelete" });
     else if (noSummary) set({ ev: "summaryskip" });
     set({ ev: "stopping" });
     change();
-    if (platform !== "win32")
+    if (platform !== "win32" && !c.left)
+      // (a signal would cut the saving short)
       st(() => {
         if (slot.child === c || slot.lingering === c) killGroup(c, "SIGINT"); // (after "ended" the call lingers about 5 s: a hung one is still ended)
       }, 12000); // call.ts: graceful stop
@@ -448,9 +522,15 @@ function createController(o) {
     }, 5000);
   }
 
+  /** What the menu and the window say about a call that this app did not start, in the language of now. */
+  const leftNote = () =>
+    state.left ? { left: { level: "amber", short: tt(lang(), "nLeft"), text: `${tt(lang(), "nLeft")}. ${tt(lang(), "nLeftBody")}` } } : {};
+
   const api = {
+    /** Finds a call that outlived the app before this one (see `adopt` above). Called once, at the start of the app. */
+    adopt,
     /** A copy of the current state (phase, call id, health, doctor result, ...) plus `running`. */
-    getState: () => ({ ...state, health: { ...state.health }, running: !!slot.child, doctorRunning: slot.kind === "doctor" }),
+    getState: () => ({ ...state, health: { ...state.health, ...leftNote() }, running: !!slot.child, doctorRunning: slot.kind === "doctor" }),
     /** True while a call child process exists. */
     isRunning: () => !!slot.child,
     /** Stop and save, but do not write the summary (it can be written later from Calls or `wingman calls summary <id> --generate`). */
@@ -623,7 +703,8 @@ function createController(o) {
         killGroup(c, "SIGKILL");
         return;
       }
-      send("stop");
+      if (!c.left) send("stop");
+      else if (!stopSentAt) askLeftToStop(c);
       if (!stopSentAt) stopSentAt = clock();
       st(() => killGroup(c, "SIGKILL"), 8000);
     },

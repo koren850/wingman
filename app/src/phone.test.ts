@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PhoneRouter, isPhoneCall } from "./phone.ts";
+import { meetingText } from "./attachments.ts";
 import type { SttResult } from "./providers/stt/types.ts";
 
 const tone = (amp: number, ms: number) => {
@@ -28,6 +33,34 @@ test("isPhoneCall: plan note or env", () => {
   assert.equal(isPhoneCall([], {}, ["Dana Levi, about the move\nPhone call on speaker\nPrice: $50"]), true);
   assert.equal(isPhoneCall([], {}, ["שיחה עם דנה\nשיחת טלפון ברמקול."]), true);
   assert.equal(isPhoneCall([], {}, ["Our office has a speakerphone. A phone call on speaker is loud."]), false, "a document that only mentions it");
+  assert.equal(isPhoneCall([], {}, ["Kinds of calls:\nPhone call on speaker phones"]), false);
+});
+
+test("isPhoneCall: a bullet, quote marks, an end mark or a hidden right-to-left mark around the line is fine", () => {
+  const lines = ["- Phone call on speaker", "2. Phone call on speaker", '"Phone call on speaker"', "Phone call on speaker!", "Phone  call on the speaker"];
+  const hebrew = ["• שיחת טלפון ברמקול", "\u200fשיחת טלפון ברמקול", "שיחת טלפון ברמקול\u200f", "\u200f- שיחת טלפון על רמקול."];
+  for (const line of [...lines, ...hebrew]) assert.equal(isPhoneCall([], {}, [`Dana Levi\r\n${line}\r\nPrice: $50`]), true, JSON.stringify(line));
+  for (const line of ["Not a phone call on speaker", "> Phone call on speaker", "זו לא שיחת טלפון ברמקול"])
+    assert.equal(isPhoneCall([], {}, [line]), false, line);
+});
+
+test("only the meeting's own text turns phone mode on, not an attached file with the same line", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wingman-phone-"));
+  const before = process.env.WINGMAN_ATTACH_DIR;
+  process.env.WINGMAN_ATTACH_DIR = dir;
+  try {
+    const store = createRequire(import.meta.url)("../tray/attachments.cjs").createStore({ dir, pdftotext: "" });
+    assert.equal(store.addPaste("Kinds of calls we do:\nZoom\nPhone call on speaker").ok, true);
+    assert.equal(meetingText(), "", "no meeting text yet");
+    store.setContext("Zoom call with Dana");
+    assert.equal(isPhoneCall([], {}, [meetingText()]), false);
+    store.setContext("Call with Dana\n- Phone call on speaker");
+    assert.equal(isPhoneCall([], {}, [meetingText()]), true);
+  } finally {
+    if (before === undefined) delete process.env.WINGMAN_ATTACH_DIR;
+    else process.env.WINGMAN_ATTACH_DIR = before;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("first voice is me until two voices are known; then the louder voice is me", () => {

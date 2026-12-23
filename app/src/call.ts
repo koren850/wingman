@@ -5,12 +5,17 @@
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { rmSync } from "node:fs";
-import { ROOT, CALLS, requireKeys } from "./env.ts";
+import { ROOT, CALLS, USER_DATA, requireKeys } from "./env.ts";
 import { loadSettingsOrExit, expandHome } from "./settings.ts";
 import { parseModelRef } from "./providers/llm.ts";
 import { spawnOverlay } from "./overlay.ts";
 import bin from "../shared/bin.cjs";
+import running from "../shared/running-call.cjs";
 import { RowRelay, nextRestartCount, listenForRows } from "./relay.ts";
+
+// The menu-bar app reads these two. When it dies, a write to them fails, and an unhandled failure would end the call with it.
+process.stdout.on("error", () => {});
+process.stderr.on("error", () => {});
 
 const rest = process.argv.slice(2);
 const { settings: S } = loadSettingsOrExit(rest); // exits with code 2 and a clear message when settings are invalid
@@ -40,6 +45,18 @@ let overlay: ReturnType<typeof spawnOverlay>,
 // Second path for the cards (when writing cards.jsonl fails): run.ts sends card rows to a private socket, forwarded to the window's stdin.
 const relay = new RowRelay();
 const rows = listenForRows(relay);
+// A reopened app finds this call through a file (shared/running-call.cjs) if the app that started it is gone.
+if (process.env.WINGMAN_CONTROL === "1") {
+  const beat = () => {
+    const asked = running.beat(running.fileIn(USER_DATA), [process.pid, process.ppid], relay.callId); // the parent is the tsx launcher in a checkout
+    if (!asked) return;
+    if (rows)
+      rows.tell("stop"); // the engine saves the call and ends (engine/control.ts stopWithoutLauncher)
+    else stop();
+  };
+  beat();
+  setInterval(beat, running.BEAT_MS).unref();
+}
 /** Same "@@wingman" status line protocol as run.ts, only in control mode (the tray app reads it). */
 const status = (ev: string, data: Record<string, unknown> = {}) => {
   if (process.env.WINGMAN_CONTROL === "1") process.stdout.write(`\n@@wingman ${JSON.stringify({ ev, ...data })}\n`);
