@@ -316,6 +316,7 @@
     "hide.failed": "Cannot confirm the answer window is hidden. Stop sharing your screen, or stop the call to close it.",
     "hide.unknown": "Wingman cannot read its own state right now, so the content stays covered.",
     "hide.show": "Show again",
+    "hide.again": "Try to hide again",
     "live.stop": "Stop call",
     "live.stopping": "Stopping…",
     "live.phase.waiting": "Waiting for you to start listening",

@@ -46,7 +46,7 @@ const status = (ev: string, data: Record<string, unknown> = {}) => {
 };
 /** Starts the answer window; on a crash it reopens it after 1 s (up to overlay.restartMax). Code 0 = closed by the user, code 3 = refused a single shared screen: no restart. */
 function openOverlay() {
-  overlay = spawnOverlay(S, true, startedAt, relay.hidden); // a window that reopens while "Hide all" is on starts hidden
+  overlay = spawnOverlay(S, true, startedAt, relay.hidden === undefined ? undefined : { on: relay.hidden, req: relay.hideReq }); // a window that reopens while "Hide all" is on starts hidden
   if (!overlay) status("window", { state: "gone" });
   overlayStartedAt = Date.now();
   if (overlay?.stdin) relay.attach(overlay.stdin);
