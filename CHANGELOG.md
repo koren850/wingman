@@ -4,9 +4,28 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.0.3 - 2026-12-23
+## 0.0.4 - 2026-12-23
 
-The first public version with files to download. 0.0.2 was built and checked, but an audit found the problems below before it went out. It is still an early version: card quality with the real AI is not proven. Check a price, a date or a limit against your own notes before you say it.
+The first public version with files to download. 0.0.3 was built and checked, but an audit found the problems below before it went out; what is new in 0.0.3 is new here too. It is still an early version: card quality with the real AI is not proven. Check a price, a date or a limit against your own notes before you say it.
+
+### Fixed
+
+- **Hide all: an old "hidden" no longer counts for a new press.** Only the answer window's reply to your last press does. When the window cannot be reached, Wingman warns you at once and offers "Try to hide again". If the answer window crashes while it is hidden, it comes back hidden.
+- **Ask Wingman shows nothing before the whole answer is checked.** A wrong price could flash up while the answer was written. A number in your question no longer proves itself, and the currency, the subject and the date must match the call.
+- **Whose price it is.** A heading such as "Client: Globex" stays with the lines below it, so its price is not given for another client. An ordinary heading ("Design", "Frequently asked questions") does not get in the way.
+- **What the note really says.** "We cannot", "maybe", a question and "excluded" are no longer read as a yes. Two months are not two years, and "five" is checked like 5. "It is included" is checked also when the AI is sure.
+- Notes written as "Q: How much is hosting?" and "A: $50" back that price. So does "Hourly rate: $95" for "$95 an hour".
+- The chips of an English call no longer take the Hebrew title of a prepared card. A title that mixes both languages can still show.
+
+### Changed
+
+- The 30 days in the settings only make the Readiness check list old calls. The texts now say that nothing is deleted by itself.
+- The preparation screen says that files marked "Theirs" are still sent to your AI service.
+- The evaluation has a new method: an answer must be seen in time, belong to the question and say what was expected. Every miss is listed. On these scripted meetings 0.0.4 scores the same as 0.0.3: this version is safer, not better at answering.
+
+## 0.0.3 - not published
+
+Built on 2026-12-23. 0.0.2 was built and checked too, but an audit found the problems below before it went out.
 
 ### Added
 

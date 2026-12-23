@@ -1,6 +1,6 @@
 # Early release status
 
-Wingman is an early release (v0.0.3). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
+Wingman is an early release (v0.0.4). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
 
 Every number is labelled **scripted** (the model replies are fixtures) or **recorded** (the real AI answered). A scripted number checks the plumbing and the grader, not the AI's judgement.
 
@@ -24,7 +24,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 
 ## Evidence so far
 
-The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again for 0.0.3, and its changes to the call memory and the guards mean they may not describe it. This version ran only in short test calls with the real services and an invented customer (a computer voice): 12 of 17 questions got a useful answer in the last three-call round. It has not been used in a call with real people.
+The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again since, and the later changes to the call memory and the guards mean they may not describe it. This version ran only in short test calls with the real services and an invented customer (a computer voice): 12 of 17 questions got a useful answer in the last three-call round. It has not been used in a call with real people.
 
 ### A recorded run (November 2026)
 
@@ -57,7 +57,7 @@ What this means for v0.0.1: the app, the install, the two-key setup, the languag
 
 50 recorded dev cards were labelled by hand: 36 percent useful. The model judge said 33 percent and agreed on 76 percent of the cards, so the judge is not too soft. Precision (12 percent) was too strict: it wants every label word, letter for letter, so "five pages" missed "5 pages", and Hebrew prefixes missed too. A wider time window changed nothing.
 
-Method 1 stays as it is, so its history stays comparable. The second method (ADR 83, `qa/score2.ts`) reads figures and number words as the same thing, handles Hebrew prefixes, and counts what a person could see in time. A new recording has to be scored with both, and with method 3 (ADR 85), which asks for a right answer and not only for its words.
+Method 1 stays as it is, so its history stays comparable. The second method (ADR 83, `qa/score2.ts`) reads figures and number words as the same thing, handles Hebrew prefixes, and counts what a person could see in time. A new recording has to be scored with both, and with methods 3 and 4 (ADR 85 and 92), which ask for a right answer and not only for its words. The scripted results of method 4, with every miss: [Scoring method 4](SCORING-METHOD-4.md).
 
 ### Scripted numbers
 
@@ -106,7 +106,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - The 40-sentence Hebrew gate on a real recording (so far only the synthetic voice).
 - Hide all while really sharing a screen, the sound check after a real update, and a real transcription outage.
 - The installer and the guided setup on a clean Mac (real macOS permission prompts, a real Electron download).
-- The .dmg on a clean Mac, and the new release workflow (0.0.3 is its first run).
+- The .dmg on a clean Mac, and an update from an older version by a real user.
 - `pack from-notes` with a real model and a real notes file (tests use a scripted double).
 - Audio restart after a real device change (AirPods off, a USB mic unplugged) and after a real lid close.
 

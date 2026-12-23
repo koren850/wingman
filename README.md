@@ -7,10 +7,10 @@
 
 <p align="center"><b>A live agent for your meetings. It listens, builds context as the meeting goes, and shows short help cards from what happens.</b></p>
 
-<p align="center"><b>Early version (v0.0.3).</b> It works end to end, but the cards are still hit and miss. See <a href="#how-good-is-it">How good is it?</a></p>
+<p align="center"><b>Early version (v0.0.4).</b> It works end to end, but the cards are still hit and miss. See <a href="#how-good-is-it">How good is it?</a></p>
 
 <p align="center">
-  <img alt="Version 0.0.3, early" src="https://img.shields.io/badge/version-0.0.3%20early-orange.svg">
+  <img alt="Version 0.0.4, early" src="https://img.shields.io/badge/version-0.0.4%20early-orange.svg">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Platforms: macOS 14.2+ (Apple Silicon) and Windows 10/11 (beta)" src="https://img.shields.io/badge/platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20beta-lightgrey.svg">
 </p>
@@ -122,9 +122,9 @@ Two audio streams keep who said what. A shared call memory (topic, people, numbe
 
 ## How good is it?
 
-This is an early release (v0.0.3). Read this before you rely on it. It has not been used in a call with real people yet, and Windows has not run on a real PC.
+This is an early release (v0.0.4). Read this before you rely on it. It has not been used in a call with real people yet, and Windows has not run on a real PC.
 
-**This version**, in short test calls with the real speech service and the real AI (an invented customer with a computer voice): in the last three-call round, 12 of 17 questions got a useful answer. The others got none or a vague one, and one small card said that something was included when the notes did not say so. The checks were made stricter after that round. Some wrong answers can still pass, for example when one sentence of your notes holds two prices.
+**This version**, in short test calls with the real speech service and the real AI (an invented customer with a computer voice): in the last three-call round, 12 of 17 questions got a useful answer. The others got none or a vague one, and one small card said that something was included when the notes did not say so. The checks were made stricter after that round. Some wrong answers can still pass, for example from a table or a CSV list in your notes, or for another client whose name stands alone over a Hebrew price list (write "לקוח:" before it).
 
 **Measured with v0.0.1** and not measured again:
 
