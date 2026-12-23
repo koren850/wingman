@@ -344,7 +344,23 @@ app.on("activate", () => {
   if (host && !BrowserWindow.getAllWindows().some((w) => w.isVisible())) openWindow({ view: "home" });
 });
 
-app.whenReady().then(() => {
+/** Wingman cannot start: says why in a window of the system (there is no menu yet) and quits, so that opening it again is a new try. */
+function startFailed(title, body) {
+  if (DRY) console.error(`${title}: ${body}`);
+  else dialog.showErrorBox(title, body);
+  app.exit(1);
+}
+
+app
+  .whenReady()
+  .then(start)
+  .catch((e) => {
+    logLine("ERR start " + ((e && e.stack) || e));
+    if (tray) return; // the menu is there: the app can be used, and the log has the rest
+    startFailed("Wingman", tt(lib.uiLanguageOf({}), "notStarted", { why: String((e && e.message) || e).slice(0, 300) }));
+  });
+
+function start() {
   if (!gotLock) return;
   // Every process started from here resolves ui.language=auto from the same system language (shared/uilang.cjs).
   process.env.WINGMAN_SYSTEM_LOCALE ||= app.getPreferredSystemLanguages?.()[0] || app.getLocale?.() || "";
@@ -365,7 +381,13 @@ app.whenReady().then(() => {
         () => notify("Wingman", mig.status === "migrated" ? tt(uiLanguage(), "nMoved", { dir: userPaths.dataDir() }) : tt(uiLanguage(), "nMoveFailed")),
         1500,
       );
-    fs.mkdirSync(CALLS_DIR, { recursive: true, mode: 0o700 });
+    try {
+      fs.mkdirSync(CALLS_DIR, { recursive: true, mode: 0o700 });
+      fs.accessSync(CALLS_DIR, fs.constants.W_OK);
+    } catch (e) {
+      const lang = lib.uiLanguageOf({}); // the settings are not read yet: the language of the system
+      return startFailed(tt(lang, "noFolder"), tt(lang, "noFolderBody", { dir: CALLS_DIR, why: e.message }));
+    }
   }
   plans = createPlanStore({ dir: BRIEFS_DIR, readOnly: DRY }); // snapshot mode never converts, sweeps or writes
   const settingsFile = process.env.WINGMAN_USER_SETTINGS || path.join(require("node:os").homedir(), ".config", "wingman", "settings.yaml");
@@ -531,7 +553,7 @@ app.whenReady().then(() => {
   // Last: everything above ran. After a few seconds of running, an update that replaced this app may delete the old copy.
   if (!DRY) setTimeout(() => confirmStart({ platform: process.platform, execPath: process.execPath, fs, log: logLine }), 5000);
   if (BOOT) process.stdout.write("WINGMAN-BOOT ok\n", () => app.exit(0));
-});
+}
 // @ts-expect-error Electron's typings leave out the event argument that this handler needs.
 app.on("window-all-closed", (e) => {
   if (SNAPSHOT) app.quit();

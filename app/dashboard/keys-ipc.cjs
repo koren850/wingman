@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const kc = require("../src/keychain.cjs");
 const { createSecureStore } = require("../src/securestore.cjs");
 const { checkKey } = require("../src/keycheck.cjs");
+const { tt } = require("../tray/menu-text.cjs");
 
 const FAKE = {
   keychain: {
@@ -137,14 +138,15 @@ function register(o) {
     if (!st.inKeychain)
       return { ok: false, message: st.inFile ? "That key is in keys.env, not in the secure store. Delete the line there." : "Nothing to remove." };
     const win = o.getWin();
+    const t = (k, v) => tt(o.uiLanguage ? o.uiLanguage() : "en", k, v);
     const { response: r } = await o.dialog.showMessageBox(win, {
       type: "warning",
-      buttons: ["Cancel", "Remove"],
+      buttons: [t("cancel"), t("remove")],
       defaultId: 0,
       cancelId: 0,
-      title: "Remove key",
-      message: `Remove the ${p === "deepgram" ? "Deepgram" : "Anthropic"} key from this computer?`,
-      detail: "Calls need it. You can paste it again later.",
+      title: t("qKeyTitle"),
+      message: t("qKeyAsk", { name: p === "deepgram" ? "Deepgram" : "Anthropic" }),
+      detail: t("qKeyDetail"),
     });
     if (r !== 1) return { ok: true, cancelled: true, state: await status() };
     take(p); // a connect that is still checking must not save its key after this

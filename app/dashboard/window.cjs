@@ -7,6 +7,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { execFile } = require("node:child_process");
 const lib = require("../tray/lib.cjs");
+const { tt } = require("../tray/menu-text.cjs");
 const catalog = require("../tray/settings-catalog.cjs");
 const data = require("./lib.cjs");
 const { createLiveTail } = require("./livetail.cjs");
@@ -366,18 +367,33 @@ function create(ctx) {
   );
   handle("calls:search", (q) => data.searchCalls(CALLS, q));
   handle("calls:setTag", (id, cardId, useful) => data.setTag(CALLS, id, cardId, useful));
+  /** A text of the native questions (tray/menu-text.cjs), in the language of the window. */
+  const say = (key, p) => tt(ctx.uiLanguage ? ctx.uiLanguage() : "en", key, p);
+  /** The question names the call by its title, else by its date: the id means nothing to a person. */
+  function askDeleteCall(id) {
+    let row = { name: "", startedAt: 0 };
+    try {
+      row = data.summarize(CALLS, id);
+    } catch {
+      /* the folder is gone and only a copy is left */
+    }
+    if (row.name) return say("qCallAsk", { name: row.name });
+    const at = new Date(row.startedAt || data.idTime(id));
+    const locale = ctx.uiLanguage && ctx.uiLanguage() !== "en" ? "he-IL" : "en-GB";
+    return at.getTime() > 0 ? say("qCallAskDate", { date: at.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) }) : say("qCallAskPlain");
+  }
   handle("calls:delete", async (id) => {
     if (!/^[0-9A-Z]{26}$/.test(String(id))) throw new Error("bad call id"); // the folder may be gone already when a copy of it is left
     const refusal = data.deleteRefusal(controller.getState(), id); // the running call has its own path: Stop and delete
     if (refusal) throw new Error(refusal);
     const { response: r } = await dialog.showMessageBox(win, {
       type: "warning",
-      buttons: ["Cancel", "Delete"],
+      buttons: [say("cancel"), say("delete")],
       defaultId: 0,
       cancelId: 0,
-      title: "Delete call",
-      message: `Delete call ${id}?`,
-      detail: "The transcript, cards and ratings of this call are removed permanently.",
+      title: say("qCallTitle"),
+      message: askDeleteCall(id),
+      detail: say("qCallDetail"),
     });
     if (r !== 1) return false;
     data.deleteCall(CALLS, id);
@@ -700,12 +716,12 @@ function create(ctx) {
     if (!m) return { ok: false, error: "No such prepared meeting." };
     const { response: r } = await dialog.showMessageBox(win, {
       type: "warning",
-      buttons: ["Cancel", "Delete"],
+      buttons: [say("cancel"), say("delete")],
       defaultId: 0,
       cancelId: 0,
-      title: "Delete meeting",
-      message: `Delete "${Plans.label(m).slice(0, 60)}"?`,
-      detail: "Its meeting context and files are removed permanently.",
+      title: say("qPlanTitle"),
+      message: say("qCallAsk", { name: Plans.label(m).slice(0, 60) }),
+      detail: say("qPlanDetail"),
     });
     if (r !== 1) return { ok: false, cancelled: true };
     const x = plans.remove(id);
@@ -935,6 +951,7 @@ function create(ctx) {
   // ---- keys: Keychain storage, write-only input. All logic in keys-ipc.cjs (main process only). ----
   require("./keys-ipc.cjs").register({
     handle,
+    uiLanguage: ctx.uiLanguage,
     getWin: () => win,
     dialog,
     fake: process.env.WINGMAN_DASHBOARD_FAKE_KEYS || (SNAP ? "missing" : ""), // snapshots never touch the real Keychain
