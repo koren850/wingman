@@ -22,8 +22,10 @@ function initialState() {
     liveAt: 0,
     quiet: false,
     hideAll: false, // "Hide all meeting content": kept over the end of the call and into the next one
+    hideReq: 0, // the number of the last Hide or Show again. It never goes back, so an answer to an older press, or from an older window, is not taken for this one
     hideFailed: false, // the answer window did not say in time that it is hidden
     window: "gone", // the answer window, as it reported itself: "" (starting, unknown) | shown | hidden | gone
+    windowReq: 0, // the press that report answers
     proposed: "",
     client: "",
     notes: 0,
@@ -90,12 +92,12 @@ const canMove = (from, to) => from === to || (PHASE_EDGES[from] || []).includes(
 const EVENT_PHASE = Object.freeze({ waiting: "waiting", consented: "live", stopping: "stopping", ended: "stopping", exit: "idle" });
 
 /**
- * Where "Hide all" stands for the answer window: "" (off), "pending" (asked, no answer yet), "hidden" (the window said so, or there is none), "failed" (no answer in time).
+ * Where "Hide all" stands for the answer window: "" (off), "pending" (asked, no answer yet), "hidden" (the window said so for this very press, or there is none), "failed" (no answer in time).
  * Only "hidden" may be shown as done.
  */
 function hideState(s) {
   if (!s.hideAll) return "";
-  if (s.window === "hidden" || s.window === "gone") return "hidden";
+  if ((s.window === "hidden" && s.windowReq === s.hideReq) || s.window === "gone") return "hidden";
   return s.hideFailed ? "failed" : "pending";
 }
 
@@ -116,6 +118,7 @@ function reduce(s, m) {
         briefReady: s.briefReady,
         plansKey: s.plansKey,
         hideAll: s.hideAll,
+        hideReq: s.hideReq + 1, // the window of the last call cannot answer for this one
         window: "",
         planId: typeof m.planId === "string" ? m.planId : "",
         doctor: s.doctor,
@@ -140,12 +143,19 @@ function reduce(s, m) {
       break;
     case "hideAll":
       n.hideAll = !!m.on;
+      n.hideReq = s.hideReq + 1;
       n.hideFailed = false;
       break;
     case "window": // the answer window reports what is on the screen: shown | hidden | gone
       if (!["shown", "hidden", "gone"].includes(m.state)) return s;
       n.window = m.state;
+      n.windowReq = Number(m.req) || 0;
       if (m.state !== "shown") n.hideFailed = false;
+      break;
+    case "hide.unsent": // the call could not be told: whatever its window said before counts for nothing now
+      if (!s.hideAll) return s;
+      n.window = "";
+      n.hideFailed = true;
       break;
     case "hide.timeout":
       if (hideState(s) !== "pending") return s;

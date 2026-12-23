@@ -23,8 +23,6 @@ export type FlowDeps = {
   /** word for each part of the recap in the UI language (card text and command line) */
   recapLabel: (k: "where" | "decided" | "open" | "promised" | "asked") => string;
   signal?: AbortSignal;
-  /** min ms between two streamed card updates */
-  throttleMs?: number;
 };
 
 const usageRow = (d: FlowDeps, role: string, turnId: string, u: { usage: unknown; providerMetadata: unknown; model: string }, record: unknown) => {
@@ -63,13 +61,7 @@ export async function answerAsk(d: FlowDeps, question: string): Promise<void> {
       done(math.say, { source: "calc", ai: false });
       return;
     }
-    let lastEmit = 0;
-    const r = await runAsk(d.env(), q, (text) => {
-      const t = d.now();
-      if (t - lastEmit < (d.throttleMs ?? 150)) return;
-      lastEmit = t;
-      d.emit(card(text, { done: false }));
-    });
+    const r = await runAsk(d.env(), q); // the "Looking..." line stays until the answer is checked
     if (r.usage) usageRow(d, "ask", turnId, r.usage, r.record);
     const say = r.ai ? r.text : offlineLabel(d.labels, r.text);
     d.emit(card(say, { done: true }));

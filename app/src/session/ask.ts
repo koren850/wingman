@@ -15,6 +15,7 @@ import { cacheOptionsFor, providerOptionsFor, temperatureFor, withFallbacks, typ
 import { isEmptyMemory, withArchive, type SessionMemory } from "./types.ts";
 import { openLoops, promiseLine } from "./loops.ts";
 import { escapeUntrusted } from "./render.ts";
+import { recallProblem } from "./askcheck.ts";
 import { userName } from "../profile.ts";
 
 // ---- prompts (language neutral: the model answers in the language of the call or of the question) ----
@@ -432,8 +433,8 @@ export function parseAnswer(text: string): { src?: "call" | "general" | "none"; 
   return { src, answer, complete: src !== undefined && inAnswer };
 }
 
-/** Ask the call. `onPartial` gets the growing answer (only for an answer that is allowed to show: SRC known and not none). */
-export async function runAsk(env: AskEnv, question: string, onPartial?: (text: string, src: "call" | "general") => void): Promise<AskResult> {
+/** Ask the call. Nothing of the answer leaves here before the whole of it passed the check: a wrong price shown for half a second is a wrong price. */
+export async function runAsk(env: AskEnv, question: string): Promise<AskResult> {
   const t0 = Date.now();
   const q = clean(question, 400);
   const notes = (why: string): AskResult => {
@@ -468,25 +469,18 @@ export async function runAsk(env: AskEnv, question: string, onPartial?: (text: s
     shared,
     budgets: budgetsFor(env.budgets, pick.whole, pick.lines),
   });
-  const source = [env.lines.map((l) => l.text).join("\n"), memorySaid(env.memory), q, ...files.map((c) => c.text), ...noted].join("\n");
+  const source = [env.lines.map((l) => l.text).join("\n"), memorySaid(env.memory), ...files.map((c) => c.text), ...noted].join("\n");
   const ac = new AbortController();
   const onAbort = () => ac.abort();
   env.signal?.addEventListener("abort", onAbort, { once: true });
   try {
-    const r = await stream1(
-      env,
-      ctx,
-      (text) => {
-        const p = parseAnswer(text);
-        if (p.src && p.src !== "none" && p.answer) onPartial?.(p.answer, p.src);
-      },
-      ac.signal,
-    );
+    const r = await stream1(env, ctx, () => {}, ac.signal);
     const p = parseAnswer(r.text);
     const base = { usage: r.usage, record: ctx.record, ms: { first: r.first, total: Date.now() - t0 } };
     if (p.src === "none") return { text: env.labels.noCall, source: "none", ai: true, ...base };
     if (!p.src || !p.answer) return { ...notes("garbage"), ...base, ms: base.ms };
-    if (p.src === "call" && !numbersGrounded(p.answer, source)) return { text: env.labels.noCall, source: "none", ai: true, why: "ungrounded-number", ...base };
+    const problem = recallProblem(p.answer, source, q, p.src === "general");
+    if (problem) return { text: env.labels.noCall, source: "none", ai: true, why: `ungrounded-${problem}`, ...base };
     return { text: p.answer, source: p.src, ai: true, ...base };
   } catch (e) {
     return { ...notes(whyOf(e)), record: ctx.record };
