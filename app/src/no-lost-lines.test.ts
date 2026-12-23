@@ -114,3 +114,50 @@ test("the same task for different people stays several next steps", () => {
   );
   assert.equal(mergeWrapFields(model("לקוח", "send the report"), m, "en").nextSteps.length, 2, "an unnamed step stands for one of them only");
 });
+
+test("wrap-up: a question or task the model wrote in other words is listed once, and none of the memory's is lost", () => {
+  const m = applyPatch(
+    emptyMemory(1),
+    {
+      add: {
+        openQuestions: [
+          "How much does the business plan cost per month?",
+          "Does the business plan include daily backups?",
+          "Can you match the competitor's $99 offer?",
+          "What is the price of the basic plan?",
+          "What is the price of the premium plan?",
+        ].map((text) => ({ asker: "Dana", to: "me", text })),
+        commitments: [
+          { who: "them", what: "Dana sends the passwords for the sites" },
+          { who: "me", what: "send the contract to Levi" },
+        ],
+      },
+    },
+    { now: 2 },
+  ).mem;
+  const base = { summary: ["x"], decisions: [], followUpEmail: "" };
+  const w = mergeWrapFields(
+    {
+      ...base,
+      openQuestions: [
+        "Monthly cost of the business plan.",
+        "Whether the business plan includes daily backups.",
+        "Whether we can match the competitor's $99 offer.",
+        "Whether we can match the competitor's $89 offer.",
+        "Who owns the domain names",
+      ],
+      nextSteps: [
+        { who: "Dana", what: "Send the passwords for the sites." },
+        { who: "אני", what: "send the contract to Dana" },
+      ],
+    },
+    m,
+    "en",
+  );
+  for (const q of m.openQuestions) assert.ok(w.openQuestions.includes(q.text), q.text);
+  assert.equal(w.openQuestions.length, 7, w.openQuestions.join("\n")); // the five, the other price and the domain names
+  assert.deepEqual(
+    w.nextSteps.map((n) => n.what),
+    ["Send the passwords for the sites.", "send the contract to Dana", "send the contract to Levi"],
+  );
+});

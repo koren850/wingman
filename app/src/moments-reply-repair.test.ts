@@ -48,3 +48,23 @@ test("parser: a VALUE or AIM that is absent is defaulted; one that is there but 
   assert.equal(parseMoment("ANS\nVALUE: 9\nAIM: me\nSAY: hello there friend\n").errors[0]?.reason, "missing:VALUE");
   assert.equal(parseMoment("ANS\nVALUE: 2\nAIM: nobody\nSAY: hello there friend\n").errors[0]?.reason, "missing:AIM");
 });
+
+test("parser: an answer named after a line of the notes (BANK 1.1) is the answer in its SAY (a real reply, 22 Dec)", () => {
+  const r = parseMoment(
+    "BANK 1.1\nVALUE: 3\nAIM: me\nCONF: high\nSAY: החבילה העסקית עולה 640 שקלים לחודש, עד 15 אתרים.\nLABEL: מחיר חבילה עסקית\nWHY: המחיר כתוב במחירון.",
+  );
+  assert.equal(r.moment.tag, "ANS");
+  assert.equal(r.moment.bankId, undefined);
+  assert.equal(r.moment.value, 3);
+  assert.match(r.moment.say, /640/);
+  assert.equal(parseMoment("BANK 2.2\nVALUE: 3\nAIM: me").moment.tag, "SKIP"); // no text to show
+  assert.equal(parseMoment("BANK 1.1 hmm, not in the list\nVALUE: 3\nAIM: me\nSAY: x").moment.tag, "SKIP");
+});
+
+test("parser: VAL written in place of VALUE does not make a sure answer marginal (a real reply, 22 Dec)", () => {
+  const head = "ANS\nABOUT: business plan monthly price\nVAL: $180 per month\n";
+  const say = "SAY: The business plan is $180 per month, covers up to 15 sites.\n";
+  assert.equal(parseMoment(`${head}AIM: me\nCONF: high\n${say}`).moment.value, 2);
+  assert.equal(parseMoment(`${head}AIM: me\nCONF: low\n${say}`).moment.value, 1);
+  assert.equal(parseMoment(`${head}AIM: other\nCONF: high\n${say}`).moment.value, 1);
+});

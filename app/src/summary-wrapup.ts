@@ -55,6 +55,37 @@ const addUnique = (model: string[], mine: string[], max: number): string[] => {
   }
   return out;
 };
+const wordList = (t: string) => norm(t).split(" ").filter(Boolean);
+const digits = (t: string) => (t.match(/\d+/g) ?? []).join(" ");
+/** How much two questions share: common words over the words of the shorter one. 0 under three common words, or when their numbers differ. */
+function alike(a: string, b: string): number {
+  if (digits(a) !== digits(b)) return 0;
+  const x = new Set(wordList(a)),
+    y = new Set(wordList(b));
+  const common = [...x].filter((w) => y.has(w)).length;
+  return common < 3 ? 0 : common / Math.min(x.size, y.size);
+}
+/** The model's open questions without its own wording of a question the memory has. The memory's items always stay, and each takes the place of one model item at most. */
+function withoutReworded(model: string[], mine: string[]): string[] {
+  const pairs = model.flatMap((m, i) => mine.map((q, j) => ({ i, j, same: contains(norm(m), norm(q)) ? 0 : alike(m, q) }))).filter((p) => p.same >= 0.6);
+  const gone = new Set<number>(),
+    used = new Set<number>();
+  for (const p of pairs.sort((a, b) => b.same - a.same)) {
+    if (gone.has(p.i) || used.has(p.j)) continue;
+    gone.add(p.i);
+    used.add(p.j);
+  }
+  return model.filter((_, i) => !gone.has(i));
+}
+/** The memory's task is in the model's task word for word, apart from the owner's name and the ending of a word ("Dana sends the file" and "Send the file"). */
+function sameTask(model: NextStep, mine: NextStep): boolean {
+  const owner = new Set([...wordList(model.who), ...wordList(mine.who)]);
+  const have = wordList(model.what),
+    need = wordList(mine.what).filter((w) => !owner.has(w));
+  const same = (a: string, b: string) =>
+    a === b || (Math.min(a.length, b.length) >= 4 && Math.abs(a.length - b.length) <= 2 && (a.startsWith(b) || b.startsWith(a)));
+  return need.length >= 3 && need.every((w) => have.some((h) => same(w, h)));
+}
 const isMe = (who: string) => /^(me|i|אני|אני\.)$/i.test(who.trim()) || isMeLabel(who);
 
 /** "The other side", unnamed: parseSummary writes "לקוח" for it, and the updater writes "them". */
@@ -117,15 +148,21 @@ export function mergeWrapFields(model: Fields | undefined, mem: SessionMemory, l
   const base = model ?? localWrapFields(mem, lang);
   const loops = memoryOpenLoops(mem, lang);
   const decisions = addUnique(base.decisions, loops.decisions, CAPS.summaryItems),
-    openQuestions = addUnique(base.openQuestions, loops.openQuestions, CAPS.summaryItems);
+    openQuestions = addUnique(withoutReworded(base.openQuestions, loops.openQuestions), loops.openQuestions, CAPS.summaryItems);
   // A memory step is already there only when the same person has the same task. Each model step stands for one memory step at most, so a model
   // step that names no one ("the client") cannot swallow the tasks of two people.
   const nextSteps = [...base.nextSteps];
   const free = new Set(base.nextSteps);
+  const reworded: NextStep[] = [];
   for (const n of loops.nextSteps) {
     const what = norm(n.what);
     const found = [...free].filter((x) => sameOwner(x.who, n.who) && contains(norm(x.what), what));
     const hit = found.find((x) => norm(x.what) === what) ?? found[0];
+    if (hit) free.delete(hit);
+    else reworded.push(n);
+  }
+  for (const n of reworded) {
+    const hit = [...free].find((x) => sameOwner(x.who, n.who) && sameTask(x, n));
     if (hit) free.delete(hit);
     else if (nextSteps.length < CAPS.summaryItems) nextSteps.push(n);
   }
