@@ -61,6 +61,7 @@ function initialState() {
     summarySkipped: false,
     noAi: false,
     overlayDown: "",
+    left: false, // the call was started by an app that is gone: this one can only stop it (controller.cjs adopt)
     doctor: null,
   };
 }
@@ -101,7 +102,7 @@ const PHASE_EDGES = Object.freeze({
 /** True when the call may move from phase `from` to phase `to` (staying in the same phase is always fine). */
 const canMove = (from, to) => from === to || (PHASE_EDGES[from] || []).includes(to);
 /** The phase an event moves the call to, or "" for an event that does not change the phase. */
-const EVENT_PHASE = Object.freeze({ waiting: "waiting", consented: "live", stopping: "stopping", ended: "stopping", exit: "idle" });
+const EVENT_PHASE = Object.freeze({ waiting: "waiting", consented: "live", left: "live", stopping: "stopping", ended: "stopping", exit: "idle" });
 
 /**
  * Where "Hide all" stands for the answer window: "" (off), "pending" (asked, no answer yet), "hidden" (the window said so for this very press, or there is none), "failed" (no answer in time).
@@ -147,6 +148,12 @@ function reduce(s, m) {
       n.liveAt = Date.now();
       if (m.id) n.callId = String(m.id);
       break; // the controller marks the call's prepared meeting used (a practice call never does); file/practice calls never pass "waiting": the id comes here
+    case "left": // a call that outlived the app before this one. Its answer window reports to nobody, so nothing is known about it
+      n.phase = "live";
+      n.left = true;
+      n.callId = String(m.id || "");
+      n.startedAt = n.liveAt = Number(m.startedAt) || Date.now();
+      break;
     case "propose":
       n.proposed = String(m.title || "");
       break;
@@ -249,6 +256,7 @@ function reduce(s, m) {
       n.proposed = "";
       n.client = "";
       n.quiet = false;
+      n.left = false;
       break;
     case "brief":
       n.briefReady = true;
@@ -326,7 +334,7 @@ function view(s, now, lang = "en") {
   }
   const healthLines = [
     ...(s.overlayDown ? ["🟠 " + t(s.overlayDown === "one-screen" ? "stOneScreen" : "stOverlayClosed")] : []),
-    ...Object.values(s.health).map((h) => `${h.level === "red" ? "🔴" : h.level === "info" ? "ℹ️" : "🟠"} ${h.text}`.slice(0, 90)),
+    ...Object.values(s.health).map((h) => `${h.level === "red" ? "🔴" : h.level === "info" ? "ℹ️" : "🟠"} ${h.short || h.text}`.slice(0, 90)),
   ];
   return { title, statusLine: status, healthLines, tooltip: status };
 }

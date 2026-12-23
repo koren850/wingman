@@ -43,6 +43,7 @@ const { pt } = require("./prompt-text.js");
 
 const ROOT = path.join(__dirname, "..");
 const userPaths = require("../shared/paths.cjs");
+const runningCall = require("../shared/running-call.cjs");
 const { ensureUserData } = require("../shared/migrate.cjs");
 const TRAY = require("../shared/platform.cjs").trayIcon(path.join(ROOT, "..", "brand")); // { file, template }: a tinted template image on macOS, the .ico on Windows
 const ICON = TRAY.file;
@@ -415,6 +416,14 @@ app.whenReady().then(() => {
       : spawn,
     root: ROOT,
     plans,
+    runningFile: DRY ? "" : runningCall.fileIn(userPaths.dataDir()),
+    callEnded: (id) => {
+      try {
+        return !!JSON.parse(fs.readFileSync(path.join(CALLS_DIR, id, "call.json"), "utf8")).endedAt;
+      } catch {
+        return false;
+      }
+    },
     logPath: DRY ? "" : LOGS,
     version: app.getVersion(),
     tmpDir: app.getPath("temp"),
@@ -476,6 +485,7 @@ app.whenReady().then(() => {
     sound: DRY ? undefined : upgrade.soundCheck({ dataDir: userPaths.dataDir(), version: app.getVersion(), platform: process.platform }),
   });
   ctl.refreshPlans();
+  ctl.adopt(); // before the keys and the menu: Hide all must know about a call that an app before this one left running
   if (!DRY)
     upgrade
       .keepHebrew({ dataDir: userPaths.dataDir(), read: readSettings, write: host.setSetting })

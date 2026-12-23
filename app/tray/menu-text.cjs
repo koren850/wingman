@@ -92,6 +92,11 @@ const T = {
   nNotLiveBody: ["Start listening first, then press the key again.", "התחל להאזין ואז לחץ שוב על המקש."],
   nHideFailed: ["Cannot confirm the answer window is hidden", "אי אפשר לוודא שחלון התשובות מוסתר"],
   nHideFailedBody: ["Stop sharing your screen, or stop the call to close the window.", "הפסק את שיתוף המסך, או עצור את השיחה כדי לסגור את החלון."],
+  nLeft: ["A call is still running", "שיחה עדיין פועלת"],
+  nLeftBody: [
+    "Wingman was closed while it ran. The call goes on and is saved, but your microphone may not be heard. From here you can only stop it.",
+    "Wingman נסגר בזמן השיחה. השיחה ממשיכה ונשמרת, אבל ייתכן שהמיקרופון שלך לא נשמע. מכאן אפשר רק לעצור אותה.",
+  ],
   nCrashBody: [
     "{why}. Start a new call when you are ready; Show log in the menu bar has the details.",
     "{why}. התחל שיחה חדשה כשתהיה מוכן; הפרטים בתפריט, ״הצג יומן״.",
