@@ -515,6 +515,38 @@ test("the unit of a length of time counts, and number words count like digits", 
   ]);
 });
 
+test("included, covered or free is judged against a 'not' in the notes", () => {
+  const PLANS = "Pro plan: $50 per month, support included.\nBasic plan: $20 per month, support not included.";
+  const HE = "החבילה כוללת גיבוי אבל לא תמיכה.";
+  const LIST = "Not included:\n- Support\n- Training\n\nIncluded:\n- Backup";
+  const Q = "Is support included?";
+  run([
+    ["excluded", "Support is excluded.", "Support is included.", false, Q],
+    ["excluded, said so", "Support is excluded.", "Support is not included.", true, Q],
+    ["excluded, checked first", "Support is excluded.", "I'll check if support is included.", true, Q],
+    ["he does not include", "האחסון אינו כולל תמיכה.", "התמיכה כלולה.", false, "התמיכה כלולה?"],
+    ["he extra payment", "החבילה כוללת גיבוי יומי. הדרכה בתוספת תשלום.", "כן, ההדרכה כלולה.", false, "ההדרכה כלולה?"],
+    ["he without extra payment", "התמיכה כלולה ללא תוספת תשלום.", "כן, התמיכה כלולה.", true, "התמיכה כלולה?"],
+    ["he but not", HE, "כן, התמיכה כלולה.", false, "תמיכה כלולה?"],
+    ["he but not, the other thing", HE, "כן, הגיבוי כלול.", true, "גיבוי כלול?"],
+    ["he VAT", 'המחיר לא כולל מע"מ.', 'המע"מ כלול.', false, 'המע"מ כלול?'],
+    ["a list after not", "The plan does not include support, training or migration.", "Yes, training is included.", false, "Is training free?"],
+    ["short yes", "The plan includes backup but not support.", "Yes, it is included.", false, Q],
+    ["except", "Everything is included except migration.", "Migration is included.", false, "Is migration included?"],
+    ["VAT", "Hosting is $50 excluding VAT.", "VAT is included.", false, "Is VAT included?"],
+    ["not free", "Support isn't free.", "Support is free.", false, "Is support free?"],
+    ["no extra cost", "Support is included at no extra cost.", "Support is included.", true, Q],
+    ["heading", LIST, "Training is included.", false, "Is training included?"],
+    ["heading, right", LIST, "Backup is included.", true, "Is backup included?"],
+    ["in one plan only", PLANS, "Yes, support is included in Pro.", true, "Is support included in Pro?"],
+    ["not in the other plan", PLANS, "Yes, support is included in Basic.", false, "Is support included in Basic?"],
+    ["maybe", "Backup may be included.", "Backup is included.", false, "Is backup included?"],
+    ["another kind", "Phone support is not included.", "Yes, email support is included.", true, "Is email support included?"],
+    ["their offer", "We do not include migration.", "Their plan includes migration.", true, "What does the other company include?"],
+    ["a question about their offer", "We do not include migration.", "Does their offer include migration?", true],
+  ]);
+});
+
 test("long notes with headings stay fast", () => {
   const own = Array.from(
     { length: 450 },

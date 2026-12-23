@@ -14,6 +14,7 @@
 
 import { escapeRe } from "./text-util.ts";
 import { contradicted, sameSubject, unbacked } from "./grounding.ts";
+import { denied } from "./coverage.ts";
 import { LANGUAGES, ISO_CODES, CURRENCY_NAMES, PERCENT_NAMES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
 
 // The patterns live in src/lang/ (he.ts, en.ts, shared.ts). Order inside a family does not matter: only the family name is reported.
@@ -190,6 +191,8 @@ export function guardGrounded(said: string, mine: string, asked = ""): GuardResu
   // "Yes, we can do 20%" to a question about a price or a discount: the line itself has no price word
   if (first.ok && PERCENT.test(percentSigns(text)) && PRICE.some((r) => r.test(asked)) && unbacked(percentSigns(text), percentSigns(own), asked))
     return { ok: false, rule: "price" };
+  // "Support is included" where the notes say it is not: no figure and no price word, so it is looked at for every line
+  if (denied(text, own, asked)) return { ok: false, rule: "uncovered" };
   if (first.ok) return contradicted(text, own, asked) ? { ok: false, rule: "number" } : first;
   const ownSq = squash(own);
   const families: [string, RegExp[]][] = [

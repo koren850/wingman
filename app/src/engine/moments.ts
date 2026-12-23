@@ -20,6 +20,7 @@ import {
   briefArg,
   contextNotes,
   attachFiles,
+  interview,
   prepared,
   bank,
   intake,
@@ -48,6 +49,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEmptyMemory } from "../session/types.ts";
 import { evidence, uncovered } from "../grounding.ts";
+import { elsewhere } from "../coverage.ts";
 import { SOURCE_BREAK } from "../headings.ts";
 import { guardGrounded } from "../guards.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
@@ -334,7 +336,10 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
   if (!spoken) return { ok: true };
   // A figure, date or promise may stay only when the user's own material states it about the same thing (grounding.ts). Anything else is still a stall.
   const mine = ownMaterial();
-  if (m.tag === "ANS" && m.conf === "low" && uncovered(m.say, mine, question)) return { ok: false, why: "guard:uncovered" };
+  // "Included" or "free" about our own offer needs the notes, however sure the model is. What it knows about others ("Cloudflare includes SSL") and a
+  // candidate's own story in an interview only need it to be sure.
+  if (m.tag === "ANS" && uncovered(m.say, mine, question) && (m.conf === "low" || !(interview || elsewhere(m.say, mine, question))))
+    return { ok: false, why: "guard:uncovered" };
   const own = guardGrounded(m.say, mine, question);
   return own.ok ? { ok: true } : { ok: false, why: `guard:${own.rule}` };
 }
