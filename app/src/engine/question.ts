@@ -9,6 +9,7 @@ import type { SttResult } from "../providers/stt/types.ts";
 import { isAgencyKind, isAgencyTopic } from "../frame.ts";
 import { survived } from "./out.ts";
 import { emitCard, recordLatency, type Card, focusWorthy } from "./cards.ts";
+import { pickLabel } from "./cards-v2.ts";
 import { log, interview, bank, sup, S, noAi, background, flow, flowOn } from "./boot.ts";
 import { usableModels, v2Active, currentPause } from "./degrade.ts";
 import { toCandidates, noteLang } from "./moments.ts";
@@ -256,6 +257,7 @@ function weighBank(t: Turn) {
 
 /** The prepared card goes up at once. */
 function showBank(t: Turn, hit: BankHit) {
+  const label = pickLabel({ bankTitle: hit.card.title, say: hit.card.say });
   t.shown = {
     id: `${t.id}-bank`,
     turnId: t.id,
@@ -270,7 +272,7 @@ function showBank(t: Turn, hit: BankHit) {
           kind: "answer" as const,
           value: 2 as const,
           placement: t.weak ? ("chip" as const) : ("hero" as const),
-          ...(hit.card.title ? { label: hit.card.title } : {}),
+          ...(label ? { label } : {}),
         }
       : {}),
     priority: hit.card.id.startsWith("stall-") || undefined,

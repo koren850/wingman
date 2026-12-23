@@ -330,6 +330,12 @@ test("label: the model's label, else the bank title, else the memory topic, else
   assert.equal(pickLabel({ bankTitle: "Pricing", topic: "Launch" }), "Pricing");
   assert.equal(pickLabel({ topic: "Shop launch plan" }), "Shop launch plan");
   assert.equal(pickLabel({}), undefined);
+  // a pack with one title for both languages: an English card has no Hebrew chip title, and the other way round
+  assert.equal(pickLabel({ bankTitle: "מחיר אחסון", say: "Hosting is $50 a month." }), undefined);
+  assert.equal(pickLabel({ bankTitle: "מחיר אחסון", topic: "Hosting", say: "Hosting is $50 a month." }), "Hosting");
+  assert.equal(pickLabel({ bankTitle: "What it costs and when", say: "האחסון עולה 50 שקל לחודש." }), undefined);
+  assert.equal(pickLabel({ bankTitle: "מחיר אחסון", say: "האחסון עולה 50 שקל לחודש." }), "מחיר אחסון");
+  assert.equal(pickLabel({ bankTitle: "WordPress", say: "האתר בנוי בוורדפרס." }), "WordPress", "a product name stays");
   assert.equal(pickLabel({ label: "", bankTitle: "  ", topic: "" }), undefined);
   const row = offerRow({ say: "Ask them what they compared us with" });
   assert.equal(row.label, undefined, "no label, no topic: no label (the chip shows the kind word)");
