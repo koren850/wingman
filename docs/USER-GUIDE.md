@@ -1,392 +1,420 @@
 # User guide
 
-For people who have installed Wingman and use it on calls. It covers everyday use after it is installed: what Wingman does, the first run, the windows, the review step before a call, call kinds and modes, updating, where your files live, profile and pack, practice and prep mode, group call mode, words used in Wingman and the command line. For install and requirements see the [README](../README.md#install); for a first walk-through see [Getting started](GETTING-STARTED.md); for every setting and hotkey see [app/README.md](../app/README.md).
+For people who use Wingman on calls. You do not need to be a developer. To install it, start with [Getting started](GETTING-STARTED.md). If something does not work, go to [Troubleshooting](TROUBLESHOOTING.md).
 
-Contents: [What Wingman does](#what-wingman-does) · [First run](#first-run) · [Tour of the windows](#tour-of-the-windows) · [Before a call: What Wingman knows](#before-a-call-what-wingman-knows) · [Meeting context](#meeting-context-what-you-can-add) · [Call kinds and modes](#call-kinds-and-modes) · [Long calls and lost connections](#long-calls-and-lost-connections) · [The menu-bar menu](#the-menu-bar-menu) · [Update and uninstall](#update-and-uninstall) · [Where your files live](#where-your-files-live) · [Profile and pack](#profile-and-pack) · [Practice and prep mode](#practice-and-prep-mode) · [Group call mode](#group-call-mode) · [Languages](#languages) · [How Wingman decides and remembers](#how-wingman-decides-and-remembers) · [Mac and Windows](#mac-and-windows) · [Words used in Wingman](#words-used-in-wingman) · [Command line](#command-line)
+**Find your step**
+
+- Before a call: [First run](#first-run) · [Add meeting context](#meeting-context-what-you-can-add) · [Write notes so that prices are found](#write-notes-so-that-prices-are-found) · [Check what Wingman knows](#before-a-call-what-wingman-knows)
+- During a call: [The answer window](#the-answer-window) · [Keys](#keys) · [Ask Wingman and Catch me up](#ask-wingman-and-catch-me-up) · [Hide all](#hide-all-before-you-share-your-screen)
+- After a call: [Summary, ratings and old calls](#calls)
+- The app: [Settings](#settings) · [Languages](#languages) · [Update, go back, uninstall](#update-and-uninstall) · [Where your files live](#where-your-files-live)
+- More: [Call kinds and modes](#call-kinds-and-modes) · [Several people](#group-call-mode) · [A phone call](#a-phone-call-on-speaker) · [Practice for an interview](#practice-and-prep-mode) · [Long calls](#long-calls-and-lost-connections) · [Your own answers](#profile-and-pack) · [Mac and Windows](#mac-and-windows) · [Words](#words-used-in-wingman) · [Command line](#command-line)
+
+The keys in this guide are for a Mac. On Windows, press **Ctrl+Alt+Shift** where the guide says **Ctrl+Opt**; the letter is the same.
 
 ## What Wingman does
 
-Wingman is a live agent for your meeting. You can give it context before the meeting (optional). During the meeting it builds context by itself, like a Claude session that listens: who is there, what was decided, which numbers were said, what you promised, what is still open. From what happens it shows short cards in the answer window.
+Wingman listens to your call and shows short cards on a second screen. A card can answer a question, warn you that a number does not match your notes, or remind you of a topic you wanted to cover. Most lines of a call get no card.
 
-A **moment** is a point in the call where a short private nudge would help: a question, an objection, a number that does not fit, a term you may not know, a promise, a topic you planned to cover. Wingman checks the call after each line and decides if a card helps. Most lines are not a moment and get no card.
+It learns from the call as it goes: who is there, what was decided, which numbers were said, what you promised. You can also give it notes before the call. That is optional. After the call it writes a summary and a draft of a follow-up email. It never sends anything for you.
 
-**Live reading** is the default help engine. **Classic** is the older mode that reacts to questions only; you turn it on with `moments: {engine: legacy}` in the settings file (see "Words used in Wingman" below), and it is also what runs when the AI is down. **Scripted** and **recorded** are words you will see in the docs: a scripted number comes from test replies written in advance and shows that the parts work; a recorded number comes from the real AI. Recorded numbers for live reading exist, and card quality is still the weak part ([ROADMAP](ROADMAP.md#evidence-so-far)).
+**A card can be wrong.** Check a price, a date or a promise against your own notes before you say it. What was measured so far is in the [Roadmap](ROADMAP.md#evidence-so-far).
 
 ## First run
 
-Open **Wingman** (Spotlight or Launchpad on a Mac, the Start menu on Windows). A downloaded app that is not signed yet needs one extra step the first time: see [Getting started](GETTING-STARTED.md#part-1-install-the-app). The first window is a short welcome with three steps. You need no terminal and you edit no file. English and Hebrew both work: the language box at the top changes the window at once.
+Open **Wingman**. A downloaded app needs one extra step the first time, because it is not signed yet: see [Getting started](GETTING-STARTED.md#part-1-install-the-app). The first window has three steps. The language box at the top changes the window at once.
 
-1. **Your two keys.** Wingman needs two keys, one from Deepgram (it turns the call into text) and one from Anthropic (it writes the answers). Each box has a button that opens the right page, a plain line about what it does and what it costs: about $1.40 per hour of call for Deepgram plus about 5 to 20 cents an hour for Anthropic. Paste each key and press **Check and save**. Wingman checks each key with one small request, and saves it only when the service accepts it. It then tells you in plain words if something is wrong:
+You can press **Try a practice call first** before anything else. It is free and needs no keys. The welcome window comes back after it.
+
+1. **Your two keys.** Deepgram turns the call into text. Anthropic writes the answers. **Get a Deepgram key** and **Get an Anthropic key** open the right pages. Paste both keys and press **Check and save**. A key is saved only when its service accepts it. If not, the window says why:
    - **The service did not accept the key.** You copied only part of it, or it was switched off. **Get a new key** opens the page.
-   - **The key is right but the account has no credit.** Press **Add credit**, add a few dollars, then **Check again**. You can still go on to a practice call.
-   - **Wingman cannot reach the service.** Check your internet connection and press **Try again**. You do not paste the key a second time.
-2. **Let Wingman hear.** On a Mac, allow the microphone (a box from macOS asks once) and switch on System Audio Recording for Wingman in System Settings, then press **I switched it on**. After you switch it on, **quit Wingman and open it again**: macOS gives no live status for it. On Windows, only the microphone switch exists. If Windows blocks it, **Open Windows microphone settings** takes you to the right page. Windows needs no permission for the sound of the other people on the call.
-3. **Ready.** Press **Start a practice call**: a pretend client plays through the real call loop and the real answer window. It is free, needs no internet, and nothing leaves your computer. When you are ready, press **Start a real call**.
+   - **The account has no credit.** Press **Add credit**, add a few dollars, then **Check again**.
+   - **Wingman could not reach the service.** Check your internet connection and press **Try again**.
+2. **Let Wingman hear.** On a Mac, press **Allow the microphone**. For the other side, press **Open System Audio settings** and switch Wingman on. If Wingman is not in the list, that is normal before your first real call: press **OK, go on**, and choose Allow when macOS asks as that call starts. If the other side is still not heard in that call, quit Wingman and open it again. On Windows only the microphone needs a switch.
+3. **Ready.** Press **Start a practice call**, **Start a real call** or **Look around first**.
 
-Where the keys are kept: in the macOS Keychain on a Mac, encrypted for your account with Windows data protection on Windows. They are never written to a plain file.
+**Set up later** takes you to Home. **Start a call** is then off, with the reason and a **Fix it** button. The practice call still works.
 
-If you press **Set up later**, you land on Home. Start is off with the reason and a **Fix it** button, and the practice call still works. **Settings, Setup guide** opens the welcome again when keys are missing.
+After that, Home shows a small setup card, **Set up Wingman**, until its three steps (Try it, Connect, Allow) are done or skipped:
 
-The three-step setup card on Home (**Try it**, **Connect**, **Allow**) stays for people who set Wingman up the older way, and it shows what is still open.
+<img src="ux/setup-step.png" alt="The setup card on the Home page: three steps (Try it, Connect, Allow) with the practice call open, then Make it yours (optional)" width="520">
 
-**Meeting context (optional).** Choose **Add meeting context** to give Wingman background before a call: paste an invite, an email or notes, or add a file, a web address or your next calendar event (the full list is under [Meeting context](#meeting-context-what-you-can-add)). Under **More details** you can add who is joining, the goal and what you must cover. **Prepare** shows what Wingman understood; you can fix or remove any line. A saved meeting stays until you delete it and can start many calls. **Two language settings.** The Wingman window follows your system language (English or Hebrew). Change it under Settings, Basics, Window language: Same as the system, English or Hebrew. The answer window, the menu and the warnings follow `ui.language` (**Answer window language**): see [Languages](#languages).
+Under it is **Make it yours (optional)**. Nothing there is needed to start:
 
-Below the setup card is **Make it yours (optional)**. Nothing in it is needed to start, and each item can be skipped:
-
-- **About you.** Your name and how to address you. (Also in Settings later.)
+- **About you.** Your name and how to address you. Wingman listens for your name.
 - **Your privacy.** Two choices: ask before listening starts, and keep your audio out of Deepgram's model training.
-- **Choose your microphone.** Pick the one you use. Avoid AirPods for the first call.
-- **Starter answers.** Pick a starter (sales, customer support, job interview practice, empty, or the web hosting example). It is copied to your own folder and you edit the copy.
-- **Run the readiness check.** Tests the mic, system audio, keys, speech service and the AI.
+- **Choose your microphone.** Avoid AirPods and other Bluetooth headsets for the first calls.
+- **Starter answers.** Ready-made answers to start from: pick one, press **Copy to my folder** and edit the copy. **Web hosting (example)** is the invented example of the practice call. Until you copy a starter or write your own answers, Wingman has no prepared answers. It still helps from what is said in the call.
+- **Run readiness check.** Tests the microphone, the system audio, the keys, the speech service and the AI. It takes about 20 seconds and costs a few cents.
 
-Every step can be skipped and reopened from **Settings, Setup guide**.
+You can open all of this again from **Settings, Setup guide**.
 
-Without the app, from the terminal: `cd app && pnpm dashboard`. See [app/README.md](../app/README.md) for all commands, settings and hotkeys.
-
-Notes:
-- `pnpm run doctor`, not `pnpm doctor` (the second one is pnpm's own command).
-- Never put keys in the repo. Wingman keeps them in the secure store of your system (macOS Keychain, Windows data protection).
-- No second screen yet? Turn on the one-screen option in the setup (Home, setup card, Allow), and never share that screen.
+<img src="ux/setup-starter-packs.png" alt="The Starter answers item open, with a Start from list: Sales, Customer support, Job interview practice, Empty and Web hosting (example), and a Copy to my folder button" width="520">
 
 ## Tour of the windows
 
-All pictures use invented data. The client, the numbers and the answers are made up.
+All pictures use invented data. Some were taken with an earlier version: a word or a button can be different in your window.
 
 ### The answer window
 
-This is the window you read during a call. Put it on the second screen. With live reading (the default) it shows one card at a time, large, and keeps the others as small chips.
+This is the window you read during a call. It opens on the second screen. With one screen it stays closed in a real call, so that it cannot end up in a screen share. You can allow it in **Settings, Setup guide, Allow**; then share one window in your call, never the whole screen.
 
-<img src="ux/answer-window-live.png" alt="The answer window with live reading: a transcript strip, one big Check card, four chips, a Context button, Catch me up and the key bar" width="560">
+<img src="ux/answer-window-live.png" alt="The answer window: the last lines of the call, one big card, small chips, a Context button, Catch me up and the key bar" width="560">
 
-1. **Header.** **Listening** means Wingman hears the call (it says **Paused** when you pause it). The dot next to it is the health dot: green means everything works, amber means something is weaker than usual (for example a weak microphone), red means something does not work. Point at it to read the reason. The pill at the end is the kind of call, for example **Client (auto)**. "(auto)" means Wingman is guessing.
-2. **What was said.** The last line of the other side and your own last line, small, so you can see what the card is about.
-3. **The card.** One big card with its line in full. The mark and the word say what it is. An answer says who wrote it: **Prepared** (you did), **AI · unverified** or **Buy time**. The other cards are **Careful**, **Suggestion** and **Fact**. A line under it says why ("Because: ...") and what it is about ("about: ..."). Check the answer before you say it.
-4. **Chips.** The cards that wait. Each chip has its label, its kind mark and its age. A bold dot means you have not seen it yet.
-5. **Context** and **Catch me up.** Context opens the open questions, the promises, the topics you wanted to cover and the earlier cards. Catch me up writes a short recap of the call so far.
-6. **Key bar.** Ctrl+Opt+A asks Wingman, M opens the rest of the card, P pauses. Press **?** to see all keys.
+1. **Top line.** **Listening** means that Wingman hears the call. The dot is green when everything works, amber when something is weaker than usual and red when something does not work. Point at it to read why. The small label, for example **Client (auto)**, is the kind of call; "(auto)" means that Wingman guessed it.
+2. **What was said.** The last line of the other side and your own last line.
+3. **The card.** One card, large, with a line that you can say. Its label tells you where it comes from:
 
-#### More on a card
+   | Label | Meaning |
+   |---|---|
+   | **Prepared** | You wrote this answer before the call. |
+   | **AI · unverified** | The AI wrote it. Check it before you say it. |
+   | **Buy time** | A safe line to say while you look for the real answer. |
+   | **Careful** | A number, date or promise needs your attention: it may not match what was said, or you made a promise. |
+   | **Suggestion** | Something you could say or ask, such as a topic you wanted to cover. |
+   | **Fact** | Something useful to know now. |
+   | **For you** | The answer to a question that you asked Wingman. |
 
-<img src="ux/answer-window-more.png" alt="The answer window with a card opened by More: three short points and a price from the brief" width="560">
+   "Because: ..." says why the card is there, and "about: ..." which question it is about. **More** opens the details.
+4. **Chips.** Small cards that wait, for example because Wingman is not sure about them. Press one to open it. A dot means that you have not seen it yet.
+5. **Context** opens a list: open questions, promises, topics not covered yet and earlier cards. **Catch me up** writes a short recap.
+6. **Key bar.** The three main keys. Press **?** to see all of them.
 
-**More** opens the rest of the card: short points, a number from your notes, and the reason. **Less** closes it. Cards are short on purpose: the line you can say comes first.
+<img src="ux/answer-window-more.png" alt="The answer window with a card opened by More: three short points and a price from the notes" width="560">
 
-#### The classic window
+Good to know:
 
-If you set the help engine to Classic in the settings file, or the AI is down, the window shows the older layout: what they said, one big answer (**Prepared** in green when it comes from your own answer pack, **AI, unverified** with a dashed border when the AI wrote it), a small "buy time" line, a **More** button with the extra panel (numbered chips for phone numbers, emails and domains, your checklist, the client card and the AI notes), and the key bar. In **Settings, Answer window layout** you can switch between **Focus** (default) and **Full**, which shows everything at once. The rest of this guide applies to both windows.
+- **Old cards step back.** After 3 minutes an answer fades. After 6 minutes it becomes a chip. A Careful card and a pinned card stay until you handle them.
+- **Rate a card** with the thumbs that show when you point at it. Under the three dots are Pin, Copy, **Fewer like this** and Dismiss. **Undo** brings a card back for 30 seconds. Wingman learns from your ratings and shows fewer cards of a kind that you rate down. It keeps only counts, no text. To reset them, open a finished call, **Details**, **What Wingman learned from your ratings**.
+- **Full layout.** **Settings, Basics, Answer window layout** switches between **Focus** (one big card, the standard) and **Full** (everything at once).
+- **Screen readers** hear a Careful card, and the first card after 90 quiet seconds. Other cards are silent, so that they do not talk over the call.
 
-#### For you cards
+### Keys
 
-A **For you** card answers a question you ask Wingman: say it out loud (Ctrl+Opt+A, or by voice when `assist.answerMe` is `always`) or type it. A sum is worked out in code, never by the AI. The card is marked **For you**, and the other side's question stays above it.
+They work from any app during a call. **Hide all** also works before and after a call. On Windows: Ctrl+Alt+Shift and the same letter.
 
-<img src="ux/for-you-card.png" alt="A For you card in Hebrew: the user's question about CDN and DNS, the answer in large text with two short points, and a For you math line, 36 + 42 = 78" width="560">
+| Key | What it does |
+|---|---|
+| Ctrl+Opt+A | Ask Wingman: your next sentence is a question for it |
+| Ctrl+Opt+B | Hide all, or show again |
+| Ctrl+Opt+U | Catch me up |
+| Ctrl+Opt+N | Add a note for the AI |
+| Ctrl+Opt+R | Show what was said in the last 30 seconds |
+| Ctrl+Opt+M | More, or less, of the card |
+| Ctrl+Opt+S | Pin the card |
+| Ctrl+Opt+H / X | Useful / not useful |
+| Ctrl+Opt+D / Z | Dismiss the card / bring it back |
+| Ctrl+Opt+L | The checklist and the details that Wingman noted |
+| Ctrl+Opt+K | Copy the newest phone number, email or web address that was said (Ctrl+Opt+1, 2 or 3: one of the last three) |
+| Ctrl+Opt+P | Pause the answer window: cards are hidden and kept. Wingman still listens |
+| Ctrl+Opt+C | Clear the cards |
+| Ctrl+Opt+Return | Start listening, when you asked Wingman to ask first |
 
-#### Cards, chips and keys
-
-- **The card is the biggest thing on screen.** What they said is one small line above it. The card shows its line in full. A long line shows three lines and a **More** button; More opens the rest. A card never ends in a cut sentence.
-- **A card Wingman is unsure about** becomes a chip, not a card. Wingman shows a card only when it is useful enough; the bar is higher for kinds of cards you rated down.
-- **Chips** are the waiting cards. A chip shows its label, or the kind word (Answer, Careful, Suggestion, Fact) when it has no label. A fact chip reads "label: value". Every chip has a small mark for its kind, its age, and a bold dot while you have not seen it yet.
-- **Old cards fade.** After 3 minutes an answer fades, its age turns amber, and a line "about: ..." says which question it answered. After 6 minutes an answer or a suggestion becomes a chip. A Careful card and a pinned card stay until you handle them.
-- **Careful.** A number, date or promise does not match what was said. A new one flashes amber and takes the card seat. The card it replaced moves to the chips.
-- **Context** is one button with a count. It opens a small list: open questions, promises, topics not covered yet, and earlier cards. **Catch me up** is the one highlighted button.
-- **Buttons on a card** (useful, not useful, more) appear when you point at the card, when the card has the keyboard focus, or when it is a minute old. Under the three dots: Pin, Copy, **Fewer like this** and Dismiss. Fewer like this tells Wingman that this kind of card was not worth showing. The card leaves, and Wingman raises the bar for that kind for the rest of the call. Undo brings the card back for 30 seconds. Wingman also remembers across calls which kinds of cards you rate down, and shows fewer of them. It keeps only counts, no text.
-- **Keys.** The window never takes the focus by itself, so the global keys (Ctrl+Opt+S pin, Ctrl+Opt+H useful, Ctrl+Opt+X not useful, Ctrl+Opt+D dismiss, Ctrl+Opt+M more, Ctrl+Opt+Z undo, Ctrl+Opt+U catch me up; on Windows Opt is Alt) are the normal way. If you give the window the keyboard focus, Tab moves between the card, its buttons and the chips, with a clear ring. Enter opens More, Esc dismisses (or closes a list first), P pins, 1 and 2 rate.
-- **Screen readers** hear a Check, and the first card after a quiet time of 90 seconds. Other cards are silent, so they do not talk over the call.
-- **Key hints** at the bottom show for the first 3 cards you ever see. After that only a small ? stays; press it to see all keys.
+If the answer window has the keyboard, Tab moves between the card, its buttons and the chips, Enter opens More and Esc dismisses.
 
 ### Home, before a call
 
-**Start** is the one main button. If Wingman is not ready (a key is missing, or the readiness check failed), Start is off and a line under it says why in plain words, with a **Fix it** button. After a failed check, a small **Start anyway** link remains. Until you have saved a first call, **Practice call** sits next to Start. The next meeting is a row of the meetings list with a **Next** tag.
+- **Start a call** starts now, with no notes.
+- **Your meetings** lists the meetings you prepared. Press **Start** on one to use its notes. The next one has a **Next** tag. A meeting stays until you delete it, and you can use it for many calls. One that you do not touch for 180 days is removed.
+- **Add meeting context…** prepares a meeting. See [Meeting context](#meeting-context-what-you-can-add).
+- **Practice call (offline, free)** plays an invented call. After your first call it moves to **More ways to start**, next to **Quick call without AI** (prepared cards only, no summary, and nothing goes to Anthropic).
+
+If Wingman is not ready, **Start a call** is off, and the line under it says why, with a button that fixes it. After a failed check there is also **Start anyway**.
 
 ### Home, during a call
 
-<img src="ux/home-window.png" alt="The Home view of the main window during a call, with the timer, a client suggestion, quiet mode and a note box" width="640">
+<img src="ux/home-window.png" alt="The Home page during a call, with the timer, a client suggestion, quiet mode and a note box" width="640">
 
-1. **Timer and state**: how long the call has run, and whether Wingman is listening. The dot next to the timer is green while it listens, and amber or red if something needs attention.
-2. **Looks like ... Confirm client**: Wingman guesses who the call is with. Press **Confirm client** if it is right. The AI then gets that client's details.
-3. **Quiet mode**: hides the cards in the answer window. They are still saved for the review.
-4. **Note for the AI** and **Ask Wingman**: type a short note, or ask a question. **Listen for my question** lets you ask by voice.
-5. **Show conversation**: the live text is hidden so it does not appear if you share your screen.
-6. **Hide all** (top of the window, **Hide all meeting content** in the menu, or Ctrl+Opt+B; on Windows Ctrl+Alt+Shift+B) closes the answer window, covers this window and keeps names out of the menu and notifications. Wingman keeps listening. **Stop call** and **Show again** stay on the cover. It stays on, also for the next call, until you press **Show again**. The cover says when the answer window is really closed. If it says **Cannot confirm**, stop sharing your screen, then press **Try to hide again** or stop the call.
-7. **Stop call** ends the call. To remove a call and everything saved from it, use **Calls**, then **Delete call**.
+1. **Timer and state.** How long the call has run, and whether Wingman is listening.
+2. **Looks like ... Confirm client.** Wingman guesses who the call is with. Press **Confirm client** if it is right.
+3. **Quiet mode** hides the cards in the answer window. They are saved, so you can see them after the call.
+4. **Note for the AI** gives Wingman background, for example "this is about the shop migration". **Ask Wingman** asks a question. **Past calls** looks in your finished calls.
+5. **So far** and **What Wingman knows** show what it understood. You can correct or remove a line.
+6. **Show conversation.** The live text is hidden at the start of each call.
+7. **Hide all** is at the top of the window.
+8. **Stop call** ends the call, saves it and writes the summary. To stop and delete at once, use **Stop and delete this call** in the menu-bar menu.
+
+### Hide all, before you share your screen
+
+Press **Hide all** at the top of the window, **Hide all meeting content** in the menu, or Ctrl+Opt+B (Windows: Ctrl+Alt+Shift+B). Wingman closes the answer window, covers its own window and keeps names out of its menu and notifications. It keeps listening and saving the call.
+
+1. The cover first says **This window is covered**, and that the answer window is being hidden. **Wait.** This normally takes less than 3 seconds, and longer while a call is starting.
+2. When it says **Meeting content is hidden**, the answer window has confirmed that it is off the screen. Now you can share.
+3. If it says **Cannot confirm the answer window is hidden**, do not share, or stop sharing. Press **Try to hide again**, or **Stop call** to close the window.
+
+It stays hidden, also for the next call, until you press **Show again** (or the key once more). Hide all cannot remove what another app shows, a picture taken before, or text you copied. Nobody has checked it yet during a real screen share, so sharing one window is still safer than sharing the whole screen.
+
+### Ask Wingman and Catch me up
+
+**Ask with your voice.** Press Ctrl+Opt+A and say your question within 10 seconds. The other people on the call hear you too, unless you mute yourself in the call app. **Ask by typing:** on Home, choose **Ask Wingman**, type and press **Ask**. Ask about the call ("what did they say about the deadline?") or anything else ("what is a CNAME record?").
+
+- "Looking…" shows at once. **The answer shows only after it is finished and checked**, all at one time. Numbers, dates and times about the call must have been said in the call or stand in your notes. If they do not, you get a line that says so, and no guess.
+- The check is strict. "2:30 PM" can be held back when the call said 14:30.
+- A sum is worked out exactly, without the AI.
+- The answer has the label **For you**. It also shows in quiet mode.
+- Wingman also answers a question that you say aloud without the key, when it is clearly for Wingman. To change this: **Settings, Advanced, AI answers to my own questions**.
+- If the AI is down, the answer comes from your notes and says **AI offline: from notes**.
+
+<img src="ux/for-you-card.png" alt="A For you card in Hebrew: the user's question about CDN and DNS, the answer in large text with two short points, and a sum, 36 + 42 = 78" width="560">
+
+**Catch me up** (the button, the menu, or Ctrl+Opt+U) shows five lines: where we are, what was decided, what is open, what you promised and what they asked of you.
 
 ### Calls
 
 <img src="ux/calls-page.png" alt="The Calls page with the next call to review, the card usefulness meter and a table of calls" width="640">
 
-1. **Next up**: the call that most needs you. **Review** opens it.
-2. **Card usefulness**: a meter of useful cards per hour, built from the calls you rated. It shows a dash until you have rated a few calls, and it names how many more it needs for a final result.
-3. **Search transcripts**: find a word in all your calls.
-4. **To do** column: **3 to rate** means three cards wait for a rating. **Summary ready** opens the written summary and email draft.
-5. **Useful per h**: the useful cards per hour of that call. It stays empty until you rate its cards. A call is marked **Real call** or **Practice**.
+- **Next up** is the call that most needs you. **Review** opens it.
+- **Card usefulness** counts the useful cards per hour in the calls you rated. Practice calls do not count.
+- **Search transcripts** finds a word in all your calls.
+- **To do** shows cards to rate, and **Summary ready**.
 
-### One call: Summary
+A call has five tabs:
 
-<img src="ux/call-detail-followup.png" alt="A finished call opening on the Summary tab: big Copy follow-up email and Copy summary buttons, the summary, next steps, decisions and the email draft" width="640">
+<img src="ux/call-detail-followup.png" alt="A finished call on the Summary tab, with the Copy follow-up email and Copy summary buttons and the email draft" width="640">
 
-1. **Real call** or **Practice** shows what kind of call it was. **Delete call** removes it.
-2. **Tabs**: **Summary**, **Rate** (mark each card useful or not), **Transcript**, **Missed questions** (questions with no card) and **Details**.
-3. **Next steps**: tick them off when done. **Me** is for you, **Client** is for the other side.
-4. **Follow-up email**: a draft written by the AI. Read it, then press **Copy follow-up email** (big button at the top; **Copy summary** is next to it). Placeholders such as `[fill in: ...]` are highlighted. The ended banner has an **Open summary** button, and a finished call opens on this tab. Rating cards (**Rate**) is optional. Wingman never sends anything.
+1. **Summary**: the summary, the decisions, the next steps (tick them off when they are done) and the open questions, with **Copy summary** and **Copy follow-up email**. The email is a draft written by the AI. Read it first. Prices, dates and promises are gaps for you to fill in, such as `[fill in: price]`.
+2. **Rate**: mark each card useful or not useful. This is optional, and it teaches Wingman what helps you.
+3. **Transcript**: what was said. Parts that were not heard are marked.
+4. **Missed questions**: questions with no card, or a late one.
+5. **Details**: speed, cost, how much you talked, what Wingman learned from your ratings, and **Export as Markdown** or **Export as JSON**.
 
-### Setup guide
+If a summary could not be written, press **Write summary**. If it says that it was made from the call notes, press **Write again with AI**. **Delete call** removes the call and everything saved from it.
 
-<img src="ux/setup-step.png" alt="The setup guide on the Home page: three steps (Try it, Connect, Allow) with the practice call open, then Make it yours (optional)" width="520">
+### The menu-bar menu
 
-1. **Set up Wingman** shows how many of the 3 steps are done ("1 of 3"). The first step, **Try it**, is a free practice call: a pretend caller talks to Wingman on your Mac, so you can see the windows before you pay for anything.
-2. **Open** shows the details of a step. **Close** hides them again.
-3. **Connect** has the two key fields (Deepgram and Anthropic). Paste a key, press **Save**, then **Test**. **Allow** covers the microphone, System Audio Recording and your screens.
-4. **Make it yours (optional)** lists About you, Your privacy, Choose your microphone, Starter answers and the readiness check.
-5. **Skip this step** is always allowed. You can come back from **Settings, Setup guide**.
-
-The **Starter answers** item offers starter packs, so you do not begin with an empty folder:
-
-<img src="ux/setup-starter-packs.png" alt="The Starter answers item open, with a Start from list: Sales, Customer support, Job interview practice, Empty pack and Web hosting example, and a Copy to my folder button" width="520">
-
-1. **Start from**: pick the starter closest to your work. **Web hosting (example)** is the invented example that the practice call uses. Until you copy a starter, Wingman has no prepared cards.
-2. **Copy to my folder** copies the starter to your own pack folder. You edit the copy there. **Not now** changes nothing.
-
-## Before a call: What Wingman knows
-
-If a meeting has context (pasted text, a file, a calendar event), Wingman shows **What Wingman knows** once, before the call starts. It lists who is joining, the kind of call, and the facts, each with the line it came from. Untick a line to leave it out, or edit it. A warning appears if two facts disagree, for example the same item with two different numbers. **Start without review** skips the step in one click. A meeting with no context goes straight to the call; that is a normal state, because Wingman learns from the call itself. The tray menu and the command line start a call without this step, because they have no window.
-
-During the call the same lists grow in the live view (**So far**, **What Wingman knows**). You can fix or remove a line there too.
+The Wingman icon in the menu bar (on Windows in the notification area, bottom right) has a menu: open Wingman, start, stop, ask, add a note, quiet mode, hide all, the readiness check, **Show log** and **Quit Wingman**. It shows **Update to Wingman x.y.z** when there is a new version. If you quit during a call, Wingman asks first, then saves the call and writes the summary (up to 20 seconds).
 
 ## Meeting context: what you can add
 
-The Meeting context box takes any of these, in any mix:
+On Home, press **Add meeting context…**. Then add any of these:
 
-- Pasted text, such as an invite, an email or notes.
-- A file: `.txt`, `.md`, `.docx`, `.eml`, `.pdf` or `.ics` (up to 12 files, 2 MB each, 40,000 characters in total). A `.docx` works on Mac and Windows. A `.pdf` needs the `pdftotext` tool (`brew install poppler` on a Mac); Windows has no such tool, so there Wingman says "Save as .txt or paste" and you paste the text instead.
-- A web address (https only).
-- A calendar link: the private `.ics` address from your calendar settings, set under Settings, "My calendar address".
-- Your next calendar event ("Use my next calendar event"). Wingman shows it and uses it only after you say yes.
+- **Text.** Paste an invite, an email or your notes into the big box.
+- **Files.** `.txt`, `.md`, `.docx`, `.eml`, `.pdf` or `.ics`: up to 12 files, 2 MB each, 40,000 characters in total. A `.pdf` needs a free tool, `pdftotext` (on a Mac: `brew install poppler`). Without it, and on Windows, paste the text instead.
+- **A web page** (only addresses that start with https).
+- **Your next calendar event.** The first time, paste the private `.ics` address from the settings of your calendar. Then **Use my next calendar event** shows the event, and Wingman uses it only after you say yes.
 
-**Whose words.** A price, date or link can be suggested as yours only when your own text holds it. Mail (`.eml`), invites, calendar events and web pages are marked **Theirs**: Wingman reads them (their text goes to your AI service too), but never gives you their prices or dates as your own words. Tick or untick **Theirs** next to a file to change it. Text you paste counts as yours, and so do files attached before version 0.0.3.
+Under **More details** you can say who is joining, your goal and what you must cover. If a **Must cover** item has not come up after 15 minutes, you get a reminder.
 
-If you change a meeting or its files after **Prepare**, press **Prepare** again (the meeting is marked **changed: prepare again**). Very long material is read only in part, and Wingman says so.
+Press **Prepare**. Wingman reads the text, and you see what it understood. Fix or remove any line. The text goes to your AI service for this. **Save** only keeps the text.
 
-Everything is read on your computer and treated as untrusted text. By default nothing else about you or your calls is sent anywhere. Three opt-in features contact the hosts you give them: a web address as context, a calendar `.ics` link, and web lookup (off by default).
+If you change the meeting later, it says **changed: prepare again**. Press **Prepare** again, or what was read before is not used. Wingman tells you when it read only part of a very long text.
+
+### Mine or theirs
+
+Wingman may suggest a price, a date or a promise as your words only when your own text says it. So it must know who wrote a file:
+
+- Emails (`.eml`), invites, calendar events and web pages start as **Theirs**. Wingman reads them, and their text also goes to your AI service, but it never gives you their prices, dates or promises as your own words.
+- Text that you paste, and your other files, count as **yours**. If the other side wrote one of those files, tick **Theirs** next to it. Pasted text has no such box: save their text as a file, add it and tick **Theirs**.
+
+### Write notes so that prices are found
+
+Before a card shows a price, Wingman checks it against your notes: is it the price of this thing, for this client, in this currency? If it cannot tell, it holds the price back and you get a safe line instead. Notes in this form work well:
+
+```text
+Client: Acme
+- Hosting: $50 a month
+- Setup: $200, one time
+- Support: from $30 a month
+- Backups are included in hosting
+
+Client: Globex
+- Hosting: $80 a month
+```
+
+1. **Put a heading "Client: Name" above the prices of each client.** Then the price of Globex is not used for Acme. "Company: Name" is not enough: Wingman can read it as your own company. In Hebrew, write **לקוח:** before the name. In Hebrew the name alone, or with only a colon after it, does not stop a price of another client.
+2. **One price per line, with its subject and its currency.** "Hosting: $50 a month", not "50".
+3. **Write figures, not words.** "$50", not "fifty dollars".
+4. **Write "from $50" for a lowest price.** Wingman then does not say that the price is $50.
+5. **Avoid tables and CSV lists.** A right price is often held back. Worse, in a table with a column for each client, the price of another client can show.
+
+If the meeting is about one client, the safest way is to put only that client in its notes. When your notes have two prices for the same thing and nobody said which client is meant, no price shows.
+
+This check is good, not perfect. Look at your notes before you say a number.
+
+## Before a call: What Wingman knows
+
+If you start a prepared meeting with context, Wingman first shows **What Wingman knows**: who is joining and the facts, each with the line it comes from. Untick a line to leave it out, or edit it. If two facts disagree, for example two numbers for the same thing, you see a warning. **Start without review** skips this step.
+
+A call from the menu, from the command line, or with no context starts without this step.
 
 ## Call kinds and modes
 
-Wingman guesses the kind of call after about 20 words: client, support, vendor, team, consult, personal or other. It never guesses an interview: that is yours to choose, because it turns on practice coaching. The kind sets how much Wingman says: a practice call gets an answer for every question; a team call gets fewer cards. The guess is shown on the **So far** card, in the review step and on a meeting row, as a guess. Choosing a kind yourself, a picker on Home and in the live view, locking the kind so a later guess cannot change it, and your own modes (up to 6, written in your pack, see [PACK-FORMAT](PACK-FORMAT.md#custom-modes)) are in this build.
+Wingman guesses the kind of call after a short time: client, support, vendor, team, consult, personal or other. The kind sets how much it says. A team call gets fewer cards.
+
+To choose it yourself, use the list next to the meeting on Home, or the one on the **So far** card during a call. **Auto** lets Wingman decide. A kind that you choose is locked, and Wingman does not change it.
+
+**Interview** is never guessed, because it turns on [practice coaching](#practice-and-prep-mode). You can also write up to 6 modes of your own: see [Custom modes](PACK-FORMAT.md#custom-modes).
 
 ## Long calls and lost connections
 
-The summary, the export and the follow-up keep every action item, decision and question of a long call. You get a warning after 72 minutes (80 percent of `budget.maxMinutesPerCall`, 90), and the call is never cut while people speak.
+The summary keeps every action item, decision and question of a long call. A warning shows after 72 minutes. The call is not cut while people speak. After 15 minutes of silence it stops by itself.
 
-If transcription loses its connection, a red bar says so and Wingman keeps trying. The part it did not hear is marked in the transcript and the summary. That audio is not transcribed later. If the summary could not be written, Home and the call say so. A summary made from the call notes, without the AI, says so too, and you can write it again.
+If the speech service loses its connection, a red bar says so and Wingman keeps trying. The part that it did not hear is marked in the transcript and the summary. It is not transcribed later, so ask the other side to repeat what matters.
 
-## The menu-bar menu
-
-The menu-bar icon has: **Open Wingman**, **Update to Wingman x.y.z** (only when there is a new version), **Start quick call**, **Start prepared meeting**, **Prepare a meeting**, **Practice call (free)**, **Start listening** (when you asked to be asked first), **Confirm client**, **Ask Wingman: my next sentence is for you**, **Catch me up: where we are**, **Add a note for the AI**, **Quiet mode**, **Stop call**, **Stop and delete this call**, **Hide all meeting content**, **Run readiness check**, **Show log** and **Quit Wingman**. A call without AI (prepared cards only) starts from Home: **Quick call without AI**. If you quit during a call, Wingman asks first; quitting stops the call, saves it and writes the summary (up to 20 seconds). If the engine does not answer to Stop, quitting ends it for you. The note window follows the interface language and works in the dark theme.
+**People you met before.** A new call can start with up to 5 short notes from earlier calls with the same person, such as a promise that is still open. They come from your own saved calls, with no AI. To turn this off: **Settings, Privacy, Remember people from earlier calls**.
 
 ## Settings
 
-Settings has five tabs: **Basics** (window language, call language, microphone, answer window, About you, the setup guide), **Keys**, **AI and cost** (AI on or off, quiet mode, summary, spend cap, nudges), **Privacy** and **Advanced** (every other setting, for example the size of the answer text). If the settings file has a mistake, Settings says what it is and offers **Back up and use defaults**. Plain words are used for every status, and a message that needs an action has a button for it (Open Keys, Allow microphone).
+Settings has five tabs. **Search settings** finds any of them by name. Most changes are used from the next call.
+
+| Tab | What is there |
+|---|---|
+| **Basics** | Window language, the language the call is heard in, microphone, answer window, About you, Setup guide |
+| **Keys** | Your two keys: save, test, remove |
+| **AI and cost** | AI on or off, quiet mode, summary, spend cap per call (2 USD), nudges about how you talk |
+| **Privacy** | Deepgram's model training, ask before listening starts, people from earlier calls, web lookup |
+| **Advanced** | Everything else, such as the size of the answer text, the calendar address, new versions and the settings file |
+
+If the settings file has a mistake, Settings names it and offers **Back up and use defaults**. The full list of settings is in [app/README.md](../app/README.md#settings-and-providers).
 
 ## Update and uninstall
 
-### Downloaded app
+### Update
 
-**The Update button.** When a new version is out, a button such as **Update to 0.1.0** shows at the top of the window and in the menu-bar menu. Press it. Wingman downloads the new version, checks it, installs it and opens again. This takes about a minute. Your data and settings stay.
+When a new version is out, a button such as **Update to 0.1.0** shows at the top of the window and in the menu. Press it. Wingman downloads the new version, checks it, installs it and opens again. Your calls, settings and keys stay.
 
-- The button is hidden during a call, and an update never interrupts one.
-- After an update, the old app is kept until the new one has started (Mac). Wingman does not install an update that cannot start, or on a Mac one that cannot read your settings.
-- On a Mac, macOS can ask for the microphone and the system audio again after an update, because the app is not signed by a known developer yet. Home then offers a free sound check (**Check sound**). If the other side is still not heard, open **System Settings, Privacy & Security** and turn Wingman off and on there.
-- If the button says that a version is out but does not install it, this copy cannot replace itself: it was built from source, it runs from the disk image, or you may not write to its folder. The button then opens the download page.
-- To never be asked: **Settings, Advanced, Tell me when there is a new version**.
+- You never see the button during a call, and an update never interrupts one.
+- **Update failed. Try again** means that your old version is still there and works. Point at the button to read why.
+- **Version x.y.z is out** means that this copy cannot replace itself: it runs from the disk image, it was built from source, or you may not write to its folder. The button opens the download page.
+- On a Mac, macOS can ask for the microphone and the system audio again. Home then shows **Wingman was updated: check the sound again**. Press **Check sound**. It is free and takes about 10 seconds.
+- To stop the question for new versions: **Settings, Advanced, Tell me when there is a new version**.
 
-You can also update by hand.
+To update by hand, download the new file from the [releases page](https://github.com/koren850/wingman/releases). On a Mac, quit Wingman, drag the new one onto Applications and choose Replace. On Windows, run the new installer.
 
-**Mac.** To update, download the new `.dmg` and drag Wingman to Applications. Replace the old copy. Your data and settings stay.
+### Go back to the old version
 
-To uninstall on a Mac:
+- **Mac.** If the new version does not start, Wingman puts the old one back by itself within about a minute and opens it.
+- **By hand (Mac and Windows).** Quit Wingman. Download the older version from the [releases page](https://github.com/koren850/wingman/releases) and install it over the new one. Your calls and settings are kept in another place and stay. On Windows this is the only way.
 
-1. In Wingman, open **Settings, Keys** and press Remove for each key.
-2. Quit Wingman. Drag it from Applications to the Bin.
-3. To delete your data and settings, delete `~/Library/Application Support/Wingman` and `~/.config/wingman`. Also delete any `Wingman-helper-*` folders in `~/Library/Application Support`.
+Going back by hand was not tried with every pair of versions. If the old version says that the settings file has a problem, press **Back up and use defaults**.
 
-**Windows.** To update, download the new `.exe` and run it. It replaces the old copy. Your data and settings stay.
+### Uninstall
 
-To uninstall on Windows:
+1. In Wingman, open **Settings, Keys** and press **Remove** for each key.
+2. Quit Wingman. On a Mac, drag it from Applications to the Bin. On Windows, open **Settings, Apps**, find Wingman and press Uninstall.
+3. Your calls and settings are still there. To delete them too, delete the two folders under [Where your files live](#where-your-files-live).
 
-1. In Wingman, open **Settings, Keys** and press Remove for each key.
-2. Quit Wingman. Open **Settings, Apps**, find Wingman and press Uninstall. This keeps your data.
-3. To delete your data and settings, delete `%APPDATA%\Wingman` (your calls, briefs and the encrypted keys) and `C:\Users\<you>\.config\wingman`. Also delete any `Wingman-helper-*` folders in `%APPDATA%`.
-
-### Built from source
-
-```bash
-wingman update                 # git pull (fast-forward only), install, rebuild the app
-wingman uninstall              # removes the app copies and the wingman link; your data stays
-wingman uninstall --purge      # also deletes your data and settings, after you type DELETE
-```
-
-The same work is done by `./install.sh --update` and `./install.sh --uninstall [--purge]`. The app starts from the folder you cloned. If you move that folder, run `./install.sh` again from the new place.
+If you built Wingman from source, see [Install, update, uninstall](DEVELOPMENT.md#install-update-uninstall).
 
 ## Where your files live
 
-Nothing about you is stored in this repository.
+Everything is on your own computer.
 
-| Folder | What is there |
-|---|---|
-| `~/Library/Application Support/Wingman/` (Mac) or `%APPDATA%\Wingman\` (Windows) | Your data: `calls/` (transcripts, cards, summaries), `briefs/` (prepared meetings, one folder each in `briefs/plans/<id>/`, with their files), `entities.json` (optional client snapshot). Override with `WINGMAN_DATA_DIR`. |
-| `~/.config/wingman/` (on Windows `C:\Users\<you>\.config\wingman\`) | `settings.yaml`, `profile.yaml`, `pack/`, and the old `keys.env` if you still have one. |
-| macOS Keychain, service `wingman` (Mac) or `<data folder>/secrets/*.dpapi` (Windows, encrypted) | Your API keys. |
+| What | Mac | Windows |
+|---|---|---|
+| Your calls, meetings and what Wingman remembers | `~/Library/Application Support/Wingman/` | `%APPDATA%\Wingman\` |
+| Your settings, your profile and your own answers | `~/.config/wingman/` | `C:\Users\<you>\.config\wingman\` |
+| Your keys | The macOS Keychain, under `wingman` | Encrypted for your Windows account, in the `secrets` folder of the first folder |
 
-If you used an older version that kept calls in the repo folder (`calls/` and `data/private/` inside the repo folder), the first start **copies** them to the new folder. It never moves or overwrites. The old folders stay until you delete them.
+On a Mac, press Cmd+Shift+G in Finder and paste a path to open it. Every file is described in [Privacy and security](PRIVACY-AND-SECURITY.md#what-is-stored-on-your-computer).
 
 ## Profile and pack
 
-- A **profile** file (`~/.config/wingman/profile.yaml`): your name and spellings, how to address you in Hebrew, a short "about", your business and your time zone (for example `Asia/Jerusalem`). Set it in **Settings, About you**, or from the terminal (see `wingman help`):
+**About you** (in Settings) holds your name, other spellings of it, how to address you in Hebrew, a few words about you and your business. It goes into the AI's instructions, so that cards fit you.
 
-  ```bash
-  wingman profile set --name Dana --spelling Dana --address female --timezone Asia/Jerusalem
-  wingman profile show
-  ```
-- A **pack** folder (`~/.config/wingman/pack/`, or `WINGMAN_PACK_DIR`): your answers (the file `bank.yaml`), house style, keyterms and topic words. Without one, a new user has no prepared cards until they copy a starter pack or write one. Wingman still helps from what is said in the call. The practice call and the demo use the invented example web/hosting pack in `app/data/example-pack/`. If your pack has its own `bank.yaml`, files it lacks are filled from the example pack, and the Readiness check lists them. File formats: [docs/PACK-FORMAT.md](PACK-FORMAT.md).
-- **Build answers from your notes.** If you have an FAQ file, `pnpm run pack:from-notes <file.txt|.md|.pdf>` (in `app/`) drafts the cards for you into a separate folder. You read and fix them, then copy them into your pack. Prices, dates and promises in your notes become safe "I will check" cards. Details: [Build answers from your notes](PACK-FORMAT.md#build-answers-from-your-notes).
-
-Do not confuse these with a **settings preset** (`app/profiles/<name>.yaml`, used with `--profile <name>`). A preset is a set of setting overrides, such as `first-client-call`. It has nothing to do with `profile.yaml`.
+**Your own answers** are a folder of plain text files that Wingman calls a pack. An answer from it shows at once, without the AI, with the label **Prepared**. The easy way to begin is **Settings, Setup guide, Starter answers**. How to write answers: [Getting started, Part 4](GETTING-STARTED.md#part-4-make-your-own-pack) and [Pack format](PACK-FORMAT.md).
 
 ## Practice and prep mode
 
-A mock-interview and practice coach: rehearse with your own notes, get suggested answers in your own words, and review after the call. It is not for live use in a real interview. Create a prepared meeting with kind `interview` (`wingman plan new --kind interview ...`; the kind is set from the command line). Attach your prep notes as background files.
+This is a coach for a practice interview: you rehearse with your own notes and look at the result after the call. It is not for a real interview or exam ([why](DECISIONS.md#adr-35-scope-no-real-job-interviews-or-exams)).
 
-In this mode:
+1. Press **Add meeting context…** and add your notes. Press **Save** or **Prepare**.
+2. In the list of meetings, choose **Interview** for this meeting.
+3. Start the meeting, and let a friend ask the questions.
 
-- Every question gets an answer, with no card limit.
-- There are no "Buy time" lines.
-- Answers are built from your notes only, never invented experience.
-- The AI may not write a salary figure. Salary comes only from your own prepared card.
-- There are no fact cards and no self-check cards.
-- To use your own prepared answers, add the meeting note `Prepared cards: /full/path/cards.yaml`. The file has the same format as the answer bank ([docs/PACK-FORMAT.md](PACK-FORMAT.md#cards-for-a-practice-meeting)). For that call it replaces the normal bank. Each meeting can point to its own file.
-
-Real interviews and exams that forbid outside help are out of scope ([ADR 35](DECISIONS.md#adr-35-scope-no-real-job-interviews-or-exams)). You are responsible for following the rules that apply to you.
+Every question gets an answer, built from your notes. There are no "Buy time" lines, no fact cards and no cards about what you said. The AI may not write a salary figure, or name a tool that your notes do not mention. Prepared cards for a practice interview need the command line: see [Cards for a practice meeting](PACK-FORMAT.md#cards-for-a-practice-meeting).
 
 ## Group call mode
 
-For calls with several people on the other side (needs `stt.speakers`, on by default; turn it off with `flow.enabled: false`). The setting keys still start with `flow`.
+When there are several people on the other side, Wingman tells their voices apart (Speaker 1, Speaker 2, or a name it heard).
 
-- When two or more of them talk to each other and you are quiet, a muted line shows who is talking and about what. Answer cards wait (`flow.holdCards`). Price and date cards, and questions with your name, still show.
-- When someone turns to you (says your name, or "you" right after their own discussion), an orange alert shows who.
-- Nothing is kept between calls. Names only live for the call.
+- When they talk to each other and you are quiet, a small line says **Talking among themselves**, with who and about what. Answer cards wait. Cards about prices and dates, and questions with your name, still show.
+- When one of them turns to you, a line says **Addressing you**.
+
+To turn it off, write `flow: {enabled: false}` in the settings file.
 
 ## A phone call on speaker
 
-For a call on your phone, put the phone on speaker next to the computer. In **Prepare**, add a note to the meeting that says **phone call on speaker**, **speakerphone** or **phone mode** (in Hebrew: **טלפון ברמקול**), and start the call from that meeting. One microphone then hears both of you, and Wingman tells the two voices apart. From the command line, `WINGMAN_PHONE=1` does the same.
+Wingman can also help when the call is on your phone: the phone is on speaker next to the computer, and one microphone hears both of you.
+
+**The window has no switch for this yet.** Text in the meeting box does not turn it on. You need the `wingman` command, which only a [copy built from source](#command-line) has:
+
+```bash
+wingman plan set --id <id> --add-note "phone call on speaker"
+wingman start --plan <id>
+```
 
 Limits:
 
-- A quick call has no notes, so it cannot use phone mode.
-- The louder voice is taken as you. Sit close to the computer and keep the phone a little further away. If the guess is wrong there is no button to swap the two yet.
-- It needs speaker labels from the speech service (Deepgram or Soniox, not Gladia), which adds to the speech-to-text cost.
-- Headphones do not work with it, and the echo filter is off.
-- It is new and little tested on real calls. Expect some lines to be given to the wrong person, more so in Hebrew or in a noisy room.
+- The louder voice is taken as you. Sit close to the computer and keep the phone a little further away. There is no button to swap the two.
+- It does not work with headphones, or with Gladia as the speech service.
+- It is new and little tested. Expect some lines to be given to the wrong person, more so in Hebrew or in a noisy room.
 
 ## Languages
 
 Wingman works in **English** and **Hebrew**, and in calls that mix them.
 
-- **Language of the call.** Settings, "Language the call is heard in" (`stt.language`). The default is `multi`: speech to text hears Hebrew and English in the same call. Choose `he` or `en` to force one language, which can be steadier on short clips.
-- **Language of the windows.** The Wingman window follows your system language (**Settings, Basics, Window language**: Same as the system, English or Hebrew). The answer window, the menu and the warnings follow `ui.language` (**Answer window language**: Automatic, Hebrew or English). Automatic is your system language, and English when the call language is English only. Changing Window language sets both. A call started from a terminal without the app reads Automatic as Hebrew. Hebrew is shown right to left.
-- **Language of the cards.** A card is written in the language of the call. The summary and the follow-up email follow it too.
-- **Other languages are not supported yet.** If a call is in another language, Wingman shows a notice and suggests no lines to say, because its price, date and promise checks read English and Hebrew only. Other cards may still appear. The speech service and the AI themselves handle many languages, so more can be added. What is missing is Wingman's own language file (question hints, and the price, date and promise guards) and the window texts. A developer adds a language in [Development, Adding a language](DEVELOPMENT.md#adding-a-language).
-
-## How Wingman decides and remembers
-
-Wingman does not wait for a question mark. It works in three steps.
-
-1. **It remembers the call.** While the call runs, a small AI model keeps short notes: the topic, who is there, the numbers that were said (and who said them), what was promised, what is still open, what was decided. The notes are updated when enough new words were said, at most every 20 seconds, and older notes are folded into a summary every few minutes so a long call stays small. You can see them in the live view (**So far**, **What Wingman knows**) and fix or remove a line. Context you add before the meeting is the first content of the notes. The notes stay on your computer, in the call folder. A new call can start with up to 5 short "Last time" facts about people you met before.
-2. **It looks at each new line.** A direct question to you goes to the AI at once. Other lines wait in a short window, and the AI sees the last minute or so of the call and the notes. It then decides whether a short private nudge helps at this moment: an answer, a check on a number, a prompt for a topic you wanted to cover, a fact. Most lines get no card. Code checks the numbers you say against your notes and the call, with no AI call.
-3. **It checks before it shows.** Your own prepared answers come first and need no AI. Guards in code replace any price, date or promise in AI text with a safe "Buy time" line. Cards the AI is unsure about become small chips. If the AI is down or the spend cap is reached, a language-neutral floor (question marks from speech to text, digits and money, your name, short sentence shape) and your prepared answers keep working, and a calm bar says "AI paused".
-
-Details and reasons: [Architecture](ARCHITECTURE.md#moment-core) and [DECISIONS](DECISIONS.md).
+- **The call.** **Settings, Basics, Language the call is heard in**. The standard is **Hebrew and English mixed**. Choose **Hebrew only** or **English only** if a call uses one language; this can be steadier.
+- **The windows.** **Settings, Basics, Window language**: same as the system, English or Hebrew. It also sets the answer window, the menu and the warnings. To have those in another language than the window, change **Answer window language** after it.
+- **The cards, the summary and the email** are in the language of the call.
+- **Other languages are not supported yet.** Wingman shows a notice and suggests no lines to say, because its checks for prices, dates and promises read only English and Hebrew. Other cards may still appear. Developers can [add a language](DEVELOPMENT.md#adding-a-language).
 
 ## Mac and Windows
 
-Almost everything is the same on both. The differences:
+Almost everything is the same. The differences:
 
-| | macOS | Windows |
+| | Mac | Windows (beta) |
 |---|---|---|
-| Keys | Keychain (service `wingman`) | Encrypted for your Windows account (Windows data protection), in the data folder |
-| Data folder | `~/Library/Application Support/Wingman/` | `%APPDATA%\Wingman\` |
-| Settings, profile, pack | `~/.config/wingman/` | `C:\Users\<you>\.config\wingman\` |
 | Permissions | Microphone and System Audio Recording | Microphone only |
-| Hotkeys | Ctrl+Opt+... (Control and Option) | Ctrl+Alt+Shift+... (the same letters; Shift keeps them apart from AltGr) |
-| Menu | Menu-bar icon | Icon in the notification area (system tray) |
-| Install | `.dmg`, drag to Applications | `.exe`, one click, no administrator rights |
-| Command line (`wingman ...`) | Developer feature, needs a checkout | Not available |
+| Keys on the keyboard | Ctrl+Opt+... | Ctrl+Alt+Shift+... |
+| Menu | Icon in the menu bar | Icon in the notification area (system tray) |
+| A new version that does not start | The old one comes back by itself | Install the old one by hand |
 
-Windows audio capture has been tested with fakes only; please report problems.
+The Windows app has not been run on a real Windows computer yet. Please [tell us what you see](TROUBLESHOOTING.md#reporting-a-bug).
 
 ## Words used in Wingman
 
-The window uses plain words. Some older docs, file names and settings keep the internal names. This table links the two. Names in files and settings did not change.
+The window uses plain words. Older documents, file names and settings can use other words for the same thing.
 
-| Old or internal term | Name in the app | What it means |
+| In the app | Other names | What it means |
 |---|---|---|
-| Bank, answer bank (`bank.yaml`) | Your answers | The answers you wrote before the call. Cards from it are marked **Prepared**. |
-| Pack, answer pack | Starter answers / your answers folder | The folder of your answers, tone rules and word lists. |
-| Bank card | Prepared | An answer from your own files. Local and instant. |
-| AI card | AI · unverified | An answer written by the AI. Check it before you say it. |
-| Stall line | Buy time | A safe line to say while the real answer is found. |
-| Moment | (not shown) | A point in the call where a short private nudge would help. The engine decides moment by moment if a card is useful. |
-| Live reading, `moments.engine: v2` | Live reading (default) | The AI reads the call as it grows and decides when a card helps. |
-| Classic, `moments.engine: legacy` | Classic (rollback) | The older mode that reacts to questions. Also what runs with no AI. |
-| Scripted, recorded | (docs only) | A number from replies written in advance, or from the real AI. |
-| Call frame | About the call | What kind of call it is, its topic and goal, and a checklist of what to cover. |
-| Frame kind | Client, Support, Vendor, Team, Consult, Personal, Interview, Other | The kind of call. |
-| Flow mode | Group call mode | Several people on the other side: cards wait while they talk to each other. |
-| Capture chip | Detail 1 to 3 (phone, email, domain) | Details Wingman picked up, ready to copy. |
-| Reflex | Answers (in the cost table) | The part that writes answers while someone speaks. |
-| STT | Speech to text | Turns the call audio into text. Shown as a cost. |
-| LLM | AI | The model that writes answers. Shown as a cost. |
-| Haiku tag | AI decision | What the AI chose for a question: No card, Buy time, Prepared or AI. |
-| Latency | Time to answer | How long after the question a card showed. |
-| Degrade ladder, rung | Health bar | The steps Wingman takes when something is slow or down. |
-| Brief, plan, prepared meeting | Plan, prepared meeting | The notes for one specific call. |
-| Doctor | Readiness check | Tests the microphone, system audio, keys and services. |
+| Your answers, Starter answers | bank (`bank.yaml`), pack | The answers that you wrote before the call. |
+| Prepared | bank card | An answer from your own files. |
+| AI · unverified | AI card | An answer that the AI wrote. Check it before you say it. |
+| Buy time | stall line | A safe line to say while the real answer is found. |
+| Careful | check, self-check | Something you said, or a number, needs a second look. |
+| Suggestion | prompt | Something you could say or ask. |
+| Meeting | plan, brief, prepared meeting | The notes for one call. |
+| About the call | call frame | The kind, topic, goal and checklist of a call. |
+| Client, Support, Team and so on | kind, mode | The kind of call. |
+| Group call mode | flow | Several people on the other side. |
+| Readiness check | doctor | Tests the microphone, system audio, keys and services. |
+| Notices, the coloured bars | health, degrade ladder | What Wingman says when something is slow or down. |
+| Speech to text | STT | Turns the sound of the call into text. |
+| AI | LLM, Haiku | The model that writes answers. |
+| AI decides | live reading, `moments.engine: v2` | The AI reads the call and decides when a card helps. This is the standard. |
+| Classic | `moments.engine: legacy` | The older way that reacts only to questions. You turn it on in the [settings file](../app/README.md#settings-and-providers). |
 
-## Ask the call and Catch me up
-
-- **Catch me up** (Ctrl+Opt+U): a sheet with five lines: where we are, decided, open, you promised, they asked of you. It fills in about two seconds. `wingman recap` prints the same in the terminal.
-- **Ask the call**: type `ask what did they say about the deadline?` or run `wingman ask "..."`. Wingman looks in what it learned in the call, then in the transcript, then uses general knowledge. If the call does not say, it says so. It never invents a number.
-- **Follow-up**: `wingman followup` prints a draft message for the other side from the saved call. Prices, dates and promises show as `[fill in]` for you to complete.
-- **Pre-meeting digest**: `wingman digest` reads pasted notes and files and finds people, agenda, facts and likely questions. This is optional. With no AI, the raw text is kept as background.
-- **Meeting context box**: one box for everything Wingman should know before a call (what you can add: [Meeting context](#meeting-context-what-you-can-add)). Below the box, "Wingman understood: ..." says what it took from it, and "What Wingman knows" lists each fact with where it came from. You can remove any fact.
-- **Web addresses and calendar**: only public https pages are read (8 seconds, 1 MB). Addresses inside your network are refused. For the calendar, paste the private .ics address from your calendar settings into Settings, "My calendar address". Wingman picks the meeting nearest to now, shows it, and uses it only after you say yes.
-- **Last time**: when a person on the call was on an earlier call, the new call starts with up to 5 short notes (open promises first, then the last topic). The first time that person is named, one Fact card may show a note. This is local and uses no AI call. Turn it off with "Remember people from earlier calls".
-- When the AI is offline, answers come from your notes and are labelled "AI offline: from notes".
+How Wingman decides, for readers who want to know more: [Architecture, Moment core](ARCHITECTURE.md#moment-core).
 
 ## Command line
 
-The `wingman` command is a Mac and developer feature. It needs a checkout of the source and `./install.sh` on a Mac. The downloaded app, and Windows, do not have it; use the app window and the menu-bar menu there.
+The `wingman` command is for developers on a Mac. The downloaded app and Windows do not have it: use the window and the menu there. It needs a copy built from source with `./install.sh` ([steps](GETTING-STARTED.md#build-from-source-developers-only)). Open Wingman first, because the command talks to the running app.
 
 ```bash
-cd app
-pnpm -s wingman help         # full help
-pnpm -s wingman status       # is the app running, is a call live
-pnpm -s wingman start --practice
-pnpm -s wingman start --quick           # no Plan; or: wingman plan list, then wingman start --plan <id>
-```
-
-After `./install.sh` you can type `wingman ...` from any folder.
-
-A prepared meeting for a client call, then a start (these talk to the running app, so open Wingman first):
-
-```bash
-wingman plan new --title "Hosting move" --at "2026-11-03 14:30" --who "Dana, Levy Studio" --kind client \
-  --topic "hosting move" --goal "agree migration date" --must "price" --must "downtime window"
+wingman help                       # everything it can do
+wingman status                     # is the app running, is there a call
+wingman plan new --title "Hosting move" --at "2027-01-12 14:30" --who "Dana, Levy Studio" --kind client \
+  --goal "agree migration date" --must "price" --must "downtime window"
 wingman plan list                  # shows the id of each meeting
-wingman start --plan <id>          # or: wingman start --quick
+wingman start --plan <id>          # or: wingman start --quick, wingman start --practice
 wingman live --follow              # transcript and cards in the terminal
+wingman ask "what did they say about the deadline?"
+wingman recap                      # Catch me up
 wingman stop                       # saves the call and writes the summary
 wingman calls summary latest       # read the summary
 ```
 
-The `wingman` command talks to the running menu-bar app over an owner-only local socket. It cannot read API keys. By default the app asks you in a window before it starts a real call that came from the command line (setting `privacy.askBeforeCliStart`), and before it deletes a call.
+Before it starts a real call or deletes one, the app asks you in a window. The command cannot read your keys. Without the link in `~/.local/bin`, run `pnpm -s wingman ...` in `app/`.
 
-Next: [Examples](EXAMPLES.md) · [Pack format](PACK-FORMAT.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Privacy and security](PRIVACY-AND-SECURITY.md)
+Next: [Troubleshooting](TROUBLESHOOTING.md) · [Privacy and security](PRIVACY-AND-SECURITY.md) · [Examples](EXAMPLES.md) · [Pack format](PACK-FORMAT.md)
