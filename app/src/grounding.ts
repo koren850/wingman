@@ -3,6 +3,8 @@
 // no model. When two statements fit equally well the claim is not backed: the user then gets the neutral "let me check" line, which is always safe to say.
 import { LANGUAGES, SHARED_DATE } from "./lang/index.ts";
 import type { ClaimWords } from "./lang/index.ts";
+import { OWN_NAME, SOURCE_BREAK, headsOf } from "./headings.ts";
+import type { Head } from "./headings.ts";
 
 const DATE = [...SHARED_DATE, ...LANGUAGES.flatMap((l) => l.guards.date)].map((r) => new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"));
 const CLAIMS: ClaimWords[] = LANGUAGES.map((l) => l.claims);
@@ -14,7 +16,7 @@ const any = (pick: (c: ClaimWords) => RegExp) => {
   const res = CLAIMS.map(pick);
   return (s: string) => res.some((r) => r.test(s));
 };
-const isWithdrawnBefore = any((c) => c.withdrawnBefore);
+export const isWithdrawnBefore = any((c) => c.withdrawnBefore);
 const isWithdrawnAfter = any((c) => c.withdrawnAfter);
 const isOpen = any((c) => c.open);
 const isCurrent = any((c) => c.current);
@@ -23,6 +25,20 @@ const isAtLeast = any((c) => c.atLeast);
 const isAtMost = any((c) => c.atMost);
 const isGiven = any((c) => c.given);
 const isTime = any((c) => c.time);
+const isRefusedBefore = any((c) => c.refusedBefore);
+const isRefusedAfter = any((c) => c.refusedAfter);
+const isTentative = any((c) => c.tentative);
+const isAsking = any((c) => c.asks);
+const isOpenHead = any((c) => c.openHead);
+const isOrdinaryForm = any((c) => c.ordinaryForm);
+const isDenying = any((c) => c.denies);
+const isPast = any((c) => c.past);
+const isProposing = any((c) => c.proposes);
+const SPELLED = CLAIMS.flatMap((c) => c.spelled);
+const isClientLabel = any((c) => c.clientLabel);
+const isCompanyLabel = any((c) => c.companyLabel);
+const TOPIC = new Set(CLAIMS.flatMap((c) => [...c.topic]));
+const SECTION = new Set(CLAIMS.flatMap((c) => [...c.section]));
 const JOIN = new RegExp(`,\\s+(?!20\\d\\d\\b)|\\s+[–—]\\s+|${CLAIMS.map((c) => c.joins.source).join("|")}`, "iu");
 const UNITS = CLAIMS.flatMap((c) => Object.entries(c.units));
 
@@ -31,7 +47,17 @@ const MONEY = /[\p{Sc}%％٪]/u;
 const isPercent = (f: string) => /[%％٪]/u.test(f);
 const trimFig = (s: string) => s.replace(/[.,]+$/, "").replace(/\s+/g, "");
 
-type Statement = {
+type Above = {
+  words: string[];
+  /** "Client: Globex" names someone for sure. "Globex" alone does by its form, or because the headings next to it give another price for the same thing. */
+  client: boolean;
+  name: boolean;
+  /** The user's own business. */
+  own: boolean;
+  /** The words of all headings of the material that are not topics: a question that has one asks about that heading. */
+  all: ReadonlySet<string>;
+};
+export type Statement = {
   text: string;
   /** What it is about: the content words, without figures, units and filler. */
   words: string[];
@@ -52,14 +78,26 @@ type Statement = {
   withdrawn: boolean;
   open: boolean;
   current: boolean;
+  /** "We cannot offer", "may be", a question: no support for a plain yes, only for a line that says the same. */
+  refused: boolean;
+  tentative: boolean;
+  asked: boolean;
+  /** The headings above it ("Client: Globex"), without words that only name a part of the document. */
+  heads: Above[];
+  /** A line to say: it denies its own figure ("not $500"). */
+  denies: boolean;
+  /** The heading right above it, as it is written ("Not included"), while it still holds. */
+  under?: string;
 };
 
 /** The unit that `s` starts with: " per month with daily backups" is a month. */
 const unitAt = (s: string): string | undefined => UNITS.find(([, re]) => s.trimStart().search(re) === 0)?.[0];
 /** The unit right after the price wins: "$180 per month with daily backups" is a price per month. */
 const unitOf = (s: string, afterPrice = ""): string | undefined => unitAt(afterPrice) ?? UNITS.find(([, re]) => re.test(s))?.[0];
+/** An abbreviation is one word: מע"מ. */
+const oneWord = (s: string) => s.replace(/(?<=[א-ת])["״](?=[א-ת](?![א-ת]))/gu, "");
 const wordsOf = (s: string) =>
-  s
+  oneWord(s)
     .toLowerCase()
     .split(/[^\p{L}\p{N}'’]+/u)
     .map((w) => w.replace(/['’]s?$|^['’]/gu, ""))
@@ -69,7 +107,7 @@ const tokens = (s: string) => wordsOf(s).filter(isContent);
 /** Runs of content words. A filler word, a figure or punctuation ends a run; a joining word ("for", "of") does not. */
 function namesOf(s: string): string[][] {
   const out: string[][] = [];
-  for (const part of s.split(/[^\p{L}\p{N}'’\s\-־]+/u)) {
+  for (const part of oneWord(s).split(/[^\p{L}\p{N}'’\s\-־]+/u)) {
     let run: string[] = [];
     for (const w of wordsOf(part)) {
       if (LINK.has(w)) continue;
@@ -83,8 +121,16 @@ function namesOf(s: string): string[][] {
   }
   return out;
 }
-/** "five users" -> "5 users", so a number word can be compared. */
-const digitWords = (s: string) => s.replace(/(?<!\p{L})\p{L}{2,5}(?=\s+\p{L})/gu, (w) => DIGITS.get(w.toLowerCase()) ?? w);
+const NUMBER_WORD = [...DIGITS.keys()].join("|");
+const IN_WORDS = new RegExp(`(?<![\\p{L}\\p{N}])(${NUMBER_WORD})(?:[ ־-]ו?(${NUMBER_WORD}))?(?=\\s+\\p{L}|\\s*[.,;!?]|\\s*$)`, "giu");
+/** "five users" -> "5 users", "twenty-five" -> "25", "Five." -> "5.", so a number word can be compared. */
+const digitWords = (s: string) =>
+  SPELLED.reduce((t, [re, to]) => t.replace(re, to), s).replace(IN_WORDS, (all, a: string, b?: string) => {
+    const [x, y] = [a, b ?? ""].map((w) => Number(DIGITS.get(w.toLowerCase()) ?? 0)) as [number, number];
+    if (!y) return String(x);
+    if (x >= 20 && y < 10) return String(x + y);
+    return x < 10 && y === 10 ? String(x + y) : all.replace(a, String(x)).replace(b!, String(y)); // Hebrew teens: "חמישה עשר"
+  });
 
 function parsePiece(text: string): Statement {
   const spans: [number, number][] = [];
@@ -146,12 +192,17 @@ function parsePiece(text: string): Statement {
     small,
     dates,
     unit: unitOf(text, money.length === 1 ? text.slice(paid) : ""),
+    refused: isRefusedBefore(text.slice(0, first)) || (last > 0 && isRefusedAfter(text.slice(last))),
+    tentative: isTentative(text),
+    denies: isDenying(text.slice(0, first)) || (last > 0 && isWithdrawnAfter(text.slice(last))),
+    asked: false,
+    heads: [],
     withdrawn: isWithdrawnBefore(text.slice(0, first)) || (last > 0 && isWithdrawnAfter(text.slice(last))),
     open: isOpen(text),
     current: isCurrent(text),
   };
 }
-const hasFigure = (s: Statement) => s.money.length + s.numbers.length + s.dates.length > 0;
+export const hasFigure = (s: Statement) => s.money.length + s.numbers.length + s.dates.length > 0;
 /** The counts in a text with the word after them: "15 sites". */
 const countsOf = (text: string) =>
   [...text.matchAll(/(?<![\p{Sc}\p{Nd}.,])(\p{Nd}[\p{Nd}.,]*)(?!\s?[\p{Sc}%％٪])\s+(\p{L}+)/gu)].map((m) => ({ n: figKey(m[1]!), noun: m[2]!.toLowerCase() }));
@@ -167,10 +218,15 @@ const isSameDay = (s: Statement, before: Statement) =>
   !/\p{L}/u.test(s.text.toLowerCase().replace(s.dates[0]!, "")) &&
   /\p{Nd}/u.test(s.text) !== /\p{Nd}/u.test(before.dates[0]!);
 
+/** "Maybe" or "probably" on its own: it is about the part next to it. */
+const isOnlyMaybe = (s: Statement) => s.tentative && !tokens(CLAIMS.reduce((t, c) => t.replace(c.tentative, " "), s.text)).length;
+
 /** Splits a text into statements: one figure (or one set of figures about one thing) each. A part with a figure and no subject takes the subject of the parts before it. */
 export function statementsOf(text: string): Statement[] {
   const out: Statement[] = [];
-  for (const sentence of digitWords(text).split(/[\n;!?]+|\.(?=\s|$)/)) {
+  const parts = digitWords(text.replace(/[^\S\n]{4,}/g, "   ")).split(/([\n;!?]+|\.(?=\s|$))/); // a sentence, its end mark, the next sentence ...
+  for (let i = 0; i < parts.length; i += 2) {
+    const sentence = parts[i]!;
     if (!sentence.trim()) continue;
     let lead: Statement[] = [];
     let prev: Statement | undefined;
@@ -196,6 +252,7 @@ export function statementsOf(text: string): Statement[] {
       }
       if (!hasFigure(s)) {
         if (prev && s.open) prev.open = true; // "by Friday, not confirmed yet"
+        if (prev && isOnlyMaybe(s)) prev.tentative = true; // "by Friday, maybe"
         if (prev && !s.words.length) {
           prev.unit ??= s.unit; // "$50, per month"
           continue;
@@ -212,14 +269,28 @@ export function statementsOf(text: string): Statement[] {
         s.words = [...new Set(from.flatMap((x) => x.words))];
         s.names = from.flatMap((x) => x.names);
         if (lead.some((x) => x.withdrawn || isWithdrawnBefore(x.text))) s.withdrawn = true;
+        if (lead.some((x) => isDenying(x.text))) s.denies = true;
+        if (lead.some((x) => x.refused)) s.refused = true;
       }
+      if (lead.some(isOnlyMaybe)) s.tentative = true; // "Maybe, hosting is $500"
       out.push(s);
       prev = s;
       lead = [];
     }
+    markAsked(group, parts[i + 1]?.includes("?") ?? false);
   }
   return out;
 }
+/** "Can we offer hosting for $500?" asks, all of it. In "Hosting is $500, does that work for you?" only the end asks; a one-word end ("right?") asks about the rest. */
+function markAsked(group: readonly Statement[], mark: boolean): void {
+  const last = group.at(-1);
+  const tag = mark && last && group.length > 1 && !/\s/.test(last.text.trim());
+  const from = tag ? 0 : group.findIndex((s) => isAsking(s.text));
+  group.forEach((s, i) => (s.asked = (from >= 0 && i >= from) || (mark && s === last)));
+}
+/** May `s` back what `claim` says? A plain claim needs a plain statement; "we cannot offer it for $500" is backed by a refusal too. */
+export const counts = (s: Statement, claim: Statement) =>
+  !s.withdrawn && !s.open && (claim.refused || !s.refused) && (claim.tentative || !s.tentative || isProposing(claim.text)) && (claim.asked || !s.asked);
 
 // ---------- the same word in two forms ("deliver" / "delivery", "אחסון" / "האחסון"), without a dictionary
 const forms = (w: string): string[] => {
@@ -234,9 +305,13 @@ const alike = (a: string, b: string): boolean => {
   return n >= 4 && n >= 0.6 * Math.max(a.length, b.length);
 };
 const sameWord = (a: string, b: string) => forms(a).some((x) => forms(b).some((y) => alike(x, y)));
+const isTopic = (w: string) => [...forms(w), w.replace(/s$/, "")].some((f) => TOPIC.has(f));
 /** Do the two lists have a word in common, in any of its forms? */
 export const shareWord = (a: readonly string[], b: readonly string[]): boolean => a.some((x) => b.some((y) => sameWord(x, y)));
-const shared = (subject: readonly string[], s: Statement) => subject.filter((w) => s.words.some((x) => sameWord(w, x))).length;
+export const shared = (subject: readonly string[], s: Statement) => subject.filter((w) => s.words.some((x) => sameWord(w, x))).length;
+/** The same for the headings above it. It only decides between two statements: "Hosting: $50" under "Setup" does not back a price of the setup. */
+export const above = (subject: readonly string[], s: Statement) =>
+  s.heads.length ? subject.filter((w) => s.heads.some((h) => h.words.some((x) => sameWord(w, x)))).length : 0;
 
 const figKey = (f: string) =>
   f
@@ -274,7 +349,8 @@ function qualifiers(names: readonly string[][], w: string, known: readonly strin
  * The two are about different things: the same word with another client, plan or service next to it ("Acme hosting" / "Globex hosting"), or a call or a review of the thing
  * where the claim is about the thing itself. A source that names nobody is a general statement and still counts.
  */
-function otherScope(claimNames: readonly string[][], claimWords: readonly string[], s: Statement): boolean {
+export function otherScope(claimNames: readonly string[][], claimWords: readonly string[], s: Statement, who?: Strangers): boolean {
+  if (who && otherOwner(who, claimWords, s)) return true;
   if (s.names.some((run) => run.some((x) => claimWords.some((w) => sameWord(w, x))) && run.some((x) => isEvent(x) && !claimWords.some((w) => sameWord(w, x)))))
     return true;
   return claimWords.some(
@@ -282,26 +358,79 @@ function otherScope(claimNames: readonly string[][], claimWords: readonly string
   );
 }
 
+/** The names a text says something is for: "for Acme", "Acme's". */
+export const whomOf = (text: string): string[] =>
+  CLAIMS.flatMap((c) => [...text.matchAll(c.forWhom)].flatMap((m) => tokens(m[1] ?? m[2] ?? ""))).filter((w) => !GENERIC.has(w) && !isTopic(w) && !isTime(w));
+/** A capital inside a sentence. "SSL" is a thing. */
+const CAPITAL = /(?<=[\p{L}\p{N}]['’]?\s)\p{Lu}\p{Ll}[\p{L}\p{N}]*/gu;
+type Strangers = { names: string[]; first: string[]; words: string[] };
+/**
+ * Whom a line and its question may be about: real names only. "How much is a quick oil change?" names nobody. `first`: a capital that opens the line can also be
+ * an ordinary word ("Managed hosting"), so it counts only against a client that the notes call one.
+ */
+export function strangersIn(claim: Statement, asked: readonly Statement[]): Strangers {
+  const all = [claim, ...asked];
+  const real = (w: string) => !GENERIC.has(w) && !isTopic(w) && !isTime(w) && !SECTION.has(w);
+  // "אחסון לדנה": the Hebrew "for" is a part of the word
+  const hebrew = all.flatMap((s) =>
+    s.names.filter((run) => run.length > 1).flatMap((run) => run.filter((w) => /^ל[א-ת]{3,}$/.test(w) && !forms(w).some((f) => !real(f)))),
+  );
+  // "Hi Tom, how much ...": the one who is spoken to
+  const greeting = (s: Statement) => s === s.group[0] && s.group.length > 1 && s.text.split(" ").length <= 3;
+  const inside = all
+    .filter((s) => !greeting(s))
+    .flatMap((s) => [...s.text.matchAll(CAPITAL)].flatMap((m) => tokens(m[0])).filter((w) => real(w) && s.words.includes(w)));
+  const opens = /^\P{L}*(\p{Lu}\p{Ll}[\p{L}\p{N}]*)\s+\p{Ll}/u.exec(claim.text)?.[1]?.toLowerCase();
+  const first = opens && real(opens) && claim.words.includes(opens) && !asked.some((q) => wordsOf(q.text).includes(opens)) ? [opens] : [];
+  return { names: [...new Set([...all.flatMap((s) => whomOf(s.text)), ...hebrew, ...inside])], first, words: all.flatMap((s) => s.words) };
+}
+/**
+ * The claim is about someone else than the heading above the statement ("Client: Globex"). It takes both sides: a name in the claim or its question that neither the
+ * statement nor its headings know, and a heading that names someone. A heading of the notes that is asked for by its words ("in Old Town") always counts.
+ */
+function otherOwner(who: Strangers, claimWords: readonly string[], s: Statement): boolean {
+  const others = s.heads.filter((h) => !h.own && !h.words.some((x) => claimWords.some((w) => sameWord(w, x))));
+  if (!others.length) return false;
+  const known = [...s.words, ...s.heads.flatMap((h) => h.words)];
+  const strange = (list: readonly string[]) => list.filter((n) => !known.some((k) => sameWord(k, n)));
+  if (strange(who.words.filter((w) => forms(w).some((f) => others[0]!.all.has(f)))).length) return true;
+  const names = strange(who.names);
+  return others.some((h) => (names.length > 0 && (h.client || h.name)) || (h.client && strange(who.first).length > 0));
+}
+
 function backed(claim: Statement, family: Family, fig: string, own: readonly Statement[], asked: Statement[]): Statement | undefined {
   const askedWords = [...new Set(asked.flatMap((a) => a.words))];
   const subject = claim.words.length ? claim.words : askedWords;
   const all = [...new Set([...subject, ...askedWords])];
   const unit = family === "money" ? (claim.unit ?? asked.map((a) => a.unit).find(Boolean)) : undefined;
-  const valid = own.filter((s) => !s.withdrawn && !s.open);
+  const valid = own.filter((s) => counts(s, claim));
+  const who = strangersIn(claim, asked);
   const names = [...claim.names, ...asked.flatMap((a) => a.names)];
   const fits = valid.filter(
-    (s) => holds(s, family, fig) && (!unit || s.unit === unit) && (family !== "money" || !s.bound || s.bound === claim.bound) && !otherScope(names, all, s),
+    (s) =>
+      holds(s, family, fig) && (!unit || s.unit === unit) && (family !== "money" || !s.bound || s.bound === claim.bound) && !otherScope(names, all, s, who),
   );
   if (!fits.length) return undefined;
-  const rivals = valid.filter((s) => figures(s, family).length && !holds(s, family, fig) && !(unit && s.unit && s.unit !== unit));
-  if (!subject.length) return rivals.length ? undefined : fits[0];
+  // a date that is only likely still puts another date in doubt; a refusal or a question does not
+  const rivals = own.filter(
+    (s) =>
+      (counts(s, claim) || counts(s, { ...claim, tentative: true })) &&
+      figures(s, family).length &&
+      !holds(s, family, fig) &&
+      !(unit && s.unit && s.unit !== unit),
+  );
+  if (!subject.length) {
+    // "Hourly rate: $95" has no subject either: it is the one general price per hour
+    const general = (list: readonly Statement[]) => list.filter((s) => !s.words.length && s.unit === unit);
+    return !rivals.length ? fits[0] : unit && !general(rivals).length ? general(fits)[0] : undefined;
+  }
   const best = pick(subject, all, family, fits, rivals, own);
   if (best || family !== "money") return best;
   // "It's $180 per month for up to 15 sites" names only a count. The question then names the plan, or it is the only price; the same sentence of the notes must state the count.
-  const counts = countsOf(claim.text);
-  const naming = (words: readonly string[]) => words.filter((w) => !GENERIC.has(w) && !counts.some((c) => sameWord(c.noun, w)));
-  if (!counts.length || naming(claim.words).length || asked.some((a) => a.unit && a.unit !== claim.unit)) return undefined;
-  const same = fits.filter((s) => counts.every((c) => s.group.some((o) => countsOf(o.text).some((x) => x.n === c.n && sameWord(x.noun, c.noun)))));
+  const counted = countsOf(claim.text);
+  const naming = (words: readonly string[]) => words.filter((w) => !GENERIC.has(w) && !counted.some((c) => sameWord(c.noun, w)));
+  if (!counted.length || naming(claim.words).length || asked.some((a) => a.unit && a.unit !== claim.unit)) return undefined;
+  const same = fits.filter((s) => counted.every((c) => s.group.some((o) => countsOf(o.text).some((x) => x.n === c.n && sameWord(x.noun, c.noun)))));
   const topic = naming(askedWords);
   return topic.length ? pick(topic, all, family, same, rivals, own) : rivals.length ? undefined : same[0];
 }
@@ -321,10 +450,12 @@ function pick(
     const beaten = rivals.some((r) => {
       const theirs = shared(all, r);
       if (theirs !== mine) return theirs > mine;
+      const [ours, his] = [above(all, s), above(all, r)];
+      if (ours !== his) return his > ours;
       if (r.current !== s.current) return r.current;
       return cover(r) >= cover(s);
     });
-    const undecided = own.some((o) => o.open && !o[family].length && shared(subject, o) >= mine);
+    const undecided = own.some((o) => o.open && !o[family].length && shared(subject, o) >= mine && above(all, o) >= above(all, s));
     return !beaten && !undecided;
   });
 }
@@ -332,28 +463,166 @@ function pick(
 // The user's material is long (background files) and grows by a line at a time during a call, so each line is read once.
 const MAX_LINES = 5000;
 const lines = new Map<string, Statement[]>();
-function parsedOwn(text: string): Statement[] {
-  return text.split("\n").flatMap((line) => {
-    if (!line.trim()) return [];
-    let list = lines.get(line);
-    if (!list) {
-      if (lines.size >= MAX_LINES) lines.clear();
-      lines.set(line, (list = statementsOf(line)));
+function parsedLine(line: string): Statement[] {
+  let list = lines.get(line);
+  if (!list) {
+    if (lines.size >= MAX_LINES) lines.clear();
+    lines.set(line, (list = statementsOf(line)));
+  }
+  return list;
+}
+type Heading = { words: string[]; names: string[][]; about: string[]; void: boolean; open: boolean; named: boolean };
+const headings = new Map<string, Heading>();
+/** A heading, read once. `about`: what it names. "Pricing" or "Our services" names nothing. */
+function headingOf(text: string): Heading {
+  let h = headings.get(text);
+  if (!h) {
+    if (headings.size >= MAX_LINES) headings.clear();
+    const naming = (t: string) =>
+      parsePiece(t).words.filter((w) => !forms(w).some((f) => SECTION.has(f) || GENERIC.has(f) || GENERIC.has(f.replace(/s$/, ""))));
+    const about = naming(text);
+    const rest = CLAIMS.map((c) => text.replace(c.voidHead, " ")).find((t) => t !== text);
+    // by its form: every word that is no topic has a capital, and none looks like an ordinary word
+    const special = about.filter((w) => !isTopic(w));
+    const capitals = new Set((text.match(/\p{Lu}[\p{L}\p{N}'’]*/gu) ?? []).flatMap(tokens));
+    h = {
+      words: [...new Set(tokens(text))],
+      names: namesOf(text),
+      about,
+      void: rest !== undefined && !naming(rest).length,
+      open: isOpen(text) || isOpenHead(text),
+      named: special.length > 0 && special.every((w) => capitals.has(w) && !isOrdinaryForm(w)),
+    };
+    headings.set(text, h);
+  }
+  return h;
+}
+/**
+ * The words that the notes use as ordinary words: in lower case in a line that starts with a capital, and never with a capital inside a line. In Hebrew: with
+ * "the" before it ("העיצוב"), which a name never has. A part of an address (globex.com) is no word.
+ */
+function ordinaryWords(lines: readonly string[]): (w: string) => boolean {
+  const lower = new Set<string>();
+  const capital = new Set<string>();
+  for (const line of lines) {
+    for (const m of line.matchAll(/(?<=[\p{L}\p{N},]\s+)\p{Lu}[\p{L}\p{N}]+/gu)) capital.add(m[0].toLowerCase());
+    if (/^\P{L}*\p{Lu}/u.test(line)) for (const m of line.matchAll(/(?<![\p{L}\p{N}@./_-])\p{Ll}+(?![\p{L}\p{N}@/_-]|\.\p{L})/gu)) lower.add(m[0]);
+    for (const m of line.matchAll(/(?<![א-ת])ה[א-ת]{3,}/gu)) lower.add(m[0].slice(1));
+  }
+  return (w) => lower.has(w) && !capital.has(w);
+}
+/** Reads the headings of one version of the notes: which of them name someone? */
+function headReader(lines: readonly string[], heads: readonly Head[][]): (h: Head) => Above {
+  const own = new Set(lines.filter((l) => l.startsWith(OWN_NAME)).map((l) => l.slice(1)));
+  const all = new Set<string>();
+  for (const h of new Set(heads.flat())) if (h.kind !== "q" && !own.has(h.text)) for (const w of headingOf(h.text).about) if (!isTopic(w)) all.add(w);
+  let ordinary: ((w: string) => boolean) | undefined;
+  const isName = (text: string) => headingOf(text).named && !headingOf(text).about.every((ordinary ??= ordinaryWords(lines)));
+  const seen = new Map<Set<string>, Map<string, Above>>(); // a heading is one place and one text
+  return (h) => {
+    let texts = seen.get(h.siblings);
+    if (!texts) seen.set(h.siblings, (texts = new Map()));
+    let a = texts.get(h.text);
+    if (!a) {
+      const { about, words } = headingOf(h.text);
+      const label = isClientLabel(h.kind);
+      const mine = own.has(h.text) || h.kind === "q";
+      // one "Company:" is most often the user's own business, two are clients
+      const company = isCompanyLabel(h.kind);
+      a = {
+        words: about.length || !label ? about : words,
+        client: !mine && (label || (company && h.siblings.size > 1)),
+        name: !mine && !company && isName(h.text),
+        own: mine || (company && h.siblings.size === 1),
+        all,
+      };
+      texts.set(h.text, a);
     }
-    return list;
+    return a;
+  };
+}
+/**
+ * Headings next to each other that give the same thing another price ("# גלובקס" hosting 50, "# אורן" hosting 90) are owners, whatever they look like.
+ * Topics ("Hosting", "Design") are not.
+ */
+function markOwners(rows: readonly { s: Statement; head: Head | undefined; above: Above | undefined }[]): void {
+  const prices = new Map<Set<string>, Map<string, { above: Set<Above>; money: Set<string> }>>();
+  for (const { s, head, above: a } of rows) {
+    if (
+      !head ||
+      !a ||
+      a.own ||
+      !s.money.length ||
+      !s.words.length ||
+      headingOf(head.text).about.every((w) => isTopic(w) || (!/[א-ת]/.test(w) && isOrdinaryForm(w)))
+    )
+      continue;
+    const items = prices.get(head.siblings) ?? prices.set(head.siblings, new Map()).get(head.siblings)!;
+    const key = [...s.words].sort().join(" ") + (s.unit ?? "");
+    const item = items.get(key) ?? items.set(key, { above: new Set(), money: new Set() }).get(key)!;
+    item.above.add(a);
+    item.money.add(s.money.map(amount).join(" "));
+  }
+  for (const items of prices.values()) {
+    if (![...items.values()].some((x) => x.above.size > 1 && x.money.size > 1)) continue;
+    for (const x of items.values()) for (const a of x.above) a.name = true;
+  }
+}
+/** A line below headings: a figure without a subject takes the one of the heading right above it ("Pro plan:" / "- $50 per month"), and so does its status ("Old prices:"). */
+function below(s: Statement, heads: readonly Head[], read: (h: Head) => Above): Statement {
+  const near = headingOf(heads.at(-1)!.text);
+  const live = heads.filter((h) => h.live);
+  const under = heads.at(-1)!;
+  const bare = !s.words.length && hasFigure(s);
+  return {
+    ...s,
+    ...(under.live && under.kind !== "q" ? { under: under.text } : {}),
+    heads: heads.map(read).filter((h) => h.words.length),
+    ...(bare ? { words: near.words, names: near.names } : {}),
+    withdrawn: s.withdrawn || live.some((h) => !isClientLabel(h.kind) && headingOf(h.text).void),
+    open: s.open || (under.live && under.kind !== "q" && near.open),
+  };
+}
+let latest: { text: string; mine: Statement[] } | undefined; // one answer reads the same material several times
+export function parsedOwn(text: string): Statement[] {
+  if (latest?.text === text) return latest.mine;
+  const all = text.split("\n");
+  const heads = headsOf(all);
+  const read = headReader(all, heads);
+  const rows = all.flatMap((line, i) => {
+    if (!line.trim() || line === SOURCE_BREAK || line.startsWith(OWN_NAME)) return [];
+    const over = heads[i]!;
+    const head = over.at(-1);
+    return parsedLine(line).map((s) => (head ? { s: below(s, over, read), head, above: read(head) } : { s, head, above: undefined }));
   });
+  markOwners(rows);
+  const mine = rows.map((r) => r.s);
+  latest = { text, mine };
+  return mine;
 }
 /** Reads the user's material before the call, so the first answer does not wait for it. */
 export const readAhead = (own: string): void => void parsedOwn(own);
+
+/** "Hosting was $40" is right when the notes say that it used to be $40: only what does not count any more is looked at. */
+const wasSo = (claim: Statement, family: Family, figure: string, mine: readonly Statement[], q: Statement[]) =>
+  isPast(claim.text)
+    ? backed(
+        claim,
+        family,
+        figure,
+        mine.filter((s) => s.withdrawn).map((s) => ({ ...s, withdrawn: false })),
+        q,
+      )
+    : undefined;
 
 /** The first figure or date of `text` that the user's own material does not back, or undefined when all of them are backed. `asked`: the question, which names the subject when the line does not. */
 export function unbacked(text: string, own: string, asked = ""): { family: Family; figure: string } | undefined {
   const mine = parsedOwn(own);
   const q = asked ? statementsOf(asked) : [];
   for (const claim of statementsOf(text)) {
-    if (claim.withdrawn) continue; // "it is no longer $500" does not state the figure
+    if (claim.denies) continue; // "it is no longer $500" does not state the figure
     for (const family of ["money", "dates"] as const)
-      for (const figure of claim[family]) if (!backed(claim, family, figure, mine, q)) return { family, figure };
+      for (const figure of claim[family]) if (!backed(claim, family, figure, mine, q) && !wasSo(claim, family, figure, mine, q)) return { family, figure };
   }
   return undefined;
 }
@@ -365,7 +634,7 @@ export function evidence(text: string, own: string, asked = ""): { figure: strin
   return statementsOf(text).flatMap((claim) =>
     (["money", "dates", "numbers"] as const).flatMap((family) =>
       claim[family].flatMap((figure) => {
-        const s = claim.withdrawn ? undefined : backed(claim, family, figure, mine, q);
+        const s = claim.denies ? undefined : (backed(claim, family, figure, mine, q) ?? wasSo(claim, family, figure, mine, q));
         return s ? [{ figure, line: s.text }] : [];
       }),
     ),
@@ -411,6 +680,50 @@ function otherRate(claim: Statement, mine: readonly Statement[]): string | undef
   });
 }
 
+// Seconds up to a week, months up to a year.
+const LENGTH = { second: 1, minute: 60, hour: 3600, day: 86_400, week: 604_800, month: -1, quarter: -3, year: -12 };
+const TIME_UNITS = CLAIMS.flatMap((c) => Object.entries(c.timeUnits)) as [keyof typeof LENGTH, RegExp][];
+/** "2 years" and "24 months" are the same length, "2 months" is another one. */
+const lengthOf = (figure: string, noun: string): number | undefined => {
+  const unit = TIME_UNITS.find(([, re]) => re.test(noun))?.[0];
+  return unit && Number(figKey(figure)) * LENGTH[unit];
+};
+/** Months are negative. "2 months" is also 60 days, and a year 365: that is how people say it. */
+const sameLength = (a: number, b: number): boolean => {
+  if (a === b || a * b > 0) return a === b;
+  const months = -Math.min(a, b);
+  const days = Math.max(a, b) / LENGTH.day;
+  return days === months * 30 || (months % 12 === 0 && days === (months / 12) * 365);
+};
+/** The lengths of time in a text: "30 days", "30 calendar days". "20 per month" is none. */
+const lengthsOf = (text: string): number[] =>
+  [...text.matchAll(/(?<![\p{Sc}\p{Nd}.,])(\p{Nd}[\p{Nd}.,]*)[\s-]+(\p{L}+)(?:\s+(\p{L}+))?/gu)].flatMap(
+    (m) => lengthOf(m[1]!, m[2]!) ?? (m[3] && isContent(m[2]!) ? lengthOf(m[1]!, m[3]) : undefined) ?? [],
+  );
+/** "Support lasts 2 years" where the notes say 2 months: another length of the same thing, and no statement as close to it that states this one. */
+function otherLength(claim: Statement, length: number | undefined, rest: readonly string[], mine: readonly Statement[]): boolean {
+  if (length === undefined) return false;
+  const near = mine.flatMap((s) => {
+    if (s.withdrawn) return [];
+    const about = { ...s, words: [...s.words, ...s.lead] };
+    const n = shared(
+      rest.filter((w) => !isTime(w)),
+      about,
+    );
+    if (!n) return [];
+    const lengths = lengthsOf(s.text);
+    return lengths.length
+      ? [{ n, same: lengths.some((l) => sameLength(l, length)) && counts(s, claim), up: above(rest, s), cover: n / about.words.length, group: s.group }]
+      : [];
+  });
+  // two of one sentence are equally close: "Backups run every 12 hours and we keep them for 30 days"
+  const closer = (a: (typeof near)[number], b: (typeof near)[number]) => a.n - b.n || a.up - b.up || (a.group === b.group ? 0 : a.cover - b.cover);
+  const others = near.filter((x) => !x.same);
+  return others.length > 0 && !near.some((x) => x.same && others.every((o) => closer(x, o) >= 0));
+}
+/** What the question asks to count ("how many users"). */
+const howManyOf = (asked: string): string | undefined => CLAIMS.flatMap((c) => tokens(c.howMany.exec(asked)?.[1] ?? ""))[0];
+
 /**
  * A count or a percentage that contradicts the user's own material: it states another number of the same thing. A count the material says nothing about is not judged here.
  * A number the other side said is no support ("does it include 60?"), but a number only taken as given ("for 60 people") is not a claim.
@@ -425,7 +738,7 @@ export function contradicted(text: string, own: string, asked = ""): string | un
     return at < 0 ? undefined : { before: s.text.slice(0, at), noun: tokens(s.text.slice(at + figure.length))[0] };
   };
   for (const claim of statementsOf(text)) {
-    if (claim.withdrawn) continue; // "40, not 60" does not state 60
+    if (claim.denies) continue; // "40, not 60" does not state 60
     const other = otherPercent(claim, mine, q) ?? otherRate(claim, mine);
     if (other) return other;
     for (const figure of figures(claim, "numbers")) {
@@ -436,7 +749,10 @@ export function contradicted(text: string, own: string, asked = ""): string | un
       const echo = lead.length > 0 && lead.every((w) => q.some((s) => shared([w], s))) && mine.some((s) => !s.withdrawn && shared(lead, withLead(s)) > 0);
       if (said.has(amount(figure)) && isGiven(c.before) && !echo) continue;
       // "Yes, it includes 60": the question says 60 of what
-      const noun = c.noun ?? (said.has(amount(figure)) ? q.map((s) => counted(s, figure)?.noun).find(Boolean) : undefined);
+      const noun =
+        c.noun ??
+        (said.has(amount(figure)) ? q.map((s) => counted(s, figure)?.noun).find(Boolean) : undefined) ??
+        (claim.words.length ? undefined : howManyOf(asked)); // "How many users?" "Five."
       if (!noun) continue;
       const about = (words: readonly string[]) => words.filter((w) => !sameWord(w, noun));
       const rest = about(claim.words).length ? about(claim.words) : about(q.flatMap((s) => s.words)); // "Yes, 60 days": the question says of what
@@ -444,10 +760,12 @@ export function contradicted(text: string, own: string, asked = ""): string | un
         (s) =>
           !s.withdrawn &&
           figures(s, "numbers").some((f) => shared([noun], { ...s, words: [counted(s, f)?.noun ?? ""] }) > 0) &&
-          !holds(s, "numbers", figure) &&
+          !(holds(s, "numbers", figure) && counts(s, claim)) &&
           (!isTime(noun) || shared(rest, withLead(s)) > 0),
       );
       if (other && !backed(claim, "numbers", figure, mine, q)) return figure;
+      const length = c.noun ? lengthsOf(claim.text.slice(c.before.length)).at(0) : lengthOf(figure, noun);
+      if (otherLength(claim, length, rest, mine)) return figure;
     }
   }
   return undefined;
@@ -462,7 +780,7 @@ const endOf = (pick: (c: ClaimWords) => RegExp, s: string): number => {
   return -1;
 };
 const NOT_SUBJECT = new Set(CLAIMS.flatMap((c) => [...c.notSubject]));
-const subjectOf = (s: string) => tokens(s).filter((w) => !NOT_SUBJECT.has(w) && !forms(w).some((f) => GENERIC.has(f)) && !/^\p{Nd}/u.test(w));
+export const subjectOf = (s: string) => tokens(s).filter((w) => !NOT_SUBJECT.has(w) && !forms(w).some((f) => GENERIC.has(f)) && !/^\p{Nd}/u.test(w));
 
 /**
  * "Yes, restores are included" when the notes never mention a restore: there is no figure for the other checks to look at. Returns the subject that the notes

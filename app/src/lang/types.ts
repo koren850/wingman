@@ -53,8 +53,70 @@ export type ClaimWords = {
   notSubject: ReadonlySet<string>;
   /** Units of time: "2 minutes" says nothing about another number of minutes. */
   time: RegExp;
-  /** Number words, two to ten. */
+  /** Number words: two to nineteen as one word, and the tens. "Twenty five" is put together from two of them. */
   digits: Readonly<Record<string, string>>;
+  /** Number and unit written in another way ("one month", "יומיים"), and the same with a digit. */
+  spelled: readonly (readonly [RegExp, string])[];
+  /** The noun of a length of time ("2 months"). The keys are shared by all languages. */
+  timeUnits: Readonly<Record<"second" | "minute" | "hour" | "day" | "week" | "month" | "quarter" | "year", RegExp>>;
+  /** The question asks for a count: group 1 is the thing counted. */
+  howMany: RegExp;
+
+  // ---- lines that stand above other lines (headings.ts) ----
+  /** The left side of "Client: Globex": the right side says whom or what the next lines are about. */
+  label: RegExp;
+  /** The labels that always name another party ("Client"). */
+  clientLabel: RegExp;
+  /** The labels for a business, most often the user's own ("Company"). */
+  companyLabel: RegExp;
+  /** Ordinary services and topics ("Design", "Hosting", "Timeline"): a heading made of these is about a thing, not about a client. */
+  topic: ReadonlySet<string>;
+  /** Heading words that name a part of the document ("Pricing", "Notes"), never a client or a service. */
+  section: ReadonlySet<string>;
+  /** A heading over things that do not count: only this ("Rejected"), or this and a word for a price or an offer ("Old prices"). "Old Town" is a name. */
+  voidHead: RegExp;
+  /** A heading over things that are not decided ("Open questions", "Ideas"): the whole heading. */
+  openHead: RegExp;
+  /** A heading about everyone, it ends what is under a client ("My rates"). */
+  mineHead: RegExp;
+  /** The form of an ordinary word ("Objections", "Opening", "Recommended"): never taken for a name. */
+  ordinaryForm: RegExp;
+  /** A line that asks, in notes made of questions and answers: "Q: ...". */
+  questionLine: RegExp;
+  /** The name of the one it is for ("for Acme", "Acme's"): group 1 or 2. */
+  forWhom: RegExp;
+
+  // ---- what a line to say does with its figure
+  /** Right before a figure: the line itself denies it ("it is not $500"). "The setup was $500" states it. */
+  denies: RegExp;
+  /** The line tells what a price or a date was. */
+  past: RegExp;
+  /** The line itself says that it is a proposal ("our proposal is $4,000"). */
+  proposes: RegExp;
+
+  // ---- the status of a statement: none of these backs a plain yes ----
+  /** Before a figure: it is refused ("we cannot offer"). */
+  refusedBefore: RegExp;
+  /** After a figure: the same ("is not possible"). */
+  refusedAfter: RegExp;
+  /** Only possible, proposed or expected. */
+  tentative: RegExp;
+  /** A sentence that opens as a question, also without a question mark. */
+  asks: RegExp;
+
+  // ---- included or not ----
+  /** Says that something is free. */
+  free: RegExp;
+  /** "The plan includes X": the thing comes after it. */
+  includes: RegExp;
+  /** "The plan does not include X", "except X": the thing comes after it. */
+  excludes: RegExp;
+  /** "X is excluded", "X is not included": the thing comes before it. */
+  excluded: RegExp;
+  /** It is included or free only for some ("free for yearly customers, otherwise $200"). */
+  otherwise: RegExp;
+  /** Such a claim about someone else's offer, or not about an offer at all. */
+  elsewhere: RegExp;
 };
 
 export type Language = {

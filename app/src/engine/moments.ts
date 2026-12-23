@@ -19,7 +19,8 @@ import {
   brief,
   briefArg,
   contextNotes,
-  ownBackground,
+  attachFiles,
+  interview,
   prepared,
   bank,
   intake,
@@ -30,7 +31,7 @@ import {
   PROMPT_V,
   UI_LANG,
 } from "./boot.ts";
-import { userName } from "../profile.ts";
+import { getProfile, userName } from "../profile.ts";
 import { buildContext, type ContextOutput, type RawLine } from "../context/build.ts";
 import { buildMomentPrompt, type BankCandidate } from "../moments/prompt.ts";
 import { createAdmission, type Admission, type DecideInput } from "../moments/admission.ts";
@@ -47,7 +48,9 @@ import { CALLS, USER_DATA } from "../env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEmptyMemory } from "../session/types.ts";
-import { evidence, uncovered } from "../grounding.ts";
+import { evidence, uncovered, whomOf } from "../grounding.ts";
+import { elsewhere } from "../coverage.ts";
+import { OWN_NAME, SOURCE_BREAK, ownHeadings } from "../headings.ts";
 import { guardGrounded } from "../guards.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
@@ -332,15 +335,32 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
   if (m.tag !== "ANS" && m.say && ref && wrongTextLanguage(ref, m.say)) return { ok: false, why: "language" };
   if (!spoken) return { ok: true };
   // A figure, date or promise may stay only when the user's own material states it about the same thing (grounding.ts). Anything else is still a stall.
-  if (m.tag === "ANS" && m.conf === "low" && uncovered(m.say, ownMaterial(), question)) return { ok: false, why: "guard:uncovered" };
-  const own = guardGrounded(m.say, ownMaterial(), question);
+  const mine = ownMaterial();
+  // "Included" or "free" about our own offer needs the notes, however sure the model is. What it knows about others ("Cloudflare includes SSL") and a
+  // candidate's own story in an interview only need it to be sure.
+  if (m.tag === "ANS" && uncovered(m.say, mine, question) && (m.conf === "low" || !(interview || elsewhere(m.say, mine, question))))
+    return { ok: false, why: "guard:uncovered" };
+  const own = guardGrounded(m.say, mine, question);
   return own.ok ? { ok: true } : { ok: false, why: `guard:${own.rule}` };
 }
 /** The user's own text for this call: typed notes, the brief, background files, the facts the user or the brief gave, the prepared cards and what the user said in this call. Never what the other side said. */
 export function ownMaterial(): string {
-  return ownSources()
-    .map((s) => s.text)
-    .join("\n");
+  const texts = ownSources().map((s) => s.text);
+  return [...ownNames(texts), ...texts].join(`\n${SOURCE_BREAK}\n`);
+}
+let named: { key: string; seen: Map<string, string[]> } | undefined;
+/** The headings that name the user or the user's own business (from the profile): "# Rocket Studio" is not another client. Each text is read once. */
+function ownNames(texts: readonly string[]): string[] {
+  const p = getProfile();
+  // the first sentence says who they are, the rest may name clients; "for Globex" in it is a client too
+  const business = p.business.split(/[\n;]|\.(?=\s|$)/)[0]!;
+  const names = [p.name, ...p.spellings, whomOf(business).length ? "" : business].filter(Boolean);
+  if (!names.length) return [];
+  const key = names.join("\n");
+  if (named?.key !== key || named.seen.size > 500) named = { key, seen: new Map() };
+  const seen = named.seen;
+  const found = texts.filter((t) => t.includes("\n") || t.includes(":")).flatMap((t) => seen.get(t) ?? seen.set(t, ownHeadings(t, names)).get(t)!);
+  return [...new Set(found)].map((n) => OWN_NAME + n);
 }
 /** The same, with where each part comes from. */
 function ownSources(): { from: string; text: string }[] {
@@ -350,11 +370,23 @@ function ownSources(): { from: string; text: string }[] {
     .filter((l) => l.ch === "me")
     .map((l) => l.text);
   const as = (from: string, texts: readonly string[]) => texts.filter(Boolean).map((text) => ({ from, text }));
+  // The notes of the plan are one text that was cut into lines, so a heading in it stands above the lines after it. The copies of single lines
+  // (in contextNotes and in the memory) are left out: they have lost their heading.
+  const planNotes = (brief?.notes ?? []).join("\n");
+  const files = attachFiles.filter((f) => !f.theirs);
+  const documents = [planNotes, ...files.map((f) => f.text)].map(clean);
+  const isCopy = (text: string) => documents.some((d) => d.includes(clean(text)));
   return [
-    ...as("notes", contextNotes),
-    ...as("plan", [brief?.goal ?? "", ...(brief?.notes ?? []), ...(brief?.mustCover ?? [])]),
-    ...as("background", [ownBackground]),
-    ...m.facts.filter((f) => f.src === "user" || (f.src === "brief" && !f.theirs)).map((f) => ({ from: `memory:${f.id}`, text: f.text })),
+    ...as(
+      "notes",
+      contextNotes.filter((t) => !isCopy(t)),
+    ),
+    ...as("plan", [brief?.goal ?? "", planNotes, ...(brief?.mustCover ?? [])]),
+    ...as(
+      "background",
+      files.flatMap((f) => [f.name, f.text]),
+    ),
+    ...m.facts.filter((f) => f.src === "user" || (f.src === "brief" && !f.theirs && !isCopy(f.text))).map((f) => ({ from: `memory:${f.id}`, text: f.text })),
     ...as(
       "plan",
       // the agenda Prepare's model wrote is not the user's words

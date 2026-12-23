@@ -5,6 +5,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { setupEngine, type Engine } from "./testkit/engine-inproc.ts";
 import { guardGrounded } from "./guards.ts";
+import { setProfile } from "./profile.ts";
 
 let e: Engine;
 before(async () => {
@@ -132,4 +133,54 @@ test("detail lines follow the same rule: a detail with a wrong price is left out
   const card = e.screen().find((c) => /backups and updates/.test(String(c.say)));
   assert.ok(card, JSON.stringify(e.screen()));
   assert.deepEqual(card.more, ["Backups run every night", "Hosting is $50 per month"]);
+});
+
+test("sayAllowed: the model's confidence never makes an unknown 'included' true, and a heading stays inside its own source", async () => {
+  await e.reset();
+  const cards = e.boot.bank.splice(0); // Hebrew prepared cards: the notes below are all there is
+  const allowed = (notes: string[], q: string, say: string, conf: "high" | "low") => {
+    e.st.m.mem = { ...e.st.m.mem, facts: notes.map((text, i) => ({ id: `f${i}`, text, at: 0, src: "user" as const })) };
+    return e.moments.sayAllowed({ tag: "ANS", say, conf, more: [], value: 3, aim: "me" } as never, q, "en").ok;
+  };
+  const NOTES = ["Hosting is $50 per month."];
+  const cases: [string[], string, string, high: boolean, low: boolean][] = [
+    [NOTES, "Is backup included?", "Backup is included.", false, false],
+    [["Hosting is $50 per month and includes backup."], "Is backup included?", "Backup is included.", true, true],
+    [["Backup is not included."], "Is backup included?", "Backup is included.", false, false],
+    // what the model knows about others needs no note, only a sure model
+    [NOTES, "Is SSL included with Cloudflare?", "Yes, SSL is included with Cloudflare.", true, false],
+    [NOTES, "Is WordPress free?", "Yes, WordPress is free.", true, false],
+    [NOTES, "The other company offered less. What do I ask?", "What does their offer include?", true, true],
+    [["Client: Globex\nHosting is $500 per month."], "How much is Acme hosting?", "Acme hosting is $500 per month.", false, false],
+    [["Client: Globex", "Hosting is $500 per month."], "How much is Acme hosting?", "Acme hosting is $500 per month.", true, true],
+  ];
+  for (const [notes, q, say, high, low] of cases)
+    for (const [conf, want] of [
+      ["high", high],
+      ["low", low],
+    ] as const)
+      assert.equal(allowed(notes, q, say, conf), want, `${say} | ${notes.join(" / ")} | ${conf}`);
+  e.boot.bank.push(...cards);
+});
+
+test("sayAllowed: the user's own business over the prices is not another client; someone else's name is", async () => {
+  await e.reset();
+  const cards = e.boot.bank.splice(0);
+  const shown = (head: string, business: string, say = "Hosting is $50 per month.", q = "How much is hosting for Acme?") => {
+    setProfile({ name: "Dan", business });
+    e.st.m.mem = { ...e.st.m.mem, facts: [{ id: "f1", text: `${head}\n${say}`, at: 0, src: "user" as const }] };
+    return e.moments.sayAllowed({ tag: "ANS", say, conf: "high", more: [], value: 3, aim: "me" } as never, q).ok;
+  };
+  try {
+    assert.equal(shown("# Rocket Studio", "Rocket Studio, web design for small shops"), true, "own business");
+    assert.equal(shown("Dan:", ""), true, "own name");
+    assert.equal(shown("# Rocket Studio", ""), false, "a name that the profile does not know");
+    assert.equal(shown("# Globex", "Rocket Studio, web design for small shops. Globex is a client."), false, "a client in the profile");
+    assert.equal(shown("# Globex", "I build sites for Globex"), false, "a client in the first sentence");
+    assert.equal(shown("# סטודיו רקטה", "סטודיו רקטה, בניית אתרים", "האחסון עולה 50 ₪ לחודש.", "כמה עולה האחסון לדנה?"), true, "he own business");
+    assert.equal(shown("לקוח: גלובקס", "סטודיו רקטה, בניית אתרים", "האחסון עולה 50 ₪ לחודש.", "כמה עולה האחסון לדנה?"), false, "he client");
+  } finally {
+    setProfile(undefined);
+    e.boot.bank.push(...cards);
+  }
 });
