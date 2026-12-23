@@ -107,7 +107,7 @@ A **For you** card answers a question you ask Wingman: say it out loud (Ctrl+Opt
 3. **Quiet mode**: hides the cards in the answer window. They are still saved for the review.
 4. **Note for the AI** and **Ask Wingman**: type a short note, or ask a question. **Listen for my question** lets you ask by voice.
 5. **Show conversation**: the live text is hidden so it does not appear if you share your screen.
-6. **Hide all** (top of the window, **Hide all meeting content** in the menu, or Ctrl+Opt+B; on Windows Ctrl+Alt+Shift+B) closes the answer window, covers this window and keeps names out of the menu and notifications. Wingman keeps listening. **Stop call** and **Show again** stay on the cover. It stays on, also for the next call, until you press **Show again**. The cover says when the answer window is really closed. If it says **Cannot confirm**, stop sharing your screen, or stop the call.
+6. **Hide all** (top of the window, **Hide all meeting content** in the menu, or Ctrl+Opt+B; on Windows Ctrl+Alt+Shift+B) closes the answer window, covers this window and keeps names out of the menu and notifications. Wingman keeps listening. **Stop call** and **Show again** stay on the cover. It stays on, also for the next call, until you press **Show again**. The cover says when the answer window is really closed. If it says **Cannot confirm**, stop sharing your screen, then press **Try to hide again** or stop the call.
 7. **Stop call** ends the call. To remove a call and everything saved from it, use **Calls**, then **Delete call**.
 
 ### Calls

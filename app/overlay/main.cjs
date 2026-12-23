@@ -120,6 +120,7 @@ function reveal() {
   if (!hideAll) win.showInactive();
 }
 function setHideAll(on, req) {
+  if (req && req < hideReq) return; // an older press, from the replay of a file that misses the newer one
   if (replaying) {
     replayedHide = { on, req }; // only the last one counts: a replay must not flash the window
     return;
@@ -434,6 +435,7 @@ function onPipeRow(c) {
   if (!c || typeof c !== "object") return;
   if (current.row(c)) return; // the engine says which call this is: poll() follows it
   backlog.add(c);
+  if (!pageReady && c.type === "hide") setHideAll(c.on === true, Number(c.req) || 0); // needs no page: a crashed page of a hidden window may never come back
   if (!pageReady) return; // the backlog above keeps it: replay() sends it when the page is ready (a second buffer here grew without end)
   showRow(c);
 }

@@ -4,6 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
+import { rmSync } from "node:fs";
+import { CallLog } from "./log.ts";
 import { RowRelay } from "./relay.ts";
 
 const require = createRequire(import.meta.url);
@@ -203,6 +205,29 @@ test("a window that reopens while the switch is on starts hidden", () => {
   assert.equal(r.hidden, false);
   r.feed('{"type":"hide","on":true,"req":7,"t":3}\n');
   assert.deepEqual([r.hidden, r.hideReq], [true, 7], "and it answers for the last press");
+  r.feed('{"type":"card","say":"the \\"type\\":\\"hide\\" row"}\n');
+  assert.equal(r.hideReq, 7, "a card that only talks about it changes nothing");
+});
+
+test("the row that the real log writes is read too: a window that reopens after a crash starts hidden", () => {
+  const log = new CallLog({ test: 1 });
+  try {
+    const r = new RowRelay();
+    log.onCardRow = (row) => r.feed(JSON.stringify(row) + "\n");
+    log.write("cards", { type: "hide", on: true, req: 2 });
+    assert.deepEqual([r.hidden, r.hideReq], [true, 2]);
+  } finally {
+    rmSync(log.dir, { recursive: true, force: true });
+  }
+});
+
+test("after a failure, a late answer to an older press does not take the warning away", () => {
+  const c = call();
+  c.say({ ev: "window", state: "shown" });
+  c.ctl.setHideAll(true);
+  c.fire();
+  c.say({ ev: "window", state: "hidden", req: 1 });
+  assert.deepEqual([c.hide(), c.notes.length], ["failed", 1]);
 });
 
 type El = {

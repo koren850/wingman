@@ -283,7 +283,7 @@ const metricTable = (metrics: Method4["metrics"]) =>
       m.value === null ? "not measured" : enough(m) ? "" : `insufficient evidence (needs ${m.min})`,
     ]),
   );
-/** Method 4 (qa/score4.ts): seen, belongs to the question, says what was expected. Decides nothing yet: no limit rests on it. */
+/** Method 4 (qa/score4.ts): seen, belongs to the question, says what was expected. No quality limit rests on it; only the bad-model controls are held to it. */
 function printMethod4(p: Played) {
   console.log(`\n== Method 4, ${p.name}: direct questions step by step, and languages (not comparable with the other methods) ==`);
   console.log(metricTable(p.m4.metrics));

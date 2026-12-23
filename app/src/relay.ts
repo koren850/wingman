@@ -34,7 +34,16 @@ export class LineSplitter {
 }
 
 const CALL_ROW = /^\{"type":"call",/;
-const HIDE_ROW = /^\{"type":"hide","on":(true|false)(?:,"req":(\d+))?/;
+/** A "Hide all" row, wherever its keys stand (the log puts the time first). */
+function hideRow(line: string): { on: boolean; req: number } | undefined {
+  if (!/"type"\s*:\s*"hide"/.test(line.slice(0, 200))) return undefined;
+  try {
+    const r = JSON.parse(line) as { type?: unknown; on?: unknown; req?: unknown };
+    return r.type === "hide" ? { on: r.on === true, req: Number(r.req) || 0 } : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Forwards lines to whatever window is current and remembers the last `keep` lines for a window that restarts. */
 export class RowRelay {
@@ -59,10 +68,10 @@ export class RowRelay {
   /** Bytes from the engine's pipe. */
   feed(chunk: Buffer | string) {
     for (const l of this.lines.push(chunk)) {
-      const hide = HIDE_ROW.exec(l);
+      const hide = hideRow(l);
       if (hide) {
-        this.hidden = hide[1] === "true";
-        this.hideReq = Number(hide[2]) || 0;
+        this.hidden = hide.on;
+        this.hideReq = hide.req;
       }
       if (CALL_ROW.test(l)) {
         this.call = l;
