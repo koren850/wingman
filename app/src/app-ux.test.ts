@@ -312,10 +312,13 @@ test("tray menu text: every item is in English and Hebrew with the same placehol
 });
 
 test("tray menu text: the tray files only use keys that exist, and every key is used", () => {
-  const src = ["main.cjs", "lib.cjs", "controller.cjs"].map((f) => readFileSync(join(DASH, "..", "tray", f), "utf8")).join("\n");
+  // The questions before deleting are native windows of the main window: they take their texts from the same list.
+  const src = ["tray/main.cjs", "tray/lib.cjs", "tray/controller.cjs", "dashboard/window.cjs", "dashboard/keys-ipc.cjs"]
+    .map((f) => readFileSync(join(DASH, "..", f), "utf8"))
+    .join("\n");
   // t("key"), tt(lang, "key"), a choice of two keys inside the call, and add(kind, "key", ...) for the title of a notification
   const calls = [
-    ...src.matchAll(/\b(?:t|tt)\((?:uiLanguage\(\), |lang\(\), |lang, |o\.lang \|\| "en", )?([^()]*?)[,)]/g),
+    ...src.matchAll(/\b(?:t|tt|say)\((?:uiLanguage\(\), |lib\.uiLanguageOf\(\{\}\), |lang\(\), |lang, |o\.lang \|\| "en", )?([^()]*?)[,)]/g),
     ...src.matchAll(/\badd\("[\w-]+", ("\w+")/g),
   ];
   const used = new Set(calls.flatMap((m) => [...m[1].matchAll(/(?<!=== )"(\w+)"/g)].map((x) => x[1])));
