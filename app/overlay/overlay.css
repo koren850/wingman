@@ -1229,6 +1229,9 @@ body.paused #watch {
   min-width: 0;
   overflow: hidden;
 }
+#hero .hcard > * {
+  flex-shrink: 0; /* a row is never squeezed: when the card is too tall, the line gets smaller (v2view.js) */
+}
 /* one border pulse when the hero changes (reduced motion turns every animation off, see the media query above) */
 .hcard.pulse {
   animation: hpulse 1.2s ease-out 1;

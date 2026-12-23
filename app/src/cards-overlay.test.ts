@@ -680,6 +680,7 @@ for (const lang of ["en", "he"] as const) {
     const busy = by(rs, "v2-busy");
     assert.ok(busy.live.startsWith(kindWord(lang, "check")), "the last announcement is the check, not the answers after it: " + busy.live);
     assert.ok(by(rs, "v2-answer").live.startsWith(kindWord(lang, "answer")), "the first card of a call is announced");
+    assert.ok(by(rs, "v2-answer").live.includes(strings.t(lang, "badge.ai")), "and it says who wrote it: " + by(rs, "v2-answer").live);
     const rtl = by(rs, "v2-rtl").probe;
     assert.equal(rtl.heroDir, "rtl");
     assert.equal(rtl.ageDir.dir, lang === "he" ? "rtl" : "ltr", "the age follows the window language, not the card");
