@@ -270,6 +270,7 @@ export function memoryLoop(): MemoryLoop | undefined {
           discarding: st.call.discardNow || st.call.crashed,
           llmUp: sup.caps.llm,
           capped: cost.llmState() === "capped",
+          shed: (r) => cost.shed(r),
         }),
       onChange: (m, prev) => {
         syncCustomMode(m);

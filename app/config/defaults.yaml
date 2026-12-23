@@ -198,7 +198,7 @@ attachments:
 # ---- Where context comes from (Plan a call) ----
 context:
   calendarUrl: "" # a private calendar address (.ics) from your calendar settings; "Use my next calendar event" reads it and asks before using the meeting. Empty = off
-  pastCalls: true # a new call starts with up to 5 "Last time" facts about people you have met before (open promises, the last topic), from your own saved calls. No AI call
+  pastCalls: true # a new call starts with up to 5 "Last time" facts about people you have met before (open promises, the last topic), from your own saved calls. They are sent to the AI service with the new call
 
 # ---- Capture box ----
 capture:

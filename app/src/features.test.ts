@@ -613,3 +613,64 @@ test("wingman lookup: refuses while it is off, works when it is on, with no netw
   });
   assert.notEqual(bad.code, 0);
 });
+
+test("people index: a person named like a word of the language itself does not stop the list, and the others are still remembered", () => {
+  const calls = twoCalls();
+  const file = join(tmp(), PEOPLE_FILE);
+  makeCall(
+    calls,
+    "01CALLK",
+    "2026-11-06T10:00:00.000Z",
+    memWith((m) => {
+      m.topic.now = "Server move";
+      m.roster.push({ id: "p8", name: "Constructor", side: "them" });
+    }),
+  );
+  assert.equal(indexFinishedCalls({ callsDir: calls, file }), 3);
+  assert.deepEqual(
+    listPast(file)
+      .map((p) => p.name)
+      .filter((n) => /Constructor|Ron/.test(n))
+      .sort(),
+    ["Constructor", "Ron Katz"],
+  );
+  assert.equal(indexFinishedCalls({ callsDir: calls, file }), 0, "read once");
+});
+
+test("forgetting a person also drops what they promised from the notes about the other people of that call", () => {
+  const calls = join(tmp(), "calls");
+  mkdirSync(calls);
+  const file = join(tmp(), PEOPLE_FILE);
+  makeCall(
+    calls,
+    "01CALLN",
+    "2026-11-06T10:00:00.000Z",
+    memWith((m) => {
+      m.topic.now = "Office lease";
+      m.roster.push({ id: "p8", name: "Nora Vance", side: "them" }, { id: "p9", name: "Eli Stone", side: "them" });
+      m.commitments.push(
+        { id: "c8", who: "Nora Vance", what: "send the staff list", at: 1, status: "open" },
+        { id: "c9", who: "Eli Stone", what: "check the parking", at: 2, status: "open" },
+      );
+    }),
+  );
+  indexFinishedCalls({ callsDir: calls, file });
+  const eli = () =>
+    pastFactsFor(["Eli Stone"], { file })
+      .map((f) => f.text)
+      .join("\n");
+  assert.match(eli(), /staff list/);
+  assert.equal(forgetPast(file, "nora vance"), true);
+  assert.doesNotMatch(eli(), /staff list|Nora/);
+  assert.match(eli(), /parking/, "their own promise stays");
+});
+
+test("the texts about notes from earlier calls say that they go to the AI service, in both languages", () => {
+  const he = req("../dashboard/strings.he.js"),
+    en = req("../dashboard/strings.en.js");
+  for (const key of ["set.context.pastCalls.help", "past.list.note"]) {
+    assert.match(en[key], /AI service/);
+    assert.match(he[key], /לשירות ה-AI/);
+  }
+  assert.match(req("../tray/settings-catalog.cjs").BY_KEY.get("context.pastCalls").help, /AI service/);
+});

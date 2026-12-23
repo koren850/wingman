@@ -264,3 +264,45 @@ test("a task of a voice without a name merges with the named person's row and ke
   );
   assert.deepEqual(two.nextSteps.map((n) => n.who).sort(), ["Dana", "Speaker 2"]);
 });
+
+/** A call where the memory holds the user's own notes: a private agenda, a remark about the other side, and an unflattering recap. */
+const privateNotes = (): SessionMemory => ({
+  ...mem(),
+  summary: "Nora sounds short of money. They compare us with Lumen.",
+  topic: { now: "how low can we go", history: [] },
+  mustCover: [
+    { id: "m1", text: "Ask who signs the contract", done: false },
+    { id: "m2", text: "Do not mention the other offer", done: false },
+  ],
+  objections: [{ id: "o9", who: "Nora", text: "Nora doubts we can deliver", at: 1, handled: false }],
+  facts: [{ id: "f9", text: "Nora talks to Lumen too", at: 1, src: "call" }],
+});
+const PRIVATE = /signs|other offer|doubts|Lumen|short of money|how low|Not covered|לא כוסה/;
+
+test("the email made without the AI holds no agenda item, no objection and no private recap, in both languages", async () => {
+  for (const lang of ["en", "he"] as const) {
+    const f = localWrapFields(privateNotes(), lang);
+    assert.doesNotMatch(f.followUpEmail, PRIVATE);
+    assert.match(f.followUpEmail, /Who owns the DNS records/, "a question that was asked in the call stays");
+    assert.match(f.openQuestions.join("\n"), /Ask who signs the contract/, "the user's own summary still lists it");
+  }
+  const t = setup(undefined);
+  assert.ok((await t.run({ mem: privateNotes() })).ok);
+  assert.doesNotMatch(JSON.parse(readFileSync(join(t.dir, "summary.json"), "utf8")).followUpEmail, PRIVATE);
+});
+
+test("no email at all when the memory holds only private notes", () => {
+  const m = { ...privateNotes(), decisions: [], commitments: [], openQuestions: [] };
+  const f = localWrapFields(m, "en");
+  assert.equal(f.followUpEmail, "");
+  assert.ok(f.summary.length);
+});
+
+test("runWrapup: a prepared meeting where nobody spoke, or only a few words were said, gets no summary, no email and no paid call", async () => {
+  const t = setup(MODEL_JSON);
+  assert.equal((await t.run({ lines: [] })).skipped, "empty");
+  assert.match((await t.run({ lines: [{ ch: "them", text: "Hello? Is anybody there?" }] })).skipped ?? "", /^short/);
+  assert.equal(t.pm.calls.length, 0);
+  assert.equal(existsSync(join(t.dir, "summary.json")), false);
+  assert.ok((await t.run({ lines: [{ ch: "them", text: "Hello? Is anybody there?" }], force: true })).ok, "asked for by hand");
+});

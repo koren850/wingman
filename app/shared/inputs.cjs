@@ -6,7 +6,7 @@
 // close the transcript wrapper of a prompt are taken out (untag), so a page or a mail cannot talk to the model.
 //
 // Web rules (readUrl, readCalendarUrl):
-//   https only, no user:pass in the address, port 443 only; 8 s limit for the whole read; at most 1 MB is read (more is cut, not an error);
+//   https only, no user:pass in the address, port 443 only; 8 s limit for the whole read; at most 1 MB is read, 10 MB of a calendar (more is cut, not an error);
 //   text types only; the host name is resolved first and EVERY address must be public; each redirect (at most 4) is checked the same way,
 //   so a public page cannot send us to 127.0.0.1, a 10.x address, 169.254.x (link-local, cloud metadata) or a private IPv6 address.
 //   Known gap: the address is checked, then fetch resolves again. A DNS name that answers differently the second time (rebinding) is not caught.
@@ -21,6 +21,7 @@ const ics = require("./ics.cjs");
 
 const WEB_TIMEOUT_MS = 8000;
 const WEB_MAX_BYTES = 1024 * 1024;
+const CALENDAR_MAX_BYTES = 10 * WEB_MAX_BYTES; // a calendar holds every event since it was opened
 const MAX_REDIRECTS = 4;
 const DOCX_MAX_BYTES = 2 * 1024 * 1024; // the file
 const DOCX_XML_MAX = 6 * 1024 * 1024; // the unpacked document.xml (a zip bomb stops here)
@@ -629,30 +630,49 @@ function expandRepeats(ev, from, to) {
   return out;
 }
 
-/** The event nearest to now: one that is on now, else the soonest one that has not started, else the latest one that is over. Cancelled events only if nothing else. Repeating events count at their dates from 1 day back to 60 days ahead. */
+/**
+ * The event nearest to now: one that is on now, else the soonest one that has not started, else the latest one that is over. A meeting with a time comes
+ * before an all-day event (a holiday, a birthday). Cancelled events only if nothing else. Repeating events count at their dates from 1 day back to 60 days
+ * ahead; a date that was moved or cancelled on its own (`replaces`) does not count at its old time.
+ */
 function nearestEvent(events, now) {
+  /** @type {Map<string, number[]>} uid of a repeating event -> its dates that another event stands for */
+  const replaced = new Map();
+  for (const e of events)
+    if (e.uid && e.replaces) {
+      if (!replaced.has(e.uid)) replaced.set(e.uid, []);
+      replaced.get(e.uid)?.push(e.replaces);
+    }
   const live = events.filter((e) => !e.cancelled);
   const base = live.length ? live : events;
   const pool = base.flatMap((e) => {
-    const reps = expandRepeats(e, now - 86400_000, now + 60 * 86400_000);
-    return reps.length ? reps : [e];
+    const gone = (!e.replaces && replaced.get(e.uid)) || [];
+    const one = gone.length ? { ...e, exdates: [...(e.exdates || []), ...gone] } : e;
+    const reps = expandRepeats(one, now - 86400_000, now + 60 * 86400_000);
+    return reps.length ? reps : gone.includes(e.startMs) ? [] : [e];
   });
   if (!pool.length) return null;
   const end = (e) => e.endMs || e.startMs;
   const on = pool.filter((e) => e.startMs <= now && end(e) >= now).sort((a, b) => b.startMs - a.startMs);
-  if (on.length) return on[0];
   const next = pool.filter((e) => e.startMs > now).sort((a, b) => a.startMs - b.startMs);
-  if (next.length) return next[0];
+  const timed = (e) => !e.allDay;
+  const best = on.find(timed) || next.find(timed) || on[0] || next[0];
+  if (best) return best;
   return [...pool].sort((a, b) => end(b) - end(a))[0];
 }
 
-/** Reads a private .ics address and picks the event nearest to now: { text, label, fields, events, when (epoch ms) }. The caller shows it and asks before using it. */
+/**
+ * Reads a private .ics address and picks the event nearest to now: { text, label, fields, events, when (epoch ms), truncated }. The caller shows it and asks
+ * before using it. `truncated`: the calendar was too long to read to the end, so an earlier meeting may have been missed.
+ */
 async function readCalendarUrl(rawUrl, o = {}) {
-  const r = await fetchSafe(rawUrl, { ...o, accept: "text/calendar,text/plain;q=0.8,*/*;q=0.1" });
+  const r = await fetchSafe(rawUrl, { maxBytes: CALENDAR_MAX_BYTES, ...o, accept: "text/calendar,text/plain;q=0.8,*/*;q=0.1" });
   if (!/BEGIN:VCALENDAR/i.test(r.body)) throw fail("badics", "That address is not a calendar. Use the private .ics address from your calendar settings.");
-  const evs = ics.parseIcs(r.body).events;
+  const { events: evs, truncated } = ics.parseIcs(r.body);
+  const cut = r.truncated || truncated;
   const ev = nearestEvent(evs, o.now || Date.now());
-  if (!ev) throw fail("noevent", "No meeting found in that calendar.");
+  if (!ev)
+    throw fail("noevent", cut ? "No meeting found in the part of that calendar that could be read. It is too long." : "No meeting found in that calendar.");
   const plan = ics.eventToPlan(ev);
   return {
     text: safeText(plan.text),
@@ -660,6 +680,7 @@ async function readCalendarUrl(rawUrl, o = {}) {
     fields: plan.fields,
     events: evs.length,
     when: ev.startMs,
+    truncated: cut,
     about: safeText(ev.description || "").slice(0, 600), // shown before the user says yes
   };
 }
@@ -697,7 +718,7 @@ async function readSource(spec, o = {}) {
     }
     case "calendar": {
       const r = await readCalendarUrl(spec.url, o);
-      return { text: r.text, kind: "calendar", label: r.label, fields: r.fields, when: r.when };
+      return { text: r.text, kind: "calendar", label: r.label, fields: r.fields, when: r.when, truncated: r.truncated };
     }
     case "eml": {
       const r = emlText(bytesOf());

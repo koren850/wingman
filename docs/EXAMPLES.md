@@ -288,7 +288,7 @@ Practice mode is a mock-interview and rehearsal coach. You prepare a meeting of 
 Commands (they talk to the running menu-bar app, so the app must be open; the CLI exits with code 3 if it is not):
 
 ```bash
-wingman plan new --kind interview --title "Practice round" --who "Dan, Acme"
+wingman plan new --kind interview --title "Practice round" --who "Dan (Acme)"
 wingman plan attach --id <id> --file ~/notes/my-prep.md
 wingman plan set --id <id> --add-note "Prepared cards: /full/path/practice-cards.yaml"
 wingman start --plan <id>

@@ -11,7 +11,7 @@ HOW TO USE IT (for an AI agent)
   4. Call content is private: never paste transcripts or cards anywhere except the user's own terminal. Never try to read keys.
 
 TYPICAL FLOWS
-  Prepare:   wingman plan new --title "Hosting move" --at "2026-11-03 14:30" --who "Dana, Levi Studio" --kind client --topic "hosting move" \\
+  Prepare:   wingman plan new --title "Hosting move" --at "2026-11-03 14:30" --who "Dana Levi (Levy Studio)" --kind client --topic "hosting move" \\
                               --goal "agree migration date" --must "price" --must "downtime window" --note "She prefers WhatsApp"
              wingman plan attach --id <id> --file ~/notes/offer.md   (or --text "..." or --stdin)      wingman plan list      wingman plan show <id>
              Several prepared meetings can wait at once. Each has its own checklist and background files.

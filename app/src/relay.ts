@@ -97,6 +97,15 @@ export class RowRelay {
       /* window gone: the next attach replays */
     }
   }
+  /** The id of the running call, "" until the engine has said it. */
+  get callId(): string {
+    try {
+      const id: unknown = JSON.parse(this.call ?? "{}").id;
+      return typeof id === "string" ? id : "";
+    } catch {
+      return "";
+    }
+  }
   get remembered() {
     return this.ring.length;
   }

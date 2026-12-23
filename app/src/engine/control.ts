@@ -7,6 +7,7 @@
 //   The reader starts with the process (run.ts); stop commands run at once, others wait until the consent step.
 //   The tray escalates a stop with SIGINT at 12 s and SIGKILL at 20 s, so shutdown() must finish inside that.
 import { createInterface } from "node:readline";
+import { connect } from "node:net";
 import { safe, health, healthClear, status } from "./out.ts";
 import { lifecycle } from "./lifecycle.ts";
 import { st } from "./state.ts";
@@ -90,7 +91,8 @@ function addNote(text: string) {
 /** The menu-bar app's pipe closed without a "stop" (its normal quit sends "stop" first, so this is a crash or kill). Nothing can reconnect to a running
  *  call (the app starts a new one), so the choice is between ending a live call that may be in a meeting, or letting it run unattended.
  *  While waiting for "Start listening" nothing is running: stop cleanly. While live: keep listening and keep showing cards (the answer window is
- *  a separate process), say so on the screen, and stop by itself after ORPHAN_IDLE_MIN minutes of silence (or on SIGTERM/SIGINT). */
+ *  a separate process), say so on the screen, and stop by itself after ORPHAN_IDLE_MIN minutes of silence (or on SIGTERM/SIGINT). An app that is
+ *  opened again finds the call and can stop it (tray/controller.cjs adopt). */
 function onControlClosed() {
   if (st.call.shuttingDown || st.call.orphaned) return;
   if (!st.call.consented) {
@@ -101,7 +103,21 @@ function onControlClosed() {
   st.call.orphaned = true;
   log.write("events", { type: "control.closed", live: true, idleStopMin: ORPHAN_IDLE_MIN });
   console.log(`\nThe menu-bar app closed: the call continues and stops by itself after ${ORPHAN_IDLE_MIN} minutes of silence.`);
-  health("control", "amber", ht(UI_LANG, "orphan", { min: ORPHAN_IDLE_MIN }));
+  // The app recorded the microphone for this call (capture-client.ts), so that is gone too.
+  health("control", "amber", ht(UI_LANG, process.env.WINGMAN_CAPTURE_ENDPOINT ? "orphan.noMic" : "orphan", { min: ORPHAN_IDLE_MIN }));
+  stopWithoutLauncher();
+}
+/** With the app gone, call.ts is the last process that shows this call and passes a stop on. When it goes too, nobody could see or end the call: stop and save. */
+function stopWithoutLauncher() {
+  const path = process.env.WINGMAN_OVERLAY_SOCK;
+  if (!path) return;
+  const line = connect(path);
+  line.unref();
+  line.on("error", () => {}); // "close" follows
+  line.on("close", () => {
+    log.write("events", { type: "launcher.gone" });
+    void lifecycle.shutdown();
+  });
 }
 /** Commands that must act at once, also during startup (before the consent card exists). Everything else waits in a queue until setupControl(). */
 const IMMEDIATE = new Set(["stop", "stop-no-summary", "skip-summary", "stop-delete"]);
@@ -114,6 +130,10 @@ const controlQueue: string[] = [];
 export function startControlReader() {
   if (controlReader) return;
   controlReader = createInterface({ input: process.stdin });
+  // The app reads these two pipes. When it dies every write to them fails. Counted as stray errors (shutdown.ts) those failures ended the call within
+  // seconds, and printing each one failed again.
+  process.stdout.on("error", () => {});
+  process.stderr.on("error", () => {});
   controlReader.on(
     "line",
     safe("control command", (line: string) => {

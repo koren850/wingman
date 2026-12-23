@@ -85,3 +85,12 @@ test("SpeakerBook.current gives a stored line the voice's name now; peek never a
   assert.deepEqual(b.peek(w(7)), { spk: 1 });
   assert.deepEqual(b.of(w(55)), { spk: 2 }, "the next real new voice still gets number 2");
 });
+
+test('an ordinary word after "my name is" or "it\'s" is not a name', async () => {
+  const { introName } = await import("./speakers.ts");
+  for (const t of ["My name is on the contract, please check it.", "My name is spelled with a K", "It's Perfect.", "It's Included."])
+    for (const list of [[], ["Nora", "Eli"]]) assert.equal(introName(t, list), undefined, t);
+  assert.equal(introName("My name is Nora"), "Nora");
+  assert.equal(introName("my name is nora", ["Nora"]), "Nora", "speech-to-text without capitals: the list knows the name");
+  assert.equal(introName("It's Nora.", ["Nora"]), "Nora");
+});

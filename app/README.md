@@ -87,7 +87,7 @@ Wingman does not assume a client call: it works for any kind of call. The call m
 A prepared meeting of kind `interview` (from the command line, or **Interview** in the mode list next to the meeting on Home) is a mock-interview and practice coach: practice runs, suggested answers from your own notes, and a review after the call. It is not for live help in a real interview. Real interviews and exams that forbid outside help are out of scope; check the rules first ([ADR 35](../docs/DECISIONS.md#adr-35-scope-no-real-job-interviews-or-exams)).
 
 ```bash
-wingman plan new --kind interview --title "Practice round" --who "Dan, Acme"
+wingman plan new --kind interview --title "Practice round" --who "Dan (Acme)"
 wingman plan attach --id <id> --file ~/notes/my-prep.md
 wingman plan set --id <id> --add-note "Prepared cards: /full/path/my-cards.yaml"
 wingman start --plan <id>

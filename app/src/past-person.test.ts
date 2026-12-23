@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pastFactsFor, summarizeCall, type PeopleIndex } from "./session/people.ts";
+import { namesForCall, pastFactsFor, summarizeCall, type PeopleIndex } from "./session/people.ts";
 import { emptyMemory } from "./session/types.ts";
 
 const rec = (name: string, company: string, topic: string) => ({
@@ -49,4 +49,27 @@ test("the company in the plan's brackets is stored with the person", () => {
   m.facts.push({ id: "f1", text: "On this call: Dana Levi (Acme), Noam", at: 0, src: "brief" });
   m.topic.now = "Renewal";
   assert.equal(summarizeCall("01A", 1, m)!.company("Dana Levi"), "Acme");
+});
+
+test("the same full name with another company written after a comma, or named in the goal, gets nothing", () => {
+  withIndex({ "nora vance": rec("Nora Vance", "Orbit", "server move"), "eli stone": rec("Eli Stone", "Orbit", "server move") }, (file) => {
+    const ask = (who: string, about: string[] = []) => pastFactsFor(namesForCall(undefined, who), { file, who, about }).map((f) => f.text);
+    for (const who of ["Nora Vance, Lumen", "Lumen, Nora Vance", "Nora Vance (Lumen)"]) assert.deepEqual(ask(who), [], who);
+    assert.deepEqual(ask("Nora Vance", ["talk about hosting for Lumen"]), []);
+    assert.deepEqual(ask("נורה, Lumen"), []);
+    for (const [who, about] of [
+      ["Nora Vance", []],
+      ["Nora Vance, Orbit", []],
+      ["Nora Vance (Orbit)", ["a new topic"]],
+      ["Nora Vance", ["the Orbit renewal"]],
+      ["Nora Vance", ["next steps of the server work"]],
+      ["Nora Vance, Eli Stone", []], // two people we have met: nobody here is a company
+    ] as const)
+      assert.match(ask(who, [...about])[0] ?? "", /send Orbit/, `${who} ${about}`);
+  });
+  withIndex({ "nora vance (orbit)": rec("Nora Vance", "Orbit", "server move"), "nora vance (lumen)": rec("Nora Vance", "Lumen", "office lease") }, (file) => {
+    const who = "Nora Vance, Lumen";
+    const got = pastFactsFor(namesForCall(undefined, who), { file, who }).map((f) => f.text);
+    assert.ok(got.length && got.every((t) => !t.includes("Orbit")), String(got));
+  });
 });

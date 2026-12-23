@@ -349,3 +349,47 @@ test("the new app confirms its start next to the old copy, and touches nothing e
   later();
   assert.deepEqual(fs.readdirSync(apps).sort(), ["Other.app.old", "Wingman.app"]);
 });
+
+test("a new app that runs but has not confirmed yet stays, whatever characters its folder has", { skip: process.platform === "win32" }, async (t) => {
+  const root = fs.mkdtempSync(join(tmpdir(), "wm-swap-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const bin = join(root, "bin");
+  fs.mkdirSync(bin);
+  // `open` starts the app for real: a script under the path of the app, as macOS would
+  fs.writeFileSync(join(bin, "open"), `#!/bin/sh\n[ -e "$1/Contents/MacOS/Wingman" ] && "$1/Contents/MacOS/Wingman" >/dev/null 2>&1 &\n`, { mode: 0o755 });
+  const mk = (dir: string, v: string) => {
+    fs.mkdirSync(join(dir, "Contents", "MacOS"), { recursive: true });
+    fs.writeFileSync(join(dir, "Contents", "MacOS", "Wingman"), "#!/bin/sh\nsleep 6\n", { mode: 0o755 });
+    fs.writeFileSync(join(dir, "v"), v);
+    return dir;
+  };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WINGMAN_SWAP_WAIT: "5" };
+  for (const folder of ["plain", "Apps (work)", "a+b [1] {2}", "$x^ `y` | z?*", "back\\slash", "עברית"]) {
+    const app = mk(join(root, folder, "Wingman.app"), "old"),
+      next = mk(join(root, folder, ".next.app"), "new");
+    spawnSync("/bin/sh", ["-c", U.SWAP, "x", "999999", next, app, `${next}.old`], { env });
+    assert.equal(fs.readFileSync(join(app, "v"), "utf8"), "new", folder);
+  }
+});
+
+test("a new version that was downloaded and never installed is removed at the next start, but not one made in the last hour", (t) => {
+  const { apps } = setup(t);
+  const [left, recent, other] = [".Wingman-0.2.0-0a1b2c3d.app", ".Wingman-0.3.0-0a1b2c3d.app", ".Other-0.2.0-0a1b2c3d.app"];
+  for (const d of [left, recent, other]) fs.mkdirSync(join(apps, d));
+  const timers: (() => void)[] = [];
+  const at = (p: string) => p.replace("/Applications", apps);
+  U.confirmStart({
+    platform: "darwin",
+    execPath: "/Applications/Wingman.app/Contents/MacOS/Wingman",
+    log: () => {},
+    setTimeout: (f: () => void) => void timers.push(f),
+    fs: {
+      readdirSync: (p: string) => fs.readdirSync(at(p)),
+      statSync: (p: string) => ({ ctimeMs: p.endsWith(left!) ? Date.now() - 2 * 3600_000 : Date.now() }),
+      writeFileSync: () => assert.fail("nothing to confirm"),
+      rmSync: (p: string, x: object) => fs.rmSync(at(p), x),
+    },
+  });
+  for (const f of timers) f();
+  assert.deepEqual(fs.readdirSync(apps).sort(), [recent, other, "Wingman.app"].sort());
+});

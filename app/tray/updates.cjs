@@ -86,7 +86,9 @@ open "$3"
 n=0
 while [ ! -e "$4.ok" ] && [ "$n" -lt "\${WINGMAN_SWAP_WAIT:-300}" ]; do n=$((n+1)); sleep 0.2; done
 if [ -e "$4.ok" ]; then rm -rf "$4" "$4.ok"; exit 0; fi
-pgrep -f "$3/Contents/MacOS/" >/dev/null && exit 0
+# pgrep reads a pattern: the characters of the path that mean something in one, such as ( ) + $, are taken as they are.
+here=$(printf '%s' "$3" | sed 's/[][\\\\.*^$(){}?+|]/\\\\&/g')
+pgrep -f "$here/Contents/MacOS/" >/dev/null && exit 0
 mv "$3" "$2" && mv "$4" "$3" && rm -rf "$2" && open "$3"
 `;
 
@@ -95,13 +97,26 @@ function confirmStart(o) {
   const mine = o.platform === "darwin" ? macBundle(o.execPath) : "";
   if (!mine) return;
   const dir = path.posix.dirname(mine);
-  let names = [];
+  let all = [];
   try {
-    names = o.fs.readdirSync(dir).filter((n) => /^\.Wingman-\d+\.\d+\.\d+-[0-9a-f]{8}\.app\.old$/.test(n));
+    all = o.fs.readdirSync(dir);
   } catch {
     return;
   }
-  for (const n of names) {
+  // A new version that was downloaded and never installed (Wingman was quit first) is a whole second copy of the app. One made in the last hour may still be
+  // in use: another user of this Mac may be updating.
+  for (const n of all.filter((x) => /^\.Wingman-\d+\.\d+\.\d+-[0-9a-f]{8}\.app$/.test(x))) {
+    const unused = path.posix.join(dir, n);
+    const t = (o.setTimeout || setTimeout)(() => {
+      try {
+        if (Date.now() - o.fs.statSync(unused).ctimeMs > 60 * 60_000) o.fs.rmSync(unused, { recursive: true, force: true });
+      } catch (e) {
+        o.log(`update: could not remove an old download: ${short(e)}`);
+      }
+    }, 90_000);
+    if (t && t.unref) t.unref();
+  }
+  for (const n of all.filter((x) => /^\.Wingman-\d+\.\d+\.\d+-[0-9a-f]{8}\.app\.old$/.test(x))) {
     const old = path.posix.join(dir, n);
     try {
       o.fs.writeFileSync(`${old}.ok`, "", { mode: 0o600 });

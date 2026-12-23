@@ -193,8 +193,14 @@ const M = {
     "Quiet mode: cards are saved but not shown. To go back, turn off Quiet mode in the menu",
   ),
   orphan: m(
-    (p) => `אפליקציית Wingman בתפריט נסגרה. השיחה ממשיכה, ותיעצר לבד אחרי ${p.min} דקות בלי דיבור`,
-    (p) => `The Wingman menu app was closed. The call continues and will stop by itself after ${p.min} minutes without speech`,
+    (p) => `אפליקציית Wingman נסגרה. השיחה ממשיכה, ותיעצר לבד אחרי ${p.min} דקות בלי דיבור. כדי לעצור אותה עכשיו, פתח שוב את Wingman`,
+    (p) => `The Wingman app was closed. The call continues and will stop by itself after ${p.min} minutes without speech. To stop it now, open Wingman again`,
+  ),
+  "orphan.noMic": m(
+    (p) =>
+      `אפליקציית Wingman נסגרה, ולכן המיקרופון שלך כבר לא נשמע. השיחה ממשיכה, ותיעצר לבד אחרי ${p.min} דקות בלי דיבור. כדי לעצור אותה עכשיו, פתח שוב את Wingman`,
+    (p) =>
+      `The Wingman app was closed, so your microphone is not heard any more. The call continues and will stop by itself after ${p.min} minutes without speech. To stop it now, open Wingman again`,
   ),
   strays: m("שגיאות פנימיות חוזרות. השיחה עדיין נשמרת.", "Internal errors are repeating. The call is still being recorded."),
   "bt.mic": m(
