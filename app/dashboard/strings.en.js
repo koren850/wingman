@@ -408,7 +408,7 @@
     "ctx.tip":
       "Anything you paste or drop here is used as background for this meeting only. Wingman reads it before the call, then keeps learning from the call itself. You can use the same meeting again for the next call.",
     "ctx.help":
-      "Paste anything that helps: an invite, an email, your notes. You can also add a file, a web page or your next calendar event. Wingman uses it as background and never reads it out.",
+      "Paste anything that helps: an invite, an email, your notes. You can also add a file, a web page or your next calendar event. Wingman uses it as background and never reads it out. Its text goes to your AI service, also from files marked Theirs.",
     "ctx.label": "What should Wingman know about this meeting?",
     "ctx.placeholder": "For example: Dana from Levi Studio wants to move 12 sites. The contract renews in March. Ask about backups.",
     "ctx.count": "{n} of {max} characters",
@@ -625,7 +625,8 @@
     "ctx.prep.partial": "It was too long to read in one go: only {read} of {of} texts were read in full. The call can still search all of it.",
     "ctx.stale": "This meeting changed since it was prepared, so what was read then is not used. Press Prepare again.",
     "ctx.theirs": "Theirs",
-    "ctx.theirs.tip": "The other side wrote this. Wingman reads it, but never gives you its prices, dates or promises as your own words.",
+    "ctx.theirs.tip":
+      "The other side wrote this. It is still sent to your AI service, but Wingman never gives you its prices, dates or promises as your own words.",
     "ctx.theirs.aria": "{name}: written by the other side",
     "ctx.prep.busy": "Wingman is already reading this meeting.",
     "ctx.prep.retry": "Try again",
