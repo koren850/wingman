@@ -178,7 +178,7 @@ test("sayAllowed: the user's own business over the prices is not another client;
     assert.equal(shown("# Globex", "Rocket Studio, web design for small shops. Globex is a client."), false, "a client in the profile");
     assert.equal(shown("# Globex", "I build sites for Globex"), false, "a client in the first sentence");
     assert.equal(shown("# סטודיו רקטה", "סטודיו רקטה, בניית אתרים", "האחסון עולה 50 ₪ לחודש.", "כמה עולה האחסון לדנה?"), true, "he own business");
-    assert.equal(shown("# גלובקס", "סטודיו רקטה, בניית אתרים", "האחסון עולה 50 ₪ לחודש.", "כמה עולה האחסון לדנה?"), false, "he other name");
+    assert.equal(shown("לקוח: גלובקס", "סטודיו רקטה, בניית אתרים", "האחסון עולה 50 ₪ לחודש.", "כמה עולה האחסון לדנה?"), false, "he client");
   } finally {
     setProfile(undefined);
     e.boot.bank.push(...cards);

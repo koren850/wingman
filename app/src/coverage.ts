@@ -2,13 +2,15 @@
 // "maybe") about the same thing blocks the claim, unless another line says yes and is closer to what was asked ("included in Pro, not in Basic").
 import { LANGUAGES } from "./lang/index.ts";
 import type { ClaimWords } from "./lang/index.ts";
-import { above, counts, hasFigure, isWithdrawnBefore, otherScope, parsedOwn, shared, shareWord, statementsOf, subjectOf } from "./grounding.ts";
+import { above, counts, hasFigure, isWithdrawnBefore, otherScope, parsedOwn, strangersIn, shared, shareWord, statementsOf, subjectOf } from "./grounding.ts";
 import type { Statement } from "./grounding.ts";
 
 type Item = {
   /** The things that are included or not. */
   words: string[];
   no: boolean;
+  /** Only for some: "free for yearly customers, otherwise $200". */
+  onlyFor?: string[];
   /** The words before the claim ask or check: "I'll check if". */
   hedged: boolean;
   /** The part of the sentence, with the headings above it and the words of the whole sentence. */
@@ -33,11 +35,13 @@ const thingOf = (h: Hit) => subjectOf(/\p{L}/u.test(h.before) ? h.before : h.aft
 function coverageOf(group: readonly Statement[], top: Statement): Item[] {
   const out: Item[] = [];
   const words = [...new Set([...group.flatMap((s) => s.words), ...top.words])];
+  const partly = group.some((s) => find(s.text, (c) => c.otherwise));
   const whole = { heads: top.heads, withdrawn: false };
   const add = (s: Statement, things: string[], no: boolean, before = "") =>
     void out.push({
       words: things,
       no,
+      ...(!no && partly ? { onlyFor: subjectOf(group.map((x) => x.text).join(" ")).filter((w) => !things.includes(w)) } : {}),
       hedged: !!find(before, (c) => c.unsure),
       s: { ...s, ...whole, words, open: s.open || top.open, tentative: s.tentative || top.tentative },
     });
@@ -103,10 +107,11 @@ export function denied(text: string, own: string, asked = ""): string | undefine
     const things = c.words.length ? c.words : askedThing.length ? askedThing : subjectOf(asked);
     const all = [...new Set([...things, ...c.s.words, ...q.flatMap((s) => s.words)])];
     const names = [things, ...[...c.s.group, ...q].flatMap((s) => s.names).map((run) => subjectOf(run.join(" ")))];
+    const who = strangersIn(c.s, q);
     const about = ownCoverage(own)
-      .filter((o) => shareWord(things, o.words) && !otherScope(names, all, { ...o.s, names: [o.words] }))
+      .filter((o) => shareWord(things, o.words) && !otherScope(names, all, { ...o.s, names: [o.words] }, who))
       .map((o) => ({
-        yes: !o.no && counts(o.s, c.s),
+        yes: !o.no && counts(o.s, c.s) && (!o.onlyFor || shareWord(o.onlyFor, c.s.words)),
         n: shared(all, o.s),
         up: above(all, o.s),
         cover: shared(all, o.s) / o.s.words.length,

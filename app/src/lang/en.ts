@@ -261,7 +261,7 @@ export const en: Language = {
   },
   claims: {
     stop: new Set(
-      "the an is are was were be been being it its this that these those of for to from in on at by with our your my their we you he she they will would can could should do does did has have had not no yes and or but as so if then than about around only just also all any each every per plus up over under more less most very there here what which who when where why how much many now new old again cost costs costing price prices priced pricing fee fees rate rates total amount pay paying paid charge charges run runs correction corrected update updated actually changed previous former longer never offer include includes including included".split(
+      "the an is are was were be been being it its this that these those of for to from in on at by with our your my their we you he she they will would can could should do does did has have had not no yes and or but as so if then than about around only just also all any each every per plus up over under more less most very there here what which who when where why how much many now new old again cost costs costing price prices priced pricing fee fees rate rates total amount pay paying paid charge charges run runs correction corrected update updated actually changed previous former longer never offer include includes including included used before".split(
         " ",
       ),
     ),
@@ -280,7 +280,7 @@ export const en: Language = {
     open: /\b(?:undecided|tbd|to be decided|not (?:yet )?(?:been )?(?:decided|agreed|final|set|known|confirmed)|pending|unknown|still open)\b/iu,
     current: /\b(?:correction|corrected|updated?|actually|changed to|now|new price)\b/iu,
     joins:
-      /\s+(?:and|but|while)\s+|(?<=\b(?:per|an?|each|every)\s\p{L}+|\/\s?\p{L}+|ly)\s+or\s+(?=(?:for\s+)?\p{Sc}\s?\p{Nd})|\s+(?=(?:instead of|rather than)\s)/iu,
+      /(?<!\s)\s+(?:and|but|while)\s+|(?<=\b(?:per|an?|each|every)\s\p{L}{1,12}|\/\s?\p{L}{1,12}|ly)(?<!\s)\s+or\s+(?=(?:for\s+)?\p{Sc}\s?\p{Nd})|(?<!\s)\s+(?=(?:instead of|rather than)\s)/iu,
     link: new Set("the a an of for to with our your my their this that".split(" ")),
     covered:
       /\b(?:included|covered|part of (?:the|our|your) \w+)\b|\bfree\b(?!\s+(?:to|on|from|until|trial)\b)|\b(?:plan|package|price|subscription|service|fee)\s+(?:also\s+)?(?:includes?|covers?|comes with)\b/iu,
@@ -343,24 +343,32 @@ export const en: Language = {
     clientLabel: /^(?:(?:the|our|for)\s+)?(?:client|customer|account|prospect|lead)(?:\s+name)?$/iu,
     companyLabel: /^(?:(?:the|our)\s+)?company(?:\s+name)?$/iu,
     topic: new Set(
-      "design redesign logo logos brand brands branding graphic graphics print ui ux web website websites site sites mobile app apps application applications software landing page pages homepage store shop ecommerce development dev programming coding code build maintenance support hosting server servers cloud domain domains email emails ssl security backup backups migration migrations monitoring updates performance speed accessibility testing qa integration integrations api automation ai data analytics reports reporting marketing digital social media seo sem ppc ads advertising campaign campaigns content copy copywriting writing blog translation photography photo photos video videos audio production consulting consultation strategy research training workshop workshops course courses setup installation onboarding implementation management accounting legal insurance shipping delivery cleaning repair repairs construction events catering warranty licences licenses licence license payment payments billing invoicing discounts budget costs timeline schedule milestones deadline deadlines dates deliverables requirements goals goal contacts contact team people meeting call questions risks tasks work labour labor hours retainer retainers extra additional technical creative".split(
+      "design redesign logo logos brand brands branding graphic graphics print ui ux web website websites site sites mobile app apps application applications software landing page pages homepage store shop ecommerce development dev programming coding code build maintenance support hosting server servers cloud domain domains email emails ssl security backup backups migration migrations monitoring updates performance speed accessibility testing qa integration integrations api automation ai data analytics reports reporting marketing digital social media seo sem ppc ads advertising campaign campaigns content copy copywriting writing blog translation photography photo photos video videos audio production consulting consultation strategy research training workshop workshops course courses setup installation onboarding implementation management accounting legal insurance shipping delivery cleaning repair repairs construction events catering warranty licences licenses licence license payment payments billing invoicing discounts budget costs timeline schedule milestones deadline deadlines dates deliverables requirements goals goal contacts contact team people meeting call questions risks tasks work labour labor hours retainer retainers extra additional technical creative standard small men women kids".split(
         " ",
       ),
     ),
     section: new Set(
-      "pricing list lists note notes summary overview details detail background terms general info information agenda faq scope included includes services products plans basics facts numbers figures proposal quote contract offer our your hourly one-time extras add-ons addons options current final agreed".split(
+      "pricing list lists note notes summary overview details detail background terms general info information agenda faq scope included includes services products plans basics facts numbers figures proposal quote contract offer our your hourly one-time extras add-ons addons options current final agreed main important remember key spring summer autumn fall winter today frequently asked good tbd todo suggested recommended possible useful common typical general".split(
         " ",
       ),
     ),
     voidHead:
-      /^(?:(?:not|never|don['’]t|do not)\b(?!\s+(?:yet\s+)?(?:includ|cover|free|part))|no longer\b|(?:old|previous|former|expired|outdated|cancell?ed|rejected|declined)\b)/iu,
+      /^(?:old|previous|former|past|expired|outdated|cancell?ed|rejected|declined|not valid|no longer (?:valid|offered|available)|(?:do not|don['’]t|never) offer)(?!\p{L})/iu,
+    openHead: /^(?:open questions?|open points?|open issues?|ideas?|brainstorm(?:ing)?|to (?:be )?(?:discuss(?:ed)?|decided?|confirm(?:ed)?)|tbd|tbc)$/iu,
+    mineHead: /^(?:my|our|general|standard)\b/iu,
+    ordinaryForm: /(?:s|ing|tion|ment|ity|ness|ed|ant|ent|al|ly|ive|ous|ful|able)$/iu,
+    questionLine: /^\s*(?:q|question)\s*[:.)]\s*/iu,
+    denies:
+      /(?:\b(?:not|never|no longer|instead of|rather than|\w+n['’]t)\b(?!\s+(?:above|below|under|over|more|less))(?:\s+(?!(?:is|are|was|were|costs?|runs?)\b)[\p{L}'’]+){0,5}|\bno)\s*$/iu,
+    past: /\b(?:was|were|used to|previously|last year|(?:old|previous|former) (?:price|rate|fee))\b/iu,
+    proposes: /\b(?:our|my|the|this) (?:proposal|offer|quote)\b/iu,
     forWhom: /\bfor\s+(\p{Lu}[\p{L}\p{N}]+)|(?<=\p{L}\s)(\p{Lu}[\p{L}\p{N}]+)['’]s\b/gu,
     refusedBefore: /\b(?:cannot|can['’]t|couldn['’]t|unable to|refus(?:e|es|ed) to|declin(?:e|es|ed) to|rejected|declined|ruled out|no way)\b/iu,
     refusedAfter:
       /\b(?:not (?:possible|available|an option|acceptable|on offer|offered)|impossible|unavailable|rejected|declined|refused|ruled out|out of the question|(?:cannot|can['’]t) be (?:offered|done|given))\b/iu,
     // "may" is also a month ("by May", "early May"), and a permission ("you may cancel")
     tentative:
-      /(?<=\b(?!(?:in|on|by|of|to|from|until|till|since|before|after|and|or|this|next|last|early|mid|late|end|you|party)\b)\p{L}+\s)may\s+(?=\p{L})(?!be\s+(?:made|paid|used|split|cancell?ed)\b)|^may\s+(?:be|not)\b|\b(?:might|could|maybe|perhaps|possibly|probably|likely|tentative(?:ly)?|hopefully|not sure|unsure|should be|expect(?:ed)? to|expected|propos(?:e|es|ed|ing)|suggest(?:s|ed|ing)?|consider(?:ing)?|thinking (?:of|about)|to be confirmed|tbc|ideas?|open questions?)\b|^proposal\s*:/iu,
+      /(?<=\b(?!(?:in|on|by|of|to|from|until|till|since|before|after|and|or|this|next|last|early|mid|late|end|you|party)\b)\p{L}{1,30}\s)may\s+(?=\p{L})(?!be\s+(?:made|paid|used|split|cancell?ed)\b)|^may\s+(?:be|not)\b|\b(?:might|could|maybe|perhaps|possibly|probably|likely|tentative(?:ly)?|hopefully|not sure|unsure|should be|expect(?:ed)? to|expected|propos(?:e|es|ed|ing)|suggest(?:s|ed|ing)?|consider(?:ing)?|thinking (?:of|about)|to be confirmed|tbc|ideas?|open questions?)\b|^proposal\s*:/iu,
     asks: /^(?:(?:so|and|but|or|also)\s+)?(?:(?:can|could|should|shall|may|is|are|do|does|did|will|would)\s+(?:we|i|you|they|he|she|it|there|this|that|the|our|your)|what if|how about|what about|why not)\b/iu,
     free: /\bfree\b/iu,
     includes: /\b(?:includ(?:e|es|ing)|covers?|comes? with|contains?|free(?=\s+(?!of|for|with|to|on|from|until|trial|and|but|in|as)\p{L}))\b/iu,
@@ -368,6 +376,7 @@ export const en: Language = {
       /\b(?:exclud(?:e|es|ing)|(?:not|never|no longer|\w+n['’]t)\s+(?:\w+\s+)?(?:includ(?:e|es|ing)|cover(?:ing)?|come with|contain)|except(?: for)?|other than|without|(?<!\b(?:no|not|without|\w+n['’]t)\s(?:\w+\s)?)extra (?:charge|cost|fee) for)\b/iu,
     excluded:
       /\b(?:excluded|(?:not|never|no longer|\w+n['’]t)\s+(?!only\b|just\b)(?:\w+\s+){0,2}(?:included|covered|free|part of)|(?<!\b(?:no|not|never|without|\w+n['’]t)\s(?:\w+\s)?)(?:costs? extra|is extra|are extra|extra (?:charge|cost|fee)|(?:charged|billed|sold|priced) separately))\b/iu,
+    otherwise: /\b(?:otherwise|else)\b/iu,
     elsewhere: /\b(?:their|theirs|they)\b|\b(?:i|we|it)\s+(?:\w+\s+)?covered\b/iu,
   },
 };

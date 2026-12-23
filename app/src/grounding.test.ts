@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { evidence, uncovered } from "./grounding.ts";
 import { guardGrounded } from "./guards.ts";
 import { SOURCE_BREAK } from "./headings.ts";
+import { LANGUAGES } from "./lang/index.ts";
 
 type Case = [name: string, own: string, say: string, ok: boolean, asked?: string];
 const run = (cases: Case[]) => {
@@ -588,12 +589,155 @@ test("a heading that is a topic, not a name, does not hide a price when the ques
     ["unknown name, colon", "Globex:\nHosting is $50 per month.", "Hosting is $50 per month.", false, ACME],
     ["unknown name, also in an address", "Globex\nHosting is $50 per month.\nMail to info@globex.com.", "Hosting is $50 per month.", false, ACME],
     ["a client label over a topic word", "Client: Design\nA logo is $400.", "A logo is $400.", false, LOGO],
-    ["a topic next to a client", "# Globex\nHosting is $50 per month.\n\n# Design\nA logo is $400.", "A logo is $400.", false, LOGO],
+    ["a topic next to a client", "# Globex\nHosting is $50 per month.\n\n# Design\nA logo is $400.", "A logo is $400.", true, LOGO],
     ["another plan", "Pro plan:\nHosting is $50 per month.", "Basic hosting is $50 per month.", false, "How much is Basic hosting?"],
     ["a topic inside a client", "# Globex\n## Design\nA logo is $400.", "A logo is $400.", false, LOGO],
     ["two companies", "Company: Globex\nHosting is $50 per month.\n\nCompany: Initech\nHosting is $70 per month.", "Hosting is $50 per month.", false, ACME],
-    ["he unknown name over a list", "גלובקס\n- לוגו: 400 ₪", "לוגו עולה 400 ₪.", false, DANA],
-    ["he unknown name with a topic", "עיצוב גלובקס:\nלוגו עולה 400 ₪.", "לוגו עולה 400 ₪.", false, DANA],
+    // no capitals in Hebrew: a heading alone does not show that it is a client
+    ["he unknown name over a list", "גלובקס\n- לוגו: 400 ₪", "לוגו עולה 400 ₪.", true, DANA],
+    ["he unknown name with a topic", "עיצוב גלובקס:\nלוגו עולה 400 ₪.", "לוגו עולה 400 ₪.", true, DANA],
     ["he client label", "לקוח: יוסי\nלוגו עולה 400 ₪.", "לוגו עולה 400 ₪.", false, DANA],
   ]);
+});
+
+test("a heading that only looks old, refused or tentative does not take away the prices below it", () => {
+  const Q = "How much is hosting?";
+  const A = "Hosting is $50 per month.";
+  const HQ = "כמה עולה אחסון?";
+  const HA = "אחסון עולה 50 ₪ לחודש.";
+  const OLD = "Client: Old Mill Bakery\nHosting: $50 per month\n\nClient: Globex\nHosting: $90 per month";
+  const TOWN = "# Old Town branch\n- Haircut: $40\n# Harbor branch\n- Haircut: $55";
+  const NOW = "Old prices:\nHosting: $40 per month\n\nHosting is now $50 per month.";
+  run([
+    ["a client called Old", OLD, "Hosting is $50 per month.", true, "How much is hosting for Old Mill Bakery?"],
+    ["a client called Old, the other price", OLD, "Hosting is $90 per month.", false, "How much is hosting for Old Mill Bakery?"],
+    ["a branch called Old", TOWN, "A haircut is $40.", true, "How much is a haircut in Old Town?"],
+    ["a branch called Old, the other price", TOWN, "A haircut is $55.", false, "How much is a haircut in Old Town?"],
+    ...(
+      [
+        "Don't forget:",
+        "Not negotiable:",
+        "# Previous work",
+        "# Expired domains",
+        "Suggested price list",
+        "# Expected questions",
+        "# Likely questions",
+      ] as const
+    ).map((h): Case => [h, `${h}\n- Hosting: $50 per month`, A, true, Q]),
+    ...(["לא לשכוח:", "# לא למיקוח", "# שאלות צפויות"] as const).map((h): Case => [h, `${h}\n- אחסון: 50 ₪ לחודש`, HA, true, HQ]),
+    ...(["Old prices:", "## Previous rates", "Rejected:", "Expired offers", "Open questions:"] as const).map((h): Case => [
+      h,
+      `${h}\n- Hosting: $50 per month`,
+      A,
+      false,
+      Q,
+    ]),
+    ...(["מחירים ישנים:", "# תעריפים קודמים"] as const).map((h): Case => [h, `${h}\n- אחסון: 50 ₪ לחודש`, HA, false, HQ]),
+    ["an empty line ends it", NOW, A, true, Q],
+    ["the old price stays out", NOW, "Hosting is $40 per month.", false, Q],
+    ["he an empty line ends it", "מחירים ישנים:\nאחסון: 40 ₪ לחודש\n\nאחסון עכשיו 50 ₪ לחודש", HA, true, HQ],
+    ["he the old price stays out", "מחירים ישנים:\nאחסון: 40 ₪ לחודש\n\nאחסון עכשיו 50 ₪ לחודש", "אחסון עולה 40 ₪ לחודש.", false, HQ],
+    [
+      "not included ends too",
+      "Not included:\nStock photos\nTranslations\n\nSupport for 3 months",
+      "Support is included for 3 months.",
+      true,
+      "Is support included?",
+    ],
+    [
+      "still not included",
+      "Not included:\nStock photos\nTranslations\n\nSupport for 3 months",
+      "Translations are included.",
+      false,
+      "Are translations included?",
+    ],
+    ["a proposal, said so", "Proposal: new website for $4,000.", "Our proposal is $4,000 for the new website.", true, "How much is the website?"],
+  ]);
+});
+
+test("another client needs a real name in the question and a sign of a client in the notes", () => {
+  const FAQ = (h: string) => `${h}\n- Hosting: $50 per month\n- Website: $3,000`;
+  const HE = (h: string) => `${h}\n- אחסון: 50 ₪ לחודש\n- עיצוב: 500 ₪`;
+  const SITE: [string, true, string] = ["A website is $3,000.", true, "How much is a restaurant website?"];
+  const RATES = "Client: Globex\nHosting: $70 per month\n\nMy rates:\nHourly: $95\nLogo: $300";
+  const ONE = "# Globex\nHosting: $50 per month\nSEO: $700 per month\n# Initech\nHosting: $90 per month";
+  const HE_ONE = "# גלובקס\nאחסון: 50 ₪ לחודש\nקידום: 700 ₪ לחודש\n# אורן\nאחסון: 90 ₪ לחודש";
+  const HOST = "Hosting is $50 per month.";
+  run([
+    ...["# Frequently asked questions", "Cheat sheet", "Key points", "# Good to know", "# Sales script", "Important:", "# Spring 2026", "# Repairs"].flatMap(
+      (h): Case[] => [
+        [`${h}, a qualifier`, FAQ(h), ...SITE],
+        [`${h}, a name`, FAQ(h), HOST, true, "How much is hosting for Dana?"],
+        [`${h}, another price`, FAQ(h), "Hosting is $3,000.", false, "How much is hosting for Dana?"],
+      ],
+    ),
+    ...["# תעריפים", "# נקודות לשיחה", "# שאלות נפוצות"].flatMap((h): Case[] => [
+      [`${h}, a name`, HE(h), "האחסון עולה 50 ₪ לחודש.", true, "כמה עולה האחסון של דנה?"],
+      [`${h}, another price`, HE(h), "האחסון עולה 500 ₪ לחודש.", false, "כמה עולה האחסון של דנה?"],
+    ]),
+    ["a brand in the question", "# Tires\n- Oil change: $60", "An oil change is $60.", true, "How much is an oil change for a Toyota?"],
+    ["a qualifier under a client", "Client: Globex\nHosting: $50 per month", HOST, true, "How much is managed hosting?"],
+    ["a name alone", FAQ("Globex"), HOST, false, "How much is hosting for Acme?"],
+    ["a name alone, a qualifier", FAQ("Globex"), ...SITE],
+    ["my rates end the client", RATES, "A logo is $300.", true, "How much is a logo for Dana?"],
+    ["my rates end the client, its price", RATES, "Hosting is $70 per month.", false, "How much is hosting for Dana?"],
+    ["only the other client has it", ONE, "SEO is $700 per month.", false, "What does Initech pay for SEO?"],
+    ["only the other client has it, nobody named", ONE, "SEO is $700 per month.", true, "How much is SEO?"],
+    ["he only the other client has it", HE_ONE, "הקידום עולה 700 ₪ לחודש.", false, "כמה אורן משלמים על קידום?"],
+    ["he the prices next to each other show clients", HE_ONE, "הקידום עולה 700 ₪ לחודש.", false, "כמה הקידום של דנה?"],
+    ["he right", HE_ONE, "אורן משלמים 90 ₪ לחודש על האחסון.", true, "כמה אורן משלמים על אחסון?"],
+  ]);
+});
+
+test("common equal lengths, prices in the past tense, questions with answers, and a price for some only", () => {
+  const N = "Design: $500\nHosting: $50 per month\nSetup: $90";
+  const HE = "עיצוב: 500 ₪\nאחסון: 50 ₪ לחודש";
+  const RATE = "Hourly rate: $95\nEmergency support: $150 per hour";
+  const FREE = "Migration is free for yearly customers, otherwise $200.";
+  run([
+    ["60 days", "Cancellation: 60 days notice.", "Cancellation needs 2 months notice.", true, "How much notice?"],
+    ["45 days", "Cancellation: 45 days notice.", "Cancellation needs 2 months notice.", false, "How much notice?"],
+    ["one month", "The trial is 1 month.", "The trial is 30 days.", true, "How long is the trial?"],
+    ["a year", "The warranty is 365 days.", "The warranty is one year.", true, "How long is the warranty?"],
+    ["he 60 days", "ביטול בהודעה של 60 יום מראש.", "ביטול בהודעה של חודשיים מראש.", true, "איך מבטלים?"],
+    ["he 90 days", "ביטול בהודעה של 90 יום מראש.", "ביטול בהודעה של חודשיים מראש.", false, "איך מבטלים?"],
+    ["was", N, "The setup was $500.", false, "What did you charge for setup?"],
+    ["was, right", N, "The setup was $90.", true, "What did you charge for setup?"],
+    ["a no about something else", N, "No setup fee on hosting, it's $500 per month.", false, "Is hosting expensive?"],
+    ["don't worry", N, "Don't worry, hosting is $500 per month.", false, "How much is hosting?"],
+    ["was, and it was so", "Hosting used to be $40. Hosting is now $50.", "Hosting was $40.", true, "What was hosting before?"],
+    ["the line denies it", N, "Hosting is not $500, it's $50 per month.", true, "Is hosting $500?"],
+    ["he was", HE, "האחסון היה 500 ₪ לחודש.", false, "כמה היה האחסון?"],
+    ["he was, right", HE, "האחסון היה 50 ₪ לחודש.", true, "כמה היה האחסון?"],
+    ["he no problem", HE, "אין בעיה, האחסון 500 ₪ לחודש.", false, "כמה עולה אחסון?"],
+    [
+      "question and answer",
+      "Q: How much is hosting?\nA: $50 per month.\nQ: How much is a logo?\nA: $300.",
+      "Hosting is $50 per month.",
+      true,
+      "How much is hosting?",
+    ],
+    [
+      "the answer to another question",
+      "Q: How much is hosting?\nA: $50 per month.\nQ: How much is a logo?\nA: $300.",
+      "Hosting is $300.",
+      false,
+      "How much is hosting?",
+    ],
+    ["he question and answer", "ש: כמה עולה אחסון?\nת: 50 ₪ לחודש.", "אחסון עולה 50 ₪ לחודש.", true, "כמה עולה אחסון?"],
+    ["hourly rate", RATE, "It's $95 an hour.", true, "What's your hourly rate?"],
+    ["hourly rate, another one", RATE, "It's $150 an hour.", false, "What's your hourly rate?"],
+    ["free for some", FREE, "Yes, migration is free.", false, "Is migration free?"],
+    ["free for some, said so", FREE, "Migration is free for yearly customers, otherwise it's $200.", true, "Is migration free?"],
+  ]);
+});
+
+test("a very long run of one letter or of spaces does not stop the check", () => {
+  for (const run of [" ", "a", "ו", "not ", "Aa ", "- "]) {
+    const text = `Hosting ${run.repeat(20_000 / run.length)} $50`;
+    const t0 = process.cpuUsage();
+    for (const l of LANGUAGES) text.split(l.claims.joins);
+    guardGrounded("Hosting is $50 per month.", text, "How much is hosting?");
+    assert.ok(process.cpuUsage(t0).user / 1000 < 1500, JSON.stringify(run));
+  }
 });

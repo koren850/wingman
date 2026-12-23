@@ -16,11 +16,15 @@ export type Head = {
   siblings: Set<string>;
   /** A title over a list ends with the list. */
   list?: boolean;
+  /** What it says of the lines below it ("Old prices", "Not included") still holds. A title without a list says it only up to the next empty line. */
+  live: boolean;
   /** A title with indented lines below it ends with them. */
   indent?: number;
 };
 
 const LABELS = LANGUAGES.map((l) => l.claims.label);
+const MINE = LANGUAGES.map((l) => l.claims.mineHead);
+const QUESTION = LANGUAGES.map((l) => l.claims.questionLine);
 const BULLET = /^\s*(?:[-*•–]|\p{Nd}{1,2}[.)])\s+/u;
 const MAX_TITLE_WORDS = 6;
 const MAX_SHORT_WORDS = 3;
@@ -47,12 +51,12 @@ export function headsOf(lines: readonly string[]): Head[][] {
   let stack: Head[] = [];
   let families = new Map<string, Set<string>>();
   let top = new Map<Head, Map<string, Set<string>>>();
-  const push = (h: Omit<Head, "siblings">) => {
+  const push = (h: Omit<Head, "siblings" | "live">) => {
     const parent = stack.at(-1);
     const family = parent ? (top.get(parent) ?? top.set(parent, new Map()).get(parent)!) : families;
     const siblings = family.get(h.kind) ?? new Set<string>();
     family.set(h.kind, siblings.add(h.text));
-    stack.push({ ...h, siblings });
+    stack.push({ ...h, siblings, live: true });
   };
   let afterBlank = true;
   let afterHead = false;
@@ -73,6 +77,7 @@ export function headsOf(lines: readonly string[]): Head[][] {
     }
     if (!line.trim()) {
       afterBlank = true;
+      if (!afterHead) stack = stack.map((h) => (h.kind === "" && !h.list ? { ...h, live: false } : h)).filter((h) => h.kind !== "q");
       return [];
     }
     const indent = indentOf(line);
@@ -86,7 +91,16 @@ export function headsOf(lines: readonly string[]): Head[][] {
     cut((h) => h.indent !== undefined && indent <= h.indent);
     const listEnded = !bullet && cut((h) => !!h.list);
 
-    const md = /^\s*(#{1,6})\s+(.+?)\s*#*$/.exec(line);
+    // "Q: How much is hosting?" stands above its answer
+    const question = QUESTION.find((r) => r.test(text));
+    if (question) {
+      cut((h) => h.kind === "q");
+      push({ kind: "q", text: text.replace(question, "") });
+      afterHead = true;
+      afterBlank = false;
+      return stack.slice(0, -1);
+    }
+    const md = /^\s*(#{1,6})\s+(.+)$/.exec(line);
     const label = md ? undefined : labelOf(text);
     const colon = !md && !label && /:$/.test(text) && !/\p{Nd}/u.test(text) && wordCount(text) <= MAX_TITLE_WORDS;
     const short =
@@ -100,14 +114,15 @@ export function headsOf(lines: readonly string[]): Head[][] {
       (over.list || over.indented || (!bullet && afterBlank));
     if (md) {
       cut((h) => h.kind === "" || (h.kind[0] === "#" && h.kind.length >= md[1]!.length));
-      push({ kind: md[1]!, text: md[2]! });
+      push({ kind: md[1]!, text: md[2]!.replace(/[\s#]+$/, "") });
     } else if (label) {
       cut((h) => h.kind === label.key);
       push({ kind: label.key, text: label.value });
     } else if (colon || short) {
       // Right under another heading, or after a list with its own title, it is a part of what stands above. Else it takes the place of the last title,
       // and after an empty line the place of all of them.
-      if (!afterHead && !(listEnded && over.list)) {
+      if (afterBlank && !afterHead && MINE.some((r) => r.test(text))) stack = [];
+      else if (!afterHead && !(listEnded && over.list)) {
         const last = stack.findLastIndex((h) => h.kind === "" && h.indent === undefined);
         if (afterBlank) cut((h) => h.kind === "" && h.indent === undefined);
         else if (last >= 0) stack = stack.slice(0, last);

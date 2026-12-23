@@ -73,10 +73,26 @@ export type ClaimWords = {
   topic: ReadonlySet<string>;
   /** Heading words that name a part of the document ("Pricing", "Notes"), never a client or a service. */
   section: ReadonlySet<string>;
-  /** A heading over things that do not count ("Old prices"). */
+  /** A heading over things that do not count: only this ("Rejected"), or this and a word for a price or an offer ("Old prices"). "Old Town" is a name. */
   voidHead: RegExp;
+  /** A heading over things that are not decided ("Open questions", "Ideas"): the whole heading. */
+  openHead: RegExp;
+  /** A heading about everyone, it ends what is under a client ("My rates"). */
+  mineHead: RegExp;
+  /** The form of an ordinary word ("Objections", "Opening", "Recommended"): never taken for a name. */
+  ordinaryForm: RegExp;
+  /** A line that asks, in notes made of questions and answers: "Q: ...". */
+  questionLine: RegExp;
   /** The name of the one it is for ("for Acme", "Acme's"): group 1 or 2. */
   forWhom: RegExp;
+
+  // ---- what a line to say does with its figure
+  /** Right before a figure: the line itself denies it ("it is not $500"). "The setup was $500" states it. */
+  denies: RegExp;
+  /** The line tells what a price or a date was. */
+  past: RegExp;
+  /** The line itself says that it is a proposal ("our proposal is $4,000"). */
+  proposes: RegExp;
 
   // ---- the status of a statement: none of these backs a plain yes ----
   /** Before a figure: it is refused ("we cannot offer"). */
@@ -97,6 +113,8 @@ export type ClaimWords = {
   excludes: RegExp;
   /** "X is excluded", "X is not included": the thing comes before it. */
   excluded: RegExp;
+  /** It is included or free only for some ("free for yearly customers, otherwise $200"). */
+  otherwise: RegExp;
   /** Such a claim about someone else's offer, or not about an offer at all. */
   elsewhere: RegExp;
 };
