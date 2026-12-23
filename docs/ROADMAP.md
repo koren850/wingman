@@ -24,7 +24,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 
 ## Evidence so far
 
-The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again since, and the later changes to the call memory and the guards mean they may not describe it. This version ran only in short test calls with the real services and an invented customer (a computer voice): 12 of 17 questions got a useful answer in the last three-call round. It has not been used in a call with real people.
+The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again since, and the later changes to the call memory and the guards mean they may not describe it. 0.0.4 ran only in short test calls with the real services and an invented customer (a computer voice): in three calls on 23 December 2026, 15 of 17 questions got a useful answer in time and none got a wrong price, date or promise; two answers came too late. In the round before the 0.0.4 fixes it was 12 of 17, with one wrong "included". It has not been used in a call with real people.
 
 ### A recorded run (November 2026)
 
