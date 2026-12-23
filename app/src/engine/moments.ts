@@ -257,7 +257,7 @@ export function momentCard(
   const spoken = m.tag === "ANS" || m.tag === "REPLY";
   const more = m.more.map(clean).filter((t) => t && same(t) && (!spoken || guardGrounded(t, ownMaterial(), `${o.question}\n${m.say}`).ok));
   const why = m.why && same(m.why) ? clean(m.why) : "";
-  const label = pickLabel({ label: m.label, bankTitle: o.bankTitle, topic: st.m.mem.topic.now });
+  const label = pickLabel({ label: m.label, bankTitle: o.bankTitle, topic: st.m.mem.topic.now, say: m.say });
   const val = KIND[m.tag] === "fact" ? (m.val ?? valOfRef(m.ref)) : undefined;
   return {
     id: o.id,
