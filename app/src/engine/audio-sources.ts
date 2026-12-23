@@ -76,10 +76,10 @@ const wireSource = (
   src.on("log", (m: string) => console.log(m));
 };
 
-/** Replay of a stereo file (--file): L = me, R = them. */
 /** Replay mix gain of the other side relative to the user: a phone speaker across the desk is about 16 dB below a voice next to the mic. */
 export const PHONE_FAR_GAIN = 0.15;
 
+/** Replay of a stereo file (--file): L = me, R = them. */
 export async function startFileSource(file: string) {
   const f = new FileSource(file);
   if (PHONE) {
@@ -111,7 +111,6 @@ export async function startFileSource(file: string) {
   if (st.call.shuttingDown) await stop().catch(() => {}); // Stop came while the source was starting: shutdown ran with nothing to stop yet
 }
 
-/** Live capture: starts the supervised mic and system-audio sources and the watchdogs around them. */
 /** The saved mic against the microphones ffmpeg lists now (re-resolved at every start of the mic source). Logs a moved index; warns when the name is gone. */
 async function resolveMic(saved: string) {
   const r = resolveMicSetting(saved, await listInputDevices(3000));
@@ -123,6 +122,7 @@ async function resolveMic(saved: string) {
   return r;
 }
 
+/** Live capture: starts the supervised mic and system-audio sources and the watchdogs around them. */
 export async function startLiveSources() {
   if (st.call.shuttingDown) return;
   if (S.system.caffeinate && process.platform === "darwin")

@@ -70,8 +70,8 @@ export const st = {
   }, // clears the "I only hear you" banner when the other side's audio or text returns
   /** The ask window (Ctrl+Opt+A / the "ask" command). */
   ask: { until: 0, since: 0, timer: undefined as NodeJS.Timeout | undefined },
-  /** Answers for the user's own questions. */
-  /** `current` = the unasked answer (`claimed` = its turn number), `forced` = the one the user asked for: only a newer ask cancels it. */
+  /** Answers for the user's own questions. `current` = the unasked answer (`claimed` = its turn number), `forced` = the one the user asked for:
+   *  only a newer ask cancels it. */
   me: {
     seq: 0,
     shown: 0,

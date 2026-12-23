@@ -279,7 +279,6 @@ export function unflatten(flat: Flat): Record<string, unknown> {
   return root;
 }
 
-/** Reads a settings YAML into flat keys. An empty file is fine; invalid YAML or a non-mapping top level throws SettingsError. */
 /** Keys that existed and were removed because nothing read them. A settings file or profile that still has one loads; the key is ignored.
  *  A removed or renamed key MUST be listed here, and a removed option value needs an old-to-new mapping: src/upgrade.test.ts holds 0.0.2 to that. */
 export const RETIRED_KEYS: ReadonlySet<string> = new Set([
@@ -292,6 +291,7 @@ export const RETIRED_KEYS: ReadonlySet<string> = new Set([
   "privacy.storeAudio",
 ]);
 
+/** Reads a settings YAML into flat keys. An empty file is fine; invalid YAML or a non-mapping top level throws SettingsError. */
 function readYaml(file: string, label: string, defaults?: Flat): Flat {
   let doc: unknown;
   try {

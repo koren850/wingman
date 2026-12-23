@@ -165,9 +165,9 @@ export type HealthConfig = {
   llmRecoverMs?: number;
 };
 
-/** The reasons a short AI outage shows (breaker open, then rate-limited). Only these may recover on the shorter `llmRecoverMs`. */
 /** Latency samples kept for the "AI slow" verdict (median of the last N first-tag times). */
 const TAG_WINDOW = 8;
+/** The reasons a short AI outage shows (breaker open, then rate-limited). Only these may recover on the shorter `llmRecoverMs`. */
 const LLM_TRANSIENT_REASONS = new Set(["no LLM provider usable", "AI rate-limited/overloaded"]);
 
 /**

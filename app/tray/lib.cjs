@@ -1,6 +1,15 @@
 // Pure helpers for the menu-bar app (unit-tested in src/tray.test.ts): call-state reducer, notifications, menu text,
 // Plan (brief) file I/O, doctor output parsing, global-key and confirm-dialog logic. No Electron import: Electron objects are injected.
 // Used by controller.cjs, control-socket.cjs, main.cjs and the dashboard.
+//
+// Sections, in order:
+//   call state      initialState -> reduce(state, event) -> new state. Events are status lines of the engine (parseStatus) or come from controller.cjs
+//   what it shows   notifications, view (title and status line), menuKey, planMenu
+//   Plan form       cleanText, list, briefFrom, and the single-Plan file of older versions
+//   readiness       doctorVerdict, doctorSummary: from the text that src/doctor.ts prints
+//   keys, dialogs   global shortcuts, and native questions ("Stop and delete?") that default to Cancel
+//   settings, quit  a few settings read through a child process, and Quit while a call runs
+// Main idea: the reducer is the only place that changes the call state, and everything on screen is computed from that state.
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -10,9 +19,12 @@ const { globalKey } = require("../shared/platform.cjs");
 const { DEFAULT_HOTKEYS: OVERLAY_HOTKEYS } = require("../overlay/window.cjs");
 const Plans = require("../shared/plans.js");
 const { autoLanguage } = require("../shared/uilang.cjs");
+/** Every status line of the engine starts with this. The rest of the line is one JSON object with a field `ev`. */
 const PREFIX = "@@wingman ";
+/** The steps of ending a call, in order (field stopPhase). */
 const STOP_PHASES = ["saving", "summary", "done"];
 
+// ---------- call state ----------
 /** Fresh call state. Every field the reducer, menu and CLI `status` read must exist here. */
 function initialState() {
   return {
@@ -252,6 +264,7 @@ function reduce(s, m) {
   return n;
 }
 
+// ---------- what the menu bar shows ----------
 // Amber warnings that are lost if nobody reads them now: nothing is saved, the microphone is gone, the call is about to stop.
 const URGENT = ["disk", "disk-space", "mic-device", "idle", "sys-silent"];
 
@@ -318,6 +331,7 @@ function view(s, now, lang = "en") {
   return { title, statusLine: status, healthLines, tooltip: status };
 }
 
+// ---------- the Plan form and its file ----------
 /** Plain one-line text: no control characters, trimmed, capped. */
 function cleanText(t, max) {
   if (typeof t !== "string") return "";
@@ -399,6 +413,7 @@ function clearBrief(dir) {
   }
 }
 
+// ---------- readiness check ----------
 /** Simple pass/fail from doctor output text. */
 function doctorVerdict(out) {
   const ok = /\bREADY\b/.test(out) && !/NOT READY/.test(out);
@@ -435,6 +450,7 @@ function doctorSummary(out) {
 /** Last n characters of s (with a leading ellipsis if cut), colour codes removed. */
 const tail = (s, n) => (s.length > n ? "…" + s.slice(-n) : s).replace(/\u001b\[[0-9;]*m/g, "");
 
+// ---------- menu, practice clock ----------
 /** Menu items depend only on these fields: rebuild the menu when they change, not every second. */
 function menuKey(s, running, now = 0) {
   return JSON.stringify([
@@ -482,7 +498,7 @@ function writeSilentWav(file, seconds) {
 
 // ---- Global keys and confirmations (pure: Electron objects are injected so these are unit-tested) ----
 
-/** Keys the menu-bar app owns. The answer window owns Ctrl+Opt+C/P/R/K/L and Ctrl+Opt+1-3 (copy capture chip 1-3): never register those here. */
+/** Keys the menu-bar app owns. The answer window has its own (OVERLAY_KEYS below; Ctrl+Opt+1-3 copy a capture chip): never register those here. */
 // recap = "Catch me up". Ctrl+Opt+R is the answer window's rewind key, so the sheet has its own key here.
 const KEYS = {
   consent: globalKey("Control+Alt+Return"),
@@ -593,6 +609,7 @@ function confirmCliStopDelete(o) {
     detail: t("qCliDeleteDetail"),
   });
 }
+/** Shows a native question and waits. True only for a click on the second button in time; no answer, Cancel and an error are all false. */
 function askNative(o, box) {
   const st = o.setTimeout || setTimeout,
     ct = o.clearTimeout || clearTimeout;
@@ -633,7 +650,8 @@ function askNative(o, box) {
   });
 }
 
-/** () => Promise of the settings state JSON (src/settings-edit-cli.ts read), or null. The child gets a bare environment: it never needs a key. */
+// ---------- settings and quit ----------
+/** May the app look for a new version? `r` is the settings state (see settingsReader). `fs` is a parameter for tests. */
 function updatesAllowed(r, fs = require("node:fs")) {
   if (!r) return false; // the settings tool gave no answer: without a clear yes nothing is asked
   if (r.ok) return r.values?.["updates.check"] === true;
@@ -650,6 +668,7 @@ function updatesAllowed(r, fs = require("node:fs")) {
     return !/\bcheck\s*:\s*false\b/.test(text);
   }
 }
+/** Returns a function that reads the settings state (the JSON of src/settings-edit-cli.ts read), or null. The child gets a bare environment: no key. */
 function settingsReader(o) {
   const env = { HOME: process.env.HOME || "", PATH: process.env.PATH || "/usr/bin:/bin", TMPDIR: process.env.TMPDIR || "", NO_COLOR: "1", FORCE_COLOR: "0" };
   if (process.env.WINGMAN_TOOL_TOKEN) env.WINGMAN_TOOL_TOKEN = process.env.WINGMAN_TOOL_TOKEN; // the packaged app refuses a child without it (shared/entry-guard.cjs)
