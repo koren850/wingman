@@ -13,9 +13,9 @@
 //   SALARY / SALARY_FIGURE / CLAIMABLE   practice-mode only: no salary figure ("25k", "שלושים אלף") and no tool the user's own profile does not name
 
 import { escapeRe } from "./text-util.ts";
-import { contradicted, sameSubject, unbacked } from "./grounding.ts";
+import { contradicted, samePromise, sameSubject, statesDay, unbacked } from "./grounding.ts";
 import { denied } from "./coverage.ts";
-import { LANGUAGES, ISO_CODES, CURRENCY_NAMES, PERCENT_NAMES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
+import { LANGUAGES, ISO_CODES, CURRENCY_NAMES, PERCENT_NAMES, SCALES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
 
 // The patterns live in src/lang/ (he.ts, en.ts, shared.ts). Order inside a family does not matter: only the family name is reported.
 const PRICE = [...SHARED_PRICE, ...LANGUAGES.flatMap((l) => l.guards.price)];
@@ -138,6 +138,25 @@ const NAMED = CURRENCY_NAMES.map(([sign, names]) => ({
 /** "1200 ש"ח", "USD 50" and "50 dollars" with the sign of the currency, so the same amount in other words is the same amount. Another currency stays another. */
 export const signed = (s: string): string =>
   NAMED.reduce((t, n) => t.replace(n.after, (_m, amount: string) => `${amount} ${n.sign}`).replace(n.before, () => n.sign), s);
+const SCALED = SCALES.map(([factor, names]) => ({
+  factor,
+  amount: new RegExp(
+    `(?<=\\p{Sc}\\s?)(\\p{Nd}+(?:[.,]\\p{Nd}+)?)\\s?(?:${names})(?![\\p{L}\\p{N}])|(?<![\\p{Nd}.,])(\\p{Nd}+(?:[.,]\\p{Nd}+)?)\\s?(?:${names})(?=\\s?\\p{Sc})`,
+    "giu",
+  ),
+}));
+/** "$18K" is $18000 and "$1.5M" $1500000, so "$18" is another price. Only with a currency sign: "18k" alone can count anything. */
+const inFull = (s: string): string =>
+  SCALED.reduce(
+    (t, { factor, amount }) =>
+      t.replace(amount, (all, a?: string, b?: string) => {
+        const n = (a ?? b)!;
+        return /[.,]\p{Nd}{3}$/u.test(n) ? all : String(Math.round(Number(asciiDigits(n).replace(",", ".")) * factor));
+      }),
+    s,
+  );
+/** "3,000-5,000 ₪" with the sign at both ends. */
+const rangeSigns = (s: string): string => s.replace(/(?<![\p{Nd}\p{Sc}.,/-]|\p{Sc}\s)(\p{Nd}[\p{Nd}.,]+)([-–])(?=\p{Nd}[\p{Nd}.,]*\s?(\p{Sc}))/gu, "$3$1$2");
 /** "5000 €" and "€5000" are one amount: every sign written before its number. On squashed text. */
 const signFirst = (s: string): string => s.replace(/(\p{Sc}) (?=\d)/gu, "$1").replace(/(?<![\d.\p{Sc}])(\d+(?:\.\d+)?) ?(\p{Sc})(?!\s?\d)/gu, "$2$1");
 /** `needle` is in `hay` and not inside a longer number ("$45" is not in "$450"). Both squashed. */
@@ -187,8 +206,9 @@ function withSign(text: string, own: string, asked: string): string {
 }
 /** Like `guard`, but a hit passes when the user's own text holds the matched text. A hit with digits: the same text, or (with a currency or percent sign) every figure of it with its sign. A hit with words only: two words or more, or a part of a hit that passed (so "tomorrow" alone never passes). Every number in `text` must also be in `own`. A near miss ($45 for a note with $49) still fails. */
 export function guardGrounded(said: string, mine: string, asked = ""): GuardResult {
-  const own = signed(ungroup(mine));
-  const text = withSign(signed(ungroup(said)), own, signed(ungroup(asked)));
+  const read = (s: string) => rangeSigns(inFull(signed(ungroup(s))));
+  const own = read(mine);
+  const text = withSign(read(said), own, read(asked));
   const first = guard(text);
   // "Yes, we can do 20%" to a question about a price or a discount: the line itself has no price word
   if (first.ok && PERCENT.test(percentSigns(text)) && PRICE.some((r) => r.test(asked)) && unbacked(percentSigns(text), percentSigns(own), asked))
@@ -215,6 +235,8 @@ export function guardGrounded(said: string, mine: string, asked = ""): GuardResu
     }
   if (!ownSq) return { ok: false, rule: first.rule };
   const grounded = (h: (typeof hits)[number]): boolean => {
+    // the same day in other words, or a weekday or month on its own ("Delivery: Friday"): `unbacked` below asks whether it is the day of this thing
+    if (h.rule === "date" && statesDay(h.sq, own)) return true;
     if (h.sq.length < 3) return false;
     if (/\d/.test(h.sq)) {
       if (holds(ownSq, h.sq) || holds(signFirst(ownSq), signFirst(h.sq))) return true;
@@ -222,7 +244,9 @@ export function guardGrounded(said: string, mine: string, asked = ""): GuardResu
       const tokens = [...signFirst(h.sq).matchAll(FIGURE_TOKEN)].map((t) => t[0]);
       return tokens.length > 0 && tokens.every((t) => /[\p{Sc}%]/u.test(t) && holds(signFirst(ownSq), t));
     }
-    return h.sq.split(" ").filter(Boolean).length >= 2 && holds(ownSq, h.sq) && (h.rule !== "price" || sameSubject(h.sq, text, own, squash));
+    if (h.sq.split(" ").filter(Boolean).length < 2 || !holds(ownSq, h.sq)) return false;
+    if (h.rule === "promise") return samePromise(h.sq, text, own, asked, squash);
+    return h.rule !== "price" || sameSubject(h.sq, text, own, squash);
   };
   const ok = hits.map(grounded);
   for (const [i, h] of hits.entries()) {
@@ -234,7 +258,11 @@ export function guardGrounded(said: string, mine: string, asked = ""): GuardResu
     const priced = h.rule === "price" && /\d/.test(h.sq) && hits.some((o, j) => ok[j] && o.rule === "price" && o.start <= from && o.end >= to);
     if (!inside && !priced) return { ok: false, rule: h.rule };
   }
-  if (unsupportedNumbers(text, own).length) return { ok: false, rule: first.rule };
+  // the day and month of a date that is backed are not looked for one by one ("15/3/2027" for the note "15.3.2027"); its year is
+  const blank = (date: string) => date.replace(/(?<!\p{Nd})\p{Nd}{1,2}(?!\p{Nd})/gu, (n) => " ".repeat(n.length));
+  const undated = hits.reduce((t, h, i) => (ok[i] && h.rule === "date" ? t.slice(0, h.start) + blank(t.slice(h.start, h.end)) + t.slice(h.end) : t), text);
+  const years = [...own.matchAll(/(?<=\p{Nd}\.)20\p{Nd}{2}(?!\p{Nd})/gu)].map((m) => m[0]); // "15.3.2027" is read as one number
+  if (unsupportedNumbers(undated, `${own} ${years.join(" ")}`).length) return { ok: false, rule: first.rule };
   // The words are there. Now: are they said about the same thing, and do they still count? (grounding.ts)
   const bad = unbacked(text, own, asked);
   if (bad) return { ok: false, rule: bad.family === "dates" ? "date" : "price" };

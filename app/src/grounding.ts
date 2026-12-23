@@ -4,7 +4,8 @@
 //
 // How it works, in order:
 //   1. headsOf (headings.ts) finds the headings above each line of the notes.
-//   2. statementsOf cuts a text into statements, and parsePiece reads one: its figures, unit, words and status.
+//   2. statementsOf cuts a text into statements, and parsePiece reads one: its figures, unit, words and status. Before that, settle takes out a figure that another
+//      one replaced ("moved from May 3 to June 7") and joins the two ends of a range.
 //   3. parsedOwn does both for the user's material, and `below` hands each statement the subject and the status of its headings.
 //   4. The line to say is cut the same way. For each figure in it, `backed` looks for a statement of the notes that says the same.
 //
@@ -14,7 +15,9 @@
 //   subject    the words the claim is about; without any, the words of the question
 //   fits       statements of the notes that hold the claim's figure and may back it; rivals: those that give another figure
 //   status     withdrawn ("no longer $500"), open ("not confirmed yet"), refused ("we cannot offer"), tentative ("maybe"), asked (a question)
-//   owner      the one a heading names ("Client: Globex"): what stands below it does not back a line about someone else
+//   owner      the one a heading or the sentence itself names ("Client: Globex", "Globex pays $90"): that does not back a line about someone else
+//   own cost   what the user pays ("hosting costs us $20"): it does not back a price, and does not speak against one
+//   day        a date by its parts (dayOf), so "April 20", "20.4" and "2027-04-20" are compared as days and not as text
 //   scope      "Acme hosting" and "Globex hosting" share a word and are still two things
 //
 // Who calls what: guards.ts blocks a line with unbacked, contradicted and sameSubject; engine/moments.ts uses uncovered, and evidence for the log.
@@ -53,6 +56,13 @@ const isOrdinaryForm = any((c) => c.ordinaryForm);
 const isDenying = any((c) => c.denies);
 const isPast = any((c) => c.past);
 const isProposing = any((c) => c.proposes);
+const isOwnCost = any((c) => c.ownCost);
+const maybeOwnCost = any((c) => c.maybeOwnCost);
+const isCrowd = any((c) => c.crowd);
+const isPronoun = any((c) => c.pronoun);
+const isBetween = any((c) => c.rangeOf);
+const CHANGED_FROM = CLAIMS.map((c) => c.changedFrom);
+const isTo = any((c) => c.changedTo);
 const SPELLED = CLAIMS.flatMap((c) => c.spelled);
 const isClientLabel = any((c) => c.clientLabel);
 const isCompanyLabel = any((c) => c.companyLabel);
@@ -96,6 +106,8 @@ export type Statement = {
   money: string[];
   /** "from $50" is a lowest price, "up to $50" a highest one. */
   bound?: "least" | "most";
+  /** "$400 to $900": one end alone is not the price. */
+  range?: boolean;
   numbers: string[];
   /** One-digit counts ("3 users"). Only a contradiction is looked for: most of them mean nothing ("2 options"). */
   small: string[];
@@ -108,6 +120,8 @@ export type Statement = {
   refused: boolean;
   tentative: boolean;
   asked: boolean;
+  /** What the user pays for it ("hosting costs us $20"): never the price. "maybe": in words that can also mean the price ("our cost"). */
+  ownCost?: boolean | "maybe";
   /** The headings above it ("Client: Globex"), without words that only name a part of the document. */
   heads: Above[];
   /** A line to say: it denies its own figure ("not $500"). */
@@ -131,6 +145,8 @@ const wordsOf = (s: string) =>
     .filter(Boolean);
 const isContent = (w: string) => w.length > 1 && !/^\p{Nd}+$/u.test(w) && !STOP.has(w);
 const tokens = (s: string) => wordsOf(s).filter(isContent);
+/** The content words of a text, also those that name no thing ("yearly plans"). */
+export const contentOf = tokens;
 /** Runs of content words. A filler word, a figure or punctuation ends a run; a joining word ("for", "of") does not. */
 function namesOf(s: string): string[][] {
   const out: string[][] = [];
@@ -160,26 +176,27 @@ const digitWords = (s: string) =>
   });
 
 // ---------- reading a text: one part, then whole sentences
+/** The dates in a text and where they stand. Of two overlapping ones the longer one stays. */
+function datesIn(text: string): { at: number; end: number; date: string }[] {
+  let out: { at: number; end: number; date: string }[] = [];
+  for (const re of DATE)
+    for (const m of text.matchAll(re)) {
+      const at = m.index;
+      const end = at + m[0].length;
+      if (out.some((d) => d.at <= at && d.end >= end)) continue;
+      out = out.filter((d) => !(d.at >= at && d.end <= end));
+      out.push({ at, end, date: m[0].toLowerCase().trim() });
+    }
+  return out;
+}
 /**
- * Reads one part of a sentence. Dates are looked for first, so the 5 of "May 5" is not also a number. Of two overlapping dates the longer one stays.
+ * Reads one part of a sentence. Dates are looked for first, so the 5 of "May 5" is not also a number.
  * What stands before the first figure and after the last one gives the status: "we no longer offer hosting for" $500, $500 "is not possible".
  */
 function parsePiece(text: string): Statement {
-  const spans: [number, number][] = [];
-  const dates: string[] = [];
-  for (const re of DATE)
-    for (const m of text.matchAll(re)) {
-      const a = m.index;
-      const b = a + m[0].length;
-      if (spans.some(([x, y]) => x <= a && y >= b)) continue;
-      for (let i = spans.length - 1; i >= 0; i--)
-        if (spans[i]![0] >= a && spans[i]![1] <= b) {
-          spans.splice(i, 1);
-          dates.splice(i, 1);
-        }
-      spans.push([a, b]);
-      dates.push(m[0].toLowerCase().trim());
-    }
+  const found = datesIn(text);
+  const spans = found.map((d): [number, number] => [d.at, d.end]);
+  const dates = found.map((d) => d.date);
   const money: string[] = [];
   const numbers: string[] = [];
   const small: string[] = [];
@@ -220,6 +237,7 @@ function parsePiece(text: string): Statement {
     group: [],
     money,
     ...(bound ? { bound } : {}),
+    ...(RANGE.test(text) ? { range: true } : {}),
     numbers,
     small,
     dates,
@@ -232,8 +250,83 @@ function parsePiece(text: string): Statement {
     withdrawn: isWithdrawnBefore(text.slice(0, first)) || (last > 0 && isWithdrawnAfter(text.slice(last))),
     open: isOpen(text),
     current: isCurrent(text),
+    ...(money.length && (isOwnCost(text) || maybeOwnCost(text)) ? { ownCost: isOwnCost(text) || ("maybe" as const) } : {}),
   };
 }
+/** Two amounts that settle() has joined with a hyphen. */
+const RANGE = /\p{Nd}\s?[\p{Sc}%]?-(?:\p{Sc}\p{Nd}|\p{Nd}[\p{Nd}.,]*%)/u;
+
+/** One figure of a sentence, with its place. `sign` is "" for an amount that has its currency only at the other end of a range ("400 to 900 ₪"). */
+type Figure = { at: number; end: number; text: string; date: boolean; sign: string };
+/** What `settle` made of a sentence: `old` are the figures that it says do not count any more, `now` that it told a change. */
+type Settled = { text: string; old: string[]; now: boolean };
+const CHANGED = CLAIMS.map((c) => c.changed);
+const ARROW = /^\s*(?:[-=–—]+>|[→⇒➔➜])\s*$/u;
+/**
+ * A sentence with two figures of which one took the place of the other: "moved from May 3 to June 7", "$50 -> $70", "June 7 (was May 3)", "~~$50~~ $70".
+ * The old one is taken out, and so is the verb: "was moved to June 7" states June 7. A range ("between $400 and $900") becomes one piece, "$400-$900".
+ * A change that is only asked for, proposed or refused stays as it is written.
+ */
+function settle(sentence: string): Settled {
+  if (!/\p{Nd}/u.test(sentence) && !CHANGED.some((re) => re.test(sentence))) return { text: sentence, old: [], now: false };
+  let text = sentence;
+  const old: string[] = [];
+  let now = false;
+  const cut = (at: number, end: number, put = "") => void (text = text.slice(0, at) + put + text.slice(end));
+  const figuresIn = (t: string): Figure[] => {
+    const dates = datesIn(t).map((d): Figure => ({ at: d.at, end: d.end, text: d.date, date: true, sign: "" }));
+    const amounts = [...t.matchAll(NUMBER)]
+      .map((m) => ({ at: m.index, end: m.index + m[0].trimEnd().replace(/[.,]+$/, "").length, text: trimFig(m[0]) }))
+      .filter((n) => !dates.some((d) => d.at < n.end && d.end > n.at))
+      .map((n): Figure => ({ ...n, date: false, sign: n.text.match(MONEY)?.[0] ?? "" }));
+    return [...dates, ...amounts].sort((a, b) => a.at - b.at);
+  };
+  text = text.replace(/~~([^~]+)~~/gu, (_all, gone: string) => {
+    old.push(...figuresIn(gone).flatMap((f) => (f.date || f.sign ? [f.text] : [])));
+    return " ";
+  });
+  // "June 7 (was May 3)"
+  for (const m of [...text.matchAll(/\(([^()]*)\)/gu)].reverse()) {
+    const [f] = figuresIn(m[1]!);
+    if (!f || !(f.date || f.sign) || !isWithdrawnBefore(m[1]!.slice(0, f.at)) || !figuresIn(text.slice(0, m.index)).some((x) => x.date === f.date)) continue;
+    old.push(f.text);
+    cut(m.index, m.index + m[0].length);
+  }
+  const verbIn = (t: string) => CHANGED.map((re) => re.exec(t)).find(Boolean);
+  const verb = verbIn(text);
+  const lead = verb ? text.slice(0, verb.index) : "";
+  const decided = !!verb && !isAsking(sentence) && !isTentative(sentence) && !isRefusedBefore(lead) && !isDenying(lead);
+  const list = figuresIn(text);
+  // from the end, so the places of the figures before it stay right
+  for (let i = list.length - 2; i >= 0; i--) {
+    const [a, b] = [list[i]!, list[i + 1]!];
+    if (a.date !== b.date || (!a.date && !b.sign)) continue;
+    const gap = UNITS.reduce((t, [, re]) => t.replace(re, " "), text.slice(a.end, b.at));
+    const shape = `${text.slice(0, a.at)}#${gap}#`;
+    const arrow = ARROW.test(gap);
+    const from = decided && verb!.index < a.at ? CHANGED_FROM.map((re) => re.exec(shape)).find(Boolean) : undefined;
+    if ((a.date || a.sign) && (arrow || from)) {
+      old.push(a.text);
+      now ||= !arrow;
+      cut(from?.index ?? a.at, b.at);
+    } else if (!a.date && (a.sign || a.text.length > 1) && (!a.sign || a.sign === b.sign) && (/^[-–—]$/.test(gap.trim()) || isBetween(shape))) {
+      if (!a.sign && /\s/.test(gap) && /\p{Nd}$/u.test(b.text)) continue; // "Plan 20 - $50"
+      const amountOf = (f: Figure) => f.text.replace(MONEY, "");
+      const signed = (f: Figure) => (b.sign === "%" ? `${amountOf(f)}%` : b.sign + amountOf(f));
+      cut(a.at, b.end, `${signed(a)}-${signed(b)}`);
+    }
+  }
+  if (decided) {
+    const first = figuresIn(text).find((f) => f.at >= verb!.index && (f.date || f.sign));
+    const rest = verb!.index + verb![0].length;
+    if (now || (first && isTo(`${text.slice(rest, first.at)}#`))) {
+      cut(verb!.index, rest);
+      now = true;
+    }
+  }
+  return { text, old, now };
+}
+
 /** Does it state a figure or a date? One-digit counts (`small`) do not count here. */
 export const hasFigure = (s: Statement) => s.money.length + s.numbers.length + s.dates.length > 0;
 /** The counts in a text with the word after them: "15 sites". */
@@ -257,10 +350,11 @@ const isOnlyMaybe = (s: Statement) => s.tentative && !tokens(CLAIMS.reduce((t, c
 /** Splits a text into statements: one figure (or one set of figures about one thing) each. A part with a figure and no subject takes the subject of the parts before it. */
 export function statementsOf(text: string): Statement[] {
   const out: Statement[] = [];
+  let sentenceBefore: Statement | undefined;
   const parts = digitWords(text.replace(/[^\S\n]{4,}/g, "   ")).split(/([\n;!?]+|\.(?=\s|$))/); // a sentence, its end mark, the next sentence ...
   for (let i = 0; i < parts.length; i += 2) {
-    const sentence = parts[i]!;
-    if (!sentence.trim()) continue;
+    if (!parts[i]!.trim()) continue;
+    const { text: sentence, old, now } = settle(parts[i]!);
     let lead: Statement[] = [];
     let prev: Statement | undefined;
     const group: Statement[] = [];
@@ -304,6 +398,11 @@ export function statementsOf(text: string): Statement[] {
         if (lead.some((x) => x.withdrawn || isWithdrawnBefore(x.text))) s.withdrawn = true;
         if (lead.some((x) => isDenying(x.text))) s.denies = true;
         if (lead.some((x) => x.refused)) s.refused = true;
+        // "Hosting costs us $20. We sell it for $50.": a price of "it", or one right after our own cost, is about the thing of the sentence before
+        if (sentenceBefore && !s.words.length && s.money.length && (sentenceBefore.ownCost || isPronoun(s.text))) {
+          s.words = sentenceBefore.words;
+          s.names = sentenceBefore.names;
+        }
       }
       if (lead.some(isOnlyMaybe)) s.tentative = true; // "Maybe, hosting is $500"
       out.push(s);
@@ -311,6 +410,14 @@ export function statementsOf(text: string): Statement[] {
       lead = [];
     }
     markAsked(group, parts[i + 1]?.includes("?") ?? false);
+    sentenceBefore = group.findLast((s) => s.words.length) ?? sentenceBefore;
+    if (now) for (const s of group) s.current ||= hasFigure(s);
+    // the figure that was replaced is a statement of its own, about the same thing
+    for (const figure of old) {
+      const family = MONEY.test(figure) ? "money" : "dates";
+      const of = group.find((s) => s[family].length) ?? group[0];
+      if (of) out.push({ ...of, money: [], dates: [], numbers: [], small: [], [family]: [figure], current: false, withdrawn: true });
+    }
   }
   return out;
 }
@@ -323,7 +430,12 @@ function markAsked(group: readonly Statement[], mark: boolean): void {
 }
 /** May `s` back what `claim` says? A plain claim needs a plain statement; "we cannot offer it for $500" is backed by a refusal too. */
 export const counts = (s: Statement, claim: Statement) =>
-  !s.withdrawn && !s.open && (claim.refused || !s.refused) && (claim.tentative || !s.tentative || isProposing(claim.text)) && (claim.asked || !s.asked);
+  !s.withdrawn &&
+  !s.open &&
+  (s.ownCost !== true || !!claim.ownCost) &&
+  (claim.refused || !s.refused) &&
+  (claim.tentative || !s.tentative || isProposing(claim.text)) &&
+  (claim.asked || !s.asked);
 
 // ---------- the same word in two forms ("deliver" / "delivery", "אחסון" / "האחסון"), without a dictionary
 const forms = (w: string): string[] => {
@@ -358,6 +470,8 @@ const amount = (f: string) => {
   const sign = f.match(MONEY)?.[0] ?? "";
   return sign + figKey(f).replace(MONEY, "").trim(); // "₪500" and "500 ₪" are one amount
 };
+/** The prices and percentages in a text, each written in one way. */
+export const amountsIn = (text: string): string[] => statementsOf(text).flatMap((s) => s.money.map(amount));
 
 /** The three kinds of figures. Percentages are in "money", counts and years in "numbers". */
 type Family = "money" | "dates" | "numbers";
@@ -365,7 +479,67 @@ const figures = (s: Statement, family: Family) => (family === "numbers" ? [...s.
 /** Does the statement give this very figure? */
 const holds = (s: Statement, family: Family, fig: string) =>
   figures(s, family).some((x) => (family === "dates" ? sameDate(x, fig) : amount(x) === amount(fig)));
+
+/** The parts of a date. `pair`: two numbers of which nobody can say which one is the month (5/6). */
+type Day = { year?: number; month?: number; day?: number; weekday?: number; quarter?: number; pair?: string };
+const MONTHS = CLAIMS.map((c) => c.months);
+const WEEKDAYS = CLAIMS.map((c) => c.weekdays);
+const isDateFiller = any((c) => c.dateFiller);
+/** The parts of a date in figures: 2027-04-20, 20/4/2027, 4/20. With dots the day always comes first. */
+function dayInFigures(date: string): Day | undefined {
+  const m = /^(\p{Nd}{1,4})([-./\u2010-\u2013])(\p{Nd}{1,2})(?:[-./\u2010-\u2013](\p{Nd}{1,4}))?$/u.exec(date);
+  if (!m) return undefined;
+  const [a, b] = [Number(m[1]), Number(m[3])];
+  if (a > 31) return { year: a, month: b, ...(m[4] ? { day: Number(m[4]) } : {}) };
+  const year = m[4] ? { year: Number(m[4]) + (m[4].length < 3 ? 2000 : 0) } : {};
+  if (m[2] === "." || a > 12) return { day: a, month: b, ...year };
+  return b > 12 ? { day: b, month: a, ...year } : { pair: `${a}/${b}`, ...year };
+}
+/** Reads a date by its parts, or undefined for one that has other words ("next Friday", "within 5 days"): that one is compared as text. */
+function dayOf(date: string): Day | undefined {
+  const text = date.toLowerCase().trim();
+  const inFigures = dayInFigures(text);
+  if (inFigures) return inFigures;
+  const out: Day = {};
+  const index = (lists: readonly (readonly RegExp[])[], w: string) => lists.map((l) => l.findIndex((re) => re.test(w))).find((i) => i >= 0);
+  for (const w of text.match(/[\p{L}\p{N}]+/gu) ?? []) {
+    const number = /^(\p{Nd}{1,4})(?:st|nd|rd|th)?$/u.exec(w)?.[1];
+    const quarter = /^q([1-4])$/.exec(w)?.[1];
+    const month = index(MONTHS, w);
+    const weekday = index(WEEKDAYS, w);
+    if (number) out[number.length > 2 ? "year" : "day"] = Number(number);
+    else if (quarter) out.quarter = Number(quarter);
+    else if (month !== undefined) out.month = month + 1;
+    else if (weekday !== undefined) out.weekday = weekday;
+    else if (!isDateFiller(w)) return undefined;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+/** Do the notes (`noted`) give the day that is said? A day that the notes leave open ("in May") is not backed; a year may be missing on either side. */
+function sameDay(noted: Day, said: Day): boolean {
+  const { year, ...rest } = said;
+  if (year && noted.year && year !== noted.year) return false;
+  const parts = Object.entries(rest) as [keyof Day, number | string][];
+  return parts.length ? parts.every(([part, value]) => noted[part] === value) : !!noted.year;
+}
+/**
+ * Is this day in the user's material at all, in any way to write it? Which thing it belongs to is for `unbacked` to say. False for a date with other words, and for a
+ * weekday or a month that the notes only name as a start ("from Monday, until 5/2").
+ */
+export function statesDay(date: string, own: string): boolean {
+  const said = dayOf(date);
+  if (!said) return false;
+  const named = said.day === undefined && !said.pair;
+  return parsedOwn(own).some((s) =>
+    s.dates.some((d) => {
+      const noted = dayOf(d);
+      return !!noted && sameDay(noted, said) && !(named && isAtLeast(s.text.slice(0, Math.max(0, s.text.toLowerCase().indexOf(d)))));
+    }),
+  );
+}
 const sameDate = (a: string, b: string) => {
+  const [noted, said] = [dayOf(a), dayOf(b)];
+  if (noted && said) return sameDay(noted, said);
   const x = figKey(a);
   const y = figKey(b);
   // "march 1" is not in "march 15", and "2 june" is not in "12 june"
@@ -439,6 +613,9 @@ function otherOwner(who: Strangers, claimWords: readonly string[], s: Statement)
 }
 
 // ---------- does a statement of the notes back this figure?
+/** A range of the notes backs a line with both ends, or "from" its lowest and "up to" its highest one. */
+const wholeRange = (s: Statement, fig: string, claim: Statement) =>
+  !s.range || s.money.every((m) => holds(claim, "money", m)) || (!!claim.bound && amount(s.money.at(claim.bound === "least" ? 0 : -1)!) === amount(fig));
 /**
  * The statement of the notes that backs `fig`, or undefined.
  *   fits    holds the figure, the unit agrees, its status allows it (counts) and it is about the same client and thing (otherScope)
@@ -456,7 +633,10 @@ function backed(claim: Statement, family: Family, fig: string, own: readonly Sta
   const names = [...claim.names, ...asked.flatMap((a) => a.names)];
   const fits = valid.filter(
     (s) =>
-      holds(s, family, fig) && (!unit || s.unit === unit) && (family !== "money" || !s.bound || s.bound === claim.bound) && !otherScope(names, all, s, who),
+      holds(s, family, fig) &&
+      (!unit || s.unit === unit) &&
+      (family !== "money" || ((!s.bound || s.bound === claim.bound) && wholeRange(s, fig, claim))) &&
+      !otherScope(names, all, s, who),
   );
   if (!fits.length) return undefined;
   // a date that is only likely still puts another date in doubt; a refusal or a question does not
@@ -464,7 +644,7 @@ function backed(claim: Statement, family: Family, fig: string, own: readonly Sta
     (s) =>
       (counts(s, claim) || counts(s, { ...claim, tentative: true })) &&
       figures(s, family).length &&
-      !holds(s, family, fig) &&
+      !(family === "dates" ? s.dates.some((d) => sameDate(d, fig) || sameDate(fig, d)) : holds(s, family, fig)) && // "in May" does not speak against May 5
       !(unit && s.unit && s.unit !== unit),
   );
   if (!subject.length) {
@@ -633,6 +813,26 @@ function below(s: Statement, heads: readonly Head[], read: (h: Head) => Above): 
     open: s.open || (under.live && under.kind !== "q" && near.open),
   };
 }
+/** "Globex pays $90 for hosting", "hosting for Globex", "Globex: hosting $90": the names of those that a price in a plain sentence is for. */
+function ownersIn(s: Statement, line: string): string[] {
+  if (!s.money.length) return [];
+  const named = [...whomOf(s.text), ...CLAIMS.flatMap((c) => [...s.text.matchAll(c.payer)].flatMap((m) => tokens(m[1]!)))];
+  const title = /^\P{L}*(\p{Lu}[\p{L}\p{N}'’&]*(?:\s+\p{Lu}[\p{L}\p{N}'’&]*){0,2})\s*:\s*\S/u.exec(line)?.[1];
+  if (title && headingOf(title).named) named.push(...headingOf(title).about);
+  return [...new Set(named)].filter(
+    (w) => !GENERIC.has(w) && !SECTION.has(w) && !isTopic(w) && !isTime(w) && !isCrowd(w) && !forms(w).some((f) => GENERIC.has(f)),
+  );
+}
+/** Hands each price the names of its own sentence, like a heading above it. The user's own name and ordinary words are nobody else. */
+function withOwners(s: Statement, line: string, isNobody: (w: string) => boolean): Statement {
+  const words = ownersIn(s, line).filter((w) => !isNobody(w));
+  return words.length ? { ...s, heads: [...s.heads, { words, client: false, name: true, own: false, all: new Set() }] } : s;
+}
+/** "Our cost for storage: $12" is a cost only next to another price for the storage. Alone it can be the user's way to say the price. */
+function settleCosts(mine: readonly Statement[]): Statement[] {
+  const prices = mine.filter((s) => s.money.length && !s.ownCost && !s.withdrawn);
+  return mine.map((s) => (s.ownCost === "maybe" && prices.some((p) => shared(s.words, p) > 0) ? { ...s, ownCost: true } : s));
+}
 let latest: { text: string; mine: Statement[] } | undefined; // one answer reads the same material several times
 /** The statements of the user's material, each with the headings above it. The last text is kept, so asking again for the same one costs nothing. */
 export function parsedOwn(text: string): Statement[] {
@@ -640,14 +840,17 @@ export function parsedOwn(text: string): Statement[] {
   const all = text.split("\n");
   const heads = headsOf(all);
   const read = headReader(all, heads);
+  const mineToo = new Set(all.filter((l) => l.startsWith(OWN_NAME)).flatMap(tokens));
+  let ordinary: ((w: string) => boolean) | undefined;
+  const isNobody = (w: string) => mineToo.has(w) || (ordinary ??= ordinaryWords(all))(w);
   const rows = all.flatMap((line, i) => {
     if (!line.trim() || line === SOURCE_BREAK || line.startsWith(OWN_NAME)) return [];
     const over = heads[i]!;
     const head = over.at(-1);
-    return parsedLine(line).map((s) => (head ? { s: below(s, over, read), head, above: read(head) } : { s, head, above: undefined }));
+    return parsedLine(line).map((s) => ({ line, head, ...(head ? { s: below(s, over, read), above: read(head) } : { s, above: undefined }) }));
   });
   markOwners(rows);
-  const mine = rows.map((r) => r.s);
+  const mine = settleCosts(rows.map((r) => (r.s.money.length ? withOwners(r.s, r.line, isNobody) : r.s)));
   latest = { text, mine };
   return mine;
 }
@@ -856,6 +1059,36 @@ export function uncovered(text: string, own: string, asked = ""): string | undef
     if (subject.length && !shareWord(subject, known)) return subject.join(" ");
   }
   return undefined;
+}
+
+/**
+ * "We guarantee growth" where the notes guarantee the uptime and refuse to guarantee growth: is the promise in the notes about the same thing? `phrase` stands in
+ * the notes, as `squash` writes it. Without a subject on either side there is nothing to compare.
+ */
+export function samePromise(phrase: string, text: string, own: string, asked: string, squash: (s: string) => string): boolean {
+  const verb = phrase.split(" ").at(-1)!;
+  const mine = parsedOwn(own);
+  /** The words of the promise: its own part and the next ones, up to one that refuses. */
+  const thingsOf = (s: Statement) => {
+    const rest = s.group.slice(s.group.findIndex((x) => x.text === s.text));
+    const end = rest.findIndex((x, i) => i > 0 && (isRefusedBefore(x.text) || isWithdrawnBefore(x.text)));
+    return subjectOf((end < 0 ? rest : rest.slice(0, end)).map((x) => squash(x.text).replaceAll(phrase, " ").replaceAll(verb, " ")).join(" "));
+  };
+  const before = (s: Statement) => squash(s.text).slice(0, squash(s.text).indexOf(verb));
+  const refuses = (s: Statement) => isRefusedBefore(before(s)) || isWithdrawnBefore(before(s));
+  const about = mine.filter((s) => squash(s.text).includes(verb));
+  return statementsOf(text)
+    .filter((c) => squash(c.text).includes(phrase))
+    .every((c) => {
+      const said = thingsOf(c);
+      const w = said.length ? said : subjectOf(asked).filter((x) => !verb.includes(x));
+      if (!w.length) return true;
+      const common = (s: Statement) => w.filter((x) => shareWord([x], thingsOf(s))).length;
+      const promised = about.filter((s) => !refuses(s) && !s.asked);
+      const yes = Math.max(0, ...promised.map(common));
+      const no = Math.max(0, ...about.filter(refuses).map(common));
+      return (yes > 0 || promised.some((s) => !thingsOf(s).length)) && yes >= no;
+    });
 }
 
 /** A price in words ("free of charge") that stands in the notes: is it said there about the same thing, and not with a "not" before it? */

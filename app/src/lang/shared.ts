@@ -27,6 +27,13 @@ export const CURRENCY_NAMES: [sign: string, names: string][] = [
   ["£", "gbp"],
 ];
 
+/** Thousands, millions and billions after an amount: "$18K", "$1.5 million", "5 אלף ₪". */
+export const SCALES: [factor: number, names: string][] = [
+  [1e3, "k|thousand|אלף"],
+  [1e6, "m|mn|million|מיליון"],
+  [1e9, "b|bn|billion|מיליארד"],
+];
+
 /** The percent sign in words. */
 export const PERCENT_NAMES = "אחוזים|אחוז|percent|per cent";
 
@@ -39,6 +46,13 @@ export const SHARED_PRICE: RegExp[] = [
   new RegExp(`\\d[\\d,.]*\\s?(₪|ש"?ח|ש''ח|שקל|שקלים|דולר|יורו|${CURRENCY_CODES})(?![\\p{L}])`, "iu"),
 ];
 
+/** A dash of any kind: people and programs write all of them in a date. */
+const DASH = "[-\u2010-\u2013]";
+const DAY = "(?:0?[1-9]|[12]\\d|3[01])";
+const MONTH = "(?:0?[1-9]|1[0-2])";
+/** Not inside a longer number, a phone number or a code ("INV-2027-04-20"). The Hebrew "on-" may stand right before it. */
+const dashed = (body: string) => new RegExp(`(?<![\\d.,/]|\\d${DASH}|[a-z]${DASH}?)(?:${body})(?!\\d|${DASH}\\d)`, "i");
+
 /** Date patterns made of digits only: 5/11, 12.5.2026, "12.5" (unless a version), clock times. */
 export const SHARED_DATE: RegExp[] = [
   // numeric dates: 5/11, 5/11/26, 12.5.2026, and a two-part dotted "12.5" unless it is a version or a measure ("version 2.0", "4.5 years")
@@ -46,6 +60,10 @@ export const SHARED_DATE: RegExp[] = [
   /\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/,
   DOTTED_DAY_MONTH,
   /(?<![\d:.])\d{1,2}:\d{2}(?![\d:])/,
+  // with dashes: 2027-04-20, 20-04-2027, 20-04-27. Without a year only when one part has a leading zero (15-02): "10-12 days" and "2-3 users" are ranges
+  dashed(`20\\d\\d${DASH}${MONTH}${DASH}${DAY}`),
+  dashed(`(?:${DAY}${DASH}${MONTH}|${MONTH}${DASH}${DAY})${DASH}(?:20)?[2-4]\\d`),
+  dashed(`${DAY}${DASH}0[1-9]|0[1-9]${DASH}${DAY}`),
 ];
 
 /** Tools, clouds and skills an interview answer must not claim unless the user's own profile, cards or plan name them. Names are not translated. */
