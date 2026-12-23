@@ -76,6 +76,23 @@ const DEV_ONLY = [
 const ships = (rel) => !DEV_ONLY.includes(rel) && !/\.test\.[cm]?[jt]s$/.test(rel) && !/\.d\.cts$/.test(rel) && !rel.endsWith(".DS_Store");
 const skip = (f) => ships(path.relative(APP, f).split(path.sep).join("/"));
 
+/** Every engine file is bundled into one folder (src/), so a file of a subfolder (src/session/x.ts) that loads "../../shared/y.cjs" by path would look
+ *  one folder too high. Writes the path as seen from src/. `file` is the source file, with "/" from src/. */
+const loadsFromSrc = (text, file) =>
+  text.replace(/(createRequire\(import\.meta\.url\)\(\s*)"(\.\.?\/[^"]+)"/g, (_all, call, to) => {
+    const rel = path.posix.join(path.posix.dirname(file), to);
+    return `${call}"${rel.startsWith(".") ? rel : "./" + rel}"`;
+  });
+/** The files that the bundled engine loads by path and that are not in the stage: such an app starts, and fails at the first call. */
+function brokenLoads(stage) {
+  const out = [];
+  const dir = path.join(stage, "src");
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".mjs")))
+    for (const m of fs.readFileSync(path.join(dir, f), "utf8").matchAll(/\(\s*["'](\.\.?\/[^"'\n]+\.(?:[cm]?js|json))["']\s*\)/g))
+      if (!fs.existsSync(path.join(dir, m[1]))) out.push(`${f} -> ${m[1]}`);
+  return [...new Set(out)].sort();
+}
+
 async function bundleEngine() {
   const esbuild = require("esbuild");
   // The bundle is ESM, but some packages and our own .cjs files use require / __dirname. Globals, so a module that declares its own name is not in conflict.
@@ -95,7 +112,11 @@ async function bundleEngine() {
     name: "self-run-guard",
     setup(b) {
       b.onLoad({ filter: /[\\/]src[\\/].*\.ts$/ }, (a) => {
-        const src = fs.readFileSync(a.path, "utf8").replace(GUARD, `globalThis.__wmTool === ${JSON.stringify(path.basename(a.path, ".ts"))}`);
+        const file = path.relative(path.join(APP, "src"), a.path).split(path.sep).join("/");
+        const src = loadsFromSrc(fs.readFileSync(a.path, "utf8"), file).replace(
+          GUARD,
+          `globalThis.__wmTool === ${JSON.stringify(path.basename(a.path, ".ts"))}`,
+        );
         return { contents: src, loader: "ts" };
       });
     },
@@ -154,6 +175,8 @@ async function main() {
     fs.chmodSync(path.join(STAGE, "bin", "audiotee"), 0o755);
   }
   const bundled = await bundleEngine();
+  const broken = brokenLoads(STAGE);
+  if (broken.length) throw new Error(`the packaged engine loads files that are not there: ${broken.join(", ")}`);
   // The menu-bar code reads YAML with the yaml package; it is the only package the stage carries.
   const yamlDir = packageDir("yaml");
   const yamlVersion = JSON.parse(fs.readFileSync(path.join(yamlDir, "package.json"), "utf8")).version;
@@ -190,7 +213,7 @@ async function main() {
   process.exit(r.status ?? 1);
 }
 
-module.exports = { DEV_ONLY, ships };
+module.exports = { DEV_ONLY, ships, loadsFromSrc, brokenLoads };
 if (require.main === module)
   main().catch((e) => {
     console.error("package-app: " + (e && e.message ? e.message : e));
