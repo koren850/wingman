@@ -355,10 +355,14 @@ export function introName(text: string, attendees: string[] = []): string | unde
           ?.replace(/[^\p{L}]/gu, "") ?? "";
       if (HE_VERB_NEXT.has(next)) continue;
     }
-    const hit = known.get(norm(cand)) ?? nearAttendee(cand, attendees);
+    // "My name is on the contract", "my name is spelled with a K": a small letter is a word, unless the attendee list has exactly that name
+    const word = /^[a-z]/.test(cand);
+    const hit = known.get(norm(cand)) ?? (word ? undefined : nearAttendee(cand, attendees));
     if (hit) return hit;
+    if (word) continue;
     if (strong && !stop) return cand;
-    if (re === WEAK_INTRO[1] && startsShort(text, m)) return cand; // English "I'm Dana": STT capitalises names, not "sure" or "fine"
+    // English "I'm Dana": STT capitalises names, not "sure" or "fine". "It's Perfect." is said about things: that cue needs the list
+    if (re === WEAK_INTRO[1] && !/^it's/i.test(m[0]) && startsShort(text, m)) return cand;
   }
   return undefined;
 }
