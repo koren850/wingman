@@ -23,9 +23,9 @@ The first public version with files to download. 0.0.3 was built and checked, bu
 - The preparation screen says that files marked "Theirs" are still sent to your AI service.
 - The evaluation has a new method: an answer must be seen in time, belong to the question and say what was expected. Every miss is listed. On these scripted meetings 0.0.4 scores the same as 0.0.3: this version is safer, not better at answering.
 
-## 0.0.3 - not published
+## 0.0.3 - 2026-12-23
 
-Built on 2026-12-23. 0.0.2 was built and checked too, but an audit found the problems below before it went out.
+Built and checked, but not published. 0.0.2 was built and checked too, but an audit found the problems below before it went out.
 
 ### Added
 
