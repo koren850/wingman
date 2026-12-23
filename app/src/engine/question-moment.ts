@@ -24,7 +24,7 @@ import {
   type Admission,
 } from "./moments.ts";
 import { runMoment, type MomentDone } from "../moments/run.ts";
-import { momentFromParsed, type ParsedMoment } from "../moments/parse.ts";
+import { answerInsteadOfCard, momentFromParsed, type ParsedMoment } from "../moments/parse.ts";
 import type { Moment } from "../moments/types.ts";
 import { st } from "./state.ts";
 import { nameWords } from "../profile.ts";
@@ -104,6 +104,10 @@ function onMomentPartial(t: Turn, p: ParsedMoment, final: boolean) {
     textTag = p.tag.tag !== "BANK" && p.tag.tag !== "STALL";
   if (f.value === undefined || f.aim === undefined || (textTag && !p.sayComplete && !final)) return;
   if (textTag && !f.say) return;
+  if (p.tag.tag === "BANK" && !resolveBankId(p.tag.bankId, bank, t.lang)) {
+    if (!final) return; // no such card: wait for the whole reply, it may hold the answer itself
+    return presentMoment(t, answerInsteadOfCard(f) ?? momentFromParsed(p.tag, f));
+  }
   presentMoment(t, momentFromParsed(p.tag, f));
 }
 

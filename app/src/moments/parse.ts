@@ -409,6 +409,14 @@ export function momentFromParsed(tag: TagInfo, f: ParsedMoment["fields"]): Momen
   };
 }
 
+/** The model named a bank card that does not exist, but wrote the answer itself ("BANK 2", then a SAY from the notes): that is an answer. The guards still check it.
+ *  Undefined when there is no text to show. */
+export function answerInsteadOfCard(f: ParsedMoment["fields"]): Moment | undefined {
+  if (!f.say?.trim()) return undefined;
+  const { say, fit } = fitSay(f.say);
+  return momentFromParsed({ tag: "ANS" }, { ...f, say, ...(fit ? {} : { fit: false }) });
+}
+
 /** Convenience for a complete reply: always a valid moment. */
 export function parseMoment(reply: string): { moment: Moment; errors: SurvivedRow[] } {
   const p = parseMomentStream(reply, true);

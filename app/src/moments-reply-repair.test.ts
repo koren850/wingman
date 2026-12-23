@@ -2,7 +2,7 @@
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseMoment, splitInlineFields } from "./moments/parse.ts";
+import { answerInsteadOfCard, parseMomentStream, parseMoment, splitInlineFields } from "./moments/parse.ts";
 
 // the strict parser dropped useful replies (fields on one line, no VALUE) and the model reasoned aloud on line 1.
 
@@ -67,4 +67,14 @@ test("parser: VAL written in place of VALUE does not make a sure answer marginal
   assert.equal(parseMoment(`${head}AIM: me\nCONF: high\n${say}`).moment.value, 2);
   assert.equal(parseMoment(`${head}AIM: me\nCONF: low\n${say}`).moment.value, 1);
   assert.equal(parseMoment(`${head}AIM: other\nCONF: high\n${say}`).moment.value, 1);
+});
+
+test("a made-up card id with the answer written out is that answer; with no text it stays nothing (a real reply, 23 Dec)", () => {
+  const f = parseMomentStream("BANK 2\nVALUE: 3\nAIM: me\nCONF: high\nSAY: כן, הגיבוי היומי כלול.\nLABEL: גיבוי יומי", true).fields;
+  const m = answerInsteadOfCard(f);
+  assert.equal(m?.tag, "ANS");
+  assert.equal(m?.bankId, undefined);
+  assert.equal(m?.value, 3);
+  assert.match(m?.say ?? "", /כלול/);
+  assert.equal(answerInsteadOfCard(parseMomentStream("BANK 2\nVALUE: 3\nAIM: me", true).fields), undefined);
 });
