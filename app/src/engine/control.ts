@@ -114,6 +114,7 @@ function stopWithoutLauncher() {
   const line = connect(path);
   line.unref();
   line.on("error", () => {}); // "close" follows
+  createInterface({ input: line }).on("line", (l) => l.trim() === "stop" && void lifecycle.shutdown()); // a reopened app asked for it
   line.on("close", () => {
     log.write("events", { type: "launcher.gone" });
     void lifecycle.shutdown();

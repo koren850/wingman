@@ -3,7 +3,7 @@
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -138,13 +138,14 @@ test("Hide all never says hidden about the answer window of such a call, until t
   assert.equal(existsSync(t.file), false);
 });
 
-test("Stop ends such a call with one signal, so that it is saved; a call that hangs is killed after 20 seconds", () => {
+test("Stop asks such a call through its file and sends no signal, so that it is saved; a call that hangs is killed after 20 seconds", () => {
   const t = reopened();
   t.ctl.adopt();
+  assert.equal(running.beat(t.file, [LEADER], ID), false);
   assert.equal(t.ctl.stop(), true);
-  assert.deepEqual(t.kills, [[-LEADER, "SIGINT"]]);
+  assert.equal(running.beat(t.file, [LEADER], ID), true, "the call sees it at its next beat");
   t.run(12000);
-  assert.equal(t.kills.length, 1, "a second signal would cut the saving short");
+  assert.deepEqual(t.kills, [], "a signal ends the packaged call before it is saved");
   t.run(20000);
   assert.deepEqual(t.kills.at(-1), [-LEADER, "SIGKILL"]);
 });
@@ -169,6 +170,15 @@ test("quitting the reopened app stops the call it took over", () => {
   const t = reopened();
   t.ctl.adopt();
   t.ctl.shutdown();
+  assert.equal(running.beat(t.file, [LEADER], ID), true);
+  assert.deepEqual(t.kills, []);
+});
+
+test("the request cannot be written: the signal is the last way to stop the call", () => {
+  const t = reopened();
+  t.ctl.adopt();
+  rmSync(t.file);
+  t.ctl.stop();
   assert.deepEqual(t.kills, [[-LEADER, "SIGINT"]]);
 });
 

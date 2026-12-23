@@ -1,4 +1,4 @@
-export type RunningCall = { leader: number; startedAt: number; id: string; practice: boolean };
+export type RunningCall = { leader: number; startedAt: number; id: string; practice: boolean; stop?: boolean };
 type Kill = (pid: number, signal: number) => unknown;
 declare const m: {
   FILE: string;
@@ -9,6 +9,7 @@ declare const m: {
   write(file: string, row: RunningCall): void;
   clear(file: string, leader: number): void;
   find(file: string, now?: number, kill?: Kill): RunningCall | null;
-  beat(file: string, mine: number[], id?: string): void;
+  askStop(file: string, leader: number): void;
+  beat(file: string, mine: number[], id?: string): boolean;
 };
 export = m;

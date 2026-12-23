@@ -47,7 +47,13 @@ const relay = new RowRelay();
 const rows = listenForRows(relay);
 // A reopened app finds this call through a file (shared/running-call.cjs) if the app that started it is gone.
 if (process.env.WINGMAN_CONTROL === "1") {
-  const beat = () => running.beat(running.fileIn(USER_DATA), [process.pid, process.ppid], relay.callId); // the parent is the tsx launcher in a checkout
+  const beat = () => {
+    const asked = running.beat(running.fileIn(USER_DATA), [process.pid, process.ppid], relay.callId); // the parent is the tsx launcher in a checkout
+    if (!asked) return;
+    if (rows)
+      rows.tell("stop"); // the engine saves the call and ends (engine/control.ts stopWithoutLauncher)
+    else stop();
+  };
   beat();
   setInterval(beat, running.BEAT_MS).unref();
 }
