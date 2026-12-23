@@ -50,6 +50,7 @@ export function askMoment(t: Turn, usable: string[]): Promise<void> {
     throw e;
   }
 }
+const COMMIT_STALL_MS = 60_000;
 const SHORT_GAP_MS = 10_000;
 const CUT_GAP_MS = 5000;
 /**
@@ -159,7 +160,7 @@ function askedOfSomeoneElse(t: Turn): boolean {
   const roster = st.m.mem.roster;
   const others = roster.filter((p) => p.side !== "me").map((p) => p.name);
   const me = [...nameWords(), ...roster.filter((p) => p.side === "me").map((p) => p.name)];
-  return addressedElsewhere(t.r.text, others, me);
+  return [t.r.text, t.asked ?? ""].some((s) => addressedElsewhere(s, others, me)); // the name can stand in the first piece
 }
 
 /** The card is out: it becomes history under the id it was written with. A card that quiet mode hid does not. */
@@ -193,7 +194,7 @@ function presentMoment(t: Turn, m0: Moment) {
   }
   // One other voice, a sure answer, no name in front: it is for the user, whatever AIM says.
   const oneVoice = speakers.count === 1 && st.m.mem.roster.filter((p) => p.side !== "me").length <= 1;
-  if (m.aim === "other" && m.tag === "ANS" && m.conf === "high" && oneVoice && !vocativeOf(t.r.text)) {
+  if (m.aim === "other" && m.tag === "ANS" && m.conf === "high" && oneVoice && !vocativeOf(t.r.text) && !vocativeOf(t.asked ?? "")) {
     m = { ...m, aim: "unclear" };
     log.write("events", { type: "aim.unclear", turnId: t.id });
   }
@@ -235,7 +236,8 @@ function presentMoment(t: Turn, m0: Moment) {
   }
   if (m.tag === "STALL") {
     // The setting that turns stall lines off hides the general one, not the one for a price, a date or a promise: the user would see nothing at all.
-    const commits = !!m.stall && m.stall !== "other" && !interview && !askedOfSomeoneElse(t);
+    // At most once a minute: the user chose to see few of these lines.
+    const commits = !!m.stall && m.stall !== "other" && !interview && !askedOfSomeoneElse(t) && Date.now() - st.q.commitStallAt >= COMMIT_STALL_MS;
     if (!t.shown && (!t.noStall || commits) && fresh(t)) {
       t.shown = {
         ...momentCard({ ...m, say: stallSay(stall, st.q.turnSeq, t.lang) }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place }),
@@ -243,6 +245,7 @@ function presentMoment(t: Turn, m0: Moment) {
       };
       const out = emitCard(t.shown);
       t.shownVisible = out.visible;
+      if (t.noStall) st.q.commitStallAt = Date.now();
       admit(d, out);
       t.lat.stallAt = Date.now();
     } else if (t.shown?.id === t.stallId && t.shownVisible)
@@ -253,7 +256,7 @@ function presentMoment(t: Turn, m0: Moment) {
   // A text card. ANS and REPLY are lines the user may say aloud: they pass the guards (price, date, promise) and the language check.
   // Both must hold. The line before it can name the subject ("The premium plan is $180. Correct?"), but it never vouches for a figure about something
   // else ("We pay for hosting. And design?").
-  const alone = sayAllowed(m, t.r.text);
+  const alone = sayAllowed(m, t.r.text, undefined, t.asked);
   const ok = alone.ok && t.asked && t.asked !== t.r.text ? sayAllowed(m, t.asked) : alone;
   if (!ok.ok) {
     log.write("events", { type: ok.why!.startsWith("guard") ? "guard" : "reflex.discard", turnId: t.id, rule: ok.why, why: ok.why });

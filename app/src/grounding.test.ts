@@ -356,3 +356,10 @@ test("a weekday and its day in figures are one date; a correction or a choice is
     ["he corrected", "ההשקה ביום שני, לא, ביום שלישי.", "ההשקה ביום שני.", false],
   ]);
 });
+
+test("a long price list on one line is checked quickly", () => {
+  const own = Array.from({ length: 400 }, (_, i) => `Plan ${i} costs $${100 + i} per month for ${10 + i} sites`).join(", ");
+  const t0 = performance.now();
+  guardGrounded("It's 90 a month for 20 sites.", own, "How much for 20 sites?");
+  assert.ok(performance.now() - t0 < 5000);
+});

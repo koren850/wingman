@@ -321,13 +321,14 @@ export function bankMomentCard(
 /** The price, date and promise guards read English and Hebrew only. A call, or a line, in another language gets no line to say. Unknown is not "other". */
 export const noGuardFor = (question: string) => st.stt.unsupportedLang || classifyFinal(question) === "latin";
 /** The model's text may be shown to the user only if it carries no price, date or promise of its own (ANS and REPLY are lines the user may say aloud). */
-export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | undefined = st.m.lang): { ok: boolean; why?: string } {
+/** `langOfLine`: the text that sets the language, when it is more than the question ("אנחנו רוצים להעביר את האתר" + "WordPress?"). */
+export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | undefined = st.m.lang, langOfLine = question): { ok: boolean; why?: string } {
   const spoken = m.tag === "ANS" || m.tag === "REPLY";
   if (spoken && leakedTag(m.say)) return { ok: false, why: "leaked-tag" };
   if (spoken && noGuardFor(question)) return { ok: false, why: "unsupported-language" };
-  if (m.tag === "ANS" && wrongLanguage(question, m.say)) return { ok: false, why: "language" };
+  if (m.tag === "ANS" && wrongLanguage(langOfLine, m.say)) return { ok: false, why: "language" };
   // Every text card follows the language of what was asked, else of the call: a Hebrew "careful" card in an English call is noise (in a recorded run: 6% of cards).
-  const ref = langOf(question) ?? callLang;
+  const ref = langOf(langOfLine) ?? callLang;
   if (m.tag !== "ANS" && m.say && ref && wrongTextLanguage(ref, m.say)) return { ok: false, why: "language" };
   if (!spoken) return { ok: true };
   // A figure, date or promise may stay only when the user's own material states it about the same thing (grounding.ts). Anything else is still a stall.

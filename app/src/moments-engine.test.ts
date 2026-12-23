@@ -726,8 +726,27 @@ test("stall lines off: a price the model cannot back still gets a line to say, i
       const lines = e.screen().filter((c) => c.badge === "stall");
       assert.equal(lines.length, shown ? 1 : 0, `${verdict} ${asked}`);
       if (shown) assert.match(String(lines[0]!.say), shown);
+      if (shown) {
+        e.say("them", asked.replace("?", " today?"));
+        await e.vc.advance(3000);
+        assert.equal(e.screen().filter((c) => c.badge === "stall" && c.turnId !== lines[0]!.turnId).length, 0, "once a minute");
+      }
     }
   } finally {
     S.reflex.stall = before;
   }
+});
+
+test("a short question in the other language after a Hebrew line still gets its answer", async () => {
+  await e.reset();
+  e.pm.reply({ role: "observer" }, "SKIP");
+  e.pm.reply({ role: "moment", user: /WordPress\?<\/trigger>/ }, reply("ANS", "כן, אנחנו עובדים עם וורדפרס כל יום."));
+  e.say("them", "אנחנו רוצים להעביר את האתר שלנו.");
+  await e.vc.advance(300);
+  e.say("them", "WordPress?");
+  await e.vc.advance(3000);
+  assert.ok(
+    e.screen().some((c) => String(c.say).includes("וורדפרס")),
+    JSON.stringify(e.screen().map((c) => c.say)),
+  );
 });

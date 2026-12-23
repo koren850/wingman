@@ -390,12 +390,20 @@ function otherPercent(claim: Statement, mine: readonly Statement[], q: Statement
 const rateUnit = (s: Statement, n: string) => unitAt(s.text.slice(s.text.indexOf(n) + n.length));
 /** "It's 90 a month for 20 sites" without a currency, where the price line of the notes with 20 sites says 180: the count is right, the price is not. */
 function otherRate(claim: Statement, mine: readonly Statement[]): string | undefined {
+  if (!claim.numbers.some((n) => rateUnit(claim, n))) return undefined;
   const counts = claim.group.flatMap((s) => countsOf(s.text)).filter((c) => isContent(c.noun) && !isTime(c.noun));
   if (!counts.length) return undefined;
+  const seen = new Map<Statement[], boolean>(); // once per sentence: a long price list on one line is one sentence
+  const hasCount = (group: Statement[]): boolean => {
+    if (!seen.has(group))
+      seen.set(
+        group,
+        group.some((o) => countsOf(o.text).some((x) => counts.some((c) => x.n === c.n && sameWord(x.noun, c.noun)))),
+      );
+    return seen.get(group)!;
+  };
   const pricesIn = (s: Statement) => [...s.money.map((m) => m.replace(MONEY, "")), ...s.numbers.filter((n) => rateUnit(s, n))].map(figKey);
-  const priceLines = mine.filter(
-    (s) => !s.withdrawn && pricesIn(s).length && counts.some((c) => s.group.some((o) => countsOf(o.text).some((x) => x.n === c.n && sameWord(x.noun, c.noun)))),
-  );
+  const priceLines = mine.filter((s) => !s.withdrawn && pricesIn(s).length && hasCount(s.group));
   if (!priceLines.length) return undefined;
   return claim.numbers.find((n) => {
     const unit = rateUnit(claim, n);
