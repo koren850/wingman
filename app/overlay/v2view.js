@@ -317,6 +317,8 @@ function createV2View(deps) {
     el.append(menuRow(e, cd));
     heroBox.append(el);
     // More: shown when there is detail, or when the line does not fit in 3 lines (it is never cut without this button)
+    // A line too long for three rows of the large text uses the smaller size, so it can still end at a sentence end. Opened, it keeps that size.
+    if (say.scrollHeight > (isExp ? 3.5 * parseFloat(getComputedStyle(say).lineHeight) : say.clientHeight + 1)) say.classList.add("long");
     let over = !isExp && say.scrollHeight > say.clientHeight + 1;
     if (over) {
       // a collapsed card ends at a sentence end: drop whole sentences from the end until it fits; More shows the rest

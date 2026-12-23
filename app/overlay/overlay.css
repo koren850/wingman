@@ -1326,6 +1326,9 @@ body.paused #watch {
   color: var(--text);
   overflow-wrap: anywhere;
 }
+.hcard .hsay.long {
+  font-size: calc(var(--hero-pt) * 22 / 28 * var(--ui));
+}
 /* a long line shows 3 lines and a More button (the page builds the button); More opens the whole line */
 .hsay.clamp {
   display: -webkit-box;
