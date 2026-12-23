@@ -133,7 +133,7 @@ const NAMED = CURRENCY_NAMES.map(([sign, names]) => ({
   before: new RegExp(`(?<![\\p{L}])(?:${names})\\s?(?=\\p{Nd})`, "giu"),
 }));
 /** "1200 ש"ח", "USD 50" and "50 dollars" with the sign of the currency, so the same amount in other words is the same amount. Another currency stays another. */
-const signed = (s: string): string =>
+export const signed = (s: string): string =>
   NAMED.reduce((t, n) => t.replace(n.after, (_m, amount: string) => `${amount} ${n.sign}`).replace(n.before, () => n.sign), s);
 /** "5000 €" and "€5000" are one amount: every sign written before its number. On squashed text. */
 const signFirst = (s: string): string => s.replace(/(\p{Sc}) (?=\d)/gu, "$1").replace(/(?<![\d.\p{Sc}])(\d+(?:\.\d+)?) ?(\p{Sc})(?!\s?\d)/gu, "$2$1");
