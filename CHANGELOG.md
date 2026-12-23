@@ -34,6 +34,10 @@ The first public version with files to download. 0.0.2 was built and checked, bu
 - **A call that stopped early shows what was saved.** It said "Nothing was saved" and offered only Delete.
 - The Privacy page says what is sent: the sound of both sides goes to Deepgram during a call. The choice to keep it out of Deepgram's training is on that page.
 - **Fewer questions without an answer.** The AI is told which language to write in, so an answer is no longer lost because it came in the other one. "You keep them 60 days." and "Correct?" are read as one question. A good answer under a stray remark is used.
+- **Stricter checks of what the notes say.** Percentages, counts, durations and prices without a currency sign are checked against your notes. When the AI is not sure, "it is included" is not shown for something your notes never mention. Dates such as "March 5" and prices such as "640 a month" are no longer blocked by mistake.
+- A price, date or promise that your notes do not cover gets a safe line to say, not an empty screen.
+- **Summary:** a promise of the other side is no longer listed as yours as often, a task is not listed twice for an unnamed voice, and a question stays open until someone else has spoken.
+- A tapped warning no longer keeps newer answers away for the rest of the call.
 - An answer that the AI labelled in an unexpected way is shown, not dropped. The summary lists a question or a task once.
 - The Summary tab opens with the summary and what was agreed. The key bar names the right key for More. When the AI is paused, the answer window says why.
 - The first screen says what Wingman does and how long the setup takes. The setup and review texts no longer say things that are not so, and a call that waits for you no longer says it is listening.
