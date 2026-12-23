@@ -430,7 +430,7 @@
     "ctx.more": "More details",
     "ctx.less": "Fewer details",
     "ctx.f.who": "Who is joining",
-    "ctx.f.who.help": "Names, separated by commas.",
+    "ctx.f.who.help": "Names, separated by commas. Put the company in brackets: Dana Levi (Acme).",
     "ctx.f.who.ph": "Dana Levi, Noam Bar",
     "ctx.f.goal": "Goal",
     "ctx.f.goal.help": "The one outcome that makes this call a success.",
@@ -1217,7 +1217,7 @@
       "The private .ics address from your calendar settings. Plan a call then offers Use my next calendar event and asks before using the meeting. Keep it private. Empty means off.",
     "set.context.pastCalls.label": "Remember people from earlier calls",
     "set.context.pastCalls.help":
-      "A new call can start with up to 5 notes about people you met before: what was promised and the last topic. They come from your own saved calls on this computer. No AI call.",
+      "A new call can start with up to 5 notes about people you met before: what was promised and the last topic. They come from your own saved calls on this computer. During the new call they go to your AI service with the rest of the call.",
     "rev.title": "Review",
     "rev.moments.title": "Moments in this call",
     "rev.moments.sum": "{n} moments did not become a card: {skipped} skipped, {dropped} held back, {chipped} shown small.",
@@ -1395,7 +1395,7 @@
     "past.src.topic": "topic",
     "past.list.title": "What Wingman remembers about people",
     "past.list.note":
-      'These notes start a new call with "Last time" facts. They come from your saved calls on this computer. Forgetting a person here does not delete the saved call.',
+      'These notes start a new call with "Last time" facts, and go to your AI service with that call. They come from your saved calls on this computer. Forgetting a person here does not delete the saved call.',
     "past.list.failed": "The list could not be read right now.",
     "past.list.none": "Nothing is remembered yet.",
     "past.list.unreadable": "The saved list is damaged or from a newer version of Wingman. It was left as it is, and past calls are not searched.",
