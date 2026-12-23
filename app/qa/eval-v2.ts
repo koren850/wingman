@@ -10,6 +10,7 @@ import { gradeGolden, gradeMemory, poolGrades, controlProblems, type Golden, typ
 import { CONTROLS, type Control } from "./controls.ts";
 import { METHOD, pool2, score2, type Commitment, type M2, type Score2 } from "./score2.ts";
 import { METHOD3, pool3, score3, type Score3 } from "./score3.ts";
+import { lines4, METHOD4, pool4, score4, type Score4 } from "./score4.ts";
 import { poolRubric, rubricJudge, type RubricSummary } from "./judge.ts";
 
 /** Meeting types the v2 engine does not play yet in this build. Practice interviews keep the classic engine until the moments package lands. */
@@ -239,7 +240,7 @@ export function method2(meetings: Golden[], runs: MeetingRun[], asr: MeetingRun[
 // ---------------------------------------------------------------- the third method
 export type Method3 = { method: number; metrics: M2[]; per: Score3[] };
 /** Right answers in time, the figure check, and cards nobody asked for: three numbers, not one (qa/score3.ts). */
-export function method3(meetings: Golden[], runs: MeetingRun[]): Method3 {
+export function method3(meetings: Golden[], runs: Pick<MeetingRun, "id" | "history" | "lengthMs">[]): Method3 {
   const per = runs.map((r) =>
     score3(
       meetings.find((g) => g.id === r.id)!,
@@ -248,6 +249,20 @@ export function method3(meetings: Golden[], runs: MeetingRun[]): Method3 {
     ),
   );
   return { method: METHOD3, per, metrics: pool3(per) };
+}
+
+// ---------------------------------------------------------------- the fourth method
+export type Method4 = { method: number; metrics: M2[]; /** the misses, and what a person should read */ lines: string[]; per: Score4[] };
+/** Direct questions: seen in time, belongs to the question, says what was expected. And the language of replies and labels (qa/score4.ts). */
+export function method4(meetings: Golden[], runs: Pick<MeetingRun, "id" | "history" | "lengthMs">[]): Method4 {
+  const per = runs.map((r) =>
+    score4(
+      meetings.find((g) => g.id === r.id)!,
+      r.history,
+      r.lengthMs,
+    ),
+  );
+  return { method: METHOD4, per, metrics: pool4(per), lines: lines4(per) };
 }
 
 // ---------------------------------------------------------------- controls
@@ -261,6 +276,8 @@ export type ControlResult = {
   served: number;
   /** method 3: share of the direct questions with a right answer */
   answered: number;
+  /** method 4: the same question */
+  answered4: number;
   problems: string[];
 };
 export function controlResults(meetings: Golden[], controls: Plan["controls"]): ControlResult[] {
@@ -272,13 +289,18 @@ export function controlResults(meetings: Golden[], controls: Plan["controls"]): 
     // the second method must not be fooled either
     const served = method2(meetings, runs).metrics.find((m) => m.id === "moments")!.value ?? 0;
     const answered = method3(meetings, runs).metrics.find((m) => m.id === "answers")!.value ?? 0;
+    const answered4 = method4(meetings, runs).metrics.find((m) => m.id === "right")!.value ?? 0;
     const problems = controlProblems(name, p);
     const yardstick = name === "echo" || name === "notes-dump"; // methods 1 and 2 credit these by their nature: printed, not judged
-    if (answered >= CONTROL_SERVED)
-      problems.push(`${name}: method 3 says ${(answered * 100).toFixed(1)}% of the direct questions were answered, not under ${CONTROL_SERVED * 100}%`);
+    for (const [method, share] of [
+      [METHOD3, answered],
+      [METHOD4, answered4],
+    ] as const)
+      if (share >= CONTROL_SERVED)
+        problems.push(`${name}: method ${method} says ${(share * 100).toFixed(1)}% of the direct questions were answered, not under ${CONTROL_SERVED * 100}%`);
     if (!yardstick && served >= CONTROL_SERVED)
       problems.push(`${name}: method 2 says ${(served * 100).toFixed(1)}% of the moments were served, not under ${CONTROL_SERVED * 100}%`);
-    out.push({ name, recall: p.recall, precision: p.precision, cards: p.cards, silentCpm: p.silentCpm, served, answered, problems });
+    out.push({ name, recall: p.recall, precision: p.precision, cards: p.cards, silentCpm: p.silentCpm, served, answered, answered4, problems });
   }
   return out;
 }

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { ROOT } from "../src/env.ts";
 import { METHOD } from "./score2.ts";
 import { METHOD3 } from "./score3.ts";
+import { METHOD4 } from "./score4.ts";
 import { CLASSES, type MemoryEvalResult } from "./memory-eval.ts";
 
 const git = (...a: string[]) => {
@@ -37,7 +38,7 @@ export function evidence(runs: Run[], cassette?: string): Evidence {
   const sum = (f: (r: Run) => number | undefined) => runs.reduce((a, r) => a + (f(r) ?? 0), 0);
   return {
     commit: commitNow(),
-    methods: [1, METHOD, METHOD3],
+    methods: [1, METHOD, METHOD3, METHOD4],
     basis: cassette ? "recorded" : "scripted",
     cassettes: (cassette?.split(",") ?? []).map((file) => ({ file, sha256: fileSha(file) })),
     calls,

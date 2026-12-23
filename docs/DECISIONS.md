@@ -1390,3 +1390,24 @@ Date: 2026-12-22
 **Decision.** "auto" is the system language (`shared/uilang.cjs`; the app passes it on in `WINGMAN_SYSTEM_LOCALE`). An install that was in use and showed Hebrew gets `ui.language: he` once. `.last-run.json` in the data folder records that, and the version whose sound check passed (`tray/upgrade.cjs`). Snapshot and boot-check runs never write either.
 
 **Consequences.** A call started from a terminal without the app still reads "auto" as Hebrew.
+
+## ADR 92: An answer must be seen, belong to the question and say what was expected
+
+Date: 2026-12-23
+
+**Context.** An audit of 0.0.3 fed method 3 with answers that help nobody. "We do not use Postgres", "I am not sure about Postgres", the price of another client, and text that stood on the screen for an unrelated line all counted as right. A correct "Uptime was 99.95" counted as wrong, because the scorer used the product's own parser, which reads "was" as withdrawn. The wrong-language rate mixed the window's own Hebrew words with an English reply.
+
+**Decision.** Method 4 (`qa/score4.ts`) stands beside the older ones. For each direct question it reports three steps: an answer card was seen in time; it belongs to this question; it says what was expected.
+- The link is the line that caused the card, which every row names (`question`). Time and turn numbers are no link. A card made for an earlier line counts when that line asked the same.
+- A right card that was already on the screen is counted apart and has no answer time.
+- The wording is read by `qa/meaning.ts`, which shares no code and no word list with the product. A card may deny or doubt something only where the expected answer does so too.
+- The language of a reply is judged by the Ask question, else by the call. The window's own words are judged by the interface language, and chip titles by the call.
+- Every miss is printed with its reason, and so is every credit that a person should read.
+
+Methods 1 to 3, the baseline and both ship policies did not change. No limit rests on method 4.
+
+**Why.** Two readers that share a parser share its mistakes. One number cannot say whether an answer was late, about something else, or wrong.
+
+**Alternatives.** Correct method 3 (its old numbers would no longer compare). A model as the judge (it needs recorded verdicts; `qa/judge.ts` has one for recorded runs).
+
+**Consequences.** There is a second set of small English and Hebrew word lists to maintain, in `qa/`. The rules are strict: an unusual but correct wording can be a miss, so read the list of misses. Results and limits: [Scoring method 4](SCORING-METHOD-4.md).
