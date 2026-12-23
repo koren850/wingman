@@ -1,11 +1,16 @@
 // Scheduler: what to do with a moment the model returned. Pure: decide() reads a state object and returns a decision; recordShown() and
 // recordFeedback() return the next state. No clock of its own (the state carries `now`), no globals. The model says what helps; this file
 // says whether it is shown (a full card), kept as a small chip, or dropped, so a busy call never turns into a wall of cards.
+//
+// Words used here: rank = how much a moment matters right now (rankOf). Threshold = the least VALUE its tag needs (thresholdFor). Hero = the large card.
+// Novelty = a moment about something that was just shown is a repeat.
 import type { Moment, MomentMeta, MomentSource, MomentTag } from "./types.ts";
 import { modeProfile } from "./modes.ts";
 import type { MemoryKind } from "../session/types.ts";
 
+/** A checked reply of the model with what the engine knows about it. */
 export type ScheduledMoment = Moment & MomentMeta;
+/** show: a full card. chip: a small label the user can open. drop: nothing on the screen, only the log. */
 export type Action = "show" | "chip" | "drop";
 export type Decision = {
   action: Action;
@@ -79,6 +84,7 @@ export function schedulerConfig(l: {
 }
 const clampValue = (n: number) => Math.min(3, Math.max(0, Math.round(n)));
 
+/** One card that was shown, kept to find repeats and to count the cards of the last minute. */
 export type ShownRecord = {
   id: string;
   at: number;
@@ -97,6 +103,7 @@ export type ShownRecord = {
   rank: number;
   exempt: boolean;
 };
+/** Everything decide() looks at. Never changed in place: the record functions return the next state. */
 export type SchedulerState = {
   now: number;
   /** The id of the turn (model call) whose output is current. A moment from another turn is stale. */
@@ -160,6 +167,7 @@ export function freshness(ageMs: number): number {
   return 1 - ((ageMs - 3000) / 7000) * 0.8;
 }
 
+/** The model's VALUE, weighted by the kind of card, the age of the line and whom it is aimed at. 0 to about 4; only compared with other ranks. */
 export function rankOf(m: ScheduledMoment, now: number): number {
   const age = m.lineAt === undefined ? 0 : Math.max(0, now - m.lineAt);
   return round(m.value * URGENCY[m.tag] * freshness(age) * AIM_FACTOR[m.aim]);
@@ -189,6 +197,8 @@ export function capFor(state: SchedulerState, cfg: SchedulerConfig = DEFAULT_SCH
   return (mode.own?.maxPerMinute ? mode.maxPerMinute : undefined) ?? cfg.user?.maxPerMinute ?? mode.maxPerMinute ?? cfg.maxPerMinute;
 }
 
+/** The decision for one moment. The order matters: first the reasons to drop it (stale, offline, late, a repeat, a low VALUE), then what makes it only a chip
+ *  (unsure, the cap of the minute, a hero that ranks as high), and what is left is shown. */
 export function decide(m: ScheduledMoment, state: SchedulerState, cfg: SchedulerConfig = DEFAULT_SCHEDULER): Decision {
   const rank = rankOf(m, state.now);
   const threshold = thresholdFor(m.tag, state, cfg);

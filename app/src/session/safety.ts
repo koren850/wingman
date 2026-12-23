@@ -5,6 +5,7 @@
 import { CAPS } from "./caps.ts";
 import type { Archive, SessionMemory } from "./types.ts";
 
+/** An open item that a compaction would have lost. */
 export type LostItem = { list: "openQuestions" | "commitments" | "objections"; id: string };
 const LISTS = ["openQuestions", "commitments", "objections"] as const;
 const isOpen = (list: (typeof LISTS)[number], it: Record<string, unknown>): boolean =>

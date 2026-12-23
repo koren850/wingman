@@ -56,6 +56,7 @@ export type MemoryConfig = {
   maxCompactPerHour: number;
   model: string;
 };
+/** The `memory.*` settings in config/defaults.yaml have the same values. The numbers that are not there (gaps, caps, timeouts) are only here. */
 export const DEFAULT_MEMORY_CONFIG: MemoryConfig = {
   enabled: true,
   everySeconds: 20,
@@ -74,7 +75,7 @@ export const DEFAULT_MEMORY_CONFIG: MemoryConfig = {
   maxCompactPerHour: 20,
   model: "anthropic:claude-haiku-5-5",
 };
-/** The `memory.*` settings (added by the moment-engine package). Missing or odd values fall back to the defaults, so this works before and after that package lands. */
+/** The `memory.*` settings. A missing value, or one of the wrong type, falls back to the default. */
 export function memoryConfigFrom(settings: unknown, fallbackModel?: string): MemoryConfig {
   const raw = ((settings as { memory?: unknown } | undefined)?.memory ?? {}) as Record<string, unknown>;
   const out: Record<string, unknown> = { ...DEFAULT_MEMORY_CONFIG };
@@ -86,7 +87,7 @@ export function memoryConfigFrom(settings: unknown, fallbackModel?: string): Mem
   return out as MemoryConfig;
 }
 
-/** True when the call runs on the v2 engine (`moments.engine: v2`, added by the moment-engine package). Before that setting exists the answer is always false. */
+/** True when the call runs on the v2 engine (setting `moments.engine: v2`). */
 export const engineV2 = (settings: unknown): boolean => (settings as { moments?: { engine?: unknown } } | undefined)?.moments?.engine === "v2";
 
 // ---------------------------------------------------------------- types
@@ -94,6 +95,7 @@ export type MemRole = "memory" | "compact";
 /** `long`: the answer before this one was cut off, so this one may be longer. */
 export type MemoryRequest = { role: MemRole; ctx: ContextOutput; signal: AbortSignal; timeoutMs: number; long?: boolean };
 export type MemoryReply = { text: string; usage?: unknown };
+/** What woke the updater (see the list at the top). "manual": other code asked for it (noteEvent). */
 export type TriggerKind = "number" | "name" | "question" | "topic" | "pause" | "length" | "turn" | "manual";
 /** Said to the updater only when a voice has no name yet, so a call with named voices reads as before. */
 const UNNAMED_VOICES =
@@ -102,9 +104,11 @@ const UNNAMED_VOICES =
 const HEBREW_VALUES =
   'The people on this call speak Hebrew: write the text, what, value, due and topic values in Hebrew. Keep who, asker, to and roster names as told above ("me", "Speaker N" or the name). Keep a word you do not understand exactly as it was said.';
 const rawLine = ({ side, text, name, spk }: MemLine): RawLine => ({ side, text, ...(name ? { name } : {}), ...(spk ? { spk } : {}) });
+/** A line as the loop keeps it. `spk`: the number of the voice, when the speech service tells voices apart. */
 export type MemLine = { side: "me" | "them"; text: string; name?: string; spk?: number; at: number };
 /** One transcript line for the loop. `final`: the STT marked the end of the speaker's turn (Deepgram speech_final), when the source knows it. */
 export type MemInput = { side: "me" | "them"; text: string; name?: string; spk?: number; final?: boolean };
+/** What the loop needs from the outside: clock, model, disk, screen and log. */
 export type MemoryDeps = {
   /** Wall ms. */
   now: () => number;
@@ -144,6 +148,7 @@ const NEW_TOKEN_WARMUP = 80;
 const NEW_TOKEN_GAP_MS = 30_000;
 const SEEN_MAX = 4000;
 
+/** The memory of one call. addLine() takes lines in, a timer calls tick(), and `memory` is always the last good state. */
 export class MemoryLoop {
   private mem: SessionMemory;
   private readonly tail: MemLine[] = [];

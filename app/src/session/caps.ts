@@ -1,6 +1,7 @@
 // Size limits of the call memory. Code enforces them; the model is never trusted to.
 import { ARCHIVED_LISTS, type Archive, type ArchivedList, type SessionMemory } from "./types.ts";
 
+/** The most items of each list, and the longest texts. A list over its cap drops finished items first, then the oldest (evict). */
 export const CAPS = {
   facts: 30,
   numbers: 20,

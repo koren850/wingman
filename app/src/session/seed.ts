@@ -5,7 +5,9 @@ import { cleanText } from "./patch.ts";
 import type { PastFact } from "./people.ts";
 import { emptyMemory, type MemoryKind, type SessionMemory } from "./types.ts";
 
+/** A piece of background text for the local search during the call. */
 export type DigestChunk = { id?: string; source?: string; text: string };
+/** What is known about a meeting before it starts. Made by Prepare (digest.ts), saved as digest.json. */
 export type Digest = {
   roster: { name: string; side?: "me" | "them"; role?: string; stance?: string }[];
   agenda: string[];

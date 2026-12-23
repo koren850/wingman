@@ -2,6 +2,7 @@
 // Token counts are estimates (no tokenizer, no dependency). The estimate leans high so a budget is never broken in reality.
 import { charCounts, estimateFromCounts } from "./calibration.ts";
 
+/** The kinds of model calls that are built by context/build.ts. The name is also the `role` in usage.jsonl. */
 export type Role = "moment" | "observer" | "memory" | "compact" | "ask" | "digest" | "wrapup";
 export const ROLES: readonly Role[] = ["moment", "observer", "memory", "compact", "ask", "digest", "wrapup"];
 
@@ -31,6 +32,7 @@ export function truncateToTokens(s: string, maxTokens: number): string {
   return cut.trimEnd();
 }
 
+/** Largest size of each part of one call, in estimated tokens. */
 export type RoleBudget = {
   /** hard cap of the whole input (all blocks) */
   total: number;

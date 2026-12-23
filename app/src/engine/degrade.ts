@@ -114,6 +114,7 @@ let priceWarned = false,
 /** Free-space check of the calls folder (at start and every 15 s): amber < 500 MB, red < 100 MB. The red bar also becomes a macOS notification (tray). */
 let diskShown: "ok" | "amber" | "red" = "ok",
   diskAt = -Infinity;
+/** Looks at the free space at most every 15 s (`force`: now) and shows or clears the disk bar. */
 export function checkDisk(force = false) {
   const m = mono();
   if (!force && m - diskAt < 15_000) return;
@@ -156,6 +157,7 @@ let lastTick = Date.now(),
   lastTickMono = mono(),
   sleepClearAt = 0,
   idleWarned = false;
+/** The heartbeat of a call: sleep and wake, silence, disk space and cost. Runs every health.tickMs. */
 export function tickHealth() {
   if (st.call.shuttingDown) return; // during the summary no health card (cost, disk, idle) may land after phase "ended"
   // Y2: a long gap between ticks means the Mac slept (lid closed) mid-call. Wall time and monotonic time are compared, so a clock that is set

@@ -8,6 +8,7 @@ import { ungroup } from "../guards.ts";
 export type Quantity = { value: number; unit: string; money: boolean; raw: string; words: string[] };
 /** A number from the notes or the memory, with where it came from (shown on the card). */
 export type RefQuantity = Quantity & { source: string };
+/** The user said one number, the notes have another one for the same thing. */
 export type Mismatch = { said: Quantity; ref: RefQuantity };
 
 const NUM = /(?:(\p{Sc})\s?)?(\d{1,3}(?:[,.]\d{3})+|\d+(?:[.,]\d+)?)\s?(%|\p{Sc}|\p{L}+)?/gu;

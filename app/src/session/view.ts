@@ -12,6 +12,7 @@ const clip = (s: string, n: number): string => {
 };
 const num = (id: string) => Number(id.slice(1));
 
+/** The small copy of the memory for the screen: only what the panels show. */
 export function toView(m: SessionMemory): MemoryView {
   // soFar: the newest decisions first, then the newest facts from the call; at most 4 lines
   const so = [

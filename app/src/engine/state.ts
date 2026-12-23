@@ -17,6 +17,7 @@ export const chans = {} as { me: SttChannel; them: SttChannel };
 // "auto" starts as "filter" (never mutes the user) and becomes "both" only once the output device is known to be speakers.
 const startEcho: EchoMode = PHONE ? "off" : ECHO.mode === "auto" ? "filter" : ECHO.mode;
 
+/** The one mutable state of the call, by topic. */
 export const st = {
   /** Call lifecycle. consented: audio may be sent for transcription. */
   call: {

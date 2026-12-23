@@ -84,6 +84,7 @@ function skippedStatus() {
   skippedSent = true;
   status("summary", { ok: false, skipped: true });
 }
+/** The user pressed "Skip summary": a running summary call is stopped, everything else is still saved. */
 export function skipSummaryNow() {
   if (summarySkipped) return;
   summarySkipped = true;

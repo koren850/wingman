@@ -16,6 +16,7 @@ import type { MemoryKind } from "./types.ts";
 
 export type ExportFormat = "md" | "json";
 export type ExportStep = { who: string; what: string; when?: string };
+/** The whole export of one call: what `wingman export --json` prints. */
 export type CallExport = {
   v: 1;
   callId: string;

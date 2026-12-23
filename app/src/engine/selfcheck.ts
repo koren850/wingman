@@ -45,6 +45,7 @@ function interviewSelfCheck(text: string) {
 }
 /** Everything an interview answer may draw on: the profile, the prepared cards and the plan. Names a tool that is not here = not the user's. */
 let allowedCache = "";
+/** Everything that proves a skill in practice mode: profile, prepared cards, files and plan as one text. A term outside it blocks the answer. */
 export function interviewAllowed(): string {
   if (allowedCache) return allowedCache;
   const p = getProfile();

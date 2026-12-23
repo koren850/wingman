@@ -20,6 +20,7 @@ type Mode = "wake" | "transient" | "permanent";
 const STRENGTH: Record<Mode, number> = { wake: 0, transient: 1, permanent: 2 };
 type Running = { mode: Mode; hooks: RetryHooks };
 
+/** One retry loop per channel at most: a stronger second request takes over the loop that runs, a weaker one is ignored. */
 export class SttRetryRegistry {
   private running = new Map<string, Running>();
 

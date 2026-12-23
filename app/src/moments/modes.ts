@@ -5,6 +5,7 @@ import type { MemoryKind } from "../session/types.ts";
 import type { CustomMode } from "../pack.ts";
 import type { MomentTag } from "./types.ts";
 
+/** What a kind of call changes. Every field that is missing keeps the setting. */
 export type ModeProfile = {
   /** Least VALUE per tag for this kind of call. A tag not listed keeps the setting (moments.minValue). The order of all sources: scheduler.ts thresholdFor. */
   minValue?: Partial<Record<MomentTag | "default", number>>;

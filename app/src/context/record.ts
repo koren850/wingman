@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import type { Role } from "./budget.ts";
 
+/** What one model call saw: sizes and hashes, no text. Saved with the card, so a bad one can be explained later. */
 export type CtxRecord = {
   role: Role;
   /** memory version (SessionMemory.ver) the call saw */

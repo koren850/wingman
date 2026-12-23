@@ -13,6 +13,7 @@ import type { UserEdit } from "../../shared/memedit.d.cts";
 
 const memedit = createRequire(import.meta.url)("../../shared/memedit.cjs") as typeof import("../../shared/memedit.d.cts");
 export type { UserEdit };
+/** In the call folder: one row for each change the user made in the notes. */
 export const USER_EDITS_FILE = "user-edits.jsonl";
 const MAX_VETO = 40;
 

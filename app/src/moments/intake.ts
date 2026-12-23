@@ -5,7 +5,9 @@
 // Tokens come from Intl.Segmenter, so Hebrew, English and mixed text count the same way.
 import { normalize } from "../normalize.ts";
 
+/** me = the user, them = everybody else on the call. */
 export type Side = "me" | "them";
+/** One finished line from the speech service. */
 export type IntakeLine = {
   text: string;
   side: Side;
@@ -15,6 +17,7 @@ export type IntakeLine = {
   /** Speech-to-text confidence 0..1 when the provider gives one. */
   confidence?: number;
 };
+/** What can be seen in a line without understanding it. Hint, floor and observer decide on these. */
 export type TurnFeatures = {
   words: number;
   /** Share of letters in each script, 0..1 (digits and punctuation are not letters). */
@@ -61,6 +64,7 @@ const CURRENCY = /\p{Sc}/u; // symbols only ($ € ₪ £): no currency words
 const END_STOP = /[.。…]["')\]\s\u200e\u200f]*$/u;
 const END_Q = /[?؟]["')\]\s\u200e\u200f]*$/u;
 
+/** `prevAt`: when the line before was final, for gapMs. */
 export function features(line: IntakeLine, prevAt?: number): TurnFeatures {
   const text = String(line.text ?? "");
   let he = 0,

@@ -9,10 +9,12 @@ import { join } from "node:path";
 import { CAPS } from "./caps.ts";
 import { ARCHIVED_LISTS, emptyMemory, KINDS, type SessionMemory } from "./types.ts";
 
+/** In the call folder. The version before the last save is kept as session.prev.json. */
 export const SESSION_FILE = "session.json";
 const PREV = "session.prev.json";
 const BAD = "session.bad";
 
+/** `mem` is always usable. "recovered": the previous copy was used. "corrupt" and "unsupported" (a newer version wrote it): an empty memory. */
 export type LoadResult = { mem: SessionMemory; status: "ok" | "missing" | "recovered" | "corrupt" | "unsupported"; detail?: string };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
