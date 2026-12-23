@@ -36,6 +36,7 @@ const { createCaptureHost } = require("./capture-host.cjs");
 const { createCaptureBridge } = require("./capture-bridge.cjs");
 const { createUpdater, confirmStart } = require("./updates.cjs");
 const upgrade = require("./upgrade.cjs");
+const { closeUnfinished } = require("./unfinished-calls.cjs");
 const { createKeepAwake } = require("./awake.cjs");
 const { isPackaged } = require("../shared/bin.cjs");
 const { tt } = require("./menu-text.cjs");
@@ -552,6 +553,11 @@ function start() {
   if (WANT_WINDOW) host.open({ view: "home" });
   // Last: everything above ran. After a few seconds of running, an update that replaced this app may delete the old copy.
   if (!DRY) setTimeout(() => confirmStart({ platform: process.platform, execPath: process.execPath, fs, log: logLine }), 5000);
+  if (!DRY)
+    setTimeout(() => {
+      const cut = closeUnfinished(CALLS_DIR, state().callId);
+      if (cut.length) logLine(`marked as cut off: ${cut.join(", ")}`);
+    }, 5000);
   if (BOOT) process.stdout.write("WINGMAN-BOOT ok\n", () => app.exit(0));
 }
 // @ts-expect-error Electron's typings leave out the event argument that this handler needs.
