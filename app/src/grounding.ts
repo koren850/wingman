@@ -54,7 +54,7 @@ const isAsking = any((c) => c.asks);
 const isOpenHead = any((c) => c.openHead);
 const isOrdinaryForm = any((c) => c.ordinaryForm);
 const isDenying = any((c) => c.denies);
-const isPast = any((c) => c.past);
+export const isPast = any((c) => c.past);
 const isProposing = any((c) => c.proposes);
 const isOwnCost = any((c) => c.ownCost);
 const maybeOwnCost = any((c) => c.maybeOwnCost);
@@ -120,6 +120,9 @@ export type Statement = {
   refused: boolean;
   tentative: boolean;
   asked: boolean;
+  /** Its figure was replaced by another one ("moved from May 3 to June 7"). `by`: the new one, when only an arrow says so. */
+  replaced?: boolean;
+  by?: string;
   /** What the user pays for it ("hosting costs us $20"): never the price. "maybe": in words that can also mean the price ("our cost"). */
   ownCost?: boolean | "maybe";
   /** The headings above it ("Client: Globex"), without words that only name a part of the document. */
@@ -176,18 +179,14 @@ const digitWords = (s: string) =>
   });
 
 // ---------- reading a text: one part, then whole sentences
-/** The dates in a text and where they stand. Of two overlapping ones the longer one stays. */
+/** How far from a figure the words are looked for that tell what it is. Keeps the time linear for a very long sentence. */
+const NEAR = 80;
+/** The dates in a text and where they stand, in order. One inside a longer one is left out. */
 function datesIn(text: string): { at: number; end: number; date: string }[] {
-  let out: { at: number; end: number; date: string }[] = [];
-  for (const re of DATE)
-    for (const m of text.matchAll(re)) {
-      const at = m.index;
-      const end = at + m[0].length;
-      if (out.some((d) => d.at <= at && d.end >= end)) continue;
-      out = out.filter((d) => !(d.at >= at && d.end <= end));
-      out.push({ at, end, date: m[0].toLowerCase().trim() });
-    }
-  return out;
+  const all = DATE.flatMap((re) => [...text.matchAll(re)].map((m) => ({ at: m.index, end: m.index + m[0].length, date: m[0].toLowerCase().trim() })));
+  all.sort((a, b) => a.at - b.at || b.end - a.end);
+  let reached = -1; // where the dates so far end: one that ends before it stands inside one of them
+  return all.filter((d) => d.end > reached && (reached = d.end) > 0);
 }
 /**
  * Reads one part of a sentence. Dates are looked for first, so the 5 of "May 5" is not also a number.
@@ -201,17 +200,19 @@ function parsePiece(text: string): Statement {
   const numbers: string[] = [];
   const small: string[] = [];
   let bound: Statement["bound"];
+  let at = 0; // the date at or after this figure
   let paid = 0;
   let first = text.length;
   let last = 0;
   for (const m of text.matchAll(NUMBER)) {
     const fig = trimFig(m[0]);
     const sign = MONEY.test(fig);
-    if (!sign && spans.some(([x, y]) => x <= m.index && y >= m.index + fig.length)) continue; // a part of a date
+    while (at < spans.length && spans[at]![1] <= m.index) at++;
+    if (!sign && at < spans.length && spans[at]![0] <= m.index && spans[at]![1] >= m.index + fig.length) continue; // a part of a date
     if (sign) {
       money.push(fig);
       paid = m.index + m[0].length;
-      const before = text.slice(0, m.index);
+      const before = text.slice(Math.max(0, m.index - NEAR), m.index);
       bound = isAtLeast(before) ? "least" : isAtMost(before) ? "most" : bound;
     } else if (fig.length >= 2) numbers.push(fig);
     else {
@@ -225,8 +226,8 @@ function parsePiece(text: string): Statement {
     first = Math.min(first, a);
     last = Math.max(last, b);
   }
-  let bare = text;
-  for (const [a, b] of spans) bare = bare.slice(0, a) + " ".repeat(b - a) + bare.slice(b);
+  // the text without its dates
+  let bare = spans.map(([a], i) => text.slice(spans[i - 1]?.[1] ?? 0, a)).join(" ") + text.slice(spans.at(-1)?.[1] ?? 0);
   bare = bare.replace(NUMBER, " | ");
   for (const [, re] of UNITS) bare = bare.replace(re, " | ");
   return {
@@ -258,73 +259,144 @@ const RANGE = /\p{Nd}\s?[\p{Sc}%]?-(?:\p{Sc}\p{Nd}|\p{Nd}[\p{Nd}.,]*%)/u;
 
 /** One figure of a sentence, with its place. `sign` is "" for an amount that has its currency only at the other end of a range ("400 to 900 ₪"). */
 type Figure = { at: number; end: number; text: string; date: boolean; sign: string };
+/** All dates and amounts of a sentence, in order. Dates come first: the 5 of "May 5" is no amount. */
+function figuresIn(text: string): Figure[] {
+  const dates = datesIn(text);
+  const out = dates.map((d): Figure => ({ at: d.at, end: d.end, text: d.date, date: true, sign: "" }));
+  let i = 0;
+  for (const m of text.matchAll(NUMBER)) {
+    const end = m.index + m[0].trimEnd().replace(/[.,]+$/, "").length;
+    while (i < dates.length && dates[i]!.end <= m.index) i++;
+    if (i < dates.length && dates[i]!.at < end) continue;
+    const figure = trimFig(m[0]);
+    out.push({ at: m.index, end, text: figure, date: false, sign: figure.match(MONEY)?.[0] ?? "" });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+/** An amount as a plain number, to compare the two ends of a range. */
+const valueOf = (f: Figure) => Number(figKey(f.text).replace(MONEY, "").replace(",", "."));
+
+/** A figure that another one replaced. `by`: the new one, for a bare arrow ("May 3 -> June 7"), which some people also write for a period. */
+type Old = { figure: string; by?: string };
 /** What `settle` made of a sentence: `old` are the figures that it says do not count any more, `now` that it told a change. */
-type Settled = { text: string; old: string[]; now: boolean };
-const CHANGED = CLAIMS.map((c) => c.changed);
+type Settled = { text: string; old: Old[]; now: boolean };
+const CHANGED = CLAIMS.map((c) => new RegExp(c.changed.source, `${c.changed.flags}g`));
+const CHANGED_TO_FROM = CLAIMS.map((c) => c.changedToFrom);
 const ARROW = /^\s*(?:[-=–—]+>|[→⇒➔➜])\s*$/u;
+/** A change that is told as a fact. One that is only asked for, proposed or refused changes nothing. */
+type Verb = { at: number; end: number; cut?: boolean };
+function verbsIn(text: string): Verb[] {
+  const all = CHANGED.flatMap((re) => [...text.matchAll(re)].map((m): Verb => ({ at: m.index, end: m.index + m[0].length }))).sort((a, b) => a.at - b.at);
+  if (!all.length || isAsking(text) || isTentative(text)) return [];
+  return all.filter((v) => {
+    const lead = text.slice(Math.max(0, v.at - NEAR), v.at);
+    return !isRefusedBefore(lead) && !isDenying(lead);
+  });
+}
 /**
  * A sentence with two figures of which one took the place of the other: "moved from May 3 to June 7", "$50 -> $70", "June 7 (was May 3)", "~~$50~~ $70".
  * The old one is taken out, and so is the verb: "was moved to June 7" states June 7. A range ("between $400 and $900") becomes one piece, "$400-$900".
- * A change that is only asked for, proposed or refused stays as it is written.
+ *
+ * No change: a colon or a comma between the verb and "from" ("Prices changed: from $700 to $1,900"), and a chain of arrows ("$19 → $49 → $129").
+ * The sentence is read once and the edits are made at the end, so a very long one (notes are untrusted text) takes no longer than its length.
  */
 function settle(sentence: string): Settled {
-  if (!/\p{Nd}/u.test(sentence) && !CHANGED.some((re) => re.test(sentence))) return { text: sentence, old: [], now: false };
-  let text = sentence;
-  const old: string[] = [];
-  let now = false;
-  const cut = (at: number, end: number, put = "") => void (text = text.slice(0, at) + put + text.slice(end));
-  const figuresIn = (t: string): Figure[] => {
-    const dates = datesIn(t).map((d): Figure => ({ at: d.at, end: d.end, text: d.date, date: true, sign: "" }));
-    const amounts = [...t.matchAll(NUMBER)]
-      .map((m) => ({ at: m.index, end: m.index + m[0].trimEnd().replace(/[.,]+$/, "").length, text: trimFig(m[0]) }))
-      .filter((n) => !dates.some((d) => d.at < n.end && d.end > n.at))
-      .map((n): Figure => ({ ...n, date: false, sign: n.text.match(MONEY)?.[0] ?? "" }));
-    return [...dates, ...amounts].sort((a, b) => a.at - b.at);
-  };
-  text = text.replace(/~~([^~]+)~~/gu, (_all, gone: string) => {
-    old.push(...figuresIn(gone).flatMap((f) => (f.date || f.sign ? [f.text] : [])));
+  const old: Old[] = [];
+  const text = sentence.replace(/~~([^~]+)~~/gu, (_all, gone: string) => {
+    old.push(...figuresIn(gone).flatMap((f) => (f.date || f.sign ? [{ figure: f.text }] : [])));
     return " ";
   });
-  // "June 7 (was May 3)"
-  for (const m of [...text.matchAll(/\(([^()]*)\)/gu)].reverse()) {
-    const [f] = figuresIn(m[1]!);
-    if (!f || !(f.date || f.sign) || !isWithdrawnBefore(m[1]!.slice(0, f.at)) || !figuresIn(text.slice(0, m.index)).some((x) => x.date === f.date)) continue;
-    old.push(f.text);
-    cut(m.index, m.index + m[0].length);
+  const figures = figuresIn(text);
+  if (!figures.length) return { text, old, now: false };
+  const edits: { at: number; end: number; put: string }[] = [];
+  const cut = (at: number, end: number, put = "") => void edits.push({ at, end, put });
+
+  // "June 7 (was May 3)": the figure in the brackets is an old one, when one of its kind stands before them
+  const list: Figure[] = [];
+  const first = { date: figures.find((f) => f.date)?.at ?? Infinity, amount: figures.find((f) => !f.date)?.at ?? Infinity };
+  const brackets = [...text.matchAll(/\([^()]*\)/gu)].map((m) => ({ at: m.index, end: m.index + m[0].length }));
+  let b = 0;
+  for (const f of figures) {
+    while (b < brackets.length && brackets[b]!.end <= f.at) b++;
+    const around = brackets[b];
+    if (!around || around.at > f.at) list.push(f);
+    else if (edits.at(-1)?.at === around.at)
+      continue; // the brackets are out already
+    else if ((f.date || f.sign) && (f.date ? first.date : first.amount) < around.at && isWithdrawnBefore(text.slice(Math.max(around.at, f.at - NEAR), f.at))) {
+      old.push({ figure: f.text });
+      cut(around.at, around.end);
+    } else list.push(f);
   }
-  const verbIn = (t: string) => CHANGED.map((re) => re.exec(t)).find(Boolean);
-  const verb = verbIn(text);
-  const lead = verb ? text.slice(0, verb.index) : "";
-  const decided = !!verb && !isAsking(sentence) && !isTentative(sentence) && !isRefusedBefore(lead) && !isDenying(lead);
-  const list = figuresIn(text);
-  // from the end, so the places of the figures before it stay right
-  for (let i = list.length - 2; i >= 0; i--) {
-    const [a, b] = [list[i]!, list[i + 1]!];
-    if (a.date !== b.date || (!a.date && !b.sign)) continue;
-    const gap = UNITS.reduce((t, [, re]) => t.replace(re, " "), text.slice(a.end, b.at));
-    const shape = `${text.slice(0, a.at)}#${gap}#`;
-    const arrow = ARROW.test(gap);
-    const from = decided && verb!.index < a.at ? CHANGED_FROM.map((re) => re.exec(shape)).find(Boolean) : undefined;
-    if ((a.date || a.sign) && (arrow || from)) {
-      old.push(a.text);
-      now ||= !arrow;
-      cut(from?.index ?? a.at, b.at);
-    } else if (!a.date && (a.sign || a.text.length > 1) && (!a.sign || a.sign === b.sign) && (/^[-–—]$/.test(gap.trim()) || isBetween(shape))) {
-      if (!a.sign && /\s/.test(gap) && /\p{Nd}$/u.test(b.text)) continue; // "Plan 20 - $50"
-      const amountOf = (f: Figure) => f.text.replace(MONEY, "");
-      const signed = (f: Figure) => (b.sign === "%" ? `${amountOf(f)}%` : b.sign + amountOf(f));
-      cut(a.at, b.end, `${signed(a)}-${signed(b)}`);
+
+  const verbs = verbsIn(text);
+  let v = -1; // the last verb before the figure
+  let now = false;
+  const change = (verb: Verb) => {
+    if (!verb.cut) cut(verb.at, verb.end);
+    verb.cut = now = true;
+  };
+  const gapOf = (i: number): string | undefined => {
+    const [x, y] = [list[i], list[i + 1]];
+    return x && y && x.date === y.date && y.at - x.end <= NEAR ? text.slice(x.end, y.at) : undefined;
+  };
+  const isArrow = (i: number) => ARROW.test(gapOf(i) ?? "");
+  let done = 0; // up to here the text is used by an edit
+  for (const [i, a] of list.entries()) {
+    while (v + 1 < verbs.length && verbs[v + 1]!.end <= a.at) v++;
+    if (a.at < done) continue;
+    const verb = verbs[v];
+    const between = verb && a.at - verb.end <= NEAR ? text.slice(verb.end, a.at) : ":";
+    const told = verb && !/[:,]/.test(between) ? verb : undefined;
+    const [next, written] = [list[i + 1], gapOf(i)];
+    if (next && written !== undefined && (a.date || a.sign || next.sign)) {
+      const gap = UNITS.reduce((t, [, re]) => t.replace(re, " "), written);
+      const start = Math.max(0, a.at - NEAR);
+      const shape = `${text.slice(start, a.at)}#${gap}#`;
+      const marked = a.date || (!!a.sign && !!next.sign);
+      const from = told && marked ? CHANGED_FROM.map((re) => re.exec(shape)).find(Boolean) : undefined;
+      const arrow = marked && ARROW.test(gap);
+      if (from || (arrow && !isArrow(i - 1) && !isArrow(i + 1))) {
+        old.push({ figure: a.text, ...(arrow ? { by: next.text } : {}) });
+        cut(from ? start + from.index : a.at, (done = next.at));
+        if (from) change(told!);
+        continue;
+      }
+      if (told && marked && CHANGED_TO_FROM.some((re) => re.test(shape))) {
+        old.push({ figure: next.text }); // "pushed to April 9 from April 2"
+        cut(a.end, (done = next.end));
+        change(told);
+        continue;
+      }
+      const dash = /^\s*[-–—]\s*$/u.test(gap);
+      if (!a.date && next.sign && (!a.sign || a.sign === next.sign) && (dash || isBetween(shape)) && isRange(a, next, dash, text.slice(start, a.at))) {
+        const amountOf = (f: Figure) => f.text.replace(MONEY, "");
+        const signed = (f: Figure) => (next.sign === "%" ? `${amountOf(f)}%` : next.sign + amountOf(f));
+        cut(a.at, (done = next.end), `${signed(a)}-${signed(next)}`);
+        continue;
+      }
     }
+    if (told && !told.cut && (a.date || a.sign) && isTo(`${between}#`)) change(told);
   }
-  if (decided) {
-    const first = figuresIn(text).find((f) => f.at >= verb!.index && (f.date || f.sign));
-    const rest = verb!.index + verb![0].length;
-    if (now || (first && isTo(`${text.slice(rest, first.at)}#`))) {
-      cut(verb!.index, rest);
-      now = true;
-    }
+
+  let out = "";
+  let last = 0;
+  for (const e of edits.sort((x, y) => x.at - y.at)) {
+    out += text.slice(last, e.at) + e.put;
+    last = e.end;
   }
-  return { text, old, now };
+  return { text: out + text.slice(last), old, now };
+}
+/**
+ * Are the two amounts the ends of a range? The first is the lower one. A first number without a sign can also belong to a name ("Room 204 – 540 ₪", "iPhone 14 - 2,800 ₪"):
+ * with spaces around the dash it is an end only when no name stands right before it, without them only when the two are of one size.
+ */
+function isRange(a: Figure, b: Figure, dash: boolean, before: string): boolean {
+  if (!(valueOf(a) < valueOf(b))) return false;
+  if (a.sign) return true;
+  if (/^\p{Sc}/u.test(b.text) && dash) return false; // "Plan 20 - $50"
+  const name = /[\p{L}\p{N}'’"״]+\s*$/u.exec(before)?.[0];
+  const named = !!name && contentOf(name).length > 0;
+  return a.text.length > 1 && valueOf(b) <= 10 * valueOf(a) && !(named && dash && a.end + 1 < b.at);
 }
 
 /** Does it state a figure or a date? One-digit counts (`small`) do not count here. */
@@ -398,6 +470,8 @@ export function statementsOf(text: string): Statement[] {
         if (lead.some((x) => x.withdrawn || isWithdrawnBefore(x.text))) s.withdrawn = true;
         if (lead.some((x) => isDenying(x.text))) s.denies = true;
         if (lead.some((x) => x.refused)) s.refused = true;
+        // "Hosting costs us $18/month, we sell it for $60": the price is per month too
+        if (from.length === 1 && from[0]!.ownCost === true && s.money.length) s.unit ??= from[0]!.unit;
         // "Hosting costs us $20. We sell it for $50.": a price of "it", or one right after our own cost, is about the thing of the sentence before
         if (sentenceBefore && !s.words.length && s.money.length && (sentenceBefore.ownCost || isPronoun(s.text))) {
           s.words = sentenceBefore.words;
@@ -413,10 +487,22 @@ export function statementsOf(text: string): Statement[] {
     sentenceBefore = group.findLast((s) => s.words.length) ?? sentenceBefore;
     if (now) for (const s of group) s.current ||= hasFigure(s);
     // the figure that was replaced is a statement of its own, about the same thing
-    for (const figure of old) {
+    for (const { figure, by } of old) {
       const family = MONEY.test(figure) ? "money" : "dates";
       const of = group.find((s) => s[family].length) ?? group[0];
-      if (of) out.push({ ...of, money: [], dates: [], numbers: [], small: [], [family]: [figure], current: false, withdrawn: true });
+      if (of)
+        out.push({
+          ...of,
+          money: [],
+          dates: [],
+          numbers: [],
+          small: [],
+          [family]: [figure],
+          current: false,
+          withdrawn: true,
+          replaced: true,
+          ...(by ? { by } : {}),
+        });
     }
   }
   return out;
@@ -480,20 +566,21 @@ const figures = (s: Statement, family: Family) => (family === "numbers" ? [...s.
 const holds = (s: Statement, family: Family, fig: string) =>
   figures(s, family).some((x) => (family === "dates" ? sameDate(x, fig) : amount(x) === amount(fig)));
 
-/** The parts of a date. `pair`: two numbers of which nobody can say which one is the month (5/6). */
-type Day = { year?: number; month?: number; day?: number; weekday?: number; quarter?: number; pair?: string };
+/** The parts of a date. `pair`: two numbers of which nobody can say which one is the month (5/6). `written`: the two numbers in their order. */
+type Day = { year?: number; month?: number; day?: number; weekday?: number; quarter?: number; pair?: string; written?: string };
 const MONTHS = CLAIMS.map((c) => c.months);
 const WEEKDAYS = CLAIMS.map((c) => c.weekdays);
 const isDateFiller = any((c) => c.dateFiller);
-/** The parts of a date in figures: 2027-04-20, 20/4/2027, 4/20. With dots the day always comes first. */
+/** The parts of a date in figures: 2027-04-20, 20/4/2027, 4/20. With dots, and with dashes and a year, the day comes first. */
 function dayInFigures(date: string): Day | undefined {
   const m = /^(\p{Nd}{1,4})([-./\u2010-\u2013])(\p{Nd}{1,2})(?:[-./\u2010-\u2013](\p{Nd}{1,4}))?$/u.exec(date);
   if (!m) return undefined;
   const [a, b] = [Number(m[1]), Number(m[3])];
   if (a > 31) return { year: a, month: b, ...(m[4] ? { day: Number(m[4]) } : {}) };
   const year = m[4] ? { year: Number(m[4]) + (m[4].length < 3 ? 2000 : 0) } : {};
-  if (m[2] === "." || a > 12) return { day: a, month: b, ...year };
-  return b > 12 ? { day: b, month: a, ...year } : { pair: `${a}/${b}`, ...year };
+  const written = `${a}/${b}`;
+  if (m[2] === "." || a > 12 || (m[4] && m[2] !== "/")) return { day: a, month: b, written, ...year };
+  return b > 12 ? { day: b, month: a, written, ...year } : { pair: written, written, ...year };
 }
 /** Reads a date by its parts, or undefined for one that has other words ("next Friday", "within 5 days"): that one is compared as text. */
 function dayOf(date: string): Day | undefined {
@@ -517,10 +604,20 @@ function dayOf(date: string): Day | undefined {
 }
 /** Do the notes (`noted`) give the day that is said? A day that the notes leave open ("in May") is not backed; a year may be missing on either side. */
 function sameDay(noted: Day, said: Day): boolean {
-  const { year, ...rest } = said;
+  const { year, written, ...rest } = said;
   if (year && noted.year && year !== noted.year) return false;
+  if (written && written === noted.written) return true; // 5/7 and 5.7: whoever wrote them, the order is the same
   const parts = Object.entries(rest) as [keyof Day, number | string][];
   return parts.length ? parts.every(([part, value]) => noted[part] === value) : !!noted.year;
+}
+/** The same for a check that only looks for clear mistakes: 5/6 can be June 5 and May 6. */
+export function mayBeSameDate(a: string, b: string): boolean {
+  if (sameDate(a, b)) return true;
+  const [x, y] = [dayOf(a), dayOf(b)];
+  const other = x?.pair ? y : x;
+  const pair = x?.pair ?? y?.pair;
+  if (!pair || !other?.day || !other.month || (x?.year && y?.year && x.year !== y.year)) return false;
+  return pair === `${other.day}/${other.month}` || pair === `${other.month}/${other.day}`;
 }
 /**
  * Is this day in the user's material at all, in any way to write it? Which thing it belongs to is for `unbacked` to say. False for a date with other words, and for a
@@ -537,7 +634,8 @@ export function statesDay(date: string, own: string): boolean {
     }),
   );
 }
-const sameDate = (a: string, b: string) => {
+/** Does the date `a` of the notes give the date `b`, in any way to write it? */
+export const sameDate = (a: string, b: string): boolean => {
   const [noted, said] = [dayOf(a), dayOf(b)];
   if (noted && said) return sameDay(noted, said);
   const x = figKey(a);
@@ -635,7 +733,7 @@ function backed(claim: Statement, family: Family, fig: string, own: readonly Sta
     (s) =>
       holds(s, family, fig) &&
       (!unit || s.unit === unit) &&
-      (family !== "money" || ((!s.bound || s.bound === claim.bound) && wholeRange(s, fig, claim))) &&
+      (family !== "money" || ((s.range || !s.bound || s.bound === claim.bound) && wholeRange(s, fig, claim))) &&
       !otherScope(names, all, s, who),
   );
   if (!fits.length) return undefined;
@@ -824,14 +922,20 @@ function ownersIn(s: Statement, line: string): string[] {
   );
 }
 /** Hands each price the names of its own sentence, like a heading above it. The user's own name and ordinary words are nobody else. */
-function withOwners(s: Statement, line: string, isNobody: (w: string) => boolean): Statement {
-  const words = ownersIn(s, line).filter((w) => !isNobody(w));
+function withOwners(s: Statement, line: string, isNobody: (w: string) => boolean, known: Map<string, string[]>): Statement {
+  // the replaced prices of a sentence share its text, so it is read once
+  const words = known.get(s.text) ?? ownersIn(s, line).filter((w) => !isNobody(w));
+  known.set(s.text, words);
   return words.length ? { ...s, heads: [...s.heads, { words, client: false, name: true, own: false, all: new Set() }] } : s;
 }
-/** "Our cost for storage: $12" is a cost only next to another price for the storage. Alone it can be the user's way to say the price. */
+/** "Our cost for storage: $12" or "we pay $12 for storage" is a cost only next to another price for the storage. Alone it can be the user's way to say the price, or what others get ("we pay $50 for a referral"). */
 function settleCosts(mine: readonly Statement[]): Statement[] {
   const prices = mine.filter((s) => s.money.length && !s.ownCost && !s.withdrawn);
-  return mine.map((s) => (s.ownCost === "maybe" && prices.some((p) => shared(s.words, p) > 0) ? { ...s, ownCost: true } : s));
+  // the same thing: all words of one side are in the other ("hosting", "hosting for small shops")
+  const thing = (s: Statement) => s.words.filter((w) => !LINK.has(w) && !forms(w).some((f) => GENERIC.has(f)));
+  const covers = (s: Statement, p: Statement) => thing(s).length > 0 && shared(thing(s), p) === thing(s).length;
+  const same = (s: Statement, p: Statement) => covers(s, p) || covers(p, s);
+  return mine.map((s) => (s.ownCost === "maybe" && prices.some((p) => same(s, p)) ? { ...s, ownCost: true } : s));
 }
 let latest: { text: string; mine: Statement[] } | undefined; // one answer reads the same material several times
 /** The statements of the user's material, each with the headings above it. The last text is kept, so asking again for the same one costs nothing. */
@@ -843,6 +947,8 @@ export function parsedOwn(text: string): Statement[] {
   const mineToo = new Set(all.filter((l) => l.startsWith(OWN_NAME)).flatMap(tokens));
   let ordinary: ((w: string) => boolean) | undefined;
   const isNobody = (w: string) => mineToo.has(w) || (ordinary ??= ordinaryWords(all))(w);
+  const owners = new Map<string, Map<string, string[]>>();
+  const ownersOf = (line: string) => owners.get(line) ?? owners.set(line, new Map()).get(line)!;
   const rows = all.flatMap((line, i) => {
     if (!line.trim() || line === SOURCE_BREAK || line.startsWith(OWN_NAME)) return [];
     const over = heads[i]!;
@@ -850,7 +956,7 @@ export function parsedOwn(text: string): Statement[] {
     return parsedLine(line).map((s) => ({ line, head, ...(head ? { s: below(s, over, read), above: read(head) } : { s, above: undefined }) }));
   });
   markOwners(rows);
-  const mine = settleCosts(rows.map((r) => (r.s.money.length ? withOwners(r.s, r.line, isNobody) : r.s)));
+  const mine = settleCosts(rows.map((r) => (r.s.money.length ? withOwners(r.s, r.line, isNobody, ownersOf(r.line)) : r.s)));
   latest = { text, mine };
   return mine;
 }
@@ -860,7 +966,7 @@ export const readAhead = (own: string): void => void parsedOwn(own);
 // ---------- checks of a line to say: a price or a date (unbacked), a count or a percentage (contradicted), "included" (uncovered)
 /** "Hosting was $40" is right when the notes say that it used to be $40: only what does not count any more is looked at. */
 const wasSo = (claim: Statement, family: Family, figure: string, mine: readonly Statement[], q: Statement[]) =>
-  isPast(claim.text)
+  isPast(claim.text) || claim.replaced
     ? backed(
         claim,
         family,
@@ -870,6 +976,21 @@ const wasSo = (claim: Statement, family: Family, figure: string, mine: readonly 
       )
     : undefined;
 
+/** "Phase 1 is Jan 4 to Jan 15" for the note "Phase 1: Jan 4 -> Jan 15": a line that names both sides of an arrow, in this order, is right for a change and for a period. */
+const namesBoth = (claim: Statement, family: Family, figure: string, mine: readonly Statement[], q: Statement[]) => {
+  const later = claim[family].slice(claim[family].indexOf(figure) + 1);
+  const arrows = later.length ? mine.filter((s) => s.by && later.some((f) => holds({ ...s, [family]: [s.by!] }, family, f))) : [];
+  return arrows.length
+    ? backed(
+        claim,
+        family,
+        figure,
+        arrows.map((s) => ({ ...s, withdrawn: false })),
+        q,
+      )
+    : undefined;
+};
+
 /** The first figure or date of `text` that the user's own material does not back, or undefined when all of them are backed. `asked`: the question, which names the subject when the line does not. */
 export function unbacked(text: string, own: string, asked = ""): { family: Family; figure: string } | undefined {
   const mine = parsedOwn(own);
@@ -877,7 +998,7 @@ export function unbacked(text: string, own: string, asked = ""): { family: Famil
   for (const claim of statementsOf(text)) {
     if (claim.denies) continue; // "it is no longer $500" does not state the figure
     for (const family of ["money", "dates"] as const)
-      for (const figure of claim[family]) if (!backed(claim, family, figure, mine, q) && !wasSo(claim, family, figure, mine, q)) return { family, figure };
+      for (const figure of claim[family]) if (![backed, wasSo, namesBoth].some((check) => check(claim, family, figure, mine, q))) return { family, figure };
   }
   return undefined;
 }

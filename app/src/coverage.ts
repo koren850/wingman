@@ -78,7 +78,7 @@ function splitCondition(after: string, next?: Statement): { thing: string; condi
     const cut = words.find((w) => !contentOf(w[0]).length);
     [thing, rest] = cut ? [thing.slice(0, first + cut.index), thing.slice(first + cut.index)] : ["", thing];
   }
-  if (!hit && next && !hasFigure(next)) {
+  if (!hit && next && !hasFigure(next) && !find(after, (c) => c.forAll)) {
     const goesOn = find(next.text, (c) => c.onlyIf);
     if (goesOn && !contentOf(goesOn.before).length) rest = goesOn.after;
   }

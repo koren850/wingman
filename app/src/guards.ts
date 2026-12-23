@@ -155,8 +155,19 @@ const inFull = (s: string): string =>
       }),
     s,
   );
-/** "3,000-5,000 ₪" with the sign at both ends. */
-const rangeSigns = (s: string): string => s.replace(/(?<![\p{Nd}\p{Sc}.,/-]|\p{Sc}\s)(\p{Nd}[\p{Nd}.,]+)([-–])(?=\p{Nd}[\p{Nd}.,]*\s?(\p{Sc}))/gu, "$3$1$2");
+/**
+ * "3,000-5,000 ₪" with the sign at both ends. "iPhone 14-2,800 ₪" is a name and its price: the first number is much smaller.
+ * With spaces around the dash only right after a colon ("Logo: 400 - 900 ₪"): in "Room 204 - 540 ₪" the first number belongs to the name.
+ */
+const rangeSigns = (s: string): string =>
+  s.replace(
+    /(?:(?<![\p{Nd}\p{Sc}.,/-]|\p{Sc}\s)(\p{Nd}[\p{Nd}.,]+)([-–])|(?<=:\s?)(\p{Nd}[\p{Nd}.,]{1,15})(\s[-–]\s))(?=(\p{Nd}[\p{Nd}.,]*)\s?(\p{Sc}))/gu,
+    (all, a: string | undefined, tight: string, b: string, spaced: string, high: string, sign: string) => {
+      const [low, dash] = a === undefined ? [b, spaced] : [a, tight];
+      const [x, y] = [low, high].map((n) => Number(numbersIn(n)[0])) as [number, number];
+      return x < y && y <= 10 * x ? `${sign}${low}${dash}` : all;
+    },
+  );
 /** "5000 €" and "€5000" are one amount: every sign written before its number. On squashed text. */
 const signFirst = (s: string): string => s.replace(/(\p{Sc}) (?=\d)/gu, "$1").replace(/(?<![\d.\p{Sc}])(\d+(?:\.\d+)?) ?(\p{Sc})(?!\s?\d)/gu, "$2$1");
 /** `needle` is in `hay` and not inside a longer number ("$45" is not in "$450"). Both squashed. */

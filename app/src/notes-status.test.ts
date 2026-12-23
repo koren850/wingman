@@ -34,6 +34,7 @@ test("a date with dashes is a date: another day is held, the same day passes in 
     [LAUNCH, "The launch is on February 15.", false],
     [LAUNCH, "The launch is on 20 April 2028.", false],
   );
+  check("Launch: 12-05-2027", [LAUNCH, "The launch is on 12 May 2027.", true], [LAUNCH, "The launch is on 13 May 2027.", false]);
   check("Launch: April 20, 2027", [LAUNCH, "The launch is on 2027-04-20.", true], [LAUNCH, "The launch is on 2027-03-20.", false]);
   check("Launch: 20-04\nDesign: 15-02", [LAUNCH, "The launch is on 20-04.", true], [LAUNCH, "The launch is on 15-02.", false]);
   check(
@@ -112,12 +113,6 @@ test("a price that is noted with VAT still says so", () => {
   );
   check("Website: $5,000 + VAT. Logo: $700 including VAT.", ["How much is a logo?", "A logo is $700 including VAT.", true]);
   check('מחיר האתר 5,900 ₪ כולל מע"מ', ["כמה עולה האתר?", 'האתר עולה 5,900 ₪ כולל מע"מ.', true]);
-  check(
-    "Pro plan: $90 per month + free SSL. Setup: $200 + backups.",
-    ["Is SSL free?", "Yes, SSL is free.", true],
-    ["Are backups included in the setup?", "Yes, backups are included in the setup.", false],
-  );
-  check("Setup: $200 plus hosting for one year included.", ["Is hosting included?", "Yes, hosting for one year is included.", true]);
 });
 
 test("a price that a plain sentence gives for one client is not the price of another", () => {
@@ -324,4 +319,143 @@ test("the log names the new date of a moved one", () => {
     evidence("The launch is on June 7.", "Launch moved from May 3 to June 7").map((e) => e.figure),
     ["june 7"],
   );
+});
+
+test("a thing after a plus is a part of the offer, unless it is a tax or has its own price or fee", () => {
+  // A decision: a freelancer who writes "Setup: $200 + backups" means that one gets both for the price. Only a price or a fee after the plus shows that it costs more.
+  check(
+    "Pro plan: $90 per month + free SSL. Setup: $200 + backups. Care plan: $99/month plus unlimited support",
+    ["Is SSL free?", "Yes, SSL is free.", true],
+    ["Are backups included in the setup?", "Yes, backups are included in the setup.", true],
+    ["Is unlimited support included in the care plan?", "Yes, unlimited support is included in the care plan.", true],
+  );
+  check("Hosting: $50 per month + $10 per extra mailbox", ["Are extra mailboxes included?", "Yes, extra mailboxes are included.", false]);
+  check("Website: $900 plus a hosting fee", ["Is hosting included?", "Yes, hosting is included.", false]);
+  check("חבילת טיפול: 300 ₪ לחודש פלוס תמיכה ללא הגבלה", ["התמיכה כלולה בחבילת טיפול?", "כן, התמיכה כלולה בחבילת טיפול.", true]);
+  check("אתר: 900 ₪ + אחסון 50 ₪ לחודש", ["האחסון כלול?", "כן, האחסון כלול.", false]);
+  check("אתר: 900 ₪ + דמי אחסון", ["האחסון כלול?", "כן, האחסון כלול.", false]);
+});
+
+test("a name that ends in a number is no range with the price after it", () => {
+  check(
+    "iPhone 14 - 2,800 ₪\nOffice 365 - 45 ₪ per month\nRoom 204 - 140€\nSuite 305 – 540 ₪",
+    ["How much is the iPhone 14?", "The iPhone 14 is 2,800 ₪.", true],
+    ["How much is Office 365?", "Office 365 is 45 ₪ per month.", true],
+    ["How much is room 204?", "Room 204 is 140€.", true],
+    ["How much is suite 305?", "Suite 305 is 540 ₪.", true],
+    ["How much is the iPhone 14?", "The iPhone 14 is 540 ₪.", false],
+    ["How much is room 204?", "Room 204 is 540 ₪.", false],
+  );
+  check(
+    "אייפון 14 - 2,800 ₪\nחדר 204 – 540 ₪",
+    ["כמה עולה אייפון 14?", "אייפון 14 עולה 2,800 ₪.", true],
+    ["כמה עולה חדר 204?", "חדר 204 עולה 540 ₪.", true],
+    ["כמה עולה אייפון 14?", "אייפון 14 עולה 540 ₪.", false],
+  );
+  check(["Logo: 400 - 900 ₪", "Logo: 400-900 ₪"], ["How much is a logo?", "A logo is 900 ₪.", false], ["How much is a logo?", "A logo is 400-900 ₪.", true]);
+  check("לוגו: 400 - 900 ₪", ["כמה עולה לוגו?", "לוגו עולה 900 ₪.", false]);
+});
+
+test("'we pay' is our cost only next to another price for the same thing", () => {
+  check(
+    "We pay $50 for every referral\nHosting: $70 per month",
+    ["What's the referral bonus?", "The referral bonus is $50.", true],
+    ["What's the referral bonus?", "The referral bonus is $70.", false],
+  );
+  check(
+    "אנחנו משלמים 200 ₪ על כל הפניה\nאחסון: 70 ₪ לחודש",
+    ["כמה מקבלים על הפניה?", "מקבלים 200 ₪ על כל הפניה.", true],
+    ["כמה מקבלים על הפניה?", "מקבלים 70 ₪ על כל הפניה.", false],
+  );
+  check(
+    "אנחנו משלמים 20 ₪ לחודש על אחסון. המחיר לאחסון 50 ₪ לחודש.",
+    [STORAGE_HE, "האחסון עולה 50 ₪ לחודש.", true],
+    [STORAGE_HE, "האחסון עולה 20 ₪ לחודש.", false],
+  );
+  check(
+    "Hosting costs us $18/month, we sell it for $60",
+    [HOSTING, "Hosting is $60 a month.", true],
+    [HOSTING, "Hosting is $18 a month.", false],
+    [HOSTING, "Hosting is $60 a year.", false],
+  );
+});
+
+test("the new date first: 'pushed to April 9 from April 2'", () => {
+  check("The launch was pushed to April 9 from April 2", [LAUNCH, "The launch is on April 9.", true], [LAUNCH, "The launch is on April 2.", false]);
+  check("המסירה נדחתה ל-9 באפריל מ-2 באפריל", [DELIVERY, "המסירה ב-9 באפריל.", true], [DELIVERY, "המסירה ב-2 באפריל.", false]);
+});
+
+test("no change: a colon after the verb, and a chain of arrows", () => {
+  check(
+    "Prices changed: from $700 to $1,900 depending on size of the kitchen",
+    ["How much is a kitchen?", "A kitchen is from $700 to $1,900, depending on size.", true],
+    ["How much is a kitchen?", "A kitchen is $1,900.", false],
+  );
+  check(
+    "המחירים השתנו, המטבח מ-700 ₪ ל-1,900 ₪",
+    ["כמה עולה המטבח?", "המטבח עולה בין 700 ₪ ל-1,900 ₪.", true],
+    ["כמה עולה המטבח?", "המטבח עולה 1,900 ₪.", false],
+  );
+  check(
+    "Tiers: $19 → $49 → $129",
+    ["What are the tiers?", "The tiers are $19, $49 and $129.", true],
+    ["What are the tiers?", "The tiers are $20, $49 and $129.", false],
+  );
+  check("מסלולים: 19 ₪ → 49 ₪ → 129 ₪", ["מה המסלולים?", "המסלולים הם 19 ₪, 49 ₪ ו-129 ₪.", true], ["מה המסלולים?", "המסלולים הם 20 ₪, 49 ₪ ו-129 ₪.", false]);
+});
+
+test("a line that names both sides of one arrow passes, for a change and for a period", () => {
+  const asked = "When is phase 1?";
+  check(
+    "Phase 1: Jan 4 -> Jan 15",
+    [asked, "Phase 1 is Jan 4 to Jan 15.", true],
+    [asked, "Phase 1 is on Jan 15.", true],
+    [asked, "Phase 1 is on Jan 4.", false],
+    [asked, "Phase 1 is Jan 15 to Jan 4.", false],
+    [asked, "Phase 1 is Jan 5 to Jan 15.", false],
+  );
+  check("שלב ראשון: 4 בינואר -> 15 בינואר", ["מתי שלב ראשון?", "שלב ראשון מ-4 בינואר עד 15 בינואר.", true], ["מתי שלב ראשון?", "שלב ראשון ב-4 בינואר.", false]);
+  check("The launch moved from May 3 to June 7", [LAUNCH, "It moved from May 3 to June 7.", true], [LAUNCH, "It moved from May 4 to June 7.", false]);
+});
+
+test("a day and a month in figures: another separator in the same order is the same date", () => {
+  check(
+    "Demo 5/7\nReview 12/03/2027",
+    ["When is the demo?", "The demo is on 5.7.", true],
+    ["When is the demo?", "The demo is on 7.5.", false],
+    ["When is the demo?", "The demo is on 12.3.", false],
+    ["When is the review?", "The review is on 12.3.", true],
+    ["When is the review?", "The review is on 12.3.2027.", true],
+    ["When is the review?", "The review is on 12.3.2028.", false],
+  );
+  check(
+    "הדגמה 5/7\nסיום החוזה 31/12/2027",
+    ["מתי ההדגמה?", "ההדגמה ב-5.7.", true],
+    ["מתי ההדגמה?", "ההדגמה ב-7.5.", false],
+    ["מתי סיום החוזה?", "סיום החוזה ב-31.12.2027.", true],
+    ["מתי סיום החוזה?", "סיום החוזה ב-30.12.2027.", false],
+  );
+});
+
+test("included in every plan: what comes after it is no condition", () => {
+  check(
+    "Support is included in every plan, only by email. Setup is free, but only for yearly plans.",
+    ["Is support included?", "Yes, support is included in every plan.", true],
+    ["Is setup free?", "Yes, setup is free.", false],
+  );
+  check(
+    "תמיכה כלולה בכל מסלול, רק במייל. הקמה כלולה, רק בתוכנית שנתית.",
+    ["התמיכה כלולה?", "כן, התמיכה כלולה בכל מסלול.", true],
+    ["ההקמה כלולה?", "כן, ההקמה כלולה.", false],
+  );
+});
+
+test("a very long line with old prices is read in a time that grows with its length, and is still checked", () => {
+  for (const unit of ["(was $5) $6 ", "$5 -> $6 ", "moved from May 3 to June 7 ", "$5-$6 ", "5 ₪ + "]) {
+    const notes = `${unit.repeat(Math.ceil(200_000 / unit.length))}\nHosting is $50 per month.`;
+    const start = performance.now();
+    assert.equal(guardGrounded("Hosting is $50 per month.", notes, HOSTING).ok, true, unit);
+    assert.equal(guardGrounded("Hosting is $5 per month.", notes, HOSTING).ok, false, unit);
+    assert.ok(performance.now() - start < 6000, `${unit}: ${Math.round(performance.now() - start)} ms`); // about 0.5 s; quadratic time takes minutes
+  }
 });
