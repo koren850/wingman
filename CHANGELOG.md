@@ -17,6 +17,13 @@ The first public version with files to download. 0.0.3 was built and checked, bu
 - Notes written as "Q: How much is hosting?" and "A: $50" back that price. So does "Hourly rate: $95" for "$95 an hour".
 - **A phone call on speaker** can be turned on in the downloaded app: write "Phone call on speaker" on a line of its own in the meeting's text. Before, this needed the command line.
 - The chips of an English call no longer take the Hebrew title of a prepared card. A title that mixes both languages can still show.
+- **More ways to write a price or a date are read right.** "+ VAT" is not "including VAT". What something costs you is not the price. A client's price in a plain sentence ("Globex pays $90") stays with that client. Dates such as 2027-04-20 are compared, and a date or price that was moved ("from May 3 to June 7") no longer counts. "Yes, it is included" is held back when your notes say you do not offer it, and so is a guarantee that your notes refuse. A right date in Hebrew is no longer held back.
+- **If the app crashes during a call, the call goes on and is saved.** Open Wingman again to stop it. Your microphone is not heard after the crash, and Hide all then says that it cannot confirm, instead of "hidden".
+- **The follow-up email written without the AI** no longer contains your agenda or your notes about the other side. No summary and no email when nobody spoke.
+- "Use my next calendar event" finds the right meeting in long calendars, on holidays, and when a repeating meeting was moved or cancelled.
+- "Last time" notes about one client no longer show for a person with the same name at another company.
+- The hourly AI limit also stops the call memory. Calls cut off by a power loss are marked and can be searched. Wingman says why when it cannot create its data folder.
+- The questions before deleting are in Hebrew in a Hebrew window. The privacy page says that notes from earlier calls go to your AI service.
 
 ### Changed
 
