@@ -3,7 +3,8 @@
 // no model. When two statements fit equally well the claim is not backed: the user then gets the neutral "let me check" line, which is always safe to say.
 import { LANGUAGES, SHARED_DATE } from "./lang/index.ts";
 import type { ClaimWords } from "./lang/index.ts";
-import { SOURCE_BREAK, headsOf } from "./headings.ts";
+import { OWN_NAME, SOURCE_BREAK, headsOf } from "./headings.ts";
+import type { Head } from "./headings.ts";
 
 const DATE = [...SHARED_DATE, ...LANGUAGES.flatMap((l) => l.guards.date)].map((r) => new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"));
 const CLAIMS: ClaimWords[] = LANGUAGES.map((l) => l.claims);
@@ -30,6 +31,9 @@ const isTentative = any((c) => c.tentative);
 const isAsking = any((c) => c.asks);
 const isVoidHead = any((c) => c.voidHead);
 const SPELLED = CLAIMS.flatMap((c) => c.spelled);
+const isClientLabel = any((c) => c.clientLabel);
+const isCompanyLabel = any((c) => c.companyLabel);
+const TOPIC = new Set(CLAIMS.flatMap((c) => [...c.topic]));
 const SECTION = new Set(CLAIMS.flatMap((c) => [...c.section]));
 const JOIN = new RegExp(`,\\s+(?!20\\d\\d\\b)|\\s+[–—]\\s+|${CLAIMS.map((c) => c.joins.source).join("|")}`, "iu");
 const UNITS = CLAIMS.flatMap((c) => Object.entries(c.units));
@@ -39,6 +43,11 @@ const MONEY = /[\p{Sc}%％٪]/u;
 const isPercent = (f: string) => /[%％٪]/u.test(f);
 const trimFig = (s: string) => s.replace(/[.,]+$/, "").replace(/\s+/g, "");
 
+type Above = {
+  words: string[];
+  /** It names a client, or may do so: "Globex", not "Design". */
+  someone: boolean;
+};
 export type Statement = {
   text: string;
   /** What it is about: the content words, without figures, units and filler. */
@@ -64,8 +73,8 @@ export type Statement = {
   refused: boolean;
   tentative: boolean;
   asked: boolean;
-  /** The headings above it ("Client: Globex"), each as its content words, without those that only name a part of the document. */
-  heads: string[][];
+  /** The headings above it ("Client: Globex"), without words that only name a part of the document. */
+  heads: Above[];
   /** The heading right above it, as it is written ("Not included"). */
   under?: string;
 };
@@ -288,7 +297,7 @@ export const shareWord = (a: readonly string[], b: readonly string[]): boolean =
 export const shared = (subject: readonly string[], s: Statement) => subject.filter((w) => s.words.some((x) => sameWord(w, x))).length;
 /** The same for the headings above it. It only decides between two statements: "Hosting: $50" under "Setup" does not back a price of the setup. */
 export const above = (subject: readonly string[], s: Statement) =>
-  s.heads.length ? subject.filter((w) => s.heads.some((h) => h.some((x) => sameWord(w, x)))).length : 0;
+  s.heads.length ? subject.filter((w) => s.heads.some((h) => h.words.some((x) => sameWord(w, x)))).length : 0;
 
 const figKey = (f: string) =>
   f
@@ -335,15 +344,17 @@ export function otherScope(claimNames: readonly string[][], claimWords: readonly
   );
 }
 
-/** The claim names someone ("Acme hosting", "for Acme") whom neither the statement nor its headings know, and a heading above it ("Client: Globex") names another. */
+/**
+ * The claim names someone ("Acme hosting", "for Acme") whom neither the statement nor its headings know, and a heading above it ("Client: Globex") names another.
+ */
 function otherOwner(claimNames: readonly string[][], claimWords: readonly string[], s: Statement, whom: readonly string[]): boolean {
-  if (!s.heads.some((h) => !h.some((x) => claimWords.some((w) => sameWord(w, x))))) return false;
-  const known = [...s.words, ...s.heads.flat()];
+  if (!s.heads.some((h) => h.someone && !h.words.some((x) => claimWords.some((w) => sameWord(w, x))))) return false;
+  const known = [...s.words, ...s.heads.flatMap((h) => h.words)];
   if (whom.some((n) => !known.some((k) => sameWord(k, n)))) return true;
   return claimWords.some((w) => known.some((x) => sameWord(w, x)) && qualifiers(claimNames, w, known).length > 0);
 }
 /** The names a text says something is for: "for Acme", "Acme's". */
-const whomOf = (text: string): string[] =>
+export const whomOf = (text: string): string[] =>
   CLAIMS.flatMap((c) => [...text.matchAll(c.forWhom)].flatMap((m) => tokens(m[1] ?? m[2] ?? ""))).filter((w) => !GENERIC.has(w) && !isTime(w));
 
 function backed(claim: Statement, family: Family, fig: string, own: readonly Statement[], asked: Statement[]): Statement | undefined {
@@ -415,28 +426,69 @@ function parsedLine(line: string): Statement[] {
   }
   return list;
 }
-type Heading = { words: string[]; names: string[][]; owner: string[]; void: boolean; open: boolean; tentative: boolean };
+type Heading = { words: string[]; names: string[][]; about: string[]; void: boolean; open: boolean; tentative: boolean };
 const headings = new Map<string, Heading>();
-/** A heading, read once. Its `owner` words name someone or something: "Pricing" or "Our services" has none. */
+/** A heading, read once. `about`: what it names. "Pricing" or "Our services" names nothing. */
 function headingOf(text: string): Heading {
   let h = headings.get(text);
   if (!h) {
     if (headings.size >= MAX_LINES) headings.clear();
-    const owner = parsePiece(text).words.filter((w) => !forms(w).some((f) => SECTION.has(f) || GENERIC.has(f)));
-    h = { words: [...new Set(tokens(text))], names: namesOf(text), owner, void: isVoidHead(text), open: isOpen(text), tentative: isTentative(text) };
+    const about = parsePiece(text).words.filter((w) => !forms(w).some((f) => SECTION.has(f) || GENERIC.has(f)));
+    h = { words: [...new Set(tokens(text))], names: namesOf(text), about, void: isVoidHead(text), open: isOpen(text), tentative: isTentative(text) };
     headings.set(text, h);
   }
   return h;
 }
+const isTopic = (w: string) => [...forms(w), w.replace(/s$/, "")].some((f) => TOPIC.has(f));
+/**
+ * The words that the notes use as ordinary words: in lower case in a line that starts with a capital, and never with a capital inside a line. In Hebrew: with
+ * "the" before it ("העיצוב"), which a name never has. A part of an address (globex.com) is no word.
+ */
+function ordinaryWords(lines: readonly string[]): (w: string) => boolean {
+  const lower = new Set<string>();
+  const capital = new Set<string>();
+  for (const line of lines) {
+    for (const m of line.matchAll(/(?<=[\p{L}\p{N},]\s+)\p{Lu}[\p{L}\p{N}]+/gu)) capital.add(m[0].toLowerCase());
+    if (/^\P{L}*\p{Lu}/u.test(line)) for (const m of line.matchAll(/(?<![\p{L}\p{N}@./_-])\p{Ll}+(?![\p{L}\p{N}@/_-]|\.\p{L})/gu)) lower.add(m[0]);
+    for (const m of line.matchAll(/(?<![א-ת])ה[א-ת]{3,}/gu)) lower.add(m[0].slice(1));
+  }
+  return (w) => lower.has(w) && !capital.has(w);
+}
+/** Reads the headings of one version of the notes: which of them name someone? */
+function headReader(lines: readonly string[]): (h: Head) => Above {
+  const own = new Set(lines.filter((l) => l.startsWith(OWN_NAME)).map((l) => l.slice(1)));
+  let ordinary: ((w: string) => boolean) | undefined;
+  const isName = (text: string) => !own.has(text) && headingOf(text).about.some((w) => !isTopic(w) && !(ordinary ??= ordinaryWords(lines))(w));
+  const families = new Map<Set<string>, boolean>();
+  const someone = (h: Head): boolean => {
+    if (own.has(h.text)) return false;
+    if (isClientLabel(h.kind)) return true;
+    // one "Company:" is most often the user's own business, two are clients
+    if (isCompanyLabel(h.kind)) return h.siblings.size > 1;
+    // a topic next to a name ("# Globex", "# Design") may be a client too, or a part of what was agreed with the one above it
+    let any = families.get(h.siblings);
+    if (any === undefined) families.set(h.siblings, (any = [...h.siblings].some(isName)));
+    return any;
+  };
+  const seen = new Map<Head, Above>();
+  return (h) => {
+    let a = seen.get(h);
+    if (!a) {
+      const { about, words } = headingOf(h.text);
+      seen.set(h, (a = { words: about.length || !isClientLabel(h.kind) ? about : words, someone: someone(h) }));
+    }
+    return a;
+  };
+}
 /** A line below headings: a figure without a subject takes the one of the heading right above it ("Pro plan:" / "- $50 per month"), and so does its status ("Old prices:"). */
-function below(s: Statement, heads: readonly string[]): Statement {
-  const all = heads.map(headingOf);
+function below(s: Statement, heads: readonly Head[], read: (h: Head) => Above): Statement {
+  const all = heads.map((h) => headingOf(h.text));
   const under = all.at(-1)!;
   const bare = !s.words.length && hasFigure(s);
   return {
     ...s,
-    under: heads.at(-1)!,
-    heads: all.map((h) => h.owner).filter((o) => o.length),
+    under: heads.at(-1)!.text,
+    heads: heads.map(read).filter((h) => h.words.length),
     ...(bare ? { words: under.words, names: under.names } : {}),
     withdrawn: s.withdrawn || all.some((h) => h.void),
     open: s.open || under.open,
@@ -448,10 +500,11 @@ export function parsedOwn(text: string): Statement[] {
   if (latest?.text === text) return latest.mine;
   const all = text.split("\n");
   const heads = headsOf(all);
+  const read = headReader(all);
   const mine = all.flatMap((line, i) => {
-    if (!line.trim() || line === SOURCE_BREAK) return [];
+    if (!line.trim() || line === SOURCE_BREAK || line.startsWith(OWN_NAME)) return [];
     const list = parsedLine(line);
-    return heads[i]!.length ? list.map((s) => below(s, heads[i]!)) : list;
+    return heads[i]!.length ? list.map((s) => below(s, heads[i]!, read)) : list;
   });
   latest = { text, mine };
   return mine;

@@ -340,6 +340,13 @@ export const en: Language = {
     howMany: /\bhow many\s+(\p{L}+)/iu,
     label:
       /^(?:(?:the|our|for)\s+)?(?:client|customer|company|account|project|plan|package|tier|product|service|site|supplier|vendor|prospect|lead)(?:\s+name)?$/iu,
+    clientLabel: /^(?:(?:the|our|for)\s+)?(?:client|customer|account|prospect|lead)(?:\s+name)?$/iu,
+    companyLabel: /^(?:(?:the|our)\s+)?company(?:\s+name)?$/iu,
+    topic: new Set(
+      "design redesign logo logos brand brands branding graphic graphics print ui ux web website websites site sites mobile app apps application applications software landing page pages homepage store shop ecommerce development dev programming coding code build maintenance support hosting server servers cloud domain domains email emails ssl security backup backups migration migrations monitoring updates performance speed accessibility testing qa integration integrations api automation ai data analytics reports reporting marketing digital social media seo sem ppc ads advertising campaign campaigns content copy copywriting writing blog translation photography photo photos video videos audio production consulting consultation strategy research training workshop workshops course courses setup installation onboarding implementation management accounting legal insurance shipping delivery cleaning repair repairs construction events catering warranty licences licenses licence license payment payments billing invoicing discounts budget costs timeline schedule milestones deadline deadlines dates deliverables requirements goals goal contacts contact team people meeting call questions risks tasks work labour labor hours retainer retainers extra additional technical creative".split(
+        " ",
+      ),
+    ),
     section: new Set(
       "pricing list lists note notes summary overview details detail background terms general info information agenda faq scope included includes services products plans basics facts numbers figures proposal quote contract offer our your hourly one-time extras add-ons addons options current final agreed".split(
         " ",

@@ -31,7 +31,7 @@ import {
   PROMPT_V,
   UI_LANG,
 } from "./boot.ts";
-import { userName } from "../profile.ts";
+import { getProfile, userName } from "../profile.ts";
 import { buildContext, type ContextOutput, type RawLine } from "../context/build.ts";
 import { buildMomentPrompt, type BankCandidate } from "../moments/prompt.ts";
 import { createAdmission, type Admission, type DecideInput } from "../moments/admission.ts";
@@ -48,9 +48,9 @@ import { CALLS, USER_DATA } from "../env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEmptyMemory } from "../session/types.ts";
-import { evidence, uncovered } from "../grounding.ts";
+import { evidence, uncovered, whomOf } from "../grounding.ts";
 import { elsewhere } from "../coverage.ts";
-import { SOURCE_BREAK } from "../headings.ts";
+import { OWN_NAME, SOURCE_BREAK, ownHeadings } from "../headings.ts";
 import { guardGrounded } from "../guards.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
@@ -345,9 +345,22 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
 }
 /** The user's own text for this call: typed notes, the brief, background files, the facts the user or the brief gave, the prepared cards and what the user said in this call. Never what the other side said. */
 export function ownMaterial(): string {
-  return ownSources()
-    .map((s) => s.text)
-    .join(`\n${SOURCE_BREAK}\n`);
+  const texts = ownSources().map((s) => s.text);
+  return [...ownNames(texts), ...texts].join(`\n${SOURCE_BREAK}\n`);
+}
+let named: { key: string; seen: Map<string, string[]> } | undefined;
+/** The headings that name the user or the user's own business (from the profile): "# Rocket Studio" is not another client. Each text is read once. */
+function ownNames(texts: readonly string[]): string[] {
+  const p = getProfile();
+  // the first sentence says who they are, the rest may name clients; "for Globex" in it is a client too
+  const business = p.business.split(/[\n;]|\.(?=\s|$)/)[0]!;
+  const names = [p.name, ...p.spellings, whomOf(business).length ? "" : business].filter(Boolean);
+  if (!names.length) return [];
+  const key = names.join("\n");
+  if (named?.key !== key || named.seen.size > 500) named = { key, seen: new Map() };
+  const seen = named.seen;
+  const found = texts.filter((t) => t.includes("\n") || t.includes(":")).flatMap((t) => seen.get(t) ?? seen.set(t, ownHeadings(t, names)).get(t)!);
+  return [...new Set(found)].map((n) => OWN_NAME + n);
 }
 /** The same, with where each part comes from. */
 function ownSources(): { from: string; text: string }[] {

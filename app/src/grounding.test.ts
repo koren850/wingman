@@ -553,7 +553,47 @@ test("long notes with headings stay fast", () => {
     (_, i) => `# Client ${i}\n\nHosting is $${100 + i} per month and lasts ${i} months.\n- support is not included in plan ${i}\n`,
   ).join("\n");
   assert.ok(own.length > 45_000);
-  const t0 = performance.now();
+  const t0 = process.cpuUsage(); // the time of this process: a busy machine does not make the check slow
   guardGrounded("Hosting is $300 per month for 2 years and support is included.", own, "Is support included in hosting?");
-  assert.ok(performance.now() - t0 < 5000);
+  assert.ok(process.cpuUsage(t0).user / 1000 < 3000);
+});
+
+test("a heading that is a topic, not a name, does not hide a price when the question names a client", () => {
+  const LOGO = "How much is a logo for Acme?";
+  const DANA = "כמה עולה לוגו לדנה?";
+  const ACME = "How much is hosting for Acme?";
+  run([
+    ["short line over a list", "Design\n- Logo: $400\n- Website: $2000", "A logo is $400.", true, LOGO],
+    ["Markdown", "# Design\nA logo is $400.", "A logo for Acme is $400.", true, LOGO],
+    ["two words", "## Logo and branding\n- Logo: $400", "A logo is $400.", true, LOGO],
+    ["two words, colon", "Web design:\nA logo is $400.", "A logo is $400.", true, LOGO],
+    ["several topics", "# Hosting\nHosting is $50 per month.\n\n# Design\nA logo is $400.", "A logo is $400.", true, LOGO],
+    ["bold", "**Maintenance**\nSupport is $90 per hour.", "Support is $90 per hour.", true, "How much is support for Acme?"],
+    [
+      "one company, most often the user's own",
+      "Company: Rocket Studio\nHosting is $50 per month.",
+      "Hosting is $50 per month.",
+      true,
+      "How much is hosting for Dana's shop?",
+    ],
+    ["an ordinary word of the notes", "Stationery\n- Logo: $400\n\nWe print stationery in house.", "A logo is $400.", true, LOGO],
+    ["he short line over a list", "עיצוב\n- לוגו: 400 ₪", "לוגו עולה 400 ₪.", true, DANA],
+    ["he two words", "עיצוב ומיתוג:\nלוגו עולה 400 ₪.", "לוגו עולה 400 ₪.", true, DANA],
+    ["he Markdown", "# פיתוח ותחזוקה\nהתמיכה עולה 90 ₪ לשעה.", "התמיכה עולה 90 ₪ לשעה.", true, "כמה עולה התמיכה לדנה?"],
+    ["he one company", "חברה: סטודיו רקטה\nהאחסון עולה 50 ₪ לחודש.", "האחסון עולה 50 ₪ לחודש.", true, "כמה עולה האחסון לדנה?"],
+    ["he ordinary word", "שילוט\n- לוגו: 400 ₪\n\nאת השילוט אנחנו מדפיסים.", "לוגו עולה 400 ₪.", true, DANA],
+    ["unknown name over a list", "Globex\n- Logo: $400\n- Website: $2000", "A logo is $400.", false, LOGO],
+    ["unknown name, Markdown", "# Globex\nA logo is $400.", "A logo for Acme is $400.", false, LOGO],
+    ["unknown name with a topic", "## Globex design\n- Logo: $400", "A logo is $400.", false, LOGO],
+    ["unknown name, colon", "Globex:\nHosting is $50 per month.", "Hosting is $50 per month.", false, ACME],
+    ["unknown name, also in an address", "Globex\nHosting is $50 per month.\nMail to info@globex.com.", "Hosting is $50 per month.", false, ACME],
+    ["a client label over a topic word", "Client: Design\nA logo is $400.", "A logo is $400.", false, LOGO],
+    ["a topic next to a client", "# Globex\nHosting is $50 per month.\n\n# Design\nA logo is $400.", "A logo is $400.", false, LOGO],
+    ["another plan", "Pro plan:\nHosting is $50 per month.", "Basic hosting is $50 per month.", false, "How much is Basic hosting?"],
+    ["a topic inside a client", "# Globex\n## Design\nA logo is $400.", "A logo is $400.", false, LOGO],
+    ["two companies", "Company: Globex\nHosting is $50 per month.\n\nCompany: Initech\nHosting is $70 per month.", "Hosting is $50 per month.", false, ACME],
+    ["he unknown name over a list", "גלובקס\n- לוגו: 400 ₪", "לוגו עולה 400 ₪.", false, DANA],
+    ["he unknown name with a topic", "עיצוב גלובקס:\nלוגו עולה 400 ₪.", "לוגו עולה 400 ₪.", false, DANA],
+    ["he client label", "לקוח: יוסי\nלוגו עולה 400 ₪.", "לוגו עולה 400 ₪.", false, DANA],
+  ]);
 });

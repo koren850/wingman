@@ -65,6 +65,12 @@ export type ClaimWords = {
   // ---- lines that stand above other lines (headings.ts) ----
   /** The left side of "Client: Globex": the right side says whom or what the next lines are about. */
   label: RegExp;
+  /** The labels that always name another party ("Client"). */
+  clientLabel: RegExp;
+  /** The labels for a business, most often the user's own ("Company"). */
+  companyLabel: RegExp;
+  /** Ordinary services and topics ("Design", "Hosting", "Timeline"): a heading made of these is about a thing, not about a client. */
+  topic: ReadonlySet<string>;
   /** Heading words that name a part of the document ("Pricing", "Notes"), never a client or a service. */
   section: ReadonlySet<string>;
   /** A heading over things that do not count ("Old prices"). */
