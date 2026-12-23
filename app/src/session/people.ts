@@ -33,9 +33,9 @@ export type PeopleIndex = { v: 1; people: Record<string, PersonRec>; done: strin
 /** A fact about an earlier call, before it becomes a memory fact. `at` is the end of that call (epoch ms). */
 export type PastFact = { text: string; who: string; at: number; callId: string; kind: "promise" | "topic" };
 
-/** No prototype: a person named "Constructor" is a key like any other. */
-const noPeople = (): Record<string, PersonRec> => Object.create(null) as Record<string, PersonRec>;
-const empty = (): PeopleIndex => ({ v: 1, people: noPeople(), done: [] });
+/** The person kept under this key. Own keys only: "constructor" is also a name that every object has. */
+const stored = (idx: PeopleIndex, key: string): PersonRec | undefined => (Object.hasOwn(idx.people, key) ? idx.people[key] : undefined);
+const empty = (): PeopleIndex => ({ v: 1, people: {}, done: [] });
 
 /** Lower case, no accents or punctuation, single spaces. Works for Hebrew and Latin letters. */
 export const normName = (n: string): string =>
@@ -71,7 +71,7 @@ export function loadIndex(file: string): { state: "ok" | "missing" | "unreadable
     if (statSync(file).size > 4_000_000) return bad;
     const j = JSON.parse(readFileSync(file, "utf8")) as Partial<PeopleIndex>;
     if (!j || j.v !== 1 || typeof j.people !== "object" || !j.people) return bad;
-    const people = noPeople();
+    const people: Record<string, PersonRec> = {};
     for (const [k, p] of Object.entries(j.people)) {
       if (!p || typeof p.name !== "string" || !Array.isArray(p.calls)) continue;
       const calls = p.calls.flatMap((c): PastCall[] => {
@@ -237,7 +237,7 @@ export function indexFinishedCalls(o: IndexOptions): number {
       for (const name of s.names) {
         const k = normName(name);
         if (!k || blocked.has(k)) continue;
-        const rec = idx.people[k] ?? { name, calls: [] };
+        const rec = stored(idx, k) ?? { name, calls: [] };
         const company = s.company(name);
         rec.calls = [{ ...s.call, ...(company ? { company } : {}) }, ...rec.calls.filter((c) => c.id !== id)]
           .sort((a, b) => b.at - a.at)
@@ -391,7 +391,7 @@ export function listPast(file: string): { key: string; name: string; calls: Omit
  */
 export function forgetPast(file: string, key: string, callId?: string): boolean {
   const idx = readIndex(file);
-  const rec = idx.people[key];
+  const rec = stored(idx, key);
   if (!rec) return false;
   // The other people of those calls keep their own notes, without what the forgotten person promised
   const gone = new Set(callId ? [callId] : rec.calls.map((c) => c.id));
