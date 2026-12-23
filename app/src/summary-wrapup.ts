@@ -11,6 +11,7 @@ import { renderMemory } from "./session/render.ts";
 import { CAPS } from "./session/caps.ts";
 import { sameName } from "./session/people.ts";
 import { voiceNumber } from "./speakers.ts";
+import { wordCount } from "./text-util.ts";
 import { isEmptyMemory, withArchive, type SessionMemory } from "./session/types.ts";
 import { eventError } from "./errtext.ts";
 import { callLanguage, type CallLang } from "./calllang.ts";
@@ -96,6 +97,12 @@ const sameOwner = (a: string, b: string): boolean => {
   return unnamed(a) || unnamed(b) || sameName(a, b);
 };
 
+/** The questions somebody asked in the call that are still open. */
+const askedInCall = (mem: SessionMemory): string[] =>
+  withArchive(mem)
+    .openQuestions.filter((q) => q.status === "open")
+    .map((q) => q.text);
+
 /** What the memory alone says: decisions, next steps (open promises) and open questions (open questions and agenda items not covered). Code, no model. */
 export function memoryOpenLoops(mem: SessionMemory, lang: CallLang): Pick<Fields, "decisions" | "nextSteps" | "openQuestions"> {
   mem = withArchive(mem);
@@ -105,14 +112,18 @@ export function memoryOpenLoops(mem: SessionMemory, lang: CallLang): Pick<Fields
     .map((c) => ({ who: isMe(c.who) ? ME_LABEL : c.who, what: c.what, ...(c.due ? { when: c.due } : {}) }));
   const label = lang === "en" ? "Not covered in the call" : "לא כוסה בשיחה";
   const openQuestions = [
-    ...mem.openQuestions.filter((q) => q.status === "open").map((q) => q.text),
+    ...askedInCall(mem),
     ...mem.objections.filter((o) => !o.handled).map((o) => o.text),
     ...mem.mustCover.filter((m) => !m.done).map((m) => `${label}: ${m.text}`),
   ];
   return { decisions, nextSteps, openQuestions };
 }
 
-/** Summary fields from the memory with no model call (the model is down, capped or too slow). The email is a short template made of memory items. */
+/**
+ * Summary fields from the memory with no model call (the model is down, capped or too slow). The email is a short template made of memory items.
+ * It goes to the other side, so it holds only what was agreed, promised and asked in the call (like followupFromMemory in session/followup.ts).
+ * The recap lines, the objections and the agenda items that are left are the user's own notes: they are in the summary, never in the email.
+ */
 export function localWrapFields(mem: SessionMemory, lang: CallLang): Fields {
   const loops = memoryOpenLoops(mem, lang);
   const sentences = mem.summary
@@ -122,16 +133,16 @@ export function localWrapFields(mem: SessionMemory, lang: CallLang): Fields {
   let bullets = sentences.slice(0, 5);
   if (!bullets.length) bullets = [mem.topic.now, ...mem.facts.filter((f) => f.src === "call").map((f) => f.text)].filter(Boolean).slice(0, 4);
   const en = lang === "en";
+  const asked = askedInCall(mem);
   const lines = [
     en ? "Hi," : "שלום,",
     "",
-    en ? "Thank you for the call. A short recap:" : "תודה על השיחה. סיכום קצר:",
-    ...bullets.slice(0, 3).map((b) => `- ${b}`),
+    en ? "Thank you for the call." : "תודה על השיחה.",
     ...(loops.decisions.length ? ["", en ? "Agreed:" : "הוסכם:", ...loops.decisions.map((d) => `- ${d}`)] : []),
     ...(loops.nextSteps.length
       ? ["", en ? "Next steps:" : "הצעדים הבאים:", ...loops.nextSteps.map((n) => `- ${n.who === ME_LABEL ? (en ? "Me" : ME_LABEL) : n.who}: ${n.what}`)]
       : []),
-    ...(loops.openQuestions.length ? ["", en ? "Still open:" : "עוד פתוח:", ...loops.openQuestions.map((q) => `- ${q}`)] : []),
+    ...(asked.length ? ["", en ? "Still open:" : "עוד פתוח:", ...asked.map((q) => `- ${q}`)] : []),
     "",
     en ? "Best regards" : "בברכה",
   ];
@@ -140,7 +151,7 @@ export function localWrapFields(mem: SessionMemory, lang: CallLang): Fields {
     decisions: loops.decisions.slice(0, CAPS.summaryItems),
     nextSteps: loops.nextSteps.slice(0, CAPS.summaryItems),
     openQuestions: loops.openQuestions.slice(0, CAPS.summaryItems),
-    followUpEmail: bullets.length || loops.nextSteps.length ? lines.join("\n") : "",
+    followUpEmail: loops.decisions.length || loops.nextSteps.length || asked.length ? lines.join("\n") : "",
   };
 }
 
@@ -189,13 +200,23 @@ const WHO_SPEAKS =
   '\n\nLABELS: in <call_transcript> a line that starts with "me:" was said by the user, and "them:" or "them (name):" by the other side. "I" or "אני" inside a "them" line is the other person, never the user: their "I will send" is THEIR next step, and in the email the user is the one who receives it. <call_memory> names the owner of each promise.';
 const wrapBudgets: Budgets = { ...DEFAULT_BUDGETS, wrapup: { ...DEFAULT_BUDGETS.wrapup, roleInstructions: 1800 } };
 
-/** Why the wrap-up from memory cannot run (the caller then uses the transcript summary): undefined = go. */
-export function wrapupSkipReason(o: Pick<WrapupOpts, "mem" | "S" | "noAi" | "discard" | "crashed" | "force">): string | undefined {
+/**
+ * Why the wrap-up from memory cannot run (the caller then uses the transcript summary): undefined = go.
+ * A prepared meeting fills the memory before anybody speaks, so the words that were said are counted too, with the limits of skipReason in summary.ts.
+ */
+export function wrapupSkipReason(
+  o: Pick<WrapupOpts, "mem" | "S" | "noAi" | "discard" | "crashed" | "force"> & Partial<Pick<WrapupOpts, "lines">>,
+): string | undefined {
   if (o.discard) return "discard";
   if (o.crashed) return "crashed";
   if (o.noAi) return "no-ai";
   if (isEmptyMemory(o.mem) && o.mem.ver === 0) return "no-memory";
   if (!o.force && !o.S.summary.enabled) return "disabled";
+  if (o.lines) {
+    const words = o.lines.reduce((n, l) => n + wordCount(l.text), 0);
+    if (words === 0) return "empty";
+    if (!o.force && words < o.S.summary.minWords) return `short (${words} < ${o.S.summary.minWords} words)`;
+  }
   return undefined;
 }
 
