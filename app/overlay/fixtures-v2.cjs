@@ -225,7 +225,24 @@ const SCENARIOS = {
   "v2-topic": (T) => ({ rows: [view(T), answer(T), { type: "card", id: "a1", closes: "topic", at: now }], lines: [] }),
   // AI offline: only prepared (local) cards. A card marked "AI, unverified" next to the "AI offline" bar would contradict it.
   "v2-offline": (T) => ({ rows: [view(T, { ai: "offline" }), legacy(T)[0]], lines: lines(T) }),
-  "v2-aipaused": (T) => ({ rows: [view(T, { ai: "paused" }), answer(T)], lines: lines(T) }),
+  "v2-aipaused": (T) => ({
+    rows: [
+      view(T, { ai: "paused" }),
+      answer(T),
+      row({
+        id: "health-ai-paused",
+        turnId: "health",
+        badge: "warn",
+        health: true,
+        level: "info",
+        say:
+          process.env.WINGMAN_OVERLAY_LANG === "he"
+            ? "ה-AI בהפסקה (אין חיבור לאינטרנט). ממשיכים עם כרטיסים מוכנים, חישובים ושורת קנייה בזמן"
+            : "AI paused (no internet). Prepared cards, calculations and the buy-time line still work",
+      }),
+    ],
+    lines: lines(T),
+  }),
   "v2-legacy": (T) => ({ rows: legacy(T), lines: lines(T) }),
   // the kind of call as a read-only pill: a guess (auto) and a locked kind; no pill when the engine sent no kind
   "v2-mode-auto": (T) => ({ rows: [view(T, { kind: "support", kindLocked: false }), answer(T)], lines: lines(T) }),

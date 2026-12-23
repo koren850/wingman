@@ -336,7 +336,7 @@ function createV2View(deps) {
       say.after(mb);
     }
     if (isNew && e.state === "live") {
-      if (announceIds.has(e.id) && !d.paused()) d.announce(kindLabel(e.kind), e.head, true); // a hidden (paused) card is not read out
+      if (announceIds.has(e.id) && !d.paused()) d.announce(nameOf(e), e.head, true); // a hidden (paused) card is not read out
       // the old hero moves to the rail with a short slide
       if (drawnHero && board.cards.has(drawnHero) && drawnHero !== e.id) {
         slideIds.add(drawnHero);
