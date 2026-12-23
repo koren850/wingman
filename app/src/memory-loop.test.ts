@@ -718,3 +718,11 @@ test("openLoops: a promise with no owner is not a reminder, a question and an ow
     ["c2", "q1"],
   );
 });
+
+test("memoryGate: the hourly budget stops the memory calls during the call, never the final pass", () => {
+  const live = { consented: true, shuttingDown: false, discarding: false, llmUp: true, capped: false };
+  assert.equal(memoryGate("memory", { ...live, shed: (r) => r === "compact" }), true);
+  assert.equal(memoryGate("compact", { ...live, shed: (r) => r === "compact" }), false);
+  assert.equal(memoryGate("memory", { ...live, shed: () => true }), false);
+  assert.equal(memoryGate("final", { ...live, shuttingDown: true, shed: () => true }), true);
+});

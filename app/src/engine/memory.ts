@@ -731,13 +731,20 @@ export class MemoryLoop {
 }
 
 /** What `MemoryDeps.allowed` looks at. Plain values, so the rule is testable without the engine. */
-export type MemoryGateState = { consented: boolean; shuttingDown: boolean; discarding: boolean; llmUp: boolean; capped: boolean };
+export type MemoryGateState = {
+  consented: boolean;
+  shuttingDown: boolean;
+  discarding: boolean;
+  llmUp: boolean;
+  capped: boolean;
+  /** the hourly budget has no room for this job (CostMeter.shed) */ shed?: (role: MemRole) => boolean;
+};
 /** May the memory loop make a model call now? The final pass is the one call that runs while the call is closing (shuttingDown is true from the first
- *  second of Stop); it still respects the cost cap, a missing consent, a model that is down and a call that is being thrown away. */
+ *  second of Stop); the hourly budget does not stop it, or the summary would miss the end of the call. It still respects the cost cap, a missing consent, a model that is down and a call that is being thrown away. */
 export function memoryGate(role: MemRole | "final", s: MemoryGateState): boolean {
   if (!s.consented || !s.llmUp || s.capped) return false;
   if (role === "final") return !s.discarding;
-  return !s.shuttingDown;
+  return !s.shuttingDown && !s.shed?.(role);
 }
 
 const archivedCount = (m: SessionMemory): number => ARCHIVED_LISTS.reduce((n, k) => n + (m.archive?.[k]?.length ?? 0), 0);
