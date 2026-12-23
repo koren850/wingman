@@ -123,7 +123,11 @@ Two audio streams keep who said what. A shared call memory (topic, people, numbe
 
 ## How good is it?
 
-This is an early release (v0.0.3). Read this before you rely on it. The numbers below were measured with v0.0.1 and were not measured again. Nobody has made a real call with this version, and Windows has not run on a real PC.
+This is an early release (v0.0.3). Read this before you rely on it. It has not been used in a call with real people yet, and Windows has not run on a real PC.
+
+**This version**, in short test calls with the real speech service and the real AI (an invented customer with a computer voice): in the last three-call round, 12 of 17 questions got a useful answer. The others got none or a vague one, and one small card said that something was included when the notes did not say so. The checks were made stricter after that round. Some wrong answers can still pass, for example when one sentence of your notes holds two prices.
+
+**Measured with v0.0.1** and not measured again:
 
 - The plumbing works. In short test calls with the real speech service and the real AI (invented scripts, text-to-speech voices), nothing crashed, questions in English and Hebrew were heard, a prepared card showed in under a second, and an AI card in about 1 to 3.5 seconds (slow cases took up to about 5 seconds).
 - Speech to text was right for about 92 percent of the words in English and 77 to 83 percent in Hebrew, on those synthetic voices.

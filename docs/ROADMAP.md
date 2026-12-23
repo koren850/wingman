@@ -24,7 +24,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 
 ## Evidence so far
 
-The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again for 0.0.3, and its changes to the call memory and the guards mean they may not describe it. Nobody has made a real call with this version.
+The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again for 0.0.3, and its changes to the call memory and the guards mean they may not describe it. This version ran only in short test calls with the real services and an invented customer (a computer voice): 12 of 17 questions got a useful answer in the last three-call round. It has not been used in a call with real people.
 
 ### A recorded run (November 2026)
 
