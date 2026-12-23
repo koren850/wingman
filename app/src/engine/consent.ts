@@ -17,6 +17,7 @@ const consentCard = (): Card => ({
   facts: [consentSayIt(), consentStop(CONTROL), consentStart(CONTROL)],
   at: Date.now(),
 });
+/** Shows the "Start of the call" card again every 20 s while the call waits for the user's yes. */
 export let reemit: NodeJS.Timeout | undefined;
 export function stopConsentTimer() {
   clearInterval(reemit);

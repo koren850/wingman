@@ -8,12 +8,14 @@ import { join } from "node:path";
 import type { Settings } from "./settings.ts";
 import { DRIFT_WARN } from "./context/budget.ts";
 
+/** Token counts as the AI SDK reports them. Any of them may be missing. */
 export type LlmUsage = {
   inputTokens?: number;
   outputTokens?: number;
   inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number; noCacheTokens?: number };
 };
 export type RoleTotals = { calls: number; usd: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
+/** Against a cap: "warn" from budget.warnAt of it, "capped" when it is reached. */
 export type CostState = "ok" | "warn" | "capped";
 
 /** Token counts of one call as the provider reported them. A NaN or negative count is read as 0. `inputTokens` is the total, cache reads and writes included. */

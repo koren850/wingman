@@ -6,6 +6,7 @@ import { grams, stem, topCandidates, wordTokens } from "../bank-score.ts";
 import type { BankCard } from "../bank.ts";
 import type { TurnFeatures } from "./intake.ts";
 
+/** Why a short line deserves a look: it has a figure, it looks like one of the user's cards ("objection"), it repeats an open objection, or names the user. */
 export type Cue = "figure" | "objection" | "repeat" | "named";
 /** Share of the line's (idf weighted) 3-grams that one card holds. The exact-match scorer needs 0.42 and a lead over the next card; a cue needs 0.55 because it has no lead test. */
 export const CUE_COVERAGE = 0.55;

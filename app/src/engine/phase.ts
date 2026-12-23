@@ -5,6 +5,7 @@
 // answer window reads: starting, waiting, live, ended (closing and closed are internal; call.json already says "ended" while the summary runs).
 import { log } from "./boot.ts";
 
+/** closing and closed are steps of a stop: first the last words are taken in, then the channels are shut. */
 export type CallPhase = "starting" | "waiting" | "live" | "closing" | "closed" | "ended";
 const RANK: Record<CallPhase, number> = { starting: 0, waiting: 1, live: 2, closing: 3, closed: 4, ended: 5 };
 const rank = (p: CallPhase) => RANK[p];

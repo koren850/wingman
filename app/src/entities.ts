@@ -83,6 +83,7 @@ export function aliasMatch(text: string, alias: string): boolean {
   return false;
 }
 
+/** One client of the user, from the local snapshot. `aliases`: other ways to say the name. */
 export type Client = { id: number; name: string; aliases: string[]; domains?: string[]; note?: string | null };
 export type Domain = {
   domain: string;
@@ -94,7 +95,9 @@ export type Domain = {
   sslExpires?: string | null;
   suspended?: boolean | null;
 };
+/** The content of entities.json: the user's clients and their domains. */
 export type Snapshot = { generatedAt?: string; clients: Client[]; domains: Domain[]; genericAliases?: string[] };
+/** A fact card. `key` is the same for the same client or domain, so it shows once. `warn`: something is wrong (a certificate that ends soon). */
 export type Fact = { key: string; kind: "client" | "domain"; title: string; lines: string[]; clientId?: number; warn: boolean };
 
 /** Reads the snapshot JSON (undefined if the file is missing) plus the optional `generic-aliases.txt` next to it (one word per line, `#` comments). */

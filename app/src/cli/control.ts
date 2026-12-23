@@ -95,6 +95,7 @@ export async function start(ctx: Ctx, args: string[]): Promise<Result> {
   };
 }
 
+// ---------- one function per command. Each takes the arguments after the command name; --yes stands for the user's own consent
 export async function stop(ctx: Ctx, args: string[]): Promise<Result> {
   const { values } = parse(args, { delete: { type: "boolean" }, yes: { type: "boolean" }, "no-wait": { type: "boolean" }, "no-summary": { type: "boolean" } });
   if (values.delete && values["no-summary"]) throw usage("`--delete` already erases the call; --no-summary only makes sense for a call you keep.");

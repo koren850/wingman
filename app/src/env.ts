@@ -12,7 +12,9 @@ import { KEY_VARS_ALL } from "./providers/catalog.ts";
 import { realKeychain, resolveKey, ACCOUNTS, type Keychain } from "./keychain.ts";
 export { childEnv } from "./keychain.ts";
 
+/** The old key file (KEY=value lines), still read when the key store has no key. */
 export const KEYS_FILE = join(homedir(), ".config", "wingman", "keys.env");
+/** The app/ folder. */
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** Shipped data only (example-pack, demo, test, gold, synthetic). The user's own data is in USER_DATA. */
 export const DATA = join(ROOT, "data");
@@ -32,6 +34,7 @@ export { migration };
 /** provider id -> env var holding its key. Derived from the provider catalog (providers/catalog.ts). */
 export const KEY_VARS = KEY_VARS_ALL;
 export type KeyName = keyof typeof KEY_VARS;
+/** Keys by provider. Only in memory: never log or save this object. */
 export type Keys = Partial<Record<KeyName, string>>;
 
 /** Parses KEY=value lines of keys.env (optional quotes). Empty values and other lines are ignored. */
@@ -50,6 +53,7 @@ export function parseKeysFile(text: string): Record<string, string> {
 
 /** The keys file must be readable by its owner only. Too-open permissions are fixed (chmod 600) and reported once per process. */
 let permsChecked = false;
+/** Side effect: a file that other users can read is changed to owner-only (600), with one warning. */
 export function securePerms(file: string, platform: string = process.platform): "ok" | "fixed" | "missing" {
   if (!existsSync(file)) return "missing";
   if (platform === "win32") return "ok"; // no POSIX mode bits on Windows: the file is protected by the user profile's access list

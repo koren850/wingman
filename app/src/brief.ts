@@ -66,6 +66,7 @@ export function briefTerms(b: Brief | undefined): string[] {
   const keep = words.filter((w) => w.length >= 2 && !TERM_STOP.has(w.toLowerCase()) && !/^\d+$/.test(w) && (/^[A-Z]/.test(w) || /[\u05d0-\u05ea]/.test(w)));
   return [...new Set(keep)].slice(0, 10);
 }
+/** Where a plan from the terminal is saved, and the single Plan of older versions. */
 export const LATEST_BRIEF = join(BRIEF_DIR, "latest.yaml");
 
 /** The latest.yaml that loadBrief read (path and file time), so confirmBrief moves only that file and never a newer one written during the call. */

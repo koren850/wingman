@@ -23,6 +23,7 @@ export type Signals = {
   bankFailed: boolean; // bank or detector unusable
   fatal: string | null; // consent withdrawn or a user stop (never an STT outage: that is themSttDown, rung 4)
 };
+/** Everything is fine. The start value, and the base for tests. */
 export const NO_SIGNALS: Signals = {
   noAi: false,
   llmDown: false,
@@ -165,9 +166,9 @@ export type HealthConfig = {
   llmRecoverMs?: number;
 };
 
-/** The reasons a short AI outage shows (breaker open, then rate-limited). Only these may recover on the shorter `llmRecoverMs`. */
 /** Latency samples kept for the "AI slow" verdict (median of the last N first-tag times). */
 const TAG_WINDOW = 8;
+/** The reasons a short AI outage shows (breaker open, then rate-limited). Only these may recover on the shorter `llmRecoverMs`. */
 const LLM_TRANSIENT_REASONS = new Set(["no LLM provider usable", "AI rate-limited/overloaded"]);
 
 /**

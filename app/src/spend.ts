@@ -6,6 +6,7 @@ import { join } from "node:path";
 type Row = { t?: unknown; role?: unknown; totalUsd?: unknown; llmUsd?: unknown; usd?: unknown };
 const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : 0);
 
+/** The rows of usage.jsonl of one call. A broken line is skipped, no file means no rows. */
 export function usageRows(dir: string): Row[] {
   const f = join(dir, "usage.jsonl");
   if (!existsSync(f)) return [];

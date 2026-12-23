@@ -19,6 +19,7 @@ import { recallProblem } from "./askcheck.ts";
 import { userName } from "../profile.ts";
 
 // ---- prompts (language neutral: the model answers in the language of the call or of the question) ----
+// The first words of the two prompts. The fake model of the tests tells the kind of call by them.
 export const RECAP_MARK = "You catch the user up";
 export const ASK_MARK = "You answer the user's question about a live call";
 
@@ -141,7 +142,8 @@ function windows(lines: RawLine[], size = 6, step = 3): { chunk: Chunk; from: nu
   }
   return out;
 }
-/** The lines of the transcript that best match the question (BM25), in time order, each with its two neighbours. Empty when nothing matches. */
+/** The lines of the transcript that best match the question (BM25), in time order.
+ *  A hit is a window of six lines, so a line comes with what was said around it. Empty when nothing matches. */
 export function searchTranscript(lines: RawLine[], question: string, o: { topK?: number } = {}): { index: number; line: RawLine }[] {
   if (!lines.length) return [];
   const ws = windows(lines);
@@ -211,7 +213,9 @@ export const DEFAULT_ASK_CFG: AskCfg = { timeoutMs: 9000, maxTokens: 220, cache:
 /** The whole transcript goes into the prompt up to this size (estimated tokens). A longer call gets memory plus the best search hits. */
 export const WHOLE_TRANSCRIPT_TOKENS = 30_000;
 
+/** The words the offline and empty answers use, in the interface language. */
 export type AskLabels = { offline: string; noCall: string; nothing: string };
+/** Everything a job reads. Nothing is taken from the engine directly. */
 export type AskEnv = {
   registry: ModelRegistry;
   /** models to try in order (the fallback chain); empty = no AI */
@@ -232,7 +236,9 @@ export type AskEnv = {
   onFail?: (model: string, err: ProviderError) => void;
   onSwitch?: (from: string, to: string, err: ProviderError) => void;
 };
+/** What the provider reported for one call, as it came, for the cost meter. */
 export type Usage = { usage: unknown; providerMetadata: unknown; model: string };
+/** `ms`: time to the first words and to the end. */
 export type AskResult = {
   text: string;
   /** call = from this call, general = general knowledge, notes = offline from notes, none = the call does not say */

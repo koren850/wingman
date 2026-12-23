@@ -1,6 +1,9 @@
 // Shared types of the moment engine core (pure code, no globals). A "moment" is the model's verdict on one stretch of the call:
 // SKIP (stay silent) or one kind of short private help. Contract: docs/ARCHITECTURE.md, Moment core.
 
+/** What the model may answer (the wording it gets is MOMENT_RULES in prompt.ts). SKIP: stay silent. ANS: a short answer. BANK: a prepared card fits.
+ *  STALL: buy time, a price, a date or a promise is asked for. REPLY: something the user can say when it is no plain question (an objection).
+ *  CHECK: something said looks wrong. TERM: what a word means. PROMPT: a planned point or a promise that has not come up. NOTE: a fact worth seeing. */
 export const MOMENT_TAGS = ["SKIP", "ANS", "BANK", "STALL", "REPLY", "CHECK", "TERM", "PROMPT", "NOTE"] as const;
 export type MomentTag = (typeof MOMENT_TAGS)[number];
 
@@ -8,6 +11,7 @@ export type MomentTag = (typeof MOMENT_TAGS)[number];
 export const AIMS = ["me", "other", "all", "unclear"] as const;
 export type Aim = (typeof AIMS)[number];
 
+/** How useful the model thinks the card is: 0 not at all, 3 needed right now. The scheduler compares it with a threshold per tag. */
 export type Value = 0 | 1 | 2 | 3;
 
 /** For STALL: what kind of commitment is asked. Price and guarantee stalls are exempt from the per-minute cap. */
@@ -45,6 +49,7 @@ export type Conf = "high" | "low";
 /** A row for the call log when the parser had to fall back to SKIP. Same family as the other error.survived rows. */
 export type SurvivedRow = { type: "error.survived"; where: "moments.parse"; reason: string; sample: string };
 
+/** How strongly the local rules think a line wants an answer. "strong" may start a model call at once, "weak" waits for the observer. */
 export type HintLevel = "strong" | "weak" | "none";
 
 /** Where a moment came from. `observer` moments are not a reply to a direct question, so a late one is dropped. */
@@ -92,4 +97,5 @@ export const LIMITS = {
   sampleChars: 80,
 } as const;
 
+/** The answer for every reply that cannot be used. Frozen and shared: never change it. */
 export const SKIP_MOMENT: Moment = Object.freeze({ tag: "SKIP", value: 0, aim: "unclear", say: "", why: "", more: Object.freeze([] as string[]) }) as Moment;

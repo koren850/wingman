@@ -47,6 +47,7 @@ export function pastForCall(
   return pastFactsFor(names, { file: o.peopleFile, about, ...(o.who ? { who: o.who } : {}), ...(o.callId ? { exclude: o.callId } : {}) });
 }
 
+/** The first memory of a call: the prepared digest, plus the plan's own lines and notes. */
 export function seedForCall(o: CallSeedInput): SessionMemory {
   const saved = o.digest ?? readDigestNear(o.briefFile) ?? emptyDigest();
   const facts = [...saved.facts, ...o.notes.map((t) => cleanText(t, 300) ?? "").filter(Boolean)];

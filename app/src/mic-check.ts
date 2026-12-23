@@ -3,6 +3,7 @@
 // Peak is 0-1 from audio.ts peakOf(); 0.02 is the "ok" line.
 export const MIC_OK_PEAK = 0.02;
 export type MicVerdict = "fail" | "warn" | "ok";
+/** `chunks`: pieces of audio that came in. fail = blocked or no microphone, warn = very quiet. */
 export function micVerdict(chunks: number, peak: number): MicVerdict {
   if (chunks === 0 || !(peak > 0)) return "fail";
   return peak > MIC_OK_PEAK ? "ok" : "warn";

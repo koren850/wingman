@@ -11,6 +11,7 @@ export const STT_OPEN_TIMEOUT_MS = 8000;
 
 /** "me" = the user's microphone, "them" = system audio (the other side). */
 export type Channel = "me" | "them";
+/** Times are seconds on the audio clock of the connection. `speaker`: the number of the voice, new for each connection. */
 export type Word = { word: string; start: number; end: number; speaker?: number; confidence?: number };
 /** One transcript event. Interim results have isFinal=false; speechFinal marks the end of an utterance. Word times are seconds on the connection's audio clock. */
 export type SttResult = {

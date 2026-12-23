@@ -11,6 +11,7 @@ import { CAPS, clipWords, enforceCaps } from "./caps.ts";
 import { ADD_LISTS, ARCHIVED_LISTS, KINDS, type AddList, type Archive, type ArchivedList, type MemoryKind, type Person, type SessionMemory } from "./types.ts";
 
 export type PatchCheck = { ok: true; patch: ValidPatch } | { ok: false; reason: string };
+/** `notes`: what was left out or changed on the way, for the log. With `applied` false `mem` is the memory as it was. */
 export type ApplyResult = { mem: SessionMemory; applied: boolean; reason?: string; notes: string[] };
 export type ApplyCtx = { now: number; /** where new facts come from; "brief" only for seeding */ src?: "brief" | "call" | "user" };
 

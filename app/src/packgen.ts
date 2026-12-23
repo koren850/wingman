@@ -22,7 +22,9 @@ const attachments = createRequire(import.meta.url)("../tray/attachments.cjs") as
 };
 
 export type Lang = "he" | "en";
+/** Characters of the notes that go to the model. The rest is cut. */
 export const MAX_NOTES_CHARS = 30_000;
+/** Cards after this many are left out, with a warning. */
 export const MAX_CARDS = 40;
 const MAX_WORDS = 30;
 const STALL_FOR = { price: "stall-price", date: "stall-timeline", promise: "stall-guarantee" } as const;
@@ -85,8 +87,10 @@ const rawCard = z.object({
   sensitive: z.string().optional(),
   en: z.object({ say: z.string().optional(), facts: z.array(z.string()).optional(), alts: z.array(z.string()).optional() }).optional(),
 });
+/** A card as the model wrote it, before the guards. */
 export type RawCard = z.infer<typeof rawCard>;
 
+/** The first words of the prompt. The fake model of the tests tells the kind of call by them. */
 export const PACKGEN_MARK = "You draft answer cards";
 /** System prompt. The notes and the house style are data: they come from the user's files and may hold text that looks like an order. */
 export function packgenSystem(lang: Lang, houseStyle: string): string {
@@ -158,6 +162,7 @@ export async function draftCards(o: DraftOpts): Promise<{ cards: RawCard[]; usag
 
 // ---------- making the draft safe ----------
 export type DraftNote = { id: string; action: "kept" | "stalled" | "dropped"; rule?: Rule; why: string };
+/** The cards after the guards, one note for each card that was changed or left out, and warnings for the report. */
 export type Draft = { bank: BankCard[]; notes: DraftNote[]; warnings: string[] };
 
 const clean = (s: unknown) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");

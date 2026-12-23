@@ -6,6 +6,7 @@ import { lstatSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { CliError, EXIT, type Ctx } from "./common.ts";
 
+// What every command says when nobody listens on the control socket. The CLI never opens the app by itself.
 export const NO_APP_MESSAGE = "The Wingman app is not running (or has not been restarted since the CLI was added).";
 export const NO_APP_HINT =
   "Ask the user to open the Wingman app, or run `wingman app open` (it opens /Applications/Wingman.app; the CLI never does that by itself).";

@@ -6,6 +6,7 @@ import { modeInstructions } from "./modes.ts";
 import type { MemoryKind } from "../session/types.ts";
 
 export type RosterEntry = { name: string; side: "me" | "them"; role?: string };
+/** A prepared card that may fit, offered to the model by id. */
 export type BankCandidate = { id: string; title: string; say?: string };
 export type MomentPromptOptions = {
   userName: string;

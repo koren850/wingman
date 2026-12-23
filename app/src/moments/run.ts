@@ -21,6 +21,7 @@ export type MomentRunCfg = {
   /** cache mode of the Anthropic prompt cache for the shared block; the memory block always uses the 5 minute marker */
   cache: "off" | "5m" | "1h";
 };
+/** A finished reply, checked. */
 export type MomentDone = {
   moment: Moment;
   errors: SurvivedRow[];
@@ -41,6 +42,7 @@ export type MomentRunHandlers = {
   /** A reply the caller aborted: the provider may still have billed it. Best effort, never awaited. */
   onAbortedUsage?(info: { usage: unknown; providerMetadata: unknown; model: string }): void;
 };
+/** One model call: the models in the order to try them, what to send, and who hears about it. */
 export type MomentRun = {
   registry: { resolve(ref: string, role?: string): Promise<LanguageModel> };
   models: string[];

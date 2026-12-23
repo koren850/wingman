@@ -9,13 +9,16 @@ import { dirname, join } from "node:path";
 import { USER_DATA } from "../env.ts";
 import { MOMENT_TAGS, type MomentTag } from "./types.ts";
 
+/** What the ratings of earlier calls taught, in the data folder. The user can reset it. */
 export const LEARN_FILE = join(USER_DATA, "learn.json");
 /** Negative ratings (over at least MIN_CALLS calls) that raise a tag's minimum VALUE. */
 export const MIN_NEGATIVES = 3;
+/** A tag moves only after negative ratings in this many calls: one bad call is no pattern. */
 export const MIN_CALLS = 2;
 /** Calls without a negative rating after which a raised tag goes back one step. */
 export const DECAY_CALLS = 5;
 
+/** What is counted for one tag. */
 export type TagLearn = {
   /** Negative ratings counted while the tag is being watched. */
   neg: number;

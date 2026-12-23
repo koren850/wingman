@@ -25,9 +25,13 @@ import type { CtxRecord } from "../context/record.ts";
 import { langOf, wrongTextLanguage } from "../reflex.ts";
 import { guard, guardDigits, sanitize, type GuardResult } from "../guards.ts";
 
+/** The place in the answer window: hero = the one large card, chip = a small label that waits. */
 export type Placement = "hero" | "chip";
+/** answer: a line to say. prompt: something to ask or bring up. check: a warning about something said. fact: a detail to know. */
 export type CardKind = "answer" | "prompt" | "check" | "fact";
+/** Why a card is over: the user dealt with it, the call moved on, it got old, or the user closed it. */
 export type CardCloses = "answered" | "topic" | "time" | "dismissed";
+/** The label older readers go by; the first three also say who wrote an answer: the user (bank), the AI, or a Buy time line (stall). */
 export type CardBadge = "bank" | "ai" | "stall" | "info" | "warn" | "tip" | "me" | "careful" | "fix";
 
 /** The v2 fields of a row. `chip: true` is the older way to say `placement: "chip"`; it is still written for old readers. */
@@ -58,9 +62,11 @@ export type CardV2Extra = {
   /** Where a fact comes from: the prepared brief, this call, the user's own words, the notes, or an earlier call. */
   src?: CardSrc;
 };
+/** Where the content comes from: the prepared meeting, this call, the user, the notes, or a past call. */
 export type CardSrc = "brief" | "call" | "you" | "notes" | "past";
 export const CARD_SRCS: readonly CardSrc[] = ["brief", "call", "you", "notes", "past"];
 
+/** The model's tag as a card kind. SKIP makes no card. */
 export const KIND_OF_TAG: Record<MomentTag, CardKind | undefined> = {
   SKIP: undefined,
   ANS: "answer",
@@ -98,6 +104,7 @@ export type CapInput = {
   capWindowMs: number;
   shown: readonly { id: string; t: number }[];
 };
+/** `counted`: the card uses up one place of the cap. */
 export type CapResult = { hidden: boolean; reason?: string; counted: boolean };
 /** Whether a new card is hidden. A check is never dropped by the cap, in any mode but quiet. */
 export function capDecision(i: CapInput): CapResult {
@@ -126,6 +133,7 @@ export type CardRow = {
   source?: "calc" | "ai";
 } & CardV2Extra;
 
+/** What the engine knows about a moment besides the model's reply. */
 export type OfferMeta = {
   /** The line that caused the card (shown small as "question"). */
   question?: string;
@@ -146,6 +154,7 @@ export type OfferMeta = {
   /** The card will be kept but not shown (quiet mode): it is not recorded as shown and does not take the hero seat. */
   hold?: boolean;
 };
+/** What became of a moment. `closes`: closing rows of older cards. `guarded`: the guard rule that swapped the text for the stall line. */
 export type Offered =
   { action: "drop"; decision: Decision; why: string } | { action: "show" | "chip"; decision: Decision; row: CardRow; closes: CardRow[]; guarded?: string };
 

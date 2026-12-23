@@ -1,6 +1,7 @@
 // Sleep / clock-jump detection for the health tick. Wall time (Date.now) jumps when the Mac sleeps or the clock is set; the monotonic clock
 // (performance.now) does not move while a Mac sleeps. Idle time and frame freshness use the monotonic clock; the wall/mono difference tells sleep apart.
 
+/** The same moment on two clocks. `wall` can jump (sleep, a changed clock), `mono` only goes forward. */
 export type ClockPoint = { wall: number; mono: number };
 /** "sleep": the process did not run for longer than gapMs (lid closed, or frozen). "clock-back": the wall clock went backwards (clock set / NTP). null: normal. */
 export function detectGap(prev: ClockPoint, cur: ClockPoint, gapMs: number, tickMs: number): { kind: "sleep" | "clock-back" | null; ms: number } {

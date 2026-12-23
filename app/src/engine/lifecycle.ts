@@ -21,6 +21,7 @@ export function runStopHooks() {
   }
 }
 
+/** Hooks that shutdown.ts fills in. Other modules call these and do not import shutdown.ts, which imports all of them. */
 export const lifecycle = {
   /** Stops the call: summary, files, exit. Set by shutdown.ts. */
   shutdown: (async () => {}) as () => Promise<void>,

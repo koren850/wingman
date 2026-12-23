@@ -1,17 +1,36 @@
 // Is a figure or a date in a line to say backed by the user's own material? The same number somewhere in the notes is not enough ("design is $500" does not back
 // "hosting is $500"). A statement backs a claim when it is about the same thing, in the same unit, and was not withdrawn, replaced or left open. Local and deterministic:
 // no model. When two statements fit equally well the claim is not backed: the user then gets the neutral "let me check" line, which is always safe to say.
+//
+// How it works, in order:
+//   1. headsOf (headings.ts) finds the headings above each line of the notes.
+//   2. statementsOf cuts a text into statements, and parsePiece reads one: its figures, unit, words and status.
+//   3. parsedOwn does both for the user's material, and `below` hands each statement the subject and the status of its headings.
+//   4. The line to say is cut the same way. For each figure in it, `backed` looks for a statement of the notes that says the same.
+//
+// Terms:
+//   claim      a statement of the line to say
+//   own        the user's material: notes, files and prepared cards as one text
+//   subject    the words the claim is about; without any, the words of the question
+//   fits       statements of the notes that hold the claim's figure and may back it; rivals: those that give another figure
+//   status     withdrawn ("no longer $500"), open ("not confirmed yet"), refused ("we cannot offer"), tentative ("maybe"), asked (a question)
+//   owner      the one a heading names ("Client: Globex"): what stands below it does not back a line about someone else
+//   scope      "Acme hosting" and "Globex hosting" share a word and are still two things
+//
+// Who calls what: guards.ts blocks a line with unbacked, contradicted and sameSubject; engine/moments.ts uses uncovered, and evidence for the log.
 import { LANGUAGES, SHARED_DATE } from "./lang/index.ts";
 import type { ClaimWords } from "./lang/index.ts";
 import { OWN_NAME, SOURCE_BREAK, headsOf } from "./headings.ts";
 import type { Head } from "./headings.ts";
 
+// ---------- the word lists and patterns of all languages as one (what each one means: ClaimWords in lang/types.ts)
 const DATE = [...SHARED_DATE, ...LANGUAGES.flatMap((l) => l.guards.date)].map((r) => new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"));
 const CLAIMS: ClaimWords[] = LANGUAGES.map((l) => l.claims);
 const STOP = new Set(CLAIMS.flatMap((c) => [...c.stop]));
 const LINK = new Set(CLAIMS.flatMap((c) => [...c.link]));
 const GENERIC = new Set(CLAIMS.flatMap((c) => [...c.generic]));
 const DIGITS = new Map(CLAIMS.flatMap((c) => Object.entries(c.digits)));
+/** One test over the same pattern of every language: the notes and the call can be in two languages. */
 const any = (pick: (c: ClaimWords) => RegExp) => {
   const res = CLAIMS.map(pick);
   return (s: string) => res.some((r) => r.test(s));
@@ -39,14 +58,20 @@ const isClientLabel = any((c) => c.clientLabel);
 const isCompanyLabel = any((c) => c.companyLabel);
 const TOPIC = new Set(CLAIMS.flatMap((c) => [...c.topic]));
 const SECTION = new Set(CLAIMS.flatMap((c) => [...c.section]));
+/** Where a sentence goes on to the next thing: ", " (not before a year: "May 5, 2026"), a dash between spaces, or a joining word of a language. */
 const JOIN = new RegExp(`,\\s+(?!20\\d\\d\\b)|\\s+[–—]\\s+|${CLAIMS.map((c) => c.joins.source).join("|")}`, "iu");
 const UNITS = CLAIMS.flatMap((c) => Object.entries(c.units));
 
+/** "$500", "500 $", "1,200.50", "18%". A digit of any script; the sign may stand on either side. */
 const NUMBER = /(?:\p{Sc}\s?)?\p{Nd}[\p{Nd}.,]*(?:\s?[\p{Sc}%％٪])?/gu;
+/** With one of these signs a figure is in the family "money". A percentage is one too: it is checked as strictly as a price. */
 const MONEY = /[\p{Sc}%％٪]/u;
 const isPercent = (f: string) => /[%％٪]/u.test(f);
+/** "$ 500." -> "$500" */
 const trimFig = (s: string) => s.replace(/[.,]+$/, "").replace(/\s+/g, "");
 
+// ---------- the shape of a statement
+/** A heading above a statement, as the owner checks need it. */
 type Above = {
   words: string[];
   /** "Client: Globex" names someone for sure. "Globex" alone does by its form, or because the headings next to it give another price for the same thing. */
@@ -57,6 +82,7 @@ type Above = {
   /** The words of all headings of the material that are not topics: a question that has one asks about that heading. */
   all: ReadonlySet<string>;
 };
+/** One thing that a text says, with its figures: "Pro plan: $50 per month, 10 seats" gives two, and the seats keep the words of the plan. */
 export type Statement = {
   text: string;
   /** What it is about: the content words, without figures, units and filler. */
@@ -90,6 +116,7 @@ export type Statement = {
   under?: string;
 };
 
+// ---------- words, names and number words
 /** The unit that `s` starts with: " per month with daily backups" is a month. */
 const unitAt = (s: string): string | undefined => UNITS.find(([, re]) => s.trimStart().search(re) === 0)?.[0];
 /** The unit right after the price wins: "$180 per month with daily backups" is a price per month. */
@@ -132,6 +159,11 @@ const digitWords = (s: string) =>
     return x < 10 && y === 10 ? String(x + y) : all.replace(a, String(x)).replace(b!, String(y)); // Hebrew teens: "חמישה עשר"
   });
 
+// ---------- reading a text: one part, then whole sentences
+/**
+ * Reads one part of a sentence. Dates are looked for first, so the 5 of "May 5" is not also a number. Of two overlapping dates the longer one stays.
+ * What stands before the first figure and after the last one gives the status: "we no longer offer hosting for" $500, $500 "is not possible".
+ */
 function parsePiece(text: string): Statement {
   const spans: [number, number][] = [];
   const dates: string[] = [];
@@ -202,6 +234,7 @@ function parsePiece(text: string): Statement {
     current: isCurrent(text),
   };
 }
+/** Does it state a figure or a date? One-digit counts (`small`) do not count here. */
 export const hasFigure = (s: Statement) => s.money.length + s.numbers.length + s.dates.length > 0;
 /** The counts in a text with the word after them: "15 sites". */
 const countsOf = (text: string) =>
@@ -308,11 +341,14 @@ const sameWord = (a: string, b: string) => forms(a).some((x) => forms(b).some((y
 const isTopic = (w: string) => [...forms(w), w.replace(/s$/, "")].some((f) => TOPIC.has(f));
 /** Do the two lists have a word in common, in any of its forms? */
 export const shareWord = (a: readonly string[], b: readonly string[]): boolean => a.some((x) => b.some((y) => sameWord(x, y)));
+/** How many words of `subject` the statement has, in any of their forms. The main measure of "about the same thing". */
 export const shared = (subject: readonly string[], s: Statement) => subject.filter((w) => s.words.some((x) => sameWord(w, x))).length;
 /** The same for the headings above it. It only decides between two statements: "Hosting: $50" under "Setup" does not back a price of the setup. */
 export const above = (subject: readonly string[], s: Statement) =>
   s.heads.length ? subject.filter((w) => s.heads.some((h) => h.words.some((x) => sameWord(w, x)))).length : 0;
 
+// ---------- comparing figures
+/** "1,200" and "1.200" -> "1200": a separator before three digits is one of thousands. */
 const figKey = (f: string) =>
   f
     .replace(/(?<=\p{Nd})[,.](?=\p{Nd}{3}(?!\p{Nd}))/gu, "")
@@ -323,8 +359,10 @@ const amount = (f: string) => {
   return sign + figKey(f).replace(MONEY, "").trim(); // "₪500" and "500 ₪" are one amount
 };
 
+/** The three kinds of figures. Percentages are in "money", counts and years in "numbers". */
 type Family = "money" | "dates" | "numbers";
 const figures = (s: Statement, family: Family) => (family === "numbers" ? [...s.numbers, ...s.small] : s[family]);
+/** Does the statement give this very figure? */
 const holds = (s: Statement, family: Family, fig: string) =>
   figures(s, family).some((x) => (family === "dates" ? sameDate(x, fig) : amount(x) === amount(fig)));
 const sameDate = (a: string, b: string) => {
@@ -336,6 +374,7 @@ const sameDate = (a: string, b: string) => {
   return x === y || inside(x, y) || inside(y, x);
 };
 
+// ---------- whom and what it is about: scope and owner
 /** The words next to `w` in the names that hold it, without those that `known` also has. */
 function qualifiers(names: readonly string[][], w: string, known: readonly string[]): string[] {
   const out: string[] = [];
@@ -363,6 +402,7 @@ export const whomOf = (text: string): string[] =>
   CLAIMS.flatMap((c) => [...text.matchAll(c.forWhom)].flatMap((m) => tokens(m[1] ?? m[2] ?? ""))).filter((w) => !GENERIC.has(w) && !isTopic(w) && !isTime(w));
 /** A capital inside a sentence. "SSL" is a thing. */
 const CAPITAL = /(?<=[\p{L}\p{N}]['’]?\s)\p{Lu}\p{Ll}[\p{L}\p{N}]*/gu;
+/** Whom a line may be about. `names` for sure, `first` perhaps (a capital that opens the line), `words`: all words of the line and its question. */
 type Strangers = { names: string[]; first: string[]; words: string[] };
 /**
  * Whom a line and its question may be about: real names only. "How much is a quick oil change?" names nobody. `first`: a capital that opens the line can also be
@@ -398,6 +438,14 @@ function otherOwner(who: Strangers, claimWords: readonly string[], s: Statement)
   return others.some((h) => (names.length > 0 && (h.client || h.name)) || (h.client && strange(who.first).length > 0));
 }
 
+// ---------- does a statement of the notes back this figure?
+/**
+ * The statement of the notes that backs `fig`, or undefined.
+ *   fits    holds the figure, the unit agrees, its status allows it (counts) and it is about the same client and thing (otherScope)
+ *   rivals  gives another figure of this family, so it may be the true answer
+ * With a subject `pick` compares the two. Without one ("It's $500") the figure must have no rival, or be the one general price for its unit
+ * ("Hourly rate: $95").
+ */
 function backed(claim: Statement, family: Family, fig: string, own: readonly Statement[], asked: Statement[]): Statement | undefined {
   const askedWords = [...new Set(asked.flatMap((a) => a.words))];
   const subject = claim.words.length ? claim.words : askedWords;
@@ -460,6 +508,7 @@ function pick(
   });
 }
 
+// ---------- the user's material, read once for each version
 // The user's material is long (background files) and grows by a line at a time during a call, so each line is read once.
 const MAX_LINES = 5000;
 const lines = new Map<string, Statement[]>();
@@ -471,6 +520,7 @@ function parsedLine(line: string): Statement[] {
   }
   return list;
 }
+/** What one heading text says by itself. `void`: what is below it does not count ("Old prices"). `named`: it has the form of a name ("Globex"). */
 type Heading = { words: string[]; names: string[][]; about: string[]; void: boolean; open: boolean; named: boolean };
 const headings = new Map<string, Heading>();
 /** A heading, read once. `about`: what it names. "Pricing" or "Our services" names nothing. */
@@ -584,6 +634,7 @@ function below(s: Statement, heads: readonly Head[], read: (h: Head) => Above): 
   };
 }
 let latest: { text: string; mine: Statement[] } | undefined; // one answer reads the same material several times
+/** The statements of the user's material, each with the headings above it. The last text is kept, so asking again for the same one costs nothing. */
 export function parsedOwn(text: string): Statement[] {
   if (latest?.text === text) return latest.mine;
   const all = text.split("\n");
@@ -603,6 +654,7 @@ export function parsedOwn(text: string): Statement[] {
 /** Reads the user's material before the call, so the first answer does not wait for it. */
 export const readAhead = (own: string): void => void parsedOwn(own);
 
+// ---------- checks of a line to say: a price or a date (unbacked), a count or a percentage (contradicted), "included" (uncovered)
 /** "Hosting was $40" is right when the notes say that it used to be $40: only what does not count any more is looked at. */
 const wasSo = (claim: Statement, family: Family, figure: string, mine: readonly Statement[], q: Statement[]) =>
   isPast(claim.text)
@@ -780,6 +832,7 @@ const endOf = (pick: (c: ClaimWords) => RegExp, s: string): number => {
   return -1;
 };
 const NOT_SUBJECT = new Set(CLAIMS.flatMap((c) => [...c.notSubject]));
+/** The words of a claim that name the thing: "yes, restores are included" -> restores. */
 export const subjectOf = (s: string) => tokens(s).filter((w) => !NOT_SUBJECT.has(w) && !forms(w).some((f) => GENERIC.has(f)) && !/^\p{Nd}/u.test(w));
 
 /**

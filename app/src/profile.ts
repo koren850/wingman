@@ -8,9 +8,11 @@ import YAML from "yaml";
 import { z } from "zod";
 import { escapeRe } from "./text-util.ts";
 
+/** Where the user says who they are. Not a settings profile (profiles/*.yaml). */
 export const USER_PROFILE_FILE = join(homedir(), ".config", "wingman", "profile.yaml");
 export const profileFile = (env: NodeJS.ProcessEnv = process.env) => env.WINGMAN_PROFILE_FILE || USER_PROFILE_FILE;
 
+/** How Hebrew texts address the user. */
 export const ADDRESS = ["male", "female", "neutral"] as const;
 
 /** Empty (= this machine's zone) or an IANA name that Intl accepts. */
@@ -48,6 +50,7 @@ export const profileSchema = z.strictObject({
 export type Profile = z.infer<typeof profileSchema>;
 export const EMPTY_PROFILE: Profile = profileSchema.parse({});
 
+/** The profile file is there and cannot be used. The message starts with its path. */
 export class ProfileError extends Error {
   constructor(
     public file: string,

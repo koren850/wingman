@@ -4,7 +4,7 @@ This is the detailed guide for the app in `app/`. For what Wingman is, requireme
 
 Wingman is a live agent for client, support and team calls. It listens to a call or meeting (any kind, or just you thinking aloud), builds context as the call goes, shows cards when something needs your attention, answers questions **you** ask it, writes notes and a summary, and reminds you of the time. The answer bank (your pack; an example web/hosting pack is included) is one knowledge source, used when the call is about that kind of work.
 
-**Ask Wingman:** press **Ctrl+Opt+A**, then say your question within 10 s; the answer appears in a violet "For you" card. With `assist.answerMe: always` (default) it also answers questions you ask out loud that are clearly for it ("כמה זה 36 ועוד 42?", "מה ההבדל בין CDN ל-DNS?"), and stays quiet when you ask the other person ("מה התקציב שלכם?"). Arithmetic is computed locally, no AI.
+**Ask Wingman:** press **Ctrl+Opt+A**, then say your question within 10 s; the answer appears in a "For you" card, after the whole answer is checked. With `assist.answerMe: always` (default) it also answers questions you ask out loud that are clearly for it ("כמה זה 36 ועוד 42?", "מה ההבדל בין CDN ל-DNS?"), and stays quiet when you ask the other person ("מה התקציב שלכם?"). Arithmetic is computed locally, no AI.
 
 Launched from the app or the terminal. Audio goes to Deepgram (and text to Anthropic) in the cloud. Call-day checklist: [CALL-DAY.md](CALL-DAY.md).
 
@@ -50,7 +50,7 @@ Most people start calls from the app (Home, **Start a call**). `pnpm start` runs
 ## Your profile and pack
 Your name, spellings, how to address you, your business and your time zone (an IANA name such as `Asia/Jerusalem`; empty means this Mac's zone) are in `~/.config/wingman/profile.yaml`. Set them in **Settings, About you** or with `wingman profile set ...`. A bad file keeps the last good profile during a call.
 
-Your answer bank, house style, keyterms and topic words are a pack in `~/.config/wingman/pack/` (or the folder in `WINGMAN_PACK_DIR`). Without one, a new user has no prepared cards until they copy a starter pack or write one. The practice call and the demo use the example pack below. If your pack has its own `bank.yaml`, files it lacks are filled from the example pack, and the Readiness check lists them. Formats: [PACK-FORMAT](../docs/PACK-FORMAT.md). To draft cards from an FAQ file: `pnpm run pack:from-notes <file.txt|.md|.pdf>` ([how it works](../docs/PACK-FORMAT.md#build-answers-from-your-notes)). Nothing personal belongs in this repo.
+Your answer bank, house style, keyterms and topic words are a pack in `~/.config/wingman/pack/` (or the folder in `WINGMAN_PACK_DIR`). Without one, a new user has no prepared cards until they copy a starter pack or write one. The practice call and the demo use the example pack below. The example never fills a file that your pack lacks: that part is empty, and the Readiness check lists it. Formats: [PACK-FORMAT](../docs/PACK-FORMAT.md). To draft cards from an FAQ file: `pnpm run pack:from-notes <file.txt|.md|.pdf>` ([how it works](../docs/PACK-FORMAT.md#build-answers-from-your-notes)). Nothing personal belongs in this repo.
 
 Naming: the **profile** is `profile.yaml` (you). A **settings preset** is a file in `profiles/<name>.yaml`, used with `--profile <name>` (a bundle of setting overrides). They are different things.
 
@@ -84,7 +84,7 @@ Wingman does not assume a client call: it works for any kind of call. The call m
 - Turn it all off with `flow.enabled: false`.
 
 ## Practice and prep mode (kind `interview`)
-A prepared meeting of kind `interview` is a mock-interview and practice coach: practice runs, suggested answers from your own notes, and a review after the call. It is not for live help in a real interview. Real interviews and exams that forbid outside help are out of scope; check the rules first ([ADR 35](../docs/DECISIONS.md#adr-35-scope-no-real-job-interviews-or-exams)).
+A prepared meeting of kind `interview` (from the command line, or **Interview** in the mode list next to the meeting on Home) is a mock-interview and practice coach: practice runs, suggested answers from your own notes, and a review after the call. It is not for live help in a real interview. Real interviews and exams that forbid outside help are out of scope; check the rules first ([ADR 35](../docs/DECISIONS.md#adr-35-scope-no-real-job-interviews-or-exams)).
 
 ```bash
 wingman plan new --kind interview --title "Practice round" --who "Dan, Acme"
@@ -97,7 +97,7 @@ What changes (`src/brief.ts`, `src/run.ts`, `src/guards.ts`):
 - **Facts come from your background files.** The AI never invents experience.
 - **Every question gets an answer.** No card limit and no "Important cards only" filter.
 - **No "Buy time" lines.** A stall never replaces an answer.
-- **Salary-only guard.** In this mode the guards block only a salary figure (a number with a salary word). Dates, rates, token costs and your own numbers are content and pass. A salary answer must come from your own prepared card.
+- **A narrower guard.** In this mode the guards block a salary figure (a number with a salary word) and a tool or technology that your notes and cards never mention. Dates, rates, token costs and your own numbers are content and pass. A salary answer must come from your own prepared card.
 - **Your own cards.** The note `Prepared cards: <file.yaml>` points to a file in the answer bank format. For that call it replaces the normal bank. Each meeting can have its own file. If the note is missing, the call has no prepared cards and the AI answers from your notes. See [PACK-FORMAT](../docs/PACK-FORMAT.md#cards-for-a-practice-meeting).
 - **No fact cards** about the user's own clients and servers, and **no self-check cards** (a misheard name must not become a red card mid-answer).
 - Live tips follow the normal `tips.*` settings. Turn them off in Settings if you want a quieter screen.
@@ -115,7 +115,7 @@ Everything tunable is a setting; providers are swapped by setting, not by editin
 
 Invalid settings stop the start with the file, the key and the allowed values, exit code 2. `pnpm settings` shows what is in force and where each value came from. API keys are never settings. Other environment variables: `WINGMAN_DATA_DIR`, `WINGMAN_CALLS_DIR`, `WINGMAN_BRIEFS_DIR` (where your data lives), `WINGMAN_PACK_DIR` (your pack), `WINGMAN_PROFILE_FILE` (your profile file), `WINGMAN_APPS_DIR` and `WINGMAN_BIN_DIR` (where `install.sh` puts the app and the `wingman` link; defaults `/Applications` and `~/.local/bin`), `WINGMAN_SKIP_APP=1` (install without Electron and the app: CI and tests). Keys load in this order: the secure store of the platform (macOS Keychain, Windows data protection; Deepgram, Anthropic), then the process env, then the legacy `~/.config/wingman/keys.env` (`DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY`, and optionally `SONIOX_API_KEY`, `GLADIA_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`).
 
-**The Settings page.** The tables below list the options on the app's Settings page. Everything else is in the Advanced list (read-only) or in `~/.config/wingman/settings.yaml`. `config/defaults.yaml` documents every value. Two are shown inverted in the app: "Use the AI at all" is the opposite of `run.noAi`, and "Show answer window in screen share" is the opposite of `overlay.contentProtection`.
+**The Settings page.** The tables below list the options on the app's Settings page. Everything else is under **All values (read only)** in the Advanced tab, and can be changed in `~/.config/wingman/settings.yaml`. `config/defaults.yaml` documents every value. Two are shown inverted in the app: "Use the AI at all" is the opposite of `run.noAi`, and "Show answer window in screen share" is the opposite of `overlay.contentProtection`.
 
 **Call**
 
@@ -128,7 +128,7 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 | Tell me when there is a new version | `updates.check` | on |
 | Stop by itself after silence | `budget.idleStopMin` | 15 minutes |
 | Live nudges about how I talk | `coach.nudges` | off |
-| My calendar address (a private .ics link) | `context.calendarUrl` | empty |
+| My calendar address | `context.calendarUrl` | empty |
 | Remember people from earlier calls | `context.pastCalls` | on |
 | Important cards only | `cards.focus` | on |
 | Warn me when I commit to a price, date or promise | `selfCheck.careful` | on |
@@ -139,7 +139,7 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 | Label in the app | Setting | Default |
 |---|---|---|
 | AI answers to my own questions | `assist.answerMe` | always |
-| Keep a memory of the call | `memory.enabled` | on |
+| Keep notes during the call | `memory.enabled` | on |
 | Look a term up on the web (Ask tab and wingman lookup) | `lookup.enabled` | off |
 | Use the AI at all | `run.noAi` | on |
 | AI answers to the other side's questions | `reflex.allowAns` | on |
@@ -160,7 +160,7 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 |---|---|---|
 | Spend cap per call | `budget.maxUsdPerCall` | 2 USD |
 | Warn when a call costs more than | `budget.warnUsdPerCall` | 3 USD |
-| Soft AI spend cap per hour | `budget.maxLlmUsdPerHour` | 0.4 USD |
+| AI spending limit per hour ($) | `budget.maxLlmUsdPerHour` | 0.4 USD |
 
 **Audio and screens**
 
@@ -194,6 +194,7 @@ Notes on a few of them:
 - `privacy.askBeforeCliStart`: a call started with `wingman start` first asks you in a window in the app. Without your click the start is refused (exit 4). Practice calls never ask. Stopping a call with `--delete` always asks.
 - `privacy.requireConsentAck`: the call waits for **Start listening** before any audio is sent.
 - `overlay.allowPrimary`: lets the answer window open on the only screen. Never share that screen.
+- `audio.echo.mode: auto`: on the Mac speakers the microphone is muted while the other side talks and echo lines are dropped; with headphones only echo lines are dropped, so your words are kept when you talk over the other side.
 - `system.sleepGapMs` (5000): a gap longer than this between health ticks means the Mac slept. Wingman shows a warning, restarts the audio and reopens the speech connection. 0 turns the check off.
 - `moments.*`: more live-reading options are in `config/defaults.yaml` (observer calls a minute, the window the observer sees, the least value a card needs). `coach.*`: nudges are one thin line, at most one every 5 minutes, with no AI call. `lookup.*`: web lookup is off by default and contacts the public page you ask about, see [Privacy and security](../docs/PRIVACY-AND-SECURITY.md#what-leaves-your-computer). `context.*`: where Plan a call gets context.
 - `flow.*`: see Group call mode above. `selfCheck.*`: cards about what you said.
@@ -240,7 +241,8 @@ The keys are written for macOS (Ctrl+Opt). On Windows the same keys are Ctrl+Alt
 | Ctrl+Opt+B | Hide all meeting content, or show it again. Works at any time, also before and after a call. |
 | Ctrl+Opt+N | Add a note for the AI. |
 | Ctrl+Opt+Return | Start listening. Registered only while a call is waiting ("Ask me before listening starts" on). |
-| Ctrl+Opt+C / P / R / K / L | Answer window: clear, pause, rewind, copy newest capture, More (checklist). The bar shows Ask Wingman, More and Pause; the **?** button lists all keys. |
+| Ctrl+Opt+C / P / R / K / L | Answer window: clear, pause, rewind, copy newest capture, checklist and details. The bar shows Ask Wingman, More and Pause; the **?** button lists all keys. |
+| Ctrl+Opt+M / S / H / X / D / Z / U | Answer window: More, pin, useful, not useful, dismiss, bring back, Catch me up. |
 | Ctrl+Opt+1 / 2 / 3 | Answer window: copy capture chip 1, 2 or 3 (phone, email, domain). The menu-bar app never takes these. |
 
 **Stopping.** Stop call saves the call and writes the summary in steps (saving, summary, done); `wingman status` shows the step while it runs. "Stop and delete this call…" asks first (Cancel is the default). **Quit Wingman** during a call asks too; if you confirm it stops and saves the call first (up to 20 s), then closes.

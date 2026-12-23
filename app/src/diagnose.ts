@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import type { Settings } from "./settings.ts";
 
+/** Goes up when the layout of the report changes. */
 export const REPORT_VERSION = 1;
 /** The reasons the call page knows (codes, not speech). */
 const { REASONS } = createRequire(import.meta.url)("../dashboard/reviewlib.js") as { REASONS: Record<string, string> };

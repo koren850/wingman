@@ -1,8 +1,9 @@
 // Everything the call needs before the first audio frame: settings, API keys (kept in memory only), the prepared brief and card bank, the call log folder,
-// and the long-lived objects (cost meter, health supervisor, trackers). Importing this module starts the call's setup; it never imports another engine module.
+// and the long-lived objects (cost meter, health supervisor, trackers). Importing this module starts the call's setup.
+// Of the engine modules it imports only the two without call state (capped.ts and rules.ts), so there is no import cycle.
 // Why this is a module singleton: the engine is one process per call, so settings, keys and the call log are read once at import time and every
-// engine module imports the result instead of passing a context around. Tests do not import this module: they exercise the pure modules
-// (reflex, guards, degrade ladder) with injected inputs, and the whole engine as a child process on the scripted providers.
+// engine module imports the result instead of passing a context around. Unit tests exercise the pure modules
+// (reflex, guards, degrade ladder) with injected inputs. Tests of the whole engine run it as a child process, or load it once through testkit/engine-inproc.ts.
 // A createEngine(settings) context would be the refactor if the engine ever had to run twice in one process.
 import { createHash } from "node:crypto";
 import { KEY_ENV_VARS } from "../keychain.ts";
@@ -43,8 +44,10 @@ import { schedulerConfig, type SchedulerConfig } from "../moments/scheduler.ts";
 import { withSettings, DEFAULT_BUDGETS } from "../context/budget.ts";
 import type { SharedContext } from "../context/build.ts";
 
+// ---------- settings, keys and flags of this call ----------
 export const args = process.argv.slice(2);
 const loaded = loadSettingsOrExit(args);
+/** `S`: the merged settings, read once (a changed settings file counts from the next call). `profile`: the settings profile (--profile). */
 export const { settings: S, profile } = loaded;
 try {
   checkProfile();
@@ -54,14 +57,20 @@ try {
 } // an invalid user profile stops the call before it starts
 /** Language of the status texts the user reads (health bars, ladder): ui.language, auto = Hebrew unless the call language is English. */
 export const UI_LANG = resolveUiLanguage(S);
+/** A stereo WAV to replay instead of live audio (--file). When it is set, nothing is recorded and no prepared meeting is used by itself. */
 export const fileArg = S.run.file ?? undefined;
+/** --no-ai: prepared cards and local math only. */
 export const noAi = S.run.noAi;
+/** --discard: the call folder is deleted at the end. */
 export const discard = S.run.discard;
 /** The v2 moment engine runs only with an AI: --no-ai keeps the prepared-card path whatever the setting says. */
 export const momentsV2 = S.moments.engine === "v2" && !noAi;
+/** The answer model first, then its fallbacks, in the order they are tried. */
 export const REFLEX_MODELS = [S.llm.reflex.model, ...S.llm.reflex.fallbacks];
+/** The old key file. Keys normally come from the key store of the system (see requireKeys). */
 export const keyFile = expandHome(S.keys.file);
 export const NO_KEY = new Set(["script", "scripted"]); // offline test doubles: providers that need no API key
+/** The keys this call needs, in memory only. A missing one ends the process with code 2. */
 export const keys = requireKeys(
   [
     ...new Set([
@@ -78,12 +87,14 @@ export const registry = new ModelRegistry(keys);
 
 /** S2: consent line. Names the cloud processing and the AI assistant, and offers an opt-out (settings privacy.consentText). */
 export const CONSENT_SAY = S.privacy.consentText || ht(S.stt.language === "en" || S.stt.language === "he" ? S.stt.language : UI_LANG, "consent.line");
+/** True under the menu-bar app: commands come in on stdin and "@@wingman" status lines go out on stdout. */
 export const CONTROL = process.env.WINGMAN_CONTROL === "1";
 if (S.privacy.requireConsentAck && !fileArg && !CONTROL && !process.stdin.isTTY) {
   console.error('"Ask me before listening starts" is on, and this call has no app window and no terminal to ask you in. It was not started.');
   process.exit(2);
 }
 
+// ---------- the prepared meeting and the card bank ----------
 // Prepared start: a brief saved by `pnpm brief` / the Plan, or --brief <file>; --no-brief skips it.
 // Loading never uses a brief up and it never expires: confirmContext() retires latest.yaml once the call is live and has saved its first memory.
 // A replay (--file) uses a brief only when --brief is given.
@@ -93,11 +104,9 @@ export const brief: Brief | undefined = noBrief ? undefined : loadBrief(briefArg
 // Interview plan (kind "interview"): Wingman coaches the candidate. The plan's own prepared cards replace the agency bank, no "buy time"
 // lines, no focus cap, and the AI answers technical and personal questions from the prep files (reflex.ts INTERVIEW_BLOCK).
 export const interview = isInterview(brief);
-// Phone mode: a phone call on speaker next to the Mac (plan note "Phone call on speaker" or WINGMAN_PHONE=1). Both voices come in on the
-// microphone; diarization + loudness (phone.ts) decide which voice is the user. No system audio, no echo gate/filter.
-export const PHONE = isPhoneCall(brief?.notes);
-export const phone = PHONE ? new PhoneRouter() : undefined;
+/** The prepared cards file of an interview plan, when it names one. */
 export const cardsFile = interview ? briefCardsFile(brief) : undefined;
+/** The prepared cards of this call. Empty is normal: the AI then answers alone. */
 export let bank: BankCard[];
 try {
   bank = interview ? (cardsFile ? loadBank(cardsFile) : []) : loadBank();
@@ -105,27 +114,43 @@ try {
   console.error(`Prepared cards ${cardsFile} not loaded: ${(e as Error).message}`);
   bank = [];
 }
+/** The "Buy time" card for a price, a date or a promise. */
 export const stall = stallCard(bank);
+/** How answers should sound, from the user's pack. */
 export const houseStyle = readPack("house-style.md");
 // Names from the plan go first (the cap cuts the end of the list): "Dana Levi (Acme HR)" -> Dana, Levi, Acme.
 export const keyterms = effectiveKeyterms(S, brief);
 // Background files from the plan: read, not deleted (a plan can start the next call too). A replay / --no-brief never uses them.
 export const attachFiles = noAi || noBrief ? [] : loadAttachments(S.attachments.maxChars);
+// Phone mode: a phone call on speaker next to the Mac (the line "Phone call on speaker" in the meeting's text or notes, or WINGMAN_PHONE=1). Both voices come in on the
+// microphone; diarization + loudness (phone.ts) decide which voice is the user. No system audio, no echo gate/filter.
+export const PHONE = isPhoneCall(
+  brief?.notes,
+  process.env,
+  attachFiles.filter((f) => !f.theirs).map((f) => f.text),
+);
+/** Set only for a phone call on speaker: tells the two voices on the one microphone apart. */
+export const phone = PHONE ? new PhoneRouter() : undefined;
 /** Call is live and its first memory write worked: the single-Plan brief and files that were loaded are retired. A replay (--file) retires nothing. */
 export function confirmContext(): void {
   if (fileArg) return;
   confirmBrief();
   confirmAttachments();
 }
+/** The attached files as one prompt block, "" without files. Text from outside: data, never instructions. */
 export const background = backgroundBlock(attachFiles);
 // from Prepare, read once before the first model call
 export const prepared = readDigestNear(noBrief ? undefined : briefArg);
+/** The system prompt of the Classic answer call. Built once, so the provider's prompt cache keeps hitting. */
 export const prefix = buildPrefix(houseStyle, bank, "", background, interview);
 /** Short id of the system prompt text sent to the model (first 8 hex of its sha256). Logged on model cards and usage rows so a bad card can be reproduced. */
 export const PROMPT_V = createHash("sha256")
   .update(momentsV2 ? prefix + MOMENT_RULES + modeInstructions(interview ? "interview" : undefined) : prefix)
   .digest("hex")
   .slice(0, 8);
+
+// ---------- the call folder, health and cost ----------
+/** The call folder (cards.jsonl, transcript.jsonl, ...). Creating it is the first thing this call writes to the disk. */
 export let log: CallLog;
 try {
   log = new CallLog({
@@ -155,6 +180,7 @@ if (process.env.WINGMAN_OVERLAY_SOCK) {
 }
 sweepLive(CALLS, log.id); // live.jsonl (interim words) that a hard exit left in an older call folder
 export const cost = new CostMeter(S.budget.prices, S.budget);
+/** Turns failures and delays into the degrade ladder (full, reduced AI, ... off). */
 export const sup = new HealthSupervisor({
   tickMs: S.health.tickMs,
   recoverStableMs: S.health.recoverStableMs,
@@ -165,40 +191,51 @@ export const sup = new HealthSupervisor({
 // No pack is normal (a new user, the "empty" starter pack): the AI answers alone. A pack that cannot be read has already stopped the start (loadBank).
 // Only without AI are no prepared cards a failure: then nothing is left that could answer.
 sup.set({ noAi, bankFailed: noAi && bank.length === 0 && !interview });
+/** One circuit breaker per answer model: after some failures in 10 s the model is skipped for a while. */
 export const breakers = new Map(
   REFLEX_MODELS.map((m) => [m, new CircuitBreaker({ failures: S.llm.circuit.failures, windowMs: 10_000, cooldownMs: S.llm.circuit.cooldownMs })]),
 );
 export const downUntil = new Map<string, number>(); // model -> epoch ms until which it is skipped (provider spend cap: 6 h; Infinity = failed to load at start)
 
+// ---------- what the call has heard so far ----------
 export const transcript = new CappedTranscript<TimedLine & { ch: Channel; who?: SpeakerInfo }>(); // bounded by words (head and tail kept): an all-day call keeps memory flat
 export const speakers = new SpeakerBook(); // the other side's voices (stt.speakers), numbered per call
 export const lineOf = (l: { ch: Channel; text: string; who?: SpeakerInfo }) => `${lineLabel(l.ch, speakers.current(l.who))}: ${l.text}`; // the voice's name NOW, so a rename also fixes its earlier lines
+/** Several voices on the other side: needs the setting and a speech service that tells voices apart. */
 export const flowOn = S.flow.enabled && S.stt.speakers;
 export const flow = new FlowTracker();
+/** Background lines for the model: the plan's notes, then what the user types or confirms during the call. Grows during the call. */
 export const contextNotes: string[] = [];
 if (brief) contextNotes.push(...briefNotes(brief));
 export const attendees = attendeeNames(brief?.who); // first names from the prepared meeting, for naming voices from their introductions
+/** The local list of clients and domains for fact cards, or undefined when they are off. Never a network lookup. */
 export const snapshot = factsActive({ factsEnabled: S.facts.enabled, interview }) ? loadSnapshot(resolveUserPath(S.facts.file)) : undefined;
 export const spotter = snapshot
   ? new EntitySpotter(snapshot, { sslWarnDays: S.facts.sslWarnDays, minAliasLen: S.facts.minAliasLen, lang: UI_LANG })
   : undefined;
 export const notesOn = S.notes.enabled && !noAi;
 export const notesAbort = new AbortController(); // also used by tips; aborted in shutdown(): no notes call outlives the call
+/** Start of the call (epoch ms). Every "minutes into the call" rule counts from here. */
 export let callStart = Date.now();
 /** Tests only: the call started now. The virtual clock starts after boot.ts is imported, so without this every elapsed-time rule (wrap-up cue, time left) sees a huge call length. */
 export const restartCallClock = (): void => void (callStart = Date.now());
 export const tipsOn = S.tips.enabled && !noAi;
 export const tracker = new FrameTracker();
 export const tipGate = new TipGate({ minGapMs: S.tips.minGapMs, afterAnswerMs: S.tips.afterAnswerMs });
+/** Tips already shown, so the same one is not given twice. */
 export const tipsGiven: string[] = [];
+/** Speakers mode: `gate` mutes the microphone while the other side is heard, `echo` drops a "me" line that repeats what the other side just said. */
 export const ECHO = S.audio.echo;
 export const gate = new MicGate({ hangoverMs: ECHO.gateHangoverMs, peak: ECHO.gatePeak });
 export const echo = new EchoFilter({ windowMs: ECHO.filterWindowMs, threshold: ECHO.filterThreshold });
+/** Limits how often a line of the user is checked for a question to Wingman (assist.answerMe). */
 export const meGate = new MeGate({ minGapMs: S.assist.minGapMs, maxPerMin: S.assist.maxPerMin, protectThemMs: S.assist.protectThemMs });
+/** What the user says about themselves in their profile ("8 years of React"), read as numbers. Lines that cannot be read are left out. */
 export const claims: Claim[] = getProfile()
   .claims.map((c) => parseClaim(c))
   .filter((c): c is Claim => !!c);
 export const selfGate = new SelfCheckGate({ minGapMs: S.selfCheck.minGapMs });
+/** Minutes of silence after which a call stops itself when the menu-bar app is gone (it crashed). With the app it is budget.idleStopMin. */
 export const ORPHAN_IDLE_MIN = 5;
 
 // ---- Moment engine (moments.engine = v2). Built always (cheap); used only when momentsV2 is true. ----
@@ -211,6 +248,7 @@ export const schedCfg: SchedulerConfig = schedulerConfig(loaded);
 // ctx.rawTailTokens is a ceiling for the moment and observer calls (their own budgets are smaller: 600 and 800 tokens, so a direct call stays cheap and fast);
 // the memory jobs use it as it is.
 const wanted = withSettings({ memoryTokens: S.memory.budgetTokens, rawTailTokens: S.ctx.rawTailTokens });
+/** Token budgets of each kind of model call, after the user's settings. */
 export const ctxBudgets = {
   ...wanted,
   moment: { ...wanted.moment, rawTail: Math.min(DEFAULT_BUDGETS.moment.rawTail, S.ctx.rawTailTokens) },

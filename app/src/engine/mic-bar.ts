@@ -9,6 +9,7 @@ export type MicBarOpts = {
   texts: { never: () => string; long: () => string };
 };
 
+/** The one "microphone" bar. Several checks report to it, and the worst thing they said is shown. */
 export class MicBar {
   private down?: { text: string; note?: string };
   private watch?: "never" | "long";

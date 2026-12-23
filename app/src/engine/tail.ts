@@ -5,6 +5,7 @@ import { estimateTokens } from "../context/budget.ts";
 import { renderMemory } from "../session/render.ts";
 import { isEmptyMemory, type SessionMemory } from "../session/types.ts";
 
+// What a call without a memory loop puts into an "ask" prompt: this much of the memory, and this much of the newest lines.
 export const ASK_MEMORY_TOKENS = 700;
 export const ASK_TAIL_TOKENS = 450;
 export const ASK_TAIL_MAX_LINES = 30;

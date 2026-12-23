@@ -56,9 +56,11 @@ const ROLE_MARKERS: { role: string; re: RegExp }[] = [
   { role: "packgen", re: /You draft answer cards/ },
   { role: "classify", re: /You decide who .{1,60} is talking to/ },
 ];
+/** Tells inferRole what a kind of prompt looks like. For the prompts that carry no role name themselves. */
 export function registerRole(role: string, marker: RegExp | string) {
   ROLE_MARKERS.push({ role, re: typeof marker === "string" ? new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) : marker });
 }
+/** Which job a model call is, from its marker or from the words of its prompt. */
 export function inferRole(system: string, providerOptions?: Record<string, unknown>): string {
   const named = (providerOptions?.wingman as { role?: unknown } | undefined)?.role;
   if (typeof named === "string" && named) return named;

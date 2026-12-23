@@ -9,6 +9,7 @@ import { stripTag } from "../reflex.ts";
 import { clipWords } from "./caps.ts";
 import { isEmptyMemory, type SessionMemory } from "./types.ts";
 
+/** What goes first when the memory is over its budget: from "nobody will miss it" to "better than nothing". */
 export const TRIM_ORDER = ["summaryDetail", "resolvedQuestions", "oldFacts", "handledObjections", "doneCommitments", "summary", "lastResort"] as const;
 export type TrimStep = (typeof TRIM_ORDER)[number];
 export type Rendered = { text: string; tokens: number; /** steps applied, in order; "oldFacts:3" says how many facts went */ trimmed: string[] };
@@ -196,6 +197,7 @@ export function renderMemoryDetailed(m: SessionMemory, budgetTokens: number): Re
   return finish();
 }
 
+/** The memory as prompt text, never over `budgetTokens`. */
 export function renderMemory(m: SessionMemory, budgetTokens: number): string {
   return renderMemoryDetailed(m, budgetTokens).text;
 }

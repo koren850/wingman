@@ -747,7 +747,6 @@ function packPanel() {
   );
 }
 
-/** The guided setup card for Home: three required steps, then "Make it yours" (optional). Null when nothing is left to do (unless the user opened it from Settings). */
 /** The window language picker for the first run (same choice as Settings). Changing it reloads the window. */
 function languageRow() {
   const cur = windowLangChoice();
@@ -759,6 +758,7 @@ function languageRow() {
   sel.addEventListener("change", () => setWindowLanguage(sel.value));
   return h("div", { class: "langrow" }, h("label", { for: "su-lang" }, T("su.lang")), sel);
 }
+/** The guided setup card for Home: three required steps, then "Make it yours" (optional). Null when nothing is left to do (unless the user opened it from Settings). */
 function setupCard() {
   if (isRunning()) return null;
   const d = doc(),

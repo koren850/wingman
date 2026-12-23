@@ -4,6 +4,7 @@
 import { isAgencyTopic } from "../frame.ts";
 import { st } from "./state.ts";
 
+/** Does the text talk about the user's own line of business? */
 export type TopicGate = (text: string) => boolean;
 let gate: TopicGate = (t) => isAgencyTopic(t);
 /** Replaces the topic gate (undefined = back to the pack's topics). */

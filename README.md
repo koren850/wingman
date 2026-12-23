@@ -5,18 +5,18 @@
   </picture>
 </h1>
 
-<p align="center"><b>A live agent for your meetings. It listens, builds context as the meeting goes, and shows short help cards from what happens.</b></p>
+<p align="center"><b>Short answers from your own notes, on your screen, while you are still on the call.</b></p>
 
-<p align="center"><b>Early version (v0.0.3).</b> It works end to end, but the cards are still hit and miss. See <a href="#how-good-is-it">How good is it?</a></p>
+<p align="center"><b>Early version (v0.0.4).</b> It works, but check a price, a date or a promise before you say it. See <a href="#how-good-is-it">How good is it?</a></p>
 
 <p align="center">
-  <img alt="Version 0.0.3, early" src="https://img.shields.io/badge/version-0.0.3%20early-orange.svg">
+  <img alt="Version 0.0.4, early" src="https://img.shields.io/badge/version-0.0.4%20early-orange.svg">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Platforms: macOS 14.2+ (Apple Silicon) and Windows 10/11 (beta)" src="https://img.shields.io/badge/platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20beta-lightgrey.svg">
 </p>
 
 <p align="center">
-  <img src="docs/ux/answer-window-live.png" alt="The Wingman answer window during a call (invented example): a Check card warns that the user made a promise, with chips for waiting cards, a Context button and a Catch me up button" width="560">
+  <img src="docs/ux/answer-window-live.png" alt="The Wingman answer window during a call (invented example): an answer to the other side's question in large text, marked AI · unverified, with an older answer as a small chip under it" width="560">
 </p>
 
 <p align="center">
@@ -24,25 +24,37 @@
   <img src="docs/ux/home-live.png" alt="The Wingman window, Home page, during a live call (invented example)" width="340">
 </p>
 
-Wingman is a desktop app for English and Hebrew calls, for macOS and Windows. It is a live agent for client, support and team meetings. Before a meeting you can give it context: an invite, an email, notes. That is optional. During the meeting it builds context by itself, like a Claude session that listens: who is on the call, what was decided, which numbers were said, what you promised. From what happens, it shows short cards on a second screen. A card can answer a question, warn that a number does not match your notes, or remind you of a topic you wanted to cover. After the call it writes a summary and a follow-up email draft.
+Wingman is a free desktop app for Mac and Windows. It listens to your client, support and team calls, in English and Hebrew. When a short, private hint would help, it shows a card on your second screen:
 
-A **moment** is a point in the call where a short, private nudge would help: a question, an objection, a number, a promise, an open point. Wingman looks at the call as a whole and decides, moment by moment, whether a card helps. Most lines get no card. It does not wait for a question mark. Old lists of question words are kept only as a hint and for the case when the AI is down.
+- **They ask a question.** "Does the business plan cover 15 sites?" You see "Yes, the business plan covers up to 15 sites", from your own price list.
+- **They get a number wrong.** "You keep the backups for sixty days, correct?" You see "Our backups are kept for 30 days, not 60."
+- **They ask something your notes do not say.** You see a safe line such as "I want to check that and come back with an exact answer."
+
+After the call you get a summary, the open promises and a draft of the follow-up email.
 
 ## What you get
 
-- **Live reading is the default.** The AI reads the call as it grows and decides when to help. **Classic** (the older question gate) is a fallback you turn on in the settings file: `moments: {engine: legacy}`. A language-neutral floor keeps working, without AI, when the AI is down.
-- **A memory of the call.** A small model keeps short notes: topic, people, numbers, promises, open questions. Every AI call reads them.
-- **Cards that stay short.** Answer, Check, Prompt and Fact cards. A line is shown whole. Low-confidence cards become small chips, and "Fewer like this" teaches Wingman what you do not want.
-- **Hide all.** One button or Ctrl+Opt+B (Windows: Ctrl+Alt+Shift+B) takes meeting content off your screen and says when it has. Nobody has checked it during a real screen share.
-- **Your own answers first.** A local pack of prepared answers shows with no AI call. A price, a date or a promise that your notes do not back is held back or marked by a check in code. The check is good, not perfect: read before you say a number.
-- **A practice call first.** A pretend client plays through the real window. It is free and needs no keys.
+- **Answers from your notes.** Paste an invite, an email or your price list before the call, or add files. It is optional: Wingman also learns from the call as it goes.
+- **A check on every price, date and promise.** Code compares it with your notes before it shows. What does not match is held back. The check is good, not perfect.
+- **Ask Wingman.** Type or say a question during the call: "What did they say about the deadline?"
+- **Quiet by default.** Most lines get no card. Less certain ones are small chips, and **Fewer like this** teaches Wingman what you do not want.
+- **Hide all.** One button, or Ctrl+Opt+B (Windows: Ctrl+Alt+Shift+B), takes the meeting off your screen and tells you when it has. This has not been tried in a real screen share yet.
+- **A free practice call.** A pretend client talks and the cards appear. No keys, and nothing leaves your computer.
 - **English and Hebrew**, also mixed in one call, with right-to-left text.
+
+## Before you start
+
+- **A Mac** with Apple Silicon and macOS 14.2 or newer, or **Windows 10 or 11** (64-bit, beta: not yet tried on a real PC).
+- **A second screen** is best. With one screen, the answer window stays closed in a real call until you allow it.
+- **The call on this computer** (Zoom, Teams, Meet or any other app). For a call on your phone, see [phone on speaker](docs/USER-GUIDE.md#a-phone-call-on-speaker).
+- **Two keys of your own** for real calls, from Deepgram and Anthropic. A call costs about $1.50 an hour, paid to them. Wingman itself is free.
+- **Tell the people on the call** that you use an assistant, and follow the recording laws that apply to you.
 
 ## Install
 
-**Download it from the [latest release](https://github.com/koren850/wingman/releases/latest).** Later versions show an update button in the app. If the release has no file for your system, [build from source](#build-from-source). With a download you install nothing else: no Node, no Homebrew, no ffmpeg. The answer window is best on a second screen (with one screen it stays closed until you allow it), and live calls need two API keys (see [The two keys](#the-two-keys)). The practice call needs no keys.
+**[Download the latest version](https://github.com/koren850/wingman/releases/latest)**. You install nothing else, and later versions show an update button in the app.
 
-Both downloads are **not signed yet**, so your system warns you once. This is expected. The steps are below.
+The downloads are **not signed yet**, so your system warns you once. This is expected; the steps are below. `SHA256SUMS.txt` on the same page lets you check the file.
 
 ### macOS (14.2 or newer, Apple Silicon)
 
@@ -58,7 +70,7 @@ If an update does not start, Wingman puts the version before it back by itself w
 
 ### Windows (10 or 11, 64-bit) - beta
 
-Windows is a **beta**. The installer is built by CI, but it has not been run on a real Windows PC yet, and the sound capture is untested there. There may be no Windows download yet; then build from source (see [DEVELOPMENT.md](docs/DEVELOPMENT.md#building-from-source-on-windows)). It may fail; please report what you see.
+Windows is a **beta**. The installer is built and tested automatically, but nobody has run it on a real Windows PC with real sound yet. It may fail; please [report what you see](https://github.com/koren850/wingman/issues).
 
 1. Download `Wingman-Setup-<version>-x64.exe` and run it.
 2. If Windows shows "Windows protected your PC" (SmartScreen), press **More info**, then **Run anyway**.
@@ -68,8 +80,6 @@ Windows is a **beta**. The installer is built by CI, but it has not been run on 
 If an update does not start, run the installer of the version before it from the [releases page](https://github.com/koren850/wingman/releases). Your calls and settings stay.
 
 To remove it, use Settings, Apps, Wingman. Your calls and notes stay in `%APPDATA%\Wingman` until you delete that folder.
-
-The Windows app records the microphone and the system audio itself. Audio capture has only been tested with fakes, not yet on a real Windows machine. Help wanted.
 
 ### The two keys
 
@@ -103,6 +113,27 @@ cd wingman && ./install.sh        # macOS: checks the Mac, installs, builds Wing
 
 No Mac at hand? (On Windows, use the [PowerShell steps](docs/DEVELOPMENT.md#building-from-source-on-windows).) `cd app && WINGMAN_SKIP_APP=1 pnpm install && pnpm demo` plays a scripted call in the terminal (about 1 to 2 minutes; run pnpm from `app/` so corepack uses the pinned version). Developers: [DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
+## How good is it?
+
+This is an early version. It has not been used in a call with real people yet. What we know:
+
+- **Test calls with this version** (real speech service, real AI, an invented customer with a computer voice, 23 December 2026): 15 of 17 questions got a useful answer in time, and no wrong price, date or promise was shown. Two answers came too late, on a very busy computer. Three calls are a small test, and real voices are harder.
+- **Speed:** a card usually shows 1 to 2 seconds after the question.
+- **Hearing:** in older tests with computer voices, about 92 percent of the words were right in English, and 77 to 83 percent in Hebrew. Check numbers you hear in Hebrew.
+- **Where it is still weak:** prices in tables or CSV lists are often not matched. In Hebrew, write "לקוח:" before a client's name above their prices, or the price can be taken for another client's. In a larger test with v0.0.1, only a quarter to a third of all cards were rated useful, and that test was not repeated.
+
+Treat every card as a hint. All numbers, how they were measured and what is still open: [Roadmap](docs/ROADMAP.md#evidence-so-far).
+
+## Privacy
+
+- **During a call**, the sound of both sides goes to Deepgram to become text. The text, your meeting notes and the files you attach go to Anthropic for the cards and the summary; notes and files already go when you press **Prepare**.
+- **Deepgram may use the audio to improve its models** unless you turn that off under Settings, Privacy.
+- **Saved only on your computer**: calls, summaries, notes and keys. Audio is never saved. There is no Wingman account and no tracking.
+- **When the app opens** it asks GitHub for the newest version. You can turn that off.
+- **Only if you use them**, three features contact other addresses: a web page as context, a calendar link, and web lookup.
+
+Practice mode is for rehearsal, not for real exams or interviews. Details: [Privacy and security](docs/PRIVACY-AND-SECURITY.md).
+
 ## How it works
 
 ```mermaid
@@ -118,45 +149,23 @@ flowchart LR
   guards --> win["Cards on your second screen"]
 ```
 
-Two audio streams keep who said what. A shared call memory (topic, people, numbers, promises, open questions) is updated while the call runs (at most every 20 seconds, when enough new words were said) and feeds every AI call, so the AI knows what happened earlier in the call. Optional context you add before the meeting is the first thing in that memory. A health ladder keeps the call useful when a service fails: without AI, prepared answers and the language-neutral floor still work. More: [Architecture](docs/ARCHITECTURE.md).
-
-## How good is it?
-
-This is an early release (v0.0.3). Read this before you rely on it. It has not been used in a call with real people yet, and Windows has not run on a real PC.
-
-**This version**, in short test calls with the real speech service and the real AI (an invented customer with a computer voice): in the last three-call round, 12 of 17 questions got a useful answer. The others got none or a vague one, and one small card said that something was included when the notes did not say so. The checks were made stricter after that round. Some wrong answers can still pass, for example when one sentence of your notes holds two prices.
-
-**Measured with v0.0.1** and not measured again:
-
-- The plumbing works. In short test calls with the real speech service and the real AI (invented scripts, text-to-speech voices), nothing crashed, questions in English and Hebrew were heard, a prepared card showed in under a second, and an AI card in about 1 to 3.5 seconds (slow cases took up to about 5 seconds).
-- Speech to text was right for about 92 percent of the words in English and 77 to 83 percent in Hebrew, on those synthetic voices.
-- Card quality is not proven. A replay of the real AI against 32 invented test meetings passes 3 to 6 of 16 release lines (the result moves between recordings): cost and language pass, but too few cards hit the expected moment (precision 8 to 12 percent, recall about 5 percent), and a model judge rated a quarter to a third of the cards useful. Treat every card as a hint and check it before you say it. The numbers are on the [Roadmap](docs/ROADMAP.md#evidence-so-far).
-
-Cost, measured in short test calls: about $1.40 to $1.50 an hour in total, of which about 90 percent is speech to text. The AI part is about 5 to 20 cents an hour.
-
-## Privacy and responsible use
-
-Audio goes to Deepgram to be transcribed. Call text goes to Anthropic for cards and the summary. By default nothing else is sent about you or your calls: no telemetry, no account. When the app opens it asks GitHub for the newest version (you can turn this off). Three opt-in features contact the hosts you give them: a web address as context, a calendar .ics link, and web lookup (off by default). Audio is never saved. Tell the people on the call that you use an assistant, and follow the recording laws that apply to you. Practice mode is for rehearsal, not for real exams or interviews. Details: [Privacy and security](docs/PRIVACY-AND-SECURITY.md).
+Each side has its own audio stream, so Wingman knows who said what. A small memory of the call (topic, people, numbers, promises, open questions) grows as you talk, and every answer is written with it. If the AI is down, your prepared answers still work. More: [Architecture](docs/ARCHITECTURE.md).
 
 ## Guides
 
-- Use it: [Getting started](docs/GETTING-STARTED.md), [User guide](docs/USER-GUIDE.md), [Call-day checklist](app/CALL-DAY.md), [Troubleshooting](docs/TROUBLESHOOTING.md)
-- Make it yours: [Pack format](docs/PACK-FORMAT.md), [Examples](docs/EXAMPLES.md), [Settings and hotkeys](app/README.md)
-- How it works: [Architecture](docs/ARCHITECTURE.md), [Decisions](docs/DECISIONS.md), [Privacy and security](docs/PRIVACY-AND-SECURITY.md)
-- Project: [Roadmap and known limits](docs/ROADMAP.md), [Changelog](CHANGELOG.md), [Development](docs/DEVELOPMENT.md), [Recording evals](docs/RECORDING-EVALS.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md)
-
-## Platforms
-
-macOS 14.2 or newer (Apple Silicon) and Windows 10 or 11 (64-bit) have a downloadable app. Both are unsigned for now. The engine and the offline demo also run on Linux (CI), but there is no Linux app. Windows records the microphone and the system audio inside the app (Electron loopback); this path is tested with fakes only and has not run on a real Windows machine yet. Help wanted.
+- **Use it:** [Getting started](docs/GETTING-STARTED.md), [User guide](docs/USER-GUIDE.md), [Call-day checklist](app/CALL-DAY.md), [Troubleshooting](docs/TROUBLESHOOTING.md)
+- **Make it yours:** [Pack format](docs/PACK-FORMAT.md), [Examples](docs/EXAMPLES.md), [Settings and hotkeys](app/README.md)
+- **How it works:** [Architecture](docs/ARCHITECTURE.md), [Decisions](docs/DECISIONS.md), [Privacy and security](docs/PRIVACY-AND-SECURITY.md)
+- **Project:** [Roadmap and known limits](docs/ROADMAP.md), [Changelog](CHANGELOG.md), [Development](docs/DEVELOPMENT.md), [Recording evals](docs/RECORDING-EVALS.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md)
 
 ## Languages
 
-English and Hebrew, and calls that mix them. The window and the answer window have both languages, with right-to-left layout. The language of the call is set under Settings, "Language the call is heard in" (`multi` by default, which hears both).
+English and Hebrew, and calls that mix them. The window and the answer window have both languages, with right-to-left layout. Wingman hears both by default; you can set one language under Settings.
 
-Other languages are not supported yet: Wingman shows a notice and suggests no lines to say while the call is in another language, because its price, date and promise checks read English and Hebrew only. Other cards may still appear. More languages are planned. Speech to text and the AI already handle many languages, so the work is in Wingman's own language files: the question hints and the price, date and promise guards live in `app/src/lang/`, one file per language, and the window texts live in the `strings` files. The steps are in [DEVELOPMENT.md](docs/DEVELOPMENT.md#adding-a-language).
+Other languages are not supported yet: Wingman says so and suggests no lines to say, because its price, date and promise checks read English and Hebrew only. Each language is one set of files; [how to add one](docs/DEVELOPMENT.md#adding-a-language).
 
 ## How it was built
 
 Wingman is a solo project by [koren850](https://github.com/koren850), built with [Claude Code](https://claude.com/claude-code) as the coding agent. The decisions, trade-offs and quality bars are written down in [docs/DECISIONS.md](docs/DECISIONS.md). MIT license, see [LICENSE](LICENSE).
 
-This is an early release. Wingman is not affiliated with Zoom, Microsoft, Google, Anthropic, Deepgram or Clari.
+Wingman is not affiliated with Zoom, Microsoft, Google, Anthropic, Deepgram or Clari.

@@ -2,7 +2,22 @@
 // Answer window v2 model: pure logic, no DOM. Classic script in the page (window.WingmanV2), require() in tests.
 // It decides which card is the hero, which ones wait as chips, how a card dims and leaves, and what the card controls send.
 // Rows follow the card row v2 contract: kind, value, why, more, ref, closes, pinned. Rows without those fields are legacy and are not handled here.
+//
+// The life of a card on the Board:
+//   apply     a row comes in: makeEntry builds the card, _place decides if it takes the main seat, else it waits as a chip on the rail
+//   tick      called by the page on a timer: an old answer folds into a chip, a closed card leaves, a waiting answer takes over
+//   close     the engine says it is over (answered, topic, time): the card dims, stays a few seconds with the reason, then leaves
+//   remove    it goes to the history, from where restoreLast can bring it back for 30 seconds
+//
+// Terms:
+//   hero      the one large card (heroId). "seat" is its place on the screen
+//   chip      a waiting card, shown by its label only; the rail holds the first MAX_RAIL chips, the rest are behind "+N"
+//   live/dim  the two states of a card. "dim" is closed and about to leave
+//   collapsed an answer older than COLLAPSE_MS: a chip until the user opens it
+//   picked    the user tapped a chip to make it the hero; pinned: the user keeps it, only the user lets it go
+// Sections: constants, card text, the Board, view rows, controls, what the window shows.
 (function (root) {
+  // ---- constants (times in ms) ----
   const { KINDS, CLOSES, kindOf, placementOf, detailOf } = typeof require === "function" ? require("../shared/cardrow.js") : root.WingmanCard;
   /** Check is never hidden by the cap and wins the hero; Fact is a chip only. */
   const KIND_RANK = { check: 3, answer: 2, prompt: 1, fact: 0 };
@@ -27,11 +42,13 @@
   const COLLAPSE_MS = 6 * 60 * 1000; // after this an answer or prompt is only a chip (checks and pinned cards stay)
   const PAUSE_MS = 90 * 1000; // a card after this much quiet is the "first after a pause": the screen reader hears it
   const HINT_CARDS = 3; // the key hints show for this many cards of the app's life
+  /** Where a card's content comes from, as the row says it (`src`): the prepared meeting, this call, the user's own data, the notes, a past call. */
   const SRC = ["brief", "call", "you", "notes", "past"];
   const MAX_HISTORY = 20;
   const RATINGS = ["useful", "not_useful", "fewer", "none"];
   const EVENTS = ["pin", "unpin", "dismiss", "recap"];
 
+  // ---- card text and age: small rules without state ----
   const isObj = (x) => x && typeof x === "object";
   const str = (x) => (typeof x === "string" ? x : "");
 
@@ -51,10 +68,12 @@
     );
   }
 
+  /** Usefulness from the model, 0 to 3. A row without one counts as 1. */
   const valueOf = (row) => {
     const v = Number(row && row.value);
     return Number.isFinite(v) ? Math.max(0, Math.min(3, Math.round(v))) : 1;
   };
+  /** One number to compare two cards: the kind first, then the value. */
   const rankOf = (kind, value) => (KIND_RANK[kind] ?? 0) * 10 + value;
 
   /** The line to say, whole: spaces folded, nothing cut. The page clamps long text to 3 lines and offers More; the model never sees an ellipsis we added. */
@@ -120,6 +139,7 @@
     }
   }
 
+  // ---- the Board ----
   /** Builds the board entry for a row. */
   function makeEntry(row, now) {
     const kind = kindOf(row);
@@ -282,6 +302,7 @@
       }
       return best;
     }
+    /** When the seat is empty, the best waiting card takes it. */
     _fill() {
       if (!this.heroId || !this.cards.has(this.heroId)) {
         const b = this._best();
@@ -416,6 +437,7 @@
       this._trim(now);
       return e;
     }
+    /** Pins or unpins a card. Returns the new state. */
     togglePin(id) {
       const e = this.cards.get(String(id));
       if (!e) return false;
@@ -464,11 +486,13 @@
       this.cards.delete(hero.id);
       this._toHistory(hero, "dismissed", now);
     }
+    /** Newest first. The entry goes with it, so restoreLast can put the card back as it was. A fact is not kept. */
     _toHistory(e, reason, now) {
       if (e.kind === "fact") return;
       this.history.unshift({ id: e.id, kind: e.kind, head: e.head, label: e.label, reason, at: now, entry: e });
       this.history.length = Math.min(this.history.length, MAX_HISTORY);
     }
+    /** Everything goes, history, ratings and pins too: a new call. */
     clear() {
       this.cards.clear();
       this.heroId = "";

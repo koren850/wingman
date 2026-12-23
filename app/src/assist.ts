@@ -13,6 +13,7 @@ import { guard, guardPromise } from "./guards.ts";
 
 /** Who a question from the user is meant for. "unsure" means the local cues could not tell. */
 export type Audience = "assistant" | "other" | "unsure";
+/** `reason` names the rule, for the log. */
 export type AudienceResult = { audience: Audience; reason: string };
 
 /** Words that mean "the other side": plural you, "your team", or a request addressed to one person. */

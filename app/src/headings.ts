@@ -1,5 +1,20 @@
 // Which lines of the user's notes stand above a line: "Client: Globex", "# Globex", "Globex:" or a short line over a list. The line itself often does not repeat
 // the name, so without this a price of one client looks like a price for everyone. Text only, one pass, no meaning is judged here (grounding.ts does that).
+//
+// headsOf goes down the lines with a stack of the headings that hold now. For each line, in order:
+//   1. A source break or an empty line ends what must end there.
+//   2. Headings end by themselves: with their list, with their indented lines, or at the next question.
+//   3. The line is one of: a question ("Q: ..."), Markdown ("# Globex"), a label ("Client: Globex"), a title ("Hosting:", or "Globex" over a list),
+//      or plain text.
+//   4. A new heading takes the place of the last one of its kind, and is pushed.
+//
+//   # Prices
+//   Client: Globex
+//   Hosting:
+//   - $50 per month      above this line: "Prices", "Globex", "Hosting"
+//
+//   Client: Acme
+//   Hosting is $90       above this line: "Prices", "Acme"
 import { LANGUAGES } from "./lang/index.ts";
 
 /** Between two sources of the user's material (a file, a note, a prepared card): a heading of one never stands above a line of the next. */
@@ -8,6 +23,7 @@ export const SOURCE_BREAK = "\u001e";
 /** A line that says who the user is: a heading with this name is never another client. Written by the engine, from the profile. */
 export const OWN_NAME = "\u001f";
 
+/** One heading at one place in the notes. */
 export type Head = {
   text: string;
   /** "client" for a label, "##" for a Markdown heading, "" for a title: a line with a colon at its end, or a short line. */
@@ -25,8 +41,11 @@ export type Head = {
 const LABELS = LANGUAGES.map((l) => l.claims.label);
 const MINE = LANGUAGES.map((l) => l.claims.mineHead);
 const QUESTION = LANGUAGES.map((l) => l.claims.questionLine);
+/** "- hosting", "• hosting", "3. hosting", "3) hosting" */
 const BULLET = /^\s*(?:[-*•–]|\p{Nd}{1,2}[.)])\s+/u;
+/** A line that ends with a colon is a title up to this many words ... */
 const MAX_TITLE_WORDS = 6;
+/** ... and one without a colon up to this many: "Old Town" over a list. */
 const MAX_SHORT_WORDS = 3;
 const indentOf = (line: string) => line.length - line.trimStart().length;
 const wordCount = (s: string) => s.split(/\s+/).length;
@@ -38,6 +57,7 @@ function labelOf(text: string): { key: string; value: string } | undefined {
   return { key: m[1]!.toLowerCase(), value: m[2]!.trim() };
 }
 
+/** Lower case, single spaces and one space at each end, so `includes` finds whole words only: "Globex" is not in "Globexia". */
 const plainWords = (s: string) => ` ${(s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ")} `;
 /** The headings in `text` that name the user: the whole heading stands in one of `names` (the user's name, or a sentence about the business). */
 export function ownHeadings(text: string, names: readonly string[]): string[] {
@@ -48,7 +68,9 @@ export function ownHeadings(text: string, names: readonly string[]): string[] {
 
 /** For each line, the headings above it, the outermost first. A label also stands over the rest of its own line. */
 export function headsOf(lines: readonly string[]): Head[][] {
+  // the headings that hold now, the outermost first
   let stack: Head[] = [];
+  // the headings of each kind on the top level, and the same inside each heading: they become `siblings`
   let families = new Map<string, Set<string>>();
   let top = new Map<Head, Map<string, Set<string>>>();
   const push = (h: Omit<Head, "siblings" | "live">) => {
@@ -58,7 +80,9 @@ export function headsOf(lines: readonly string[]): Head[][] {
     family.set(h.kind, siblings.add(h.text));
     stack.push({ ...h, siblings, live: true });
   };
+  // the last line was empty (or there is none yet)
   let afterBlank = true;
+  // the last line with text was a heading
   let afterHead = false;
   /** Ends the first heading that `ends` picks, and all inside it. */
   const cut = (ends: (h: Head) => boolean) => {
@@ -102,7 +126,9 @@ export function headsOf(lines: readonly string[]): Head[][] {
     }
     const md = /^\s*(#{1,6})\s+(.+)$/.exec(line);
     const label = md ? undefined : labelOf(text);
+    // "Hosting:". With a figure in it ("Setup $500:") it is a line of its own
     const colon = !md && !label && /:$/.test(text) && !/\p{Nd}/u.test(text) && wordCount(text) <= MAX_TITLE_WORDS;
+    // "Globex" with no colon: a title only when what follows looks like its content (a list, indented lines, or text after an empty line above)
     const short =
       !md &&
       !label &&

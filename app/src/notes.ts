@@ -7,6 +7,7 @@ import { untag } from "./reflex.ts";
 import { getProfile, userName } from "./profile.ts";
 import { callLanguage, type CallLang } from "./calllang.ts";
 
+/** The prompt for the live notes. Written for the language of the call. */
 export const notesSystem = (lang: CallLang = "he"): string => {
   const P = getProfile(),
     u = userName(P),
