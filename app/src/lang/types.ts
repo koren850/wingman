@@ -53,8 +53,46 @@ export type ClaimWords = {
   notSubject: ReadonlySet<string>;
   /** Units of time: "2 minutes" says nothing about another number of minutes. */
   time: RegExp;
-  /** Number words, two to ten. */
+  /** Number words: two to nineteen as one word, and the tens. "Twenty five" is put together from two of them. */
   digits: Readonly<Record<string, string>>;
+  /** Number and unit written in another way ("one month", "יומיים"), and the same with a digit. */
+  spelled: readonly (readonly [RegExp, string])[];
+  /** The noun of a length of time ("2 months"). The keys are shared by all languages. */
+  timeUnits: Readonly<Record<"second" | "minute" | "hour" | "day" | "week" | "month" | "quarter" | "year", RegExp>>;
+  /** The question asks for a count: group 1 is the thing counted. */
+  howMany: RegExp;
+
+  // ---- lines that stand above other lines (headings.ts) ----
+  /** The left side of "Client: Globex": the right side says whom or what the next lines are about. */
+  label: RegExp;
+  /** Heading words that name a part of the document ("Pricing", "Notes"), never a client or a service. */
+  section: ReadonlySet<string>;
+  /** A heading over things that do not count ("Old prices"). */
+  voidHead: RegExp;
+  /** The name of the one it is for ("for Acme", "Acme's"): group 1 or 2. */
+  forWhom: RegExp;
+
+  // ---- the status of a statement: none of these backs a plain yes ----
+  /** Before a figure: it is refused ("we cannot offer"). */
+  refusedBefore: RegExp;
+  /** After a figure: the same ("is not possible"). */
+  refusedAfter: RegExp;
+  /** Only possible, proposed or expected. */
+  tentative: RegExp;
+  /** A sentence that opens as a question, also without a question mark. */
+  asks: RegExp;
+
+  // ---- included or not ----
+  /** Says that something is free. */
+  free: RegExp;
+  /** "The plan includes X": the thing comes after it. */
+  includes: RegExp;
+  /** "The plan does not include X", "except X": the thing comes after it. */
+  excludes: RegExp;
+  /** "X is excluded", "X is not included": the thing comes before it. */
+  excluded: RegExp;
+  /** Such a claim about someone else's offer, or not about an offer at all. */
+  elsewhere: RegExp;
 };
 
 export type Language = {

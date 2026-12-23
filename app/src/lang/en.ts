@@ -279,7 +279,8 @@ export const en: Language = {
       /\b(?:no longer|not valid|not any ?more|cancell?ed|outdated|expired|withdrawn|is wrong|was wrong|is the old|was the old|last year|before the change)\b/iu,
     open: /\b(?:undecided|tbd|to be decided|not (?:yet )?(?:been )?(?:decided|agreed|final|set|known|confirmed)|pending|unknown|still open)\b/iu,
     current: /\b(?:correction|corrected|updated?|actually|changed to|now|new price)\b/iu,
-    joins: /\s+(?:and|but|while)\s+|\s+(?=(?:instead of|rather than)\s)/iu,
+    joins:
+      /\s+(?:and|but|while)\s+|(?<=\b(?:per|an?|each|every)\s\p{L}+|\/\s?\p{L}+|ly)\s+or\s+(?=(?:for\s+)?\p{Sc}\s?\p{Nd})|\s+(?=(?:instead of|rather than)\s)/iu,
     link: new Set("the a an of for to with our your my their this that".split(" ")),
     covered:
       /\b(?:included|covered|part of (?:the|our|your) \w+)\b|\bfree\b(?!\s+(?:to|on|from|until|trial)\b)|\b(?:plan|package|price|subscription|service|fee)\s+(?:also\s+)?(?:includes?|covers?|comes with)\b/iu,
@@ -297,6 +298,69 @@ export const en: Language = {
     atMost: /\b(?:up to|at most|no more than|maximum(?: of)?|capped at)\s*$/iu,
     given: /\b(?:for|with|if|at|your|those|these|you have|you need|you want)\s+(?:(?:the|your|all|about|around)\s+){0,2}$/iu,
     time: /^(?:second|minute|hour|day|week|month|year|quarter)s?$/iu,
-    digits: { two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" },
+    digits: {
+      two: "2",
+      three: "3",
+      four: "4",
+      five: "5",
+      six: "6",
+      seven: "7",
+      eight: "8",
+      nine: "9",
+      ten: "10",
+      eleven: "11",
+      twelve: "12",
+      thirteen: "13",
+      fourteen: "14",
+      fifteen: "15",
+      sixteen: "16",
+      seventeen: "17",
+      eighteen: "18",
+      nineteen: "19",
+      twenty: "20",
+      thirty: "30",
+      forty: "40",
+      fifty: "50",
+      sixty: "60",
+      seventy: "70",
+      eighty: "80",
+      ninety: "90",
+    },
+    spelled: [[/\bone(?=\s+(?:second|minute|hour|day|week|month|quarter|year)\b)/giu, "1"]],
+    timeUnits: {
+      second: /^sec(?:ond)?s?$/iu,
+      minute: /^min(?:ute)?s?$/iu,
+      hour: /^(?:hour|hr)s?$/iu,
+      day: /^days?$/iu,
+      week: /^weeks?$/iu,
+      month: /^months?$/iu,
+      quarter: /^quarters?$/iu,
+      year: /^(?:year|yr)s?$/iu,
+    },
+    howMany: /\bhow many\s+(\p{L}+)/iu,
+    label:
+      /^(?:(?:the|our|for)\s+)?(?:client|customer|company|account|project|plan|package|tier|product|service|site|supplier|vendor|prospect|lead)(?:\s+name)?$/iu,
+    section: new Set(
+      "pricing list lists note notes summary overview details detail background terms general info information agenda faq scope included includes services products plans basics facts numbers figures proposal quote contract offer our your hourly one-time extras add-ons addons options current final agreed".split(
+        " ",
+      ),
+    ),
+    voidHead:
+      /^(?:(?:not|never|don['’]t|do not)\b(?!\s+(?:yet\s+)?(?:includ|cover|free|part))|no longer\b|(?:old|previous|former|expired|outdated|cancell?ed|rejected|declined)\b)/iu,
+    forWhom: /\bfor\s+(\p{Lu}[\p{L}\p{N}]+)|(?<=\p{L}\s)(\p{Lu}[\p{L}\p{N}]+)['’]s\b/gu,
+    refusedBefore: /\b(?:cannot|can['’]t|couldn['’]t|unable to|refus(?:e|es|ed) to|declin(?:e|es|ed) to|rejected|declined|ruled out|no way)\b/iu,
+    refusedAfter:
+      /\b(?:not (?:possible|available|an option|acceptable|on offer|offered)|impossible|unavailable|rejected|declined|refused|ruled out|out of the question|(?:cannot|can['’]t) be (?:offered|done|given))\b/iu,
+    // "may" is also a month ("by May", "early May"), and a permission ("you may cancel")
+    tentative:
+      /(?<=\b(?!(?:in|on|by|of|to|from|until|till|since|before|after|and|or|this|next|last|early|mid|late|end|you|party)\b)\p{L}+\s)may\s+(?=\p{L})(?!be\s+(?:made|paid|used|split|cancell?ed)\b)|^may\s+(?:be|not)\b|\b(?:might|could|maybe|perhaps|possibly|probably|likely|tentative(?:ly)?|hopefully|not sure|unsure|should be|expect(?:ed)? to|expected|propos(?:e|es|ed|ing)|suggest(?:s|ed|ing)?|consider(?:ing)?|thinking (?:of|about)|to be confirmed|tbc|ideas?|open questions?)\b|^proposal\s*:/iu,
+    asks: /^(?:(?:so|and|but|or|also)\s+)?(?:(?:can|could|should|shall|may|is|are|do|does|did|will|would)\s+(?:we|i|you|they|he|she|it|there|this|that|the|our|your)|what if|how about|what about|why not)\b/iu,
+    free: /\bfree\b/iu,
+    includes: /\b(?:includ(?:e|es|ing)|covers?|comes? with|contains?|free(?=\s+(?!of|for|with|to|on|from|until|trial|and|but|in|as)\p{L}))\b/iu,
+    excludes:
+      /\b(?:exclud(?:e|es|ing)|(?:not|never|no longer|\w+n['’]t)\s+(?:\w+\s+)?(?:includ(?:e|es|ing)|cover(?:ing)?|come with|contain)|except(?: for)?|other than|without|(?<!\b(?:no|not|without|\w+n['’]t)\s(?:\w+\s)?)extra (?:charge|cost|fee) for)\b/iu,
+    excluded:
+      /\b(?:excluded|(?:not|never|no longer|\w+n['’]t)\s+(?!only\b|just\b)(?:\w+\s+){0,2}(?:included|covered|free|part of)|(?<!\b(?:no|not|never|without|\w+n['’]t)\s(?:\w+\s)?)(?:costs? extra|is extra|are extra|extra (?:charge|cost|fee)|(?:charged|billed|sold|priced) separately))\b/iu,
+    elsewhere: /\b(?:their|theirs|they)\b|\b(?:i|we|it)\s+(?:\w+\s+)?covered\b/iu,
   },
 };

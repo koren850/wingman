@@ -19,7 +19,7 @@ import {
   brief,
   briefArg,
   contextNotes,
-  ownBackground,
+  attachFiles,
   prepared,
   bank,
   intake,
@@ -48,6 +48,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEmptyMemory } from "../session/types.ts";
 import { evidence, uncovered } from "../grounding.ts";
+import { SOURCE_BREAK } from "../headings.ts";
 import { guardGrounded } from "../guards.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
@@ -332,15 +333,16 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
   if (m.tag !== "ANS" && m.say && ref && wrongTextLanguage(ref, m.say)) return { ok: false, why: "language" };
   if (!spoken) return { ok: true };
   // A figure, date or promise may stay only when the user's own material states it about the same thing (grounding.ts). Anything else is still a stall.
-  if (m.tag === "ANS" && m.conf === "low" && uncovered(m.say, ownMaterial(), question)) return { ok: false, why: "guard:uncovered" };
-  const own = guardGrounded(m.say, ownMaterial(), question);
+  const mine = ownMaterial();
+  if (m.tag === "ANS" && m.conf === "low" && uncovered(m.say, mine, question)) return { ok: false, why: "guard:uncovered" };
+  const own = guardGrounded(m.say, mine, question);
   return own.ok ? { ok: true } : { ok: false, why: `guard:${own.rule}` };
 }
 /** The user's own text for this call: typed notes, the brief, background files, the facts the user or the brief gave, the prepared cards and what the user said in this call. Never what the other side said. */
 export function ownMaterial(): string {
   return ownSources()
     .map((s) => s.text)
-    .join("\n");
+    .join(`\n${SOURCE_BREAK}\n`);
 }
 /** The same, with where each part comes from. */
 function ownSources(): { from: string; text: string }[] {
@@ -350,11 +352,23 @@ function ownSources(): { from: string; text: string }[] {
     .filter((l) => l.ch === "me")
     .map((l) => l.text);
   const as = (from: string, texts: readonly string[]) => texts.filter(Boolean).map((text) => ({ from, text }));
+  // The notes of the plan are one text that was cut into lines, so a heading in it stands above the lines after it. The copies of single lines
+  // (in contextNotes and in the memory) are left out: they have lost their heading.
+  const planNotes = (brief?.notes ?? []).join("\n");
+  const files = attachFiles.filter((f) => !f.theirs);
+  const documents = [planNotes, ...files.map((f) => f.text)].map(clean);
+  const isCopy = (text: string) => documents.some((d) => d.includes(clean(text)));
   return [
-    ...as("notes", contextNotes),
-    ...as("plan", [brief?.goal ?? "", ...(brief?.notes ?? []), ...(brief?.mustCover ?? [])]),
-    ...as("background", [ownBackground]),
-    ...m.facts.filter((f) => f.src === "user" || (f.src === "brief" && !f.theirs)).map((f) => ({ from: `memory:${f.id}`, text: f.text })),
+    ...as(
+      "notes",
+      contextNotes.filter((t) => !isCopy(t)),
+    ),
+    ...as("plan", [brief?.goal ?? "", planNotes, ...(brief?.mustCover ?? [])]),
+    ...as(
+      "background",
+      files.flatMap((f) => [f.name, f.text]),
+    ),
+    ...m.facts.filter((f) => f.src === "user" || (f.src === "brief" && !f.theirs && !isCopy(f.text))).map((f) => ({ from: `memory:${f.id}`, text: f.text })),
     ...as(
       "plan",
       // the agenda Prepare's model wrote is not the user's words
