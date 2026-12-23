@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.0.3 - 2026-12-22
+## 0.0.3 - 2026-12-23
 
 The first public version with files to download. 0.0.2 was built and checked, but an audit found the problems below before it went out. It is still an early version: card quality with the real AI is not proven. Check a price, a date or a limit against your own notes before you say it.
 
@@ -35,6 +35,8 @@ The first public version with files to download. 0.0.2 was built and checked, bu
 - The Privacy page says what is sent: the sound of both sides goes to Deepgram during a call. The choice to keep it out of Deepgram's training is on that page.
 - An answer that the AI labelled in an unexpected way is shown, not dropped. The summary lists a question or a task once.
 - The Summary tab opens with the summary and what was agreed. The key bar names the right key for More. When the AI is paused, the answer window says why.
+- The first screen says what Wingman does and how long the setup takes. The setup and review texts no longer say things that are not so, and a call that waits for you no longer says it is listening.
+- The "Help engine" tab in Settings is now called "AI and cost". A failed summary no longer shows in green.
 - Hebrew: bullets are no longer cut off, the arrow keys move the right way, and "suggestion" no longer reads as a price offer.
 - Windows: Stop no longer cuts off a long summary, and the screen stays awake during a call (not tried on a real PC).
 - Deleting a prepared meeting also removes it from the recent ones. Notifications no longer name a client or a meeting. The Clear key empties the whole card area.
