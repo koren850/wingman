@@ -1287,7 +1287,7 @@
     "set.onPage": "On this page",
     "set.engine.note": "These choices decide when Wingman uses the AI and how much it may spend.",
     "set.privacy.note":
-      "The other side does not get your cards or notes. During a call, the sound of both sides goes to Deepgram to become text, and text goes to Anthropic for answers and the summary. Calls, notes and keys are saved only on this computer.",
+      "The other side does not get your cards or notes. During a call, the sound of both sides goes to your speech service (Deepgram, unless you changed it) to become text, and text goes to your AI service (Anthropic, unless you changed it) for answers and the summary. Calls, notes and keys are saved only on this computer.",
     "knows.kind": "Call type",
     "knows.kindNote": "Wingman's guess from your text. You can change it on the meeting or during the call.",
     "review.sub": "Check this before the call. Untick a line to leave it out, or edit it. You can also start now without a review.",
@@ -1486,7 +1486,7 @@
     "wiz.sys.why": "Hears the other people on the call.",
     "wiz.sys.open": "Open System Audio settings",
     "wiz.sys.ack": "OK, go on",
-    "wiz.sys.acked": "macOS will ask on your first call",
+    "wiz.sys.acked": "Checked on your first call",
     "wiz.sys.restart":
       "If the other side is still not heard in your first real call, quit Wingman and open it again. macOS applies the change only to an app that starts again.",
     "wiz.sys.none": "Nothing to allow",

@@ -616,3 +616,28 @@ test("the line before a short question: only of the same side, and only for one 
   assert.equal(askedWith("Correct?", [{ side: "me", text: "I said so." }, them("Correct?")]), "Correct?");
   assert.equal(askedWith("נכון?", [them("זה עולה 640 שקלים."), them("נכון?")]), "זה עולה 640 שקלים. נכון?");
 });
+
+test("the line before a short question never vouches for a price of something else", async () => {
+  for (const [before, asked, shown] of [
+    ["We already pay someone for hosting.", "And design?", false],
+    ["So hosting is $50 per month.", "Correct?", true],
+  ] as const) {
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "SKIP");
+    e.pm.reply(
+      { role: "moment", user: new RegExp(`<trigger>[^<]*${asked.replace("?", "\\?")}</trigger>`) },
+      reply("ANS", shown ? "Yes, hosting is $50 per month." : "It is $50 per month."),
+    );
+    e.say("me", "Hosting is $50 per month.");
+    await e.vc.advance(12_000);
+    e.say("them", before);
+    await e.vc.advance(300);
+    e.say("them", asked);
+    await e.vc.advance(3000);
+    assert.equal(
+      e.screen().some((c) => String(c.say).includes("$50")),
+      shown,
+      `${before} ${asked} ${JSON.stringify(e.screen().map((c) => c.say))}`,
+    );
+  }
+});

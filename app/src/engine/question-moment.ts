@@ -230,7 +230,10 @@ function presentMoment(t: Turn, m0: Moment) {
     return;
   }
   // A text card. ANS and REPLY are lines the user may say aloud: they pass the guards (price, date, promise) and the language check.
-  const ok = sayAllowed(m, t.asked ?? t.r.text);
+  // Both must hold. The line before it can name the subject ("The premium plan is $180. Correct?"), but it never vouches for a figure about something
+  // else ("We pay for hosting. And design?").
+  const alone = sayAllowed(m, t.r.text);
+  const ok = alone.ok && t.asked && t.asked !== t.r.text ? sayAllowed(m, t.asked) : alone;
   if (!ok.ok) {
     log.write("events", { type: ok.why!.startsWith("guard") ? "guard" : "reflex.discard", turnId: t.id, rule: ok.why, why: ok.why });
     if (ok.why!.startsWith("guard") && !t.noStall) {

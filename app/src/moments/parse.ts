@@ -426,7 +426,9 @@ export function replyBelowRemark(reply: string, truncated = false): Moment | und
   if (truncated) rows.pop(); // the last line was cut; the lines before it are whole
   for (let i = 1; i < rows.length; i++) {
     if (!/^(?:ANS|REPLY|STALL \w+)$/.test(rows[i]!.trim())) continue;
-    const p = parseMomentStream(rows.slice(i).join("\n"), true);
+    const block = rows.slice(i).join("\n");
+    if (/\bSKIP\b/.test(block)) continue; // taken back again
+    const p = parseMomentStream(block, true);
     if (!p.errors.length && p.moment && p.moment.tag !== "SKIP" && p.fields.say && p.fields.value !== undefined && p.fields.aim) return p.moment;
   }
   return undefined;

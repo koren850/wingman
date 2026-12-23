@@ -224,8 +224,9 @@ function renderRetrieved(hits: { chunk: Chunk }[], allowance: number): { text: s
 const renderTrigger = (t: string, allowance: number, ending = ""): string => {
   const body = esc(t).replace(/\s+/g, " ").trim();
   const wrap = (b: string) => `\n<trigger>${b}</trigger>${ending ? `\n${ending}` : ""}`;
-  if (estimateTokens(wrap("")) > allowance) return "";
-  return wrap(truncateToTokens(body, allowance - estimateTokens(wrap(""))));
+  const frame = estimateTokens("\n<trigger></trigger>"); // our own ending is not taken off the question
+  if (frame > allowance) return "";
+  return wrap(truncateToTokens(body, allowance - frame));
 };
 
 export function buildContext(inp: ContextInput): ContextOutput {
@@ -303,7 +304,7 @@ export function buildContext(inp: ContextInput): ContextOutput {
         al.roleInstructions = cutTo(estimateTokens(made.role));
         break;
       case "trigger":
-        al.trigger = cutTo(estimateTokens(made.trig));
+        al.trigger = cutTo(estimateTokens(made.trig) - (inp.ending ? estimateTokens(`\n${inp.ending}`) : 0));
         break;
       case "shared":
         break;

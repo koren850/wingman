@@ -92,6 +92,7 @@ test("a whole reply under a remark is used for a direct question; a half one, or
     "BANK 1\nHmm, no. Wait, there is no bank list.\n\nANS\nVALUE: 3\nAIM: me\nCONF: high\nSAY: The business plan is $180 per month.\nLABEL: Plan price\nMORE:\n- Includes da";
   assert.equal(replyBelowRemark(back, true)?.say, "The business plan is $180 per month.", "cut off after the line to say");
   assert.equal(replyBelowRemark("Hmm.\nANS\nVALUE: 3\nAIM: me\nSAY: The business pl", true), undefined, "cut off inside it");
+  assert.equal(replyBelowRemark("Not sure.\nANS\nVALUE: 1\nAIM: me\nSAY: Yes, we do.\n\nActually, SKIP"), undefined, "taken back again");
   assert.equal(replyBelowRemark("I can't tell from the notes.\nANS\nVALUE: 3\n"), undefined, "no line to say");
   assert.equal(replyBelowRemark("I would write ANS here, but the notes do not say.\nVALUE: 3\nAIM: me\nSAY: Yes.\n"), undefined, "no verdict line");
   assert.equal(replyBelowRemark("ANS\nVALUE: 3\nAIM: me\nSAY: Yes, we do.\n"), undefined, "nothing above it: the normal path reads it");
