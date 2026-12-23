@@ -11,7 +11,7 @@ For each file, in this order:
 
 The example never fills a gap in your pack. If your pack has `bank.yaml` but no `topics.txt`, no words count as "about your services" until you add the file. The Readiness check lists every file that is missing and what that means.
 
-The easy way: open the app, **Setup guide, Starter answers**, pick a starter and press **Copy to my folder**. Starters (in `app/data/starter-packs/`, all invented, in Hebrew with English versions in `bank.en.yaml`): sales (B2B software), customer support, job interview practice (practice mode only), and an empty pack with only the safe "check and come back" cards. The web hosting example is the fifth choice. Then edit the copies. Changes apply to the next call.
+The easy way: open the app, **Settings, Setup guide, Starter answers**, pick a starter and press **Copy to my folder**. Starters (in `app/data/starter-packs/`, all invented, in Hebrew with English versions in `bank.en.yaml`): sales (B2B software), customer support, job interview practice (practice mode only), and an empty pack with only the safe "check and come back" cards. The web hosting example is the fifth choice. Then edit the copies. Changes apply to the next call.
 
 ## The files
 
@@ -128,7 +128,7 @@ A **mode** tells Wingman how to behave for one kind of call: how much to say, an
 
 At most 6 modes are used. A mode never lets a price, date or promise through: the guards run after every mode. A prepared meeting stores its mode. A locked mode is not changed by Wingman's later guess about the kind of call.
 
-Choose a mode in a live call with `mode <id>` through the control socket, or `mode auto` to let Wingman guess again. An unknown id is refused. There is no example file in the example pack, so nobody gets a mode they did not write.
+Choose a mode in the list next to a meeting on Home, or on the **So far** card during a call. **Auto** lets Wingman guess again. There is no example file in the example pack, so nobody gets a mode they did not write.
 
 ## Cards for a practice meeting
 

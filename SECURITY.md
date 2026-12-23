@@ -11,4 +11,4 @@ Wingman handles call audio, transcripts and API keys. How it treats them is desc
 
 ## Supported versions
 
-Only the latest release and the latest commit on the main branch.
+Only the latest release and the latest commit on the main branch. The app shows a button when there is a newer release.

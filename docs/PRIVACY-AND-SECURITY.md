@@ -2,12 +2,16 @@
 
 For anyone who will use Wingman on a real call, and for anyone judging whether it is safe to run. Wingman listens to calls. Read this before you use it on one.
 
-In short: during a call, audio goes to Deepgram and text goes to Anthropic. Outside a call, text goes to Anthropic when you press **Prepare** on a meeting or ask for a summary again, and both get a small request when a key or your setup is checked. By default nothing else is sent about you or your calls. When the app opens it asks GitHub for the newest version (you can turn this off). Three opt-in features contact the hosts you give them (see the table). Nothing is saved as audio. Your files stay on your computer, outside the repo. Keys are in the Keychain (Mac) or encrypted for your Windows account. You can see what is stored with `ls ~/Library/Application\ Support/Wingman/calls/` (Mac) or by opening `%APPDATA%\Wingman\calls\` (Windows), and delete it any time.
+In short: during a call, audio goes to Deepgram and text goes to Anthropic. Outside a call, text goes to Anthropic when you press **Prepare** on a meeting or ask for a summary again, and both get a small request when a key or your setup is checked. By default nothing else is sent about you or your calls. When the app opens it asks GitHub for the newest version (you can turn this off). Three features that you turn on yourself contact the addresses you give them (see the table). Nothing is saved as audio. Your transcripts and notes stay on your computer, and you can delete them any time. Keys are in the Keychain (Mac) or encrypted for your Windows account.
+
+**For everyone:** [Your responsibility](#your-responsibility) · [What leaves your computer](#what-leaves-your-computer) · [What is stored](#what-is-stored-on-your-computer) · [Delete your data](#delete-your-data) · [Screen sharing](#the-answer-window-and-screen-sharing) · [Known gaps](#known-gaps)
+
+**For a closer look:** [API keys](#api-keys) · [Control socket](#the-control-socket) · [The app itself](#the-app-itself) · [Updates](#updates) · [Safety of the answers](#safety-of-the-answers)
 
 ## Your responsibility
 
 - **Tell the people on your call** that a transcription and AI tool is running, if the law or good manners require it. Recording, transcription and cloud processing of calls are regulated differently in different countries and states, and some require consent from everyone on the call.
-- Wingman is **not a recording or consent tool** and gives no legal advice. By default it starts listening as soon as you start a call and it does not ask for consent. If you want a pause first, turn on Settings -> "Ask me before listening starts": then nothing is sent to the cloud until you press **Start listening**.
+- Wingman is **not a recording or consent tool** and gives no legal advice. By default it starts listening as soon as you start a call and it does not ask for consent. If you want a pause first, turn on **Settings, Privacy, Ask me before listening starts**: then nothing is sent to the cloud until you press **Start listening**.
 - Do not use it where hidden AI help is not allowed, such as real job interviews or exams. The interview mode is a practice coach.
 - Do not use it on calls covered by an NDA or a client policy that forbids cloud processing.
 
@@ -15,23 +19,23 @@ In short: during a call, audio goes to Deepgram and text goes to Anthropic. Outs
 
 | Data | Goes to | When | Why |
 |---|---|---|---|
-| **Audio** of both channels (your microphone and the system audio, 16 kHz) | **Deepgram** (speech to text) | While a call is listening | Transcription. Also sent during the full Readiness check (a short test tone or silence) and the STT gate. |
+| **Audio** of both channels (your microphone and the system audio, 16 kHz) | **Deepgram** (speech to text) | While a call is listening | Transcription. Also sent during the full Readiness check (a short test tone or silence). |
 | **Name and term hints**: up to 100 keyterms, made of the people and company names from your Plan (who, title) plus your pack's `keyterms.txt` | **Deepgram** | When a call connects. With "Ask me before listening starts" on, that is after you press **Start listening** | They improve recognition of names and terms. They travel as `keyterm=` parameters in the connection URL, so they can appear in Deepgram's request logs or in a proxy you use. Leave the Plan's who and title empty, and keep names out of `keyterms.txt`, or set `stt.keyterms.enabled: off`, if you do not want that. |
 | **Text**: transcript lines, the Plan (who, goal, notes, must-cover items), background files you attach, the answer bank text, house style, your profile (name, "about", business), the call frame, client facts matched in the call | **Anthropic** (the Claude model) | During a call (answers, frame, notes, tips, "is this for me" classifier) and after (summary and follow-up email) | AI answers and the summary |
-| **Meeting context**: your pasted text and the text of attached files, the other side's too | **Anthropic** | When you press **Prepare** (or run `wingman digest`). `wingman pack from-notes` sends the notes file you give it | To pick out people, agenda and facts |
+| **Meeting context**: your pasted text and the text of attached files, the other side's too | **Anthropic** | When you press **Prepare** (from source also `wingman digest`, and `wingman pack from-notes` with the file you give it) | To pick out people, agenda and facts |
 | A tiny test request with your key | Deepgram, Anthropic | When you press Test on a key, or run the Readiness check | Checks the key works |
-| **Update check** (on by default, `updates.check`): the question "what is the newest version". No name, no version, no id. GitHub sees your IP address, as any web site does | **GitHub** (`api.github.com`; the download comes from `github.com`) | When the app starts, and at most once an hour when you open the window. Never during a call. The download only after you press Update | Shows the Update button. Turn it off in Settings: "Tell me when there is a new version" |
+| **Update check** (on by default, `updates.check`): the question "what is the newest version". No name, no version, no id. GitHub sees your IP address, as any web site does | **GitHub** (`api.github.com`; the download comes from `github.com`) | When the app starts, and at most once an hour when you open the window. Never during a call. The download only after you press Update | Shows the Update button. Turn it off in **Settings, Advanced, Tell me when there is a new version** |
 | **A web address as context** (opt-in) | The host in the address you give (https only; private, loopback and link-local addresses are refused) | When you add the address to a meeting | Wingman reads that one page (8 second limit, 1 MB) as background. Nothing from your Mac is sent except the request itself. |
 | **A calendar link** (opt-in): `context.calendarUrl`, a private .ics address | The host of that link, usually your calendar provider | When you press "Use my next calendar event" | Wingman reads the next event. The link is a secret address: keep it out of screenshots. |
 | **Web lookup** (opt-in, off by default): `lookup.enabled` | The public web page for the term | One request each time you use the lookup button or `wingman lookup` | Shows the page address and one sentence. No AI is used. Never started by itself during a call. |
 
 By default nothing else is sent about you or your calls. Three opt-in features contact the hosts you give them: a web address as context, a calendar .ics link, and web lookup (off by default). There is no telemetry, no analytics and no cloud account. (`wingman update` runs only when you start it, and talks to your git remote.) The window and the answer window load no web content (strict Content-Security-Policy, navigation blocked). If you configure a fallback provider (Soniox, Gladia, or another model vendor), the same data goes to that vendor when it is used.
 
-**Deepgram model improvement.** By default Deepgram may use audio sent to it for its Model Improvement Program, under its own terms. Setting `stt.deepgram.mipOptOut: true` makes Wingman send `mip_opt_out=true` with every connection, which is Deepgram's documented opt-out ([docs](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program)). The default here is **off**: Deepgram's documentation states no price for opting out, and community reports say that opting out can raise the rate, so Wingman does not change your bill without you choosing it. If call audio is sensitive, turn it on (and check the price with Deepgram).
+**Deepgram model improvement.** By default Deepgram may use audio sent to it for its Model Improvement Program, under its own terms. **Settings, Privacy, Keep my audio out of Deepgram's model training** (`stt.deepgram.mipOptOut: true`) makes Wingman send `mip_opt_out=true` with every connection, which is Deepgram's documented opt-out ([docs](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program)). The default here is **off**: Deepgram's documentation states no price for opting out, and community reports say that opting out can raise the rate, so Wingman does not change your bill without you choosing it. If call audio is sensitive, turn it on (and check the price with Deepgram).
 
 Read your providers' own data-retention and training policies. Wingman does not control what they do with data they receive.
 
-## What is stored on your Mac
+## What is stored on your computer
 
 Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPDATA%\Wingman\` on Windows (override: `WINGMAN_DATA_DIR`). Your settings, profile and pack are in `.config/wingman` in your home folder on both systems. It is outside the repo. On a Mac, folders are mode 700 and files mode 600.
 
@@ -40,8 +44,8 @@ Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPD
 | Per call: `call.json`, `events.jsonl`, `transcript.jsonl`, `cards.jsonl`, `exposure.jsonl` (which card was on screen and when; no text), `latency.jsonl`, `usage.jsonl`, `summary.json`, `tags.jsonl`, `session.json` (the call memory) and `user-edits.jsonl` (your changes to it) | `<data folder>/calls/<id>/` | Until you delete it. The Readiness check lists calls older than `privacy.retentionDays` (30) as a reminder; it deletes nothing. | Owner-only file permissions (mode 600, umask 077). **Not encrypted**: use FileVault. |
 | **Audio** | Nowhere | Never saved (there is no setting for it) | n/a |
 | Prepared meetings and their background files | `<data folder>/briefs/` (each meeting in `briefs/plans/<id>/`, with its files in `files/`) | A meeting never expires and a call does not use it up. You can delete it any time. Housekeeping removes a meeting, with its files, after 180 days with no edit and no call. | Mode 600 |
-| What Wingman remembers about the people you met (the other side's names, the last topic, open promises, a few search words) | `<data folder>/people.json` | Until you delete it. Deleting a call removes that call's entries; Settings lists the rest and lets you delete a person. | Mode 600 |
-| Which kinds of card you rated down (counts only: no card text, no names) | `<data folder>/learn.json` | Until you reset it in Settings | Mode 600 |
+| What Wingman remembers about the people you met (the other side's names, the last topic, open promises, a few search words) | `<data folder>/people.json` | Until you delete it. Deleting a call removes that call's entries; **Settings, Privacy** lists the rest and lets you forget a person or a call. | Mode 600 |
+| Which kinds of card you rated down (counts only: no card text, no names) | `<data folder>/learn.json` | Until you reset it: open a finished call, **Details**, **What Wingman learned from your ratings** | Mode 600 |
 | Recently used meeting plans (who, goal, notes) | `<data folder>/briefs/recent.json` | Deleting a prepared meeting removes its text from this list | Mode 600 |
 | Client snapshot (optional) | `<data folder>/entities.json` | Until you delete it | Owner-only |
 | Your settings | `~/.config/wingman/settings.yaml` | Until you delete it | Mode 600; never contains keys |
@@ -54,9 +58,13 @@ Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPD
 
 The data folder is also where Electron keeps its own files (cache, local storage). Wingman does not put call content there.
 
-Delete a call: **Stop and delete this call** (asks first), `wingman calls purge <id> --yes`, or `pnpm purge <id> | --older-than N | --all`. Each of them removes the call folder (transcript, cards, summary), its rescue copies and what `people.json` remembers from it, and then looks whether everything is gone. If a part could not be removed, Wingman says so instead of "deleted", and the same action tries again.
+## Delete your data
 
-Delete everything: `wingman uninstall --purge` removes the data folder, `~/.config/wingman` and the stored keys, after you type `DELETE`. Plain `wingman uninstall` removes only the app and the command link.
+**One call:** open it under **Calls** and press **Delete call**, or during a call choose **Stop and delete this call** in the menu-bar menu. From source also `wingman calls purge <id> --yes` or `pnpm purge <id> | --older-than N | --all`. Each of them removes the call folder (transcript, cards, summary), its rescue copies and what `people.json` remembers from it, and then looks whether everything is gone. If a part could not be removed, Wingman says so instead of "deleted", and the same action tries again.
+
+**Everything:** press **Remove** for each key in **Settings, Keys**, quit Wingman, and delete the two folders named above. Removing the app alone keeps your data ([steps](USER-GUIDE.md#uninstall)). From source, `wingman uninstall --purge` removes the data folder, `~/.config/wingman` and the stored keys, after you type `DELETE`. Plain `wingman uninstall` removes only the app and the command link.
+
+What Deepgram and Anthropic received is under their own rules. Deleting a call here does not delete it there.
 
 **Older versions.** A first start copies calls and meetings from older in-repo folders (`calls/` and `data/private/`) into the data folder. It never moves or overwrites anything. The old folders stay where they were: delete them yourself when you are happy with the copy, and check they are not in a backup you share.
 
@@ -75,7 +83,7 @@ Important: the transcript and the summary of a real call can contain personal da
 
 ## The control socket
 
-The menu-bar app listens on `~/.config/wingman/run/control.sock`.
+This is for the `wingman` command. The menu-bar app listens on `~/.config/wingman/run/control.sock`.
 
 - Directory mode 700, socket mode 600, and the user that owns the socket is checked at start.
 - A Unix socket: no network listener, nothing reachable from other machines.
@@ -100,7 +108,7 @@ The menu-bar app listens on `~/.config/wingman/run/control.sock`.
 - Nothing is downloaded or installed before you press **Update**.
 - The downloaded file must have the size and the SHA-256 that GitHub lists for it. On a Mac the new app must also be Wingman of the promised version, have an intact signature, be signed by the same developer when your copy is signed, and pass its own install check. If one check fails, the file is deleted and your copy is not touched.
 - The builds are not signed by a known developer yet. So the checks prove that the file is the one on the project's release page. They do not protect you if someone takes over the project's GitHub account.
-- The swap happens after Wingman has closed. If it fails, the old copy is put back.
+- The swap happens after Wingman has closed. If it fails, the old copy is put back. On a Mac the old copy also comes back when the new one does not start within about a minute. On Windows it does not: install the older version by hand.
 
 ## Git-ignored private folders
 
@@ -108,13 +116,14 @@ These are in `.gitignore` and must never be committed: `app/calls/` and `app/dat
 
 ## The answer window and screen sharing
 
-**Hide all meeting content** (Home during a call, the menu, or Ctrl+Opt+B; on Windows Ctrl+Alt+Shift+B) is the surest way: the answer window is closed and the Wingman window is covered, so there is nothing to capture. The cover first says that it is hiding the answer window and says "hidden" only after that window confirmed it. If it cannot confirm, stop sharing. It does not reach other apps, a picture taken before, or text you copied. The rest of this section is about windows that stay open.
+**Hide all** (top of the window during a call, **Hide all meeting content** in the menu, or Ctrl+Opt+B; on Windows Ctrl+Alt+Shift+B) is the surest way: the answer window is closed and the Wingman window is covered, so there is nothing to capture. The cover first says that it is hiding the answer window and says "hidden" only after that window confirmed it. If it cannot confirm, stop sharing, then press **Try to hide again** or stop the call. If the answer window crashes and starts again, it stays hidden. It does not reach other apps, a picture taken before, or text you copied. The rest of this section is about windows that stay open.
 
-The answer window has content protection on, which asks macOS to hide it from screen capture. This is untested with Zoom and may not work with every sharing tool. The real protection is the second screen: with one screen, the window refuses to open. Never share the screen that shows it.
+The answer window has content protection on, which asks macOS to hide it from screen capture. This is untested with Zoom and may not work with every sharing tool. The real protection is the second screen: with one screen, the window does not open in a real call unless you allow it. Never share the screen that shows it.
 
 ## Safety of the answers
 
-- AI text passes through code guards that replace prices, dates, timelines and promises with a stall line, unless your own notes or words state that figure about the same thing. The other side's mail, invites and web pages (marked **Theirs**) do not count as yours. Guards are patterns and can miss a paraphrase. Treat every card as a hint.
+- AI text passes through code guards that replace prices, dates, timelines and promises with a stall line, unless your own notes or words state that figure about the same thing. The other side's mail, invites and web pages (marked **Theirs**) do not count as yours. The checks are patterns: they can miss a price said in other words, and in a table with a column for each client they can take the price of another client ([how to write notes](USER-GUIDE.md#write-notes-so-that-prices-are-found)). Treat every card as a hint.
+- An answer to a question that you asked Wingman shows only after the whole answer is checked: a number, date or time about the call must have been said in it or stand in your notes. An answer from general knowledge is checked less.
 - AI cards are labelled "AI · unverified". Prepared cards are the ones you wrote.
 - The summary and the follow-up email draft are drafts, marked "Written by AI, so check it before you send". Prices, dates and promises become placeholders for you to fill in (`[fill in: ...]` on an English call, `[להשלים: ...]` on a Hebrew one). So does every link, web address (also an IP address, or one hidden with zero-width or fullwidth characters), email address and phone number that is not in your own notes, because the other side of a call can try to make the model write one into your email.
 

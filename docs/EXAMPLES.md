@@ -8,7 +8,7 @@ Contents: [A. A full pack](#a-a-full-pack) · [B. An English pack](#b-an-english
 
 A pack is five files in one folder. This one is for "Maple Studio", an invented studio that builds and looks after websites. It is in [`docs/examples/studio-pack/`](examples/studio-pack/). It is smaller than the shipped example pack (`app/data/example-pack/`, 41 cards), so you can read all of it.
 
-To try it without touching your own setup, point `WINGMAN_PACK_DIR` at a copy (see [Getting started, Part 4](GETTING-STARTED.md#3-check-that-it-loads-and-matches)).
+To try it without touching your own setup, point `WINGMAN_PACK_DIR` at a copy (see [Check your pack](PACK-FORMAT.md#check-your-pack)).
 
 ### `bank.yaml`: the answer cards
 

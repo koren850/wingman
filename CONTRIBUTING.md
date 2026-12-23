@@ -46,7 +46,7 @@ All of them must pass before you open a pull request. Tests need no API keys. Th
 Run one test file while you work:
 
 ```bash
-pnpm exec tsx --test src/guards-table.test.ts
+pnpm exec tsx --import ./src/test-setup.ts --test src/guards-table.test.ts
 ```
 
 Do not run two test runs at the same time. They share ports and files.
