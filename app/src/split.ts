@@ -2,6 +2,7 @@
 // The previous client utterance is glued to the new one when it was short, not a question, had no end mark,
 // and ended within stt.joinWindowMs.
 
+/** The last thing the other side said. `question`: it was already taken as a question. */
 export type PrevUtterance = { text: string; at: number; question: boolean };
 
 /** A fragment of up to this many words still glues even when it was itself detected as a question ("כמה זה" ... "עולה לחודש"). */

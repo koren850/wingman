@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { AudioTee } from "audiotee";
 import { childEnv } from "./env.ts";
 
+/** Something that gives sound: a microphone, the sound of the computer, or a file. */
 export interface Source extends EventEmitter {
   start(): Promise<void>;
   stop(): Promise<void>;

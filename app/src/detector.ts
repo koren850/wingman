@@ -128,14 +128,11 @@ export function enQuestion(raw: string): string {
   return "";
 }
 
+/** `reason` names the rule that decided, also for a no. */
 export type Detection = { isQuestion: boolean; reason: string };
 /** Optional bank context: a stall-* hit rescues short cue-less utterances; a strong multi-word hit rescues a problem statement. */
 export type DetectCtx = { bankScore?: number; stall?: boolean };
 
-/**
- * Is this utterance a question? Pure and synchronous (no network). `reason` names the rule that fired, e.g. "head:מה", "question-mark",
- * "math". Hebrew is matched on normalize()d tokens, so the word lists above are normalized once at load (final letters folded).
- */
 const DANGLING = /(?:^|\s)(עם|של|על|את|או|כמו|לגבי|בין|with|about|of|to|for|the|a|an|and|or|like|between)\s*$/iu;
 /** "what are you looking for", "who did you work with", "who is this for": a wh-question that ends in a stranded preposition is complete.
  *  "do you have experience with" (no wh-word) and "what is the price of" (no pronoun subject) are still cut off. */
@@ -150,6 +147,10 @@ function strandedPreposition(raw: string): boolean {
 }
 /** Nothing but fillers ("um so", "אממ") or no word at all: not a sentence yet. */
 export const fillerOnly = (text: string) => tokens(text.trim()).every(isFiller);
+/**
+ * Is this utterance a question? Pure and synchronous (no network). `reason` names the rule that fired, e.g. "head:מה", "question-mark",
+ * "math". Hebrew is matched on normalize()d tokens, so the word lists above are normalized once at load (final letters folded).
+ */
 export function detect(text: string, ctx: DetectCtx = {}): Detection {
   const raw = text.trim();
   const t = tokens(raw);

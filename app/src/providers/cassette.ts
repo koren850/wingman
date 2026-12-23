@@ -18,6 +18,7 @@ import { ROOT } from "../env.ts";
 import { viewOf, renderView, inferRole, type CallOptions, type PromptView } from "../testkit/prompt.ts";
 
 export type LlmMode = "live" | "record" | "replay";
+/** The mode from WINGMAN_LLM_MODE. Anything but the three names throws: a typo must not call the paid service. */
 export function llmMode(env: NodeJS.ProcessEnv = process.env): LlmMode {
   const m = (env.WINGMAN_LLM_MODE ?? "live").trim().toLowerCase();
   if (m === "live" || m === "record" || m === "replay") return m;
@@ -26,6 +27,7 @@ export function llmMode(env: NodeJS.ProcessEnv = process.env): LlmMode {
 export const defaultCassettePath = (env: NodeJS.ProcessEnv = process.env) => env.WINGMAN_CASSETTE || join(ROOT, "data", "cassettes", "default.cassette.json");
 
 type Finish = { unified: string; raw?: string };
+/** One recorded or hand-written model call. */
 export type Entry = {
   key: string;
   role: string;
@@ -91,6 +93,7 @@ const hashesOf = (e: Entry) => ({
   inputHash: e.inputHash ?? inputHashOf(e.request.messages, e.request.options),
 });
 
+/** Replay mode was asked for a call that is not in the cassette. */
 export class CassetteMiss extends Error {
   constructor(
     message: string,
@@ -113,6 +116,7 @@ export class CassetteStale extends CassetteMiss {
   }
 }
 
+/** The entries of one cassette file, by key. Nothing is written before save(). */
 export class Cassette {
   private byKey = new Map<string, Entry>();
   /** The pace of the recording (see File). Set by the recorder; kept when the file is read and written again. */
@@ -270,6 +274,7 @@ export function diffLines(a: string[], b: string[], max = 40): string {
   const lines = script.filter((_, k) => changed(k) || changed(k - 1) || changed(k + 1)); // changed lines with one line of context
   return lines.length > max ? [...lines.slice(0, max), `... ${lines.length - max} more lines`].join("\n") : lines.join("\n");
 }
+// The two texts a developer reads when a replay fails: what changed, and how to record again.
 export function staleMessage(c: Cassette, v: PromptView, key: string, s: { entry: Entry; why: "prompt" | "model" }): string {
   const head = `Cassette STALE (not a miss): role=${v.role} model=${v.model} key=${key}${c.path ? ` file=${c.path}` : ""}. The cassette has entry ${s.entry.key} for the same input, recorded with ${s.why === "model" ? `model ${s.entry.model}` : "another prompt text"}. Re-record it (needs a key); the entry is out of date, the engine did not break.`;
   if (s.why === "model") return head;
@@ -301,6 +306,7 @@ export type CassetteOptions = {
 type Call = CallOptions & { abortSignal?: AbortSignal };
 type AnyModel = { doGenerate: (c: unknown) => Promise<any>; doStream: (c: unknown) => Promise<any> }; // eslint-disable-line @typescript-eslint/no-explicit-any -- the V4 result types are not needed here
 
+/** A model that answers from the cassette (replay), or calls the real one and adds its answer to the cassette (record). */
 export function wrapCassette(o: CassetteOptions): LanguageModel {
   if (o.mode === "record" && !o.inner) {
     throw new Error("Cassette record mode needs the real model and its API key. Set the key, or use WINGMAN_LLM_MODE=replay.");

@@ -23,6 +23,7 @@ export type Signals = {
   bankFailed: boolean; // bank or detector unusable
   fatal: string | null; // consent withdrawn or a user stop (never an STT outage: that is themSttDown, rung 4)
 };
+/** Everything is fine. The start value, and the base for tests. */
 export const NO_SIGNALS: Signals = {
   noAi: false,
   llmDown: false,

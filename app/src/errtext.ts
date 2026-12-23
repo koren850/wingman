@@ -9,6 +9,7 @@ export function scrubSecrets(t: string): string {
     .replace(/\b[a-f0-9]{40}\b/gi, "…");
 }
 
+/** Any error as one short line that is safe to log: no keys, no request body. */
 export function errText(e: unknown): string {
   if (e === null || e === undefined) return "unknown error";
   if (typeof e !== "object") return scrubSecrets(String(e).replace(/\s+/g, " ").slice(0, 300));

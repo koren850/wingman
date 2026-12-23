@@ -38,6 +38,7 @@ function readiness(running: boolean, health: { level: string; text: string }[], 
   return { level, ready: level !== "not_ready", reasons };
 }
 
+/** `wingman status`: what runs now and what is prepared. Works without the app too. */
 export async function status(ctx: Ctx, args: string[]): Promise<Result> {
   parse(args, {});
   const a = await appStatus(ctx);
@@ -138,6 +139,7 @@ function runDoctorDirect(ctx: Ctx, offline: boolean): Promise<string> {
   return run([join(ctx.root, "src", "doctor.ts"), ...(offline ? ["--offline"] : [])], 240_000).then((r) => r.out);
 }
 
+/** `wingman doctor`: the Readiness check, in the app when it runs, else in this process. */
 export async function doctor(ctx: Ctx, args: string[]): Promise<Result> {
   const { values } = parse(args, { offline: { type: "boolean" } });
   let d: Doc, via: string;

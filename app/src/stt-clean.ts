@@ -8,6 +8,7 @@ const SCALE = /(?<![\d.,])(?<!\d[\s-])(?!0)(\d{1,3})\s+(1000|1,000|1000000|1,000
 const ORDINAL = /(\d+)\s?[º°ᵒ](?![\p{L}\d])/gu;
 const HEBREW = /[֐-׿]/;
 
+/** Repairs habits of the speech service in Hebrew text: "5 1000" -> 5000, "יום 3º" -> the name of the day. Other text is returned as it is. */
 export function cleanSttText(text: string): string {
   if (!text || !HEBREW.test(text)) return text;
   return text

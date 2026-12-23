@@ -323,6 +323,7 @@ function policyFromEnv(): PolicyModel {
   });
   return policyShared;
 }
+/** The offline stand-in for an AI provider: fixed or rule-based replies, no key, no network. */
 export function createScripted() {
   return (modelId: string) =>
     modelId === "policy"

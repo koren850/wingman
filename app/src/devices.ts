@@ -47,6 +47,7 @@ export function readAudioDevices(timeoutMs = 4000): Promise<AudioDevice[]> {
   });
 }
 
+/** `index`: the number ffmpeg uses for it. It changes when devices come and go, the name does not. */
 export type InputDevice = { index: number; name: string };
 /** Parses the stderr of `ffmpeg -f avfoundation -list_devices true -i ""`: the "audio devices" section lines "[AVFoundation indev @ 0x..] [1] MacBook Pro Microphone". */
 export function parseAvfoundationInputs(text: string): InputDevice[] {
