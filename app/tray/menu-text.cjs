@@ -55,8 +55,7 @@ const T = {
     "מחכה לאישור שלך להאזין. לחץ Ctrl+Opt+Return או בחר בתפריט ״התחל להאזין״. לפני כן לא נשלח דבר.",
   ],
   nClient: ["Client spotted", "זוהה לקוח"],
-  nClientBody: ["Looks like {name}. Confirm it in the Wingman window or the menu bar.", "נראה שזה {name}. אשר בחלון Wingman או בתפריט."],
-  nClientHidden: ["Confirm it in the Wingman window.", "אשר בחלון Wingman."],
+  nClientBody: ["Confirm it in the Wingman window or the menu bar.", "אשר בחלון Wingman או בתפריט."],
   nOverlay: ["Answer window is not showing", "חלון התשובות לא מוצג"],
   nOverlayOne: [
     "Only one screen, so the answer window stays closed and never shows in a screen share. Still listening; cards are saved. Connect a second screen before the next call.",
@@ -72,14 +71,15 @@ const T = {
     "שיחה ארוכה דורשת יותר זמן. הסיכום מסתיים ברקע ויופיע בשיחה כשיהיה מוכן.",
   ],
   nSum: ["Call summary ready", "סיכום השיחה מוכן"],
-  nSumBody: [
-    "Summary, next steps and a draft follow-up email: click here to open the Follow-up tab.",
-    "סיכום, צעדים הבאים וטיוטת מייל המשך: לחץ כאן כדי לפתוח את לשונית ההמשך.",
+  nSumBody: ["Summary, next steps and a draft follow-up email: click here to open it.", "סיכום, צעדים הבאים וטיוטת מייל מעקב: לחץ כאן כדי לפתוח."],
+  nSumNotesBody: [
+    "Made from the call notes because the AI was not available. Click here to check it or write it again.",
+    "נבנה מהערות השיחה כי ה-AI לא היה זמין. לחץ כאן כדי לבדוק אותו או לכתוב מחדש.",
   ],
   nNoSum: ["No call summary", "אין סיכום לשיחה"],
   nNoSumBody: [
-    "It could not be written. Open the call in Wingman and try again, or run: pnpm summary latest",
-    "לא הצלחנו לכתוב אותו. פתח את השיחה ב-Wingman ונסה שוב, או הרץ: pnpm summary latest",
+    "It could not be written. Open the call in Wingman and press Write summary.",
+    "לא הצלחנו לכתוב אותו. פתח את השיחה ב-Wingman ולחץ על כתיבת הסיכום.",
   ],
   nOff: ["Wingman turned itself off", "Wingman כיבה את עצמו"],
   nOffBody: [
@@ -88,6 +88,10 @@ const T = {
   ],
   nProblem: ["Wingman problem", "בעיה ב-Wingman"],
   nCrash: ["Wingman stopped unexpectedly", "Wingman נעצר במפתיע"],
+  nNotLive: ["Wingman is not listening yet", "Wingman עוד לא מקשיב"],
+  nNotLiveBody: ["Start listening first, then press the key again.", "התחל להאזין ואז לחץ שוב על המקש."],
+  nHideFailed: ["Cannot confirm the answer window is hidden", "אי אפשר לוודא שחלון התשובות מוסתר"],
+  nHideFailedBody: ["Stop sharing your screen, or stop the call to close the window.", "הפסק את שיתוף המסך, או עצור את השיחה כדי לסגור את החלון."],
   nCrashBody: [
     "{why}. Start a new call when you are ready; Show log in the menu bar has the details.",
     "{why}. התחל שיחה חדשה כשתהיה מוכן; הפרטים בתפריט, ״הצג יומן״.",
@@ -99,10 +103,10 @@ const T = {
   ],
   nPractice: ["Practice call", "שיחת תרגול"],
   nPracticeBody: [
-    "A pretend caller is talking{plan}. Watch the answer window on your second screen. Nothing is sent anywhere.",
-    "מתקשר מדומה מדבר{plan}. הסתכל על חלון התשובות במסך השני. שום דבר לא נשלח.",
+    "A pretend caller is talking{plan}. Watch the answer window; on a real call it goes on your second screen. Nothing is sent anywhere.",
+    "מתקשר מדומה מדבר{plan}. הסתכל על חלון התשובות; בשיחה אמיתית הוא במסך השני. שום דבר לא נשלח.",
   ],
-  nPracticePlan: [', and your Plan "{name}" is in use', ", והפגישה המוכנה ״{name}״ בשימוש"],
+  nPracticePlan: [", and your prepared meeting is in use", ", והפגישה המוכנה שלך בשימוש"],
   nMoved: [
     "Your calls and meetings now live in {dir}. The old copy in the Wingman folder was left in place.",
     "השיחות והפגישות שלך נמצאות עכשיו ב-{dir}. העותק הישן בתיקיית Wingman נשאר במקומו.",

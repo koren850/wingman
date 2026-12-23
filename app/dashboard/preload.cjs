@@ -59,6 +59,7 @@ contextBridge.exposeInMainWorld("wingman", {
   // earlier calls
   pastSearch: (q) => ipcRenderer.invoke("past:search", String(q)),
   pastList: () => ipcRenderer.invoke("past:list"),
+  pastReset: () => ipcRenderer.invoke("past:reset"),
   pastForget: (key, callId) => ipcRenderer.invoke("past:forget", String(key), callId ? String(callId) : ""),
   pastRecap: (m) =>
     ipcRenderer.invoke("past:recap", { title: String(m && m.title), who: String(m && m.who), topic: String(m && m.topic), goal: String((m && m.goal) || "") }),
@@ -82,6 +83,7 @@ contextBridge.exposeInMainWorld("wingman", {
   attachList: (id) => ipcRenderer.invoke("attach:list", String(id || "")),
   attachAdd: (id, name, bytes) => ipcRenderer.invoke("attach:add", String(id || ""), String(name), bytes instanceof Uint8Array ? bytes : new Uint8Array(0)),
   attachPaste: (id, text) => ipcRenderer.invoke("attach:paste", String(id || ""), String(text)),
+  attachOwner: (id, fileId, theirs) => ipcRenderer.invoke("attach:owner", String(id || ""), String(fileId), !!theirs),
   attachRemove: (id, fileId) => ipcRenderer.invoke("attach:remove", String(id || ""), String(fileId)),
   ctxUrl: (id, url) => ipcRenderer.invoke("ctx:url", String(id || ""), String(url)),
   ctxCalPreview: () => ipcRenderer.invoke("ctx:calPreview"),
@@ -109,6 +111,9 @@ contextBridge.exposeInMainWorld("wingman", {
     }),
   setupStatus: () => ipcRenderer.invoke("setup:status"),
   setupAskMic: () => ipcRenderer.invoke("setup:askMic"),
+  soundDue: () => ipcRenderer.invoke("sound:due"),
+  soundDismiss: () => ipcRenderer.invoke("sound:dismiss"),
+  soundCheck: () => ipcRenderer.invoke("sound:check"),
   setupOpenPrivacy: (which) => ipcRenderer.invoke("setup:openPrivacy", String(which)),
   setupOpenLink: (which) => ipcRenderer.invoke("setup:openLink", String(which)),
   setupMics: () => ipcRenderer.invoke("setup:mics"),
@@ -117,4 +122,5 @@ contextBridge.exposeInMainWorld("wingman", {
   setupCopyPack: (pick) => ipcRenderer.invoke("setup:copyPack", pick),
   setupRevealPack: () => ipcRenderer.invoke("setup:revealPack"),
   reveal: (what) => ipcRenderer.invoke("settings:reveal", String(what)),
+  resetSettings: () => ipcRenderer.invoke("settings:reset"),
 });

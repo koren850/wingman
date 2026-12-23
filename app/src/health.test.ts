@@ -4,7 +4,7 @@ import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decide, NO_SIGNALS, capabilities, describeRung, CircuitBreaker, HealthSupervisor, type Rung } from "./health.ts";
-import { CostMeter } from "./cost.ts";
+import { CostMeter, UNPRICED_STAND_IN } from "./cost.ts";
 import { loadSettings } from "./settings.ts";
 
 const S = loadSettings({ env: {}, userFile: "/nonexistent/x.yaml" }).settings;
@@ -200,9 +200,10 @@ test("CostMeter math from the price table and actual usage", () => {
   assert.equal(m.roles.reflex.calls, 2);
   assert.equal(m.roles.reflex.cacheReadTokens, 8000);
   m.addLlm("summarizer", "mystery:model", { inputTokens: 100, outputTokens: 100 });
-  assert.equal(m.roles.summarizer.usd, 0);
+  const unknown = (100 * UNPRICED_STAND_IN.inUsdPerM + 100 * UNPRICED_STAND_IN.outUsdPerM) / 1e6; // never $0: the caps must hold
+  assert.ok(Math.abs(m.roles.summarizer.usd - unknown) < 1e-12 && unknown > 0);
   assert.ok(m.unpriced.has("mystery:model"));
-  assert.ok(Math.abs(m.llmUsd - (a.usd + b.usd)) < 1e-12);
+  assert.ok(Math.abs(m.llmUsd - (a.usd + b.usd + unknown)) < 1e-12);
   m.setSttSeconds({ deepgram: 3600, soniox: 1800 }); // 1 h deepgram 0.55 + 0.5 h soniox 0.12
   assert.ok(Math.abs(m.sttUsd - (0.55 + 0.06)) < 1e-9);
   assert.ok(Math.abs(m.totalUsd - (m.llmUsd + m.sttUsd)) < 1e-12);

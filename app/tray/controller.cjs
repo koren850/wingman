@@ -27,7 +27,7 @@ const COMMANDS = Object.freeze([
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
- * notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
+ * notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, platform?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
  * State lives in lib.reduce; every change calls onChange so the tray and window can redraw. Only one call child at a time.
  * @param {any} o Options as listed above.
  * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, confirmClient, note, ask, speaker, mode,
@@ -46,7 +46,9 @@ function createController(o) {
   const logPath = o.logPath,
     tmpDir = o.tmpDir || require("node:os").tmpdir();
   const st = o.setTimeout || setTimeout,
-    killProc = o.kill || ((pid, sig) => process.kill(pid, sig));
+    ct = o.clearTimeout || clearTimeout,
+    killProc = o.kill || ((pid, sig) => process.kill(pid, sig)),
+    platform = o.platform || process.platform;
   const logLine = (s) => {
     if (!logPath) return;
     try {
@@ -61,6 +63,8 @@ function createController(o) {
   const lang = () => (o.uiLanguage ? o.uiLanguage() : "en"); // notifications and questions use the interface language
   const clock = o.now || Date.now;
   let stopSentAt = 0; // when the "stop" command last went to the engine (0 = never)
+  const HIDE_MS = o.hideMs || 3000; // the answer window must confirm "Hide all" in this time
+  const HIDE_START_MS = o.hideStartMs || 20_000; // the same while it is still starting
   const DOCTOR_TIMEOUT_MS = o.doctorTimeoutMs || 90_000;
   const STDOUT_DRAIN_MS = 300; // how long a finished child may still be delivering its last stdout lines
   // What the controller is busy with: idle | doctor | call (tray/slot.cjs). `child`, `lingering` and the doctor are read from it.
@@ -77,9 +81,32 @@ function createController(o) {
   const set = (ev) => {
     const before = state;
     state = lib.reduce(state, ev);
-    if (state === before) logLine(`state: ignored "${ev.ev}" in phase ${before.phase}`); // the reducer returns the same object for an event it refuses
+    if (state === before)
+      logLine(`state: ignored "${ev.ev}" in phase ${before.phase}`); // the reducer returns the same object for an event it refuses
+    else watchHide();
     return before;
   };
+
+  // "Hide all" is done when the answer window says so. No answer in time (a dead pipe, a hung window): the state says "failed" and the person is warned.
+  let hideTimer;
+  function watchHide() {
+    const pending = lib.hideState(state) === "pending";
+    if (!pending) {
+      ct(hideTimer);
+      hideTimer = undefined;
+    } else if (!hideTimer && !state.hideFailed) {
+      hideTimer = st(hideTimedOut, state.window ? HIDE_MS : HIDE_START_MS); // no window yet: Electron needs a few seconds to start
+      if (hideTimer && hideTimer.unref) hideTimer.unref();
+    }
+  }
+  function hideTimedOut() {
+    ct(hideTimer);
+    hideTimer = undefined;
+    const before = set({ ev: "hide.timeout" });
+    if (state === before) return;
+    notify(tt(lang(), "nHideFailed"), tt(lang(), "nHideFailedBody"));
+    change();
+  }
 
   /** The engine is done and call.ts only lingers to keep the answer window up: a new call replaces it (its overlay is closed now). */
   function dropLingering() {
@@ -148,7 +175,18 @@ function createController(o) {
     const env = { ...(o.env || process.env), WINGMAN_CONTROL: "1", FORCE_COLOR: "0", WINGMAN_HIDE_ALL: state.hideAll ? "1" : "", ...appEnv(), ...extraEnv };
     if (logPath)
       try {
-        fs.writeFileSync(logPath, "", { mode: 0o600 });
+        // The two calls before this one stay (tray.1.log, tray.2.log): the log asked for in a bug report must outlive a retry.
+        const old = (n) => logPath.replace(/\.log$/, `.${n}.log`);
+        for (const [from, to] of [
+          [old(1), old(2)],
+          [logPath, old(1)],
+        ])
+          try {
+            fs.renameSync(from, to);
+          } catch {
+            /* not there yet */
+          }
+        fs.writeFileSync(logPath, `${new Date().toISOString()} wingman ${o.version || ""} call starting\n`, { mode: 0o600 });
         fs.chmodSync(logPath, 0o600);
       } catch {
         /* best effort */
@@ -163,6 +201,7 @@ function createController(o) {
       set({ ev: "stderr", text: e.message });
       if (c) finished.add(c);
       set({ ev: "exit", code: 1 });
+      set({ ev: "window", state: "gone" });
       change();
     };
     try {
@@ -189,8 +228,8 @@ function createController(o) {
     const handleLine = (line) => {
       const msg = lib.parseStatus(line);
       if (!msg) return;
-      if (!current()) return logLine("stale " + line.trim().slice(0, 100));
-      logLine(line.trim());
+      if (!current()) return logLine("stale " + lib.logStatus(msg).slice(0, 100));
+      logLine(lib.logStatus(msg));
       const before = set(msg);
       if (state === before) return; // not allowed in this phase: nothing else follows from it
       // A real call is live: record it on the plan (nothing is deleted; a practice call never does). The plan counts as used when the call
@@ -198,6 +237,7 @@ function createController(o) {
       if (msg.ev === "consented" && !state.practice && state.planId) usePlan("live");
       if ((msg.ev === "memory" || (msg.ev === "ended" && !msg.crashed)) && !state.practice && state.planId) usePlan("used");
       for (const n of lib.notifications(before, state, msg, lang())) notify(n.title, n.body, n.kind);
+      if (msg.ev === "summary" && msg.background && msg.id && o.summaryStatus) watchSummary(String(msg.id));
       change();
       if (msg.ev === "ended") finish(c, msg.crashed ? 1 : 0); // saved: Start is allowed again while call.ts lingers about 5 s for the answer window
     };
@@ -233,6 +273,7 @@ function createController(o) {
     c.on("exit", (code, signal) => {
       const end = () => {
         finish(c, code, signal);
+        if (!slot.child) set({ ev: "window", state: "gone" }); // call.ts closes its window before it exits
         if (slot.lingering === c) slot.lingering = undefined; // (after finish: an exited process is not lingering)
       };
       // Node can report "exit" before the last stdout bytes (the "ended" line) are read. Wait for the pipe to end, but not for long:
@@ -294,7 +335,12 @@ function createController(o) {
     lib.writeSilentWav(wav, Math.ceil((lines * gapMs) / 1000) + 12);
     const ok = startCall(
       ["--profile", en ? "demo-en" : "demo", "--file", wav, ...(exp ? ["--brief", exp.briefFile] : ["--no-brief"])],
-      { WINGMAN_STT_SCRIPT: script, WINGMAN_SCRIPT_GAP_MS: String(gapMs), ...(exp ? { WINGMAN_ATTACH_DIR: exp.attachDir } : {}) },
+      {
+        WINGMAN_STT_SCRIPT: script,
+        WINGMAN_SCRIPT_GAP_MS: String(gapMs),
+        WINGMAN_ALLOW_PRIMARY: "1", // practice shows the answer window on a one-screen laptop too; a real call does not
+        ...(exp ? { WINGMAN_ATTACH_DIR: exp.attachDir } : {}),
+      },
       exp ? exp.meeting.id : "",
     );
     const drop = () => {
@@ -311,9 +357,20 @@ function createController(o) {
     if (ok)
       notify(
         tt(lang(), "nPractice"),
-        tt(lang(), "nPracticeBody", { plan: exp ? tt(lang(), "nPracticePlan", { name: Plans.label(exp.meeting).slice(0, 40) }) : "" }),
+        tt(lang(), "nPracticeBody", { plan: exp ? tt(lang(), "nPracticePlan") : "" }), // no plan name on a system notification
       );
     return ok;
+  }
+
+  let notLiveAt = -Infinity;
+  /** A key that needs a live call: without one it says so (once in a while) instead of doing nothing. */
+  function liveKey(cmd) {
+    if (slot.child && state.phase === "live") return send(cmd);
+    if (clock() - notLiveAt > 10_000) {
+      notLiveAt = clock();
+      notify(tt(lang(), "nNotLive"), tt(lang(), "nNotLiveBody"));
+    }
+    return false;
   }
 
   /** Writes one line to the call's stdin. Only the fixed COMMANDS, or "note"/"ask" plus one clean line of text, are allowed; anything else is refused. */
@@ -347,7 +404,8 @@ function createController(o) {
       }
     }
   }
-  /** Asks the call to stop (and optionally delete or skip the summary), then escalates: SIGINT at 12 s, SIGKILL at 20 s if it is still the same child. */
+  /** Asks the call to stop (and optionally delete or skip the summary), then escalates: SIGINT at 12 s, SIGKILL at 20 s if it is still the same child.
+   *  Windows has no SIGINT for a child: it would end the engine at once, before it hands a slow summary to the background. There only the 20 s kill. */
   function stop(del = false, noSummary = false) {
     if (!slot.child) return false;
     if (state.phase === "stopping") {
@@ -365,13 +423,27 @@ function createController(o) {
     else if (noSummary) set({ ev: "summaryskip" });
     set({ ev: "stopping" });
     change();
-    st(() => {
-      if (slot.child === c || slot.lingering === c) killGroup(c, "SIGINT"); // (after "ended" the call lingers about 5 s: a hung one is still ended)
-    }, 12000); // call.ts: graceful stop
+    if (platform !== "win32")
+      st(() => {
+        if (slot.child === c || slot.lingering === c) killGroup(c, "SIGINT"); // (after "ended" the call lingers about 5 s: a hung one is still ended)
+      }, 12000); // call.ts: graceful stop
     st(() => {
       if (slot.child === c || slot.lingering === c) killGroup(c, "SIGKILL");
     }, 20000); // stuck: force everything off (mic included)
     return true;
+  }
+
+  /** A long call's summary is finished by a process of its own that reports to nobody: look until it is ready or has failed. */
+  function watchSummary(id) {
+    st(() => {
+      const status = o.summaryStatus(id); // "pending" | "ready" | "failed"
+      if (status === "pending") return watchSummary(id);
+      const msg = { ev: "summary", ok: status === "ready", id };
+      const before = state;
+      if (state.callId === id && !slot.child) state = lib.reduce(state, msg);
+      for (const n of lib.notifications(before, state, msg, lang())) notify(n.title, n.body, n.kind, id);
+      change();
+    }, 5000);
   }
 
   const api = {
@@ -409,14 +481,17 @@ function createController(o) {
     /** "Hide all meeting content" on or off, with or without a call. The running answer window is told through the engine; a later one starts hidden. */
     setHideAll: (on) => {
       set({ ev: "hideAll", on: !!on });
-      if (slot.child) send(on ? "hide on" : "hide off");
+      let ok = true;
+      if (slot.child) ok = send(on ? "hide on" : "hide off");
+      else if (on) dropLingering(); // the last call is over and only its answer window is still up: close it
+      if (on && !ok) hideTimedOut(); // the engine cannot be told
       change();
-      return true;
+      return ok;
     },
     /** "The next thing I say is for you": Ctrl+Opt+A. Works whenever the call is listening. */
-    askWingman: () => !!slot.child && state.phase === "live" && send("ask"),
+    askWingman: () => liveKey("ask"),
     /** "Catch me up" (Ctrl+Opt+U, `wingman recap`): the engine writes the five-line recap sheet. Only while the call is live. */
-    recap: () => !!slot.child && state.phase === "live" && send("recap"),
+    recap: () => liveKey("recap"),
     /** Confirms the client Wingman has proposed. False when nothing is proposed or one is already confirmed. */
     confirmClient: () => !!slot.child && !!state.proposed && !state.client && send("client"),
     /** Adds a note (cleaned, at most 300 characters) to the live call. */
@@ -484,11 +559,13 @@ function createController(o) {
           at: Date.now(),
         });
       // A check is already running: every caller gets that same check's result (the first one decides `offline`).
-      if (slot.doctor) return slot.doctor.promise;
+      // A sound check (opts.audio) and a readiness check answer different questions: one waits for the other.
+      const audio = !!opts.audio;
+      if (slot.doctor) return slot.doctor.audio === audio ? slot.doctor.promise : slot.doctor.promise.then(() => api.runDoctor(opts));
       const promise = new Promise((resolve) => {
-        const [dcmd, dargs] = binCmd("tsx", [path.join(root, "src", "doctor.ts"), ...(opts.offline ? ["--offline"] : [])]);
+        const [dcmd, dargs] = binCmd("tsx", [path.join(root, "src", "doctor.ts"), ...(audio ? ["--audio"] : opts.offline ? ["--offline"] : [])]);
         const p = o.spawn(dcmd, dargs, { cwd: root, env: { ...(o.env || process.env), FORCE_COLOR: "0", ...appEnv() }, detached: true });
-        slot.to("doctor", { proc: p, promise: undefined });
+        slot.to("doctor", { proc: p, promise: undefined, audio });
         let out = "";
         const dd = new StringDecoder("utf8"),
           de = new StringDecoder("utf8");
@@ -504,7 +581,7 @@ function createController(o) {
           if (timer) clearTimeout(timer);
           if (slot.doctor && slot.doctor.proc === p) slot.to("idle");
           const r = lib.doctorSummary(out);
-          set({ ev: "doctor.end", result: r });
+          set({ ev: "doctor.end", result: audio ? null : r });
           change();
           resolve(r);
         };

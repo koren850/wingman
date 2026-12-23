@@ -109,7 +109,7 @@ let controlReader: ReturnType<typeof createInterface> | undefined;
 let controlHandler: ((line: string) => void) | undefined;
 const controlQueue: string[] = [];
 
-/** Reads the tray's stdin commands from the very start of the process. "stop" and its variants are handled at once, so Stop during the
+/** Reads the tray's stdin commands from the very start of the process. "stop" and its variants are handled at once, so Stop (and Hide all) during the
  *  (possibly 30 s) STT startup works without waiting for the SIGINT escalation; other commands are queued and run when setupControl() is called. */
 export function startControlReader() {
   if (controlReader) return;
@@ -118,7 +118,7 @@ export function startControlReader() {
     "line",
     safe("control command", (line: string) => {
       const cmd = line.trim().split(" ")[0];
-      if (IMMEDIATE.has(cmd) || controlHandler) (controlHandler ?? runControlCommand)(line);
+      if (IMMEDIATE.has(cmd) || cmd === "hide" || controlHandler) (controlHandler ?? runControlCommand)(line);
       else controlQueue.push(line);
     }),
   );
@@ -131,7 +131,7 @@ export function setupControl(onConsent: () => void) {
   controlHandler = handler;
   for (const line of controlQueue.splice(0)) safe("control command", handler)(line);
 }
-function runControlCommand(line: string, onConsent?: () => void) {
+export function runControlCommand(line: string, onConsent?: () => void) {
   const [cmd, ...rest] = line.trim().split(" ");
   if (cmd === "consent") onConsent?.();
   else if (cmd === "quiet") toggleQuiet(rest[0] === "on" ? true : rest[0] === "off" ? false : undefined);
@@ -165,6 +165,7 @@ function runControlCommand(line: string, onConsent?: () => void) {
   } // the "Skip summary" button while the summary is being written
   else if (cmd === "stop-delete") {
     st.call.discardNow = true;
+    if (st.call.shuttingDown) lifecycle.skipSummaryNow(); // already stopping: cut the summary that is running, the call is deleted anyway
     void lifecycle.shutdown();
   }
 }

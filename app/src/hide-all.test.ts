@@ -4,11 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
+import { RowRelay } from "./relay.ts";
 
 const require = createRequire(import.meta.url);
 const lib = require("../tray/lib.cjs");
 const { createController } = require("../tray/controller.cjs");
-const S = require("../dashboard/strings.en.js");
 
 test("the switch survives the end of the call and the start of the next one; only the person turns it off", () => {
   let s = lib.reduce(lib.initialState(), { ev: "starting" });
@@ -60,21 +60,129 @@ test("the running call is told, and a call that starts later starts hidden", () 
   assert.deepEqual(written, ["hide off\n"]);
 });
 
-test("the page covers everything, keeps Stop, and gives the content back", () => {
-  type El = {
-    id?: string;
-    attrs: Record<string, unknown>;
-    kids: unknown[];
-    hidden?: boolean;
-    inert?: boolean;
-    replaceChildren: (...k: unknown[]) => void;
-    focus: () => void;
+/** A controller with a pretend call. `say` is a status line from the call or its answer window; `fire` runs the timers that wait. */
+function call(writable = true) {
+  const timers = new Map<number, () => void>();
+  let n = 0;
+  const notes: string[] = [];
+  const written: string[] = [];
+  const child = Object.assign(new EventEmitter(), {
+    pid: 1,
+    exitCode: null,
+    signalCode: null,
+    kill: () => true,
+    stdout: new EventEmitter(),
+    stderr: new EventEmitter(),
+    stdin: Object.assign(new EventEmitter(), { writable, write: (t: string) => written.push(t) > 0 }),
+  });
+  const ctl = createController({
+    root: "/tmp",
+    bin: (x: string) => x,
+    env: {},
+    notify: (title: string) => notes.push(title),
+    kill: () => {},
+    setTimeout: (fn: () => void) => (timers.set(++n, fn), n),
+    clearTimeout: (id: number) => void timers.delete(id),
+    spawn: () => child,
+  });
+  ctl.start({});
+  const say = (m: object) => child.stdout.emit("data", `@@wingman ${JSON.stringify(m)}\n`);
+  const fire = () => {
+    const all = [...timers.values()];
+    timers.clear();
+    for (const f of all) f();
   };
+  return { ctl, child, say, fire, notes, written, hide: () => lib.hideState(ctl.getState()) as string };
+}
+
+test("hidden is confirmed only by the answer window itself", () => {
+  const c = call();
+  c.say({ ev: "consented", id: "x" });
+  c.say({ ev: "window", state: "shown" });
+  assert.equal(c.ctl.setHideAll(true), true);
+  assert.deepEqual(c.written, ["hide on\n"]);
+  assert.equal(c.hide(), "pending", "a written command is not a hidden window");
+  c.say({ ev: "window", state: "hidden" });
+  assert.equal(c.hide(), "hidden");
+  c.fire();
+  assert.deepEqual([c.hide(), c.notes.length], ["hidden", 0], "no late warning");
+});
+
+test("a dead pipe is reported at once, a silent window after the wait; a late answer clears the warning", () => {
+  const dead = call(false);
+  dead.say({ ev: "window", state: "shown" });
+  assert.equal(dead.ctl.setHideAll(true), false);
+  assert.deepEqual([dead.ctl.getState().hideAll, dead.hide(), dead.notes.length, dead.written.length], [true, "failed", 1, 0]);
+
+  const slow = call();
+  slow.say({ ev: "window", state: "shown" });
+  slow.ctl.setHideAll(true);
+  slow.fire();
+  assert.deepEqual([slow.hide(), slow.notes.length], ["failed", 1]);
+  slow.say({ ev: "window", state: "hidden" });
+  assert.equal(slow.hide(), "hidden");
+});
+
+test("pressed while the call starts: not confirmed until a window reports; no window at all is hidden", () => {
+  const c = call();
+  c.ctl.setHideAll(true);
+  assert.equal(c.hide(), "pending");
+  c.say({ ev: "window", state: "gone" });
+  assert.equal(c.hide(), "hidden");
+  c.say({ ev: "window", state: "shown" }); // it came back on the screen
+  assert.equal(c.hide(), "pending");
+  c.fire();
+  assert.equal(c.hide(), "failed");
+});
+
+test("after the call, hide closes the answer window that still lingers", () => {
+  const c = call();
+  c.say({ ev: "consented", id: "x" });
+  c.say({ ev: "window", state: "shown" });
+  c.say({ ev: "ended" });
+  assert.equal(c.ctl.getState().phase, "idle");
+  c.ctl.setHideAll(true);
+  assert.equal(c.hide(), "pending");
+  c.child.emit("exit", 0, null);
+  assert.equal(c.hide(), "hidden");
+});
+
+test("a window that reopens while the switch is on starts hidden", () => {
+  const r = new RowRelay();
+  assert.equal(r.hidden, undefined, "before the first switch the call's own setting decides");
+  r.feed('{"type":"hide","on":true,"t":1}\n');
+  assert.equal(r.hidden, true);
+  r.feed('{"type":"hide","on":false,"t":2}\n');
+  assert.equal(r.hidden, false);
+});
+
+type El = {
+  attrs: Record<string, unknown>;
+  kids: unknown[];
+  hidden?: boolean;
+  inert?: boolean;
+  replaceChildren: (...k: unknown[]) => void;
+  focus: () => void;
+};
+/** The cover page on a small stand-in for the document. */
+async function page(
+  run: (p: { cover: El; main: El; byId: (id: string) => El | undefined; focused: string[]; asked: unknown[]; text: () => unknown }) => void | Promise<void>,
+  api = {},
+) {
+  const focused: string[] = [];
+  const doc = { activeElement: undefined as unknown, querySelectorAll: () => [main], body: { classList: { toggle: () => {} } } };
   const el = (attrs: Record<string, unknown> = {}, kids: unknown[] = []): El => {
-    const e: El = { attrs, kids, replaceChildren: (...k) => void (e.kids = k), focus: () => void focused.push(String(attrs.id)) };
+    const e: El = {
+      attrs,
+      kids,
+      replaceChildren: (...k) => void (e.kids = k),
+      focus: () => {
+        focused.push(String(attrs.id));
+        doc.activeElement = { id: attrs.id };
+      },
+    };
     return e;
   };
-  const focused: string[] = [];
   const cover = el(),
     slot = el(),
     main = el();
@@ -82,32 +190,91 @@ test("the page covers everything, keeps Stop, and gives the content back", () =>
   const byId = (id: string) => (id === "cover" ? cover : id === "hide-slot" ? slot : [...all(cover), ...all(slot)].find((e) => e.attrs.id === id));
   const asked: unknown[] = [];
   const g = globalThis as Record<string, unknown>;
-  Object.assign(g, {
+  const names = {
     h: (_t: string, a: Record<string, unknown>, ...k: unknown[]) => el(a, k),
     btn: (_l: string, a: Record<string, unknown>) => el(a),
     T: (k: string) => k,
     $: byId,
     act: (fn: () => unknown) => fn(),
-    api: { stop: () => asked.push("stop"), hideAll: (on: boolean) => asked.push(on) },
-    document: { querySelectorAll: () => [main], body: { classList: { toggle: () => {} } } },
-  });
+    api: { stop: () => asked.push("stop"), hideAll: (on: boolean) => asked.push(on), ...api },
+    document: doc,
+  };
+  Object.assign(g, names);
   try {
-    const { draw } = require("../dashboard/cover.js");
-    draw({ phase: "live", hideAll: false });
-    assert.equal(cover.hidden, true);
-    (byId("hide-all")!.attrs.onclick as () => void)();
-    draw({ phase: "live", hideAll: true });
-    assert.deepEqual([cover.hidden, main.inert, byId("hide-all")], [false, true, undefined]);
-    assert.deepEqual(focused, ["cover-stop"]);
-    (byId("cover-stop")!.attrs.onclick as () => void)();
-    draw({ phase: "idle", hideAll: true });
-    assert.equal(byId("cover-stop"), undefined, "no call: nothing to stop");
-    (byId("cover-show")!.attrs.onclick as () => void)();
-    draw({ phase: "idle", hideAll: false });
-    assert.deepEqual([cover.hidden, main.inert, cover.kids.length], [true, false, 0]);
-    assert.deepEqual(asked, [true, "stop", false]);
+    await run({ cover, main, byId, focused, asked, text: () => byId("cover-text")?.kids[0] });
   } finally {
-    for (const k of ["h", "btn", "T", "$", "act", "api", "document"]) delete g[k];
+    for (const k of Object.keys(names)) delete g[k];
   }
-  assert.ok(S);
+}
+/** A new copy of cover.js: it keeps the last state. */
+const cover = () => {
+  delete require.cache[require.resolve("../dashboard/cover.js")];
+  return require("../dashboard/cover.js") as { draw: (s: unknown) => void; start: (again?: (fn: () => void) => void) => Promise<void> };
+};
+const click = (e: El | undefined) => (e!.attrs.onclick as () => void)();
+
+test("the page covers everything, keeps Stop, and gives the content back", () =>
+  page(({ cover: box, main, byId, focused, asked, text }) => {
+    const { draw } = cover();
+    draw({ phase: "live", hideAll: false });
+    assert.equal(box.hidden, true);
+    click(byId("hide-all"));
+    assert.deepEqual([box.hidden, main.inert, text()], [false, true, "hide.pending"], "covered at once, not yet confirmed");
+    draw({ phase: "live", hideAll: false, health: 1 });
+    assert.equal(box.hidden, false, "a state that was on its way does not uncover the page");
+    draw({ phase: "live", hideAll: true, hideState: "hidden" });
+    assert.deepEqual([box.hidden, byId("hide-all"), text()], [false, undefined, "hide.textLive"]);
+    click(byId("cover-stop"));
+    draw({ phase: "idle", hideAll: true, hideState: "hidden" });
+    assert.equal(byId("cover-stop"), undefined, "no call: nothing to stop");
+    click(byId("cover-show"));
+    draw({ phase: "idle", hideAll: false });
+    assert.deepEqual([box.hidden, main.inert, box.kids.length], [true, false, 0]);
+    assert.deepEqual(asked, [true, "stop", false]);
+    assert.equal(focused[0], "cover-stop");
+  }));
+
+test("repeated state updates do not rebuild Stop, and a failed confirmation is an alert", () =>
+  page(({ byId, text }) => {
+    const { draw } = cover();
+    draw({ phase: "live", hideAll: true, hideState: "pending" });
+    const stop = byId("cover-stop");
+    draw({ phase: "live", hideAll: true, hideState: "pending", health: { a: 1 } });
+    assert.equal(byId("cover-stop"), stop, "the same button: the focus stays");
+    draw({ phase: "live", hideAll: true, hideState: "failed" });
+    assert.deepEqual([text(), byId("cover-text")!.attrs.role], ["hide.failed", "alert"]);
+  }));
+
+test("an unknown state stays covered, and a late first answer does not beat a newer event", async () => {
+  let event: (s: unknown) => void = () => {};
+  let answer: (s: unknown) => void = () => {};
+  const retry: (() => void)[] = [];
+  await page(
+    async ({ cover: box, main, text }) => {
+      await cover().start((fn) => void retry.push(fn));
+      assert.deepEqual([box.hidden, main.inert, text(), retry.length], [false, true, "hide.unknown", 1]);
+    },
+    { onCallState: () => {}, callState: () => Promise.reject(new Error("gone")) },
+  );
+  await page(
+    async ({ cover: box }) => {
+      const done = cover().start();
+      event({ phase: "live", hideAll: true, hideState: "hidden" });
+      answer({ phase: "live", hideAll: false });
+      await done;
+      assert.equal(box.hidden, false);
+    },
+    { onCallState: (f: typeof event) => void (event = f), callState: () => new Promise((r) => (answer = r)) },
+  );
+});
+
+test("the switch could not be sent: covered, with the warning", async () => {
+  await page(
+    async ({ cover: box, byId, text }) => {
+      cover().draw({ phase: "live", hideAll: false });
+      await (byId("hide-all")!.attrs.onclick as () => Promise<void>)();
+      assert.deepEqual([box.hidden, text()], [false, "hide.failed"]);
+    },
+    { hideAll: () => Promise.reject(new Error("no window host")) },
+  );
 });

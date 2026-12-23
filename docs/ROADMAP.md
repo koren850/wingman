@@ -1,6 +1,6 @@
 # Early release status
 
-Wingman is an early release (v0.0.2). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
+Wingman is an early release (v0.0.3). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
 
 Every number is labelled **scripted** (the model replies are fixtures) or **recorded** (the real AI answered). A scripted number checks the plumbing and the grader, not the AI's judgement.
 
@@ -9,7 +9,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 - Live call loop: two-channel speech to text, **live reading** (the default: the AI reads the call and decides when a card helps), a shared call memory that grows during the call, optional pre-meeting context with a review step, Prepared bank, AI answers with guards, answer window. **Classic** (the older question gate) is a fallback and a language-neutral floor runs when the AI is down.
 - Precision rules (confidence chips, required labels, a 12-word line, "fewer like this", per-user learning), speaker numbers that survive a reconnect, a ring that keeps the audio before the first connect, an early start on stable partials (off), and ship thresholds with a held-out split.
 - Menu-bar app with Home, Calls and Settings; prepared meetings; practice call; Readiness check; keys in the Keychain (Mac) or encrypted for your Windows account.
-- Shipped, not yet proven on a real call: your own modes (lock the call kind or write a mode, [ADR 64](DECISIONS.md#adr-64-modes-are-visible-lockable-and-writable-by-the-user)) and web lookup (opt-in, with a source and a cost cap, [ADR 65](DECISIONS.md#adr-65-web-lookup-is-opt-in-with-a-source-and-a-cap-replaces-adr-36)). Context can also come from a web address, a calendar link or your next calendar event.
+- Shipped, not yet proven on a real call: your own modes (lock the call kind or write a mode, [ADR 64](DECISIONS.md#adr-64-modes-are-visible-lockable-and-writable-by-the-user)) and web lookup (opt-in, one public page, with its source and no AI, [ADR 65](DECISIONS.md#adr-65-web-lookup-is-opt-in-with-a-source-and-a-cap-replaces-adr-36)). Context can also come from a web address, a calendar link or your next calendar event.
 - A downloadable app for macOS (.dmg) and Windows (.exe), both unsigned. For developers, an installer (`install.sh`, with update and uninstall). A first window that asks for the two keys, a practice call, and user data in `~/Library/Application Support/Wingman` (`%APPDATA%\Wingman` on Windows).
 - Practice and mock-interview mode (kind `interview`, a practice coach) and group call mode (several people on the other side).
 - Reliability: audio sources restart by themselves, the call survives sleep, a stray error and a full disk, and a dead speech channel steps down to transcript-only instead of ending the call.
@@ -23,6 +23,8 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 - An older deep test on the **Classic** engine (real Deepgram and Haiku, a 60-minute soak, failure injection, a 166-utterance answer-quality judge) on synthetic voices. **Recorded, Classic engine, synthetic voices, older build:** question recall 98 percent, right card about 86 percent on replay, Prepared first card p50 0.57 s and p95 1.9 s, math 0.43 s, AI answer for you 1.65 s, AI answer for them 1.4 s, 0 guard leaks, AI cost about 20 cents an hour in the longest test. Synthetic voices are cleaner than real speech, so treat these as optimistic. **They say nothing about live reading.**
 
 ## Evidence so far
+
+The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again for 0.0.3, and its changes to the call memory and the guards mean they may not describe it. This version ran only in short test calls with the real services and an invented customer (a computer voice): 12 of 17 questions got a useful answer in the last three-call round. It has not been used in a call with real people.
 
 ### A recorded run (November 2026)
 
@@ -55,7 +57,7 @@ What this means for v0.0.1: the app, the install, the two-key setup, the languag
 
 50 recorded dev cards were labelled by hand: 36 percent useful. The model judge said 33 percent and agreed on 76 percent of the cards, so the judge is not too soft. Precision (12 percent) was too strict: it wants every label word, letter for letter, so "five pages" missed "5 pages", and Hebrew prefixes missed too. A wider time window changed nothing.
 
-Method 1 stays as it is, so its history stays comparable. The second method (ADR 83, `qa/score2.ts`) reads figures and number words as the same thing, handles Hebrew prefixes, and counts what a person could see in time. A new recording has to be scored with both.
+Method 1 stays as it is, so its history stays comparable. The second method (ADR 83, `qa/score2.ts`) reads figures and number words as the same thing, handles Hebrew prefixes, and counts what a person could see in time. A new recording has to be scored with both, and with method 3 (ADR 85), which asks for a right answer and not only for its words.
 
 ### Scripted numbers
 
@@ -91,7 +93,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - The receive check for a dead speech socket ([ADR 67](DECISIONS.md#adr-67-a-socket-that-hears-nothing-is-dead-and-readers-use-call-wide-indexes)): whether Deepgram answers every few seconds in real silence, and a real sleep and wake. So far only fake streams. The idle auto-stop counts transcribed text, not audio level.
 - The review step ("What Wingman knows") on a real call: its edits are applied by memory id, and a renamed id would drop an edit silently.
 - The pre-start review is not shown for a call started from the tray menu or the command line (they have no window).
-- Some strings in the setup card, Settings and the Calls view are English only.
+- Some Readiness check lines and error texts are English only, also in a Hebrew window.
 
 - The Readiness check with a real voice, online.
 - Hotkeys Ctrl+Opt+1, 2, 3 (copy capture chips) and Ctrl+Opt+A (ask) on a real call.
@@ -102,8 +104,9 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - The usefulness gate ([ADR 3](DECISIONS.md#adr-3-numeric-gates-instead-of-opinions)): a few real calls rated, with a target of 2 or more useful cards an hour.
 - Your own modes and web lookup on a real call.
 - The 40-sentence Hebrew gate on a real recording (so far only the synthetic voice).
+- Hide all while really sharing a screen, the sound check after a real update, and a real transcription outage.
 - The installer and the guided setup on a clean Mac (real macOS permission prompts, a real Electron download).
-- The .dmg on a clean Mac, and the release workflow (it has not run yet).
+- The .dmg on a clean Mac, and the new release workflow (0.0.3 is its first run).
 - `pack from-notes` with a real model and a real notes file (tests use a scripted double).
 - Audio restart after a real device change (AirPods off, a USB mic unplugged) and after a real lid close.
 
@@ -119,7 +122,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - The old question detector (Classic) and its word lists are a hint and the offline fallback ([ADR 56](DECISIONS.md#adr-56-live-reading-is-the-default-word-lists-are-a-hint-and-the-offline-floor)). They cover Hebrew and English only; for other languages only the language-neutral floor remains. Plan: remove the legacy detector after 0.1.
 - Deepgram may use call audio to improve its models unless you turn the opt-out on (`stt.deepgram.mipOptOut`, off by default because opting out may change the price). A choice at first run is not built yet.
 - Hebrew speech to text is weaker than English (77 to 83 percent of words right against about 92 percent in our synthetic tests), and Hebrew numbers and dates are sometimes written oddly ("60 1000" for sixty thousand). Check numbers before you say them.
-- The Readiness check (doctor) still has macOS-only checks, and some error texts in the setup are English only.
+- The Readiness check (doctor) still has macOS-only checks.
 - Two chips can still show for one line when the direct path and the observer both chip it (found by the fuzz test, not fixed).
 - Live reading shows more cards than the ship line allows (82 an hour scripted; the line is 40).
 - Soniox, Gladia and non-Anthropic AI models are tested only with mocks.
@@ -134,9 +137,9 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 
 ## Ideas (not built)
 
-- Next (0.0.2): a conversation state model. The call memory also keeps the phase of the call, each speaker's role and stance, the user's goal and the likely next questions with prepared answers. Local delivery signals (speaking rate, pauses, interruptions) steer when cards appear. See [ADR 76](DECISIONS.md#adr-76-a-conversation-state-model-call-flow-tone-and-what-comes-next-proposed).
+- A conversation state model. The call memory also keeps the phase of the call, each speaker's role and stance, the user's goal and the likely next questions with prepared answers. Local delivery signals (speaking rate, pauses, interruptions) steer when cards appear. See [ADR 76](DECISIONS.md#adr-76-a-conversation-state-model-call-flow-tone-and-what-comes-next-proposed).
 - A voice print so Wingman can tell you from the other side on speakers, and remember people's voices across calls.
-- Phone mode: speakerphone on the Mac microphone with one mixed channel and diarization.
+- Phone mode (built, see the [user guide](USER-GUIDE.md#a-phone-call-on-speaker)): a choice at Start instead of a note in the meeting, and a button to swap the two voices.
 - Web lookup as a live Tip (a company or term, one line, with a source). The opt-in lookup in the Ask tab and the CLI is built ([ADR 65](DECISIONS.md#adr-65-web-lookup-is-opt-in-with-a-source-and-a-cap-replaces-adr-36)); showing it during a call needs a cost cap and a guard against invented numbers. Screen context needs a privacy design first.
 - Live lookups in a client knowledge base through MCP, bound to the current client.
 - Embedding-based bank, cue and memory matching. It needs a dependency or an API call. The local word-plus-3-gram score gains little on this bank (held-out bank accuracy 40 of 41, as before). The decision waits for a cost number.

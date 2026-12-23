@@ -1,5 +1,5 @@
 // Cards of a cassette replay, split by kind, source (direct / observer / tips ...), VALUE, CONF, silent window, language and meeting type, with the recorded model-judge verdict.
-// Usage (from app/): ./node_modules/.bin/tsx scripts/card-breakdown.ts [rows.json] [cassette]. Writes every card as a row to rows.json (default qa/out/rows.json). No API call.
+// Usage (from app/): ./node_modules/.bin/tsx scripts/card-breakdown.ts [rows.json] [cassette] [none|notes: how it was recorded, see cassette-record --prep]. Writes every card as a row to rows.json (default qa/out/rows.json). No API call.
 import "../src/test-setup.ts";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -9,7 +9,7 @@ import { Cassette, CassetteMiss } from "../src/providers/cassette.ts";
 import { ModelJudge } from "../qa/judge.ts";
 const C = resolve(process.argv[3] ?? "data/cassettes/dev.cassette.json");
 const ms = v2Meetings(loadSplit("dev"));
-const plan = await play(ms, { split: (g) => g.split, replay: C });
+const plan = await play(ms, { split: (g) => g.split, replay: C, ...(process.argv[4] ? { prep: process.argv[4] as "none" | "notes" } : {}) });
 const judge = new ModelJudge({ cassette: new Cassette(C.replace(".cassette.json", ".judge.cassette.json")) });
 type Row = {
   m: string;

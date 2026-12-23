@@ -109,3 +109,19 @@ test("the dev meeting count in the docs is the real count", () => {
   assert.ok(read("app/data/meetings/README.md").includes(`\`dev/\` (${n} files)`), `meetings README should say dev/ has ${n} files`);
   assert.ok(read("docs/RECORDING-EVALS.md").includes(`the ${n} dev meetings`), `RECORDING-EVALS should say ${n} dev meetings`);
 });
+
+test("the guides give Windows hotkeys with Shift, and the version by hand in other places is the app's", () => {
+  const guides = [
+    "README.md",
+    "app/README.md",
+    "app/CALL-DAY.md",
+    ...readdirSync(join(ROOT, "docs"))
+      .filter((f) => f.endsWith(".md") && !f.startsWith("DECISIONS"))
+      .map((f) => `docs/${f}`),
+  ];
+  for (const f of guides) assert.doesNotMatch(read(f), /Ctrl\+Alt\+(?!Shift)/, f);
+  const version = JSON.parse(read("app/package.json")).version;
+  assert.doesNotMatch(read("SECURITY.md"), /\d+\.\d+\.\d+/, "SECURITY.md names no version");
+  assert.ok(read("docs/ROADMAP.md").includes(`(v${version})`), "ROADMAP");
+  assert.ok(read(".github/ISSUE_TEMPLATE/bug_report.yml").includes(`placeholder: "${version}"`), "bug template");
+});

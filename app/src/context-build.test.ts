@@ -391,3 +391,10 @@ test("withSettings overrides memory and raw tail budgets", () => {
   const r = buildContext(input("moment", { budgets: b }));
   assert.ok(r.record.parts.memory <= 500 && r.record.parts.rawTail <= 300);
 });
+
+test("our own ending is not taken off the question: the last word of a long question stays", () => {
+  const long = `${"אנחנו רוצים להעביר אליכם את האתרים שלנו ".repeat(8)}נכון?`;
+  const of = (ending?: string) => buildContext(input("moment", { trigger: long, ...(ending ? { ending } : {}) })).messages[0]!.content as string;
+  const kept = (c: string) => /<trigger>([^<]*)<\/trigger>/.exec(c)![1];
+  assert.equal(kept(of("Write SAY, LABEL, ABOUT, WHY and MORE in Hebrew only. ".repeat(3))), kept(of()));
+});

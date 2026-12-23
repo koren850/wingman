@@ -9,6 +9,7 @@
     MAX_SAY = 900,
     MAX_Q = 300,
     MAX_ROW_BYTES = 20000;
+  const Card = typeof require === "function" ? require("../shared/cardrow.js") : root.WingmanCard;
   const SHOWN = { bank: 1, ai: 1, stall: 1, tip: 1, me: 1, careful: 1, fix: 1 }; // fact/note/reminder/info/warn cards live in the answer window only
   // Clean a string field: drop control chars and bidi controls (LRM/RLM, embeddings, overrides, isolates) so call text cannot reorder what is shown around it; then cap length.
   const str = (v, n) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f‎‏‪-‮⁦-⁩]/g, "").slice(0, n) : "");
@@ -92,7 +93,8 @@
     if (ref) out.ref = ref;
     if (["answered", "topic", "time", "dismissed"].includes(r.closes)) out.closes = r.closes;
     if (r.pinned === true) out.pinned = true;
-    if (r.chip === true || r.placement === "chip") out.chip = true;
+    if (Card.placementOf(r) === "chip") out.chip = true;
+    else if (r.placement === "hero") out.placement = "hero"; // said by the engine; then `dim` only means "you already spoke"
     const ctx = cleanCtx(r.ctx);
     if (ctx) out.ctx = ctx;
     return out;
@@ -217,6 +219,7 @@
     let frame = null;
     /** @type {ReturnType<typeof cleanMemory>} */
     let memory = null;
+    const gone = new Set(); // ids of cards the engine took back
     const cards = new Map();
     const api = {
       get lines() {
@@ -225,6 +228,7 @@
       clear() {
         lines = [];
         cards.clear();
+        gone.clear();
         frame = null;
         memory = null;
         names = {};
@@ -294,15 +298,30 @@
           const c = cleanCard(r);
           if (!c) continue;
           if (c.withdraw) {
+            gone.add(c.id);
             if (cards.delete(c.id)) out.push(c);
             continue;
           }
-          cards.delete(c.id);
-          cards.set(c.id, c); // re-sent (AI streaming): newest version, newest position
+          const old = cards.get(c.id);
+          if (c.closes && !old && gone.has(c.id)) continue; // a late close does not bring back a card that was taken away
+          if (old) {
+            if (old.closes && !c.closes) c.closes = old.closes; // over stays over
+            // Only new words make a card newer. A close, a pin or a rating is about the card, it is not a new answer.
+            if (c.closes || c.say === old.say) c.t = old.t;
+          }
+          cards.set(c.id, c); // re-sent (AI streaming): newest version, same place
           out.push(c);
         }
         while (cards.size > MAX_CARDS) cards.delete(cards.keys().next().value);
         return out;
+      },
+      /** The card for "Latest": the newest one that may be the main card. Resolved, side and weak cards stay in the history below it. */
+      latest() {
+        return (
+          [...cards.values()]
+            .filter((c) => c.say && c.badge !== "side" && (!c.dim || c.placement === "hero") && Card.mayLead(c))
+            .sort((a, b) => b.t - a.t)[0] || null
+        );
       },
       /** Lines with their answer cards attached; cards not pinned to a line yet (or older than the first kept line) are dropped / listed in `loose`. */
       view() {

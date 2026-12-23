@@ -28,7 +28,7 @@ import { LangWatch } from "../langwatch.ts";
 import { ht } from "../htext.ts";
 import { onQuestion, openScope } from "./question.ts";
 import { MAX_PARTS } from "./turn.ts";
-import { handleMe } from "./me.ts";
+import { handleMe, askHeard } from "./me.ts";
 import { v2Active, currentPause } from "./degrade.ts";
 import { keepFeatures, routeThem } from "./moments.ts";
 import { noteLine, noteMeLine, speedOf, speedCtx } from "./moments-observer.ts";
@@ -299,6 +299,7 @@ const langWatch = new LangWatch();
 function watchLanguage(r: SttResult) {
   if (!r.text || st.call.closing || st.call.shuttingDown) return;
   const act = langWatch.note(r.text);
+  st.stt.unsupportedLang = langWatch.unsupported;
   if (act === "show") {
     log.write("events", { type: "lang.unsupported", ch: r.channel, ...langWatch.counts });
     health("lang", "amber", ht(UI_LANG, "lang.unsupported"));
@@ -306,6 +307,7 @@ function watchLanguage(r: SttResult) {
 }
 function onResultCore(r: SttResult) {
   if (!r.isFinal) {
+    if (r.channel === "me" && r.text) askHeard();
     livePartial(r);
     earlyPartial(r);
     return;

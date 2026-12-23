@@ -94,3 +94,40 @@ test("the look after 2 s of silence: a prepared buy-time card alone leaves room 
   assert.equal(await looks("Do you take a backup of the site every night?", reply("Yes, we take one every night")), 0, "answered");
   assert.equal(await looks("Did we agree on eleven offices?", reply("The list says three offices", "CHECK")), 0, "checked");
 });
+
+// A prepared answer goes up before the model has spoken. It follows the same rule as every other card.
+const Q_DOMAIN = "אני רוצה להעביר את הדומיין לספק אחר, איך עושים את זה?";
+const BANK_DOMAIN = "BANK domain-transfer\nVALUE: 3\nAIM: me\nWHY: match";
+const prepared = () => e.rows.filter((r) => r.badge === "bank" && !r.withdraw);
+
+test("quiet mode hides a prepared answer: it leaves no trace, and the same question gets it when quiet mode is off", async () => {
+  await e.reset();
+  e.st.q.bankShownAt.clear();
+  e.st.call.quiet = true;
+  try {
+    await ask(Q_DOMAIN, BANK_DOMAIN);
+  } finally {
+    e.st.call.quiet = false;
+  }
+  assert.ok(prepared().length > 0, "a prepared answer was found");
+  assert.ok(
+    prepared().every((r) => r.hidden),
+    JSON.stringify(prepared()),
+  );
+  assert.deepEqual([e.st.m.sched.shown.length, e.st.q.bankShownAt.size], [0, 0]);
+  await ask(Q_DOMAIN, BANK_DOMAIN);
+  assert.ok(
+    prepared().some((r) => !r.hidden),
+    "the first answer the user can see",
+  );
+  assert.equal(e.st.q.bankShownAt.size, 1);
+});
+
+test("a prepared answer carries the fields of every other card, and one the model agrees with is the main card", async () => {
+  await e.reset();
+  e.st.q.bankShownAt.clear();
+  await ask(Q_DOMAIN, BANK_DOMAIN);
+  for (const r of prepared()) assert.deepEqual([r.kind, ["hero", "chip"].includes(String(r.placement))], ["answer", true], JSON.stringify(r));
+  assert.equal(prepared().at(-1)!.placement, "hero", JSON.stringify(prepared()));
+  assert.equal(e.st.m.sched.shown.length, 1);
+});

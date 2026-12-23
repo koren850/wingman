@@ -3,12 +3,10 @@
 // It decides which card is the hero, which ones wait as chips, how a card dims and leaves, and what the card controls send.
 // Rows follow the card row v2 contract: kind, value, why, more, ref, closes, pinned. Rows without those fields are legacy and are not handled here.
 (function (root) {
-  const KINDS = ["answer", "prompt", "check", "fact"];
+  const { KINDS, CLOSES, kindOf, placementOf, detailOf } = typeof require === "function" ? require("../shared/cardrow.js") : root.WingmanCard;
   /** Check is never hidden by the cap and wins the hero; Fact is a chip only. */
   const KIND_RANK = { check: 3, answer: 2, prompt: 1, fact: 0 };
-  const CLOSES = ["answered", "topic", "time", "dismissed"];
   const MAX_HEAD_WORDS = 14;
-  const MAX_DETAIL = 4;
   const DIM_MS = 4000; // a closed card stays visible this long, with its reason ("answered"); see DIM_BY for the other reasons
   /** A card that closed because you answered it can go fast. One that closed by topic or time may still be in your eyes, so it stays longer. */
   const DIM_BY = { answered: DIM_MS, topic: 9000, time: 12000 };
@@ -37,15 +35,6 @@
   const isObj = (x) => x && typeof x === "object";
   const str = (x) => (typeof x === "string" ? x : "");
 
-  /** Card kind of a row: its own `kind`, else derived from the legacy badge. */
-  function kindOf(row) {
-    if (isObj(row) && KINDS.includes(row.kind)) return row.kind;
-    const b = isObj(row) ? row.badge : "";
-    if (b === "careful" || b === "fix") return "check";
-    if (b === "fact") return "fact";
-    return "answer";
-  }
-
   /** True for a card row that carries any v2 field. Health, tip, side and start rows are never v2 cards. */
   function isV2(row) {
     // A legacy tip has badge "tip" and no kind. The engine's v2 prompt card also has badge "tip" (for old tools) but carries kind "prompt": it is a v2 card.
@@ -62,22 +51,6 @@
     );
   }
 
-  /** Where the engine put the card: "hero" or "chip". Rows from before the field: `chip: true` is a chip, anything else may be the main card (`dim` alone also meant "you already spoke"). */
-  function placementOf(row) {
-    const p = isObj(row) ? row.placement : "";
-    if (p === "hero" || p === "chip") return p;
-    return isObj(row) && row.chip === true ? "chip" : "hero";
-  }
-  /** Lines of detail: `more`, then the `facts` that say something else. New rows carry the same lines in both fields (one of them may be cut shorter), and a line shows once. */
-  function detailOf(row) {
-    const out = [];
-    for (const x of [...(Array.isArray(row.more) ? row.more : []), ...(Array.isArray(row.facts) ? row.facts : [])]) {
-      const line = str(x).trim();
-      if (line && !out.some((o) => o.startsWith(line) || line.startsWith(o))) out.push(line);
-    }
-    return out.slice(0, MAX_DETAIL);
-  }
-
   const valueOf = (row) => {
     const v = Number(row && row.value);
     return Number.isFinite(v) ? Math.max(0, Math.min(3, Math.round(v))) : 1;
@@ -89,6 +62,9 @@
     return str(text).replace(/\s+/g, " ").trim();
   }
   const wordCount = (t) => (t ? t.split(" ").length : 0);
+
+  /** Who wrote an answer card, from its badge: "bank" (you prepared it), "stall" (a buy-time line) or "ai". "" for every other kind (ADR 15). */
+  const answerSource = (e) => (e && e.kind === "answer" && e.row && ["bank", "stall", "ai"].includes(e.row.badge) ? e.row.badge : "");
 
   /** Cuts at a word boundary: at most `words` words and `chars` characters. Never inside a word (a single word longer than `chars` stays whole). */
   function cutWords(text, words, chars) {
@@ -157,6 +133,7 @@
       rank: rankOf(kind, value),
       placement: placementOf(row),
       picked: false, // the user made this chip the main card
+      pickedAt: 0,
       at: Number(row.at) || now,
       head,
       // longer than 14 words, or the engine says the line had to be cut: the page clamps it to 3 lines and offers More
@@ -237,6 +214,7 @@
         e.railAt = old.railAt;
         e.opened = old.opened;
         e.picked = old.picked;
+        e.pickedAt = old.pickedAt;
         e.placement = old.placement; // an update never moves a card
         if (old.state === "dim") Object.assign(e, { state: "dim", reason: old.reason, dimAt: old.dimAt });
       } else {
@@ -270,7 +248,9 @@
     /** May this answer take the seat from an older card, whatever its rank? The user was just asked something: a warning from a minute ago must not hide the answer.
      *  Not from a card the user pinned or brought back, and not before that card had its HOLD_MS. */
     _yields(hero, e, now) {
-      return e.kind === "answer" && e.at > hero.at && !hero.pinned && !hero.picked && !hero.opened && now - this.heroAt >= HOLD_MS;
+      // A tap keeps the card for STALE_MS; then an answer that came after the tap may take its place. A pin keeps it for good.
+      if ((hero.picked || hero.opened) && (now - hero.pickedAt < STALE_MS || e.at <= hero.pickedAt)) return false;
+      return e.kind === "answer" && e.at > hero.at && !hero.pinned && now - this.heroAt >= HOLD_MS;
     }
     /** Only the newest check can take the hero seat. Any other kind needs a higher rank, or the same rank and a newer time. */
     _place(e) {
@@ -359,10 +339,7 @@
       const e = this.cards.get(String(id));
       if (!e) return;
       this.cards.delete(e.id);
-      if (toHistory && e.kind !== "fact") {
-        this.history.unshift({ id: e.id, kind: e.kind, head: e.head, label: e.label, reason: reason || e.reason || "", at: now, entry: e });
-        this.history.length = Math.min(this.history.length, MAX_HISTORY);
-      }
+      if (toHistory) this._toHistory(e, reason || e.reason || "", now);
       if (this.heroId === e.id) {
         this.heroId = "";
         this._fill();
@@ -411,6 +388,8 @@
       if (!e || e.kind === "fact") return false;
       e.opened = true; // a card the user brought back does not collapse again
       e.picked = true;
+      e.pickedAt = this.clock;
+      this.heroAt = this.clock;
       e.collapsed = false;
       this.heroId = e.id;
       e.seen = true;
@@ -429,6 +408,7 @@
       e.seen = false;
       e.railAt = 0;
       e.opened = true; // the user asked for it back: it does not collapse again
+      e.pickedAt = now;
       e.collapsed = false;
       this.cards.set(e.id, e);
       const hero = this.hero;
@@ -471,6 +451,23 @@
       if (e) e.rating = next;
       this.ratings.set(String(id), next);
       return next;
+    }
+    /** The Clear key: every card leaves the screen and waits in the history, so Restore still brings it back. */
+    dismissAll(now = Date.now()) {
+      const hero = this.hero;
+      for (const e of this.chips.reverse()) {
+        this.cards.delete(e.id);
+        this._toHistory(e, "dismissed", now);
+      }
+      this.heroId = "";
+      if (!hero) return;
+      this.cards.delete(hero.id);
+      this._toHistory(hero, "dismissed", now);
+    }
+    _toHistory(e, reason, now) {
+      if (e.kind === "fact") return;
+      this.history.unshift({ id: e.id, kind: e.kind, head: e.head, label: e.label, reason, at: now, entry: e });
+      this.history.length = Math.min(this.history.length, MAX_HISTORY);
     }
     clear() {
       this.cards.clear();
@@ -586,6 +583,7 @@
     cleanSay,
     cutWords,
     ageParts,
+    answerSource,
     staleLevel,
     isCollapsed,
     shouldAnnounce,

@@ -481,3 +481,13 @@ test("fixtures: card ages are measured from the moment a scenario is built, not 
     Date.now = realNow;
   }
 });
+
+test("an answer card says who wrote it; other kinds and unknown badges do not", () => {
+  for (const badge of ["bank", "stall", "ai"]) {
+    assert.equal(V.answerSource({ kind: "answer", row: { badge } }), badge);
+    for (const l of ["en", "he"] as const) assert.ok(strings.STRINGS[l]["badge." + badge], `${l} ${badge}`);
+  }
+  assert.equal(V.answerSource({ kind: "check", row: { badge: "ai" } }), "");
+  assert.equal(V.answerSource({ kind: "answer", row: { badge: "constructor" } }), "");
+  assert.equal(V.answerSource({ kind: "answer" }), "");
+});

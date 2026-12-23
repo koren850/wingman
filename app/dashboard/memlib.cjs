@@ -76,10 +76,11 @@ function editMemory(callsDir, id, raw, o = {}) {
 
 /** For the after-call view: the open loops and the decisions (the page builds the draft text with its own words: MV.draftText). null when the call has no memory. */
 function afterCall(callsDir, id, o = {}) {
-  const mem = readMemory(callsDir, id, o);
-  if (!mem) return null;
+  const saved = readMemory(callsDir, id, o);
+  if (!saved) return null;
+  const mem = MV.withArchive(saved);
   const loops = MV.openLoops(mem, { meNames: o.meNames });
-  const decisions = (mem.decisions || []).slice(-5).map((d) => MV.str(d.text, 200));
+  const decisions = (mem.decisions || []).map((d) => MV.str(d.text, 200));
   return { ver: Number(mem.ver) || 0, loops, decisions, empty: MV.draftText({ decisions, loops }).empty };
 }
 

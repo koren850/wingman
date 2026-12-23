@@ -68,7 +68,7 @@ function build(m: SessionMemory, v: View): string {
     "Facts",
     rest
       .filter((f) => !hidden2.has(f.id))
-      .map((f) => `- ${f.id} ${e(f.text)}${f.who ? " (" + e(f.who) + ")" : ""}${f.src === "call" ? "" : " [" + f.src + "]"}`),
+      .map((f) => `- ${f.id} ${e(f.text)}${f.who ? " (" + e(f.who) + ")" : ""}${f.src === "call" ? "" : " [" + f.src + (f.theirs ? ", from them" : "") + "]"}`),
   );
   if (!cut.has("numbers"))
     sec(

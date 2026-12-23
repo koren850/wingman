@@ -222,6 +222,8 @@ async function viewHome(focus) {
   const recent = await api.recentPlans().catch(() => []);
   if (!current()) return;
   H.recent = recent;
+  H.soundDue = api.soundDue ? await api.soundDue().catch(() => false) : false;
+  if (!current()) return;
   renderCallSlot();
   updateCallPanel(true);
   renderSide();
@@ -530,6 +532,7 @@ function idleCard() {
         r.files ? chip(WingmanI18n.plural(WingmanI18n.lang, "home.fileChip", r.files), "") : null,
         r.uses ? chip(WingmanI18n.plural(WingmanI18n.lang, "home.usedChip", r.uses), "") : null,
         r.pending ? chip(T("home.pendingChip"), "warn") : null,
+        r.stale ? chip(T("home.staleChip"), "warn") : null,
       ),
       h(
         "div",
@@ -807,14 +810,15 @@ function afterCard(s, kind) {
       dismiss,
     );
   const known = state.calls.some((c) => c.id === s.callId);
+  const bad = !s.summaryOk && (!s.endedCleanly || s.summaryState === "failed");
   const go = (tab) => async () => {
     await loadList();
     openCall(s.callId, { tab });
   };
   return h(
     "section",
-    { class: "afterbar good", role: "status" },
-    ico("check"),
+    { class: "afterbar" + (bad ? "" : " good"), role: "status" },
+    ico(bad ? "warning" : "check"),
     h(
       "div",
       { class: "grow" },
@@ -824,11 +828,15 @@ function afterCard(s, kind) {
         ? T("after.followNote")
         : s.summarySkipped
           ? T("after.skipped")
-          : s.endedCleanly
-            ? T("after.noSummary")
-            : s.lastError
-              ? s.lastError.slice(0, 120)
-              : T("after.check"),
+          : s.summaryState === "background"
+            ? T("after.summaryWriting")
+            : s.summaryState === "failed"
+              ? T("after.summaryFailed")
+              : s.endedCleanly
+                ? T("after.noSummary")
+                : s.lastError
+                  ? s.lastError.slice(0, 120)
+                  : T("after.check"),
     ),
     s.summaryOk
       ? btn(T("after.openSummary"), { id: "open-summary", cls: "positive", icon: "follow", onclick: go("followup") })
@@ -918,8 +926,6 @@ function livePanel(s) {
         "div",
         { class: "stoprow" },
         btn(ph === "stopping" ? T("live.stopping") : T("live.stop"), { id: "stop", icon: "stop", cls: "", onclick: () => stopCall() }),
-        h("span", { class: "grow" }),
-        shortcutsBtn(),
       ),
     );
   if (ph === "stopping") {
@@ -1114,7 +1120,7 @@ function patchLive(s) {
   if (st) st.querySelector("span").textContent = ph === "stopping" ? T("live.stopping") : T("live.stop");
   const sv = $("saving");
   if (sv && ph === "stopping") {
-    const k = `${s.stopPhase || ""}|${!!s.summaryOk}|${!!s.endedCleanly}|${!!s.summarySkipped}`;
+    const k = `${s.stopPhase || ""}|${s.summaryState || ""}|${!!s.summaryOk}|${!!s.endedCleanly}|${!!s.summarySkipped}`;
     if (sv.dataset.k !== k) {
       sv.dataset.k = k;
       fillStopSteps(sv, s);
@@ -1184,6 +1190,8 @@ function patchLive(s) {
             ),
           ),
         );
+      if (s.health && s.health["sys-silent"])
+        box.append(btn(T("live.allowSystemAudio"), { id: "allow-system-audio", cls: "sm", onclick: () => api.setupOpenPrivacy("audio") }));
       if (adv.length)
         box.append(
           h(
@@ -1234,7 +1242,59 @@ function issueList(list) {
     ),
   );
 }
+/** Shown in place of the readiness line after an update, until the free microphone and system sound check passed or was put off. */
+function soundCard() {
+  const s = H.sound || {};
+  const run = async () => {
+    H.sound = { running: true };
+    renderSide();
+    announce(T("sound.running"));
+    let r = null;
+    try {
+      await api.setupAskMic();
+      r = await api.soundCheck();
+    } catch {
+      r = null;
+    }
+    const ok = !!(r && r.ran && r.ok);
+    H.sound = ok ? null : { failed: true, result: r };
+    if (ok) H.soundDue = false;
+    announce(T(ok ? "sound.ok" : "sound.failed"));
+    renderSide();
+  };
+  return h(
+    "section",
+    { class: "card-big ready", "aria-labelledby": "sound-h", id: "sound-card" },
+    h("h2", { id: "sound-h" }, T("sound.title")),
+    h("p", { class: "sub" }, T(s.running ? "sound.running" : s.failed ? "sound.failed" : "sound.text")),
+    s.failed && s.result
+      ? h(
+          "ul",
+          {},
+          (s.result.failing || []).map((x) => h("li", {}, niceFix(x.text), x.fix ? " " + niceFix(x.fix) : "")),
+        )
+      : null,
+    h(
+      "div",
+      { class: "btnrow" },
+      btn(T("sound.check"), { id: "sound-check", cls: "primary", disabled: !!s.running, onclick: run }),
+      s.failed ? btn(T("live.allowSystemAudio"), { cls: "sm", onclick: () => api.setupOpenPrivacy("audio") }) : null,
+      btn(T("sound.later"), {
+        cls: "sm ghost",
+        disabled: !!s.running,
+        onclick: async () => {
+          await api.soundDismiss();
+          H.soundDue = false;
+          H.sound = null;
+          renderSide();
+        },
+      }),
+    ),
+  );
+}
+
 function readinessCard() {
+  if (H.soundDue) return soundCard();
   const d = doc(),
     running = checking();
   const quick = !!d && d.at === H.quickAt;
@@ -1428,6 +1488,7 @@ const shortcuts = () => [
       [[...GLOBAL_MOD, "Return"], T("kb.consent")],
       [[...GLOBAL_MOD, "C"], T("kb.clear")],
       [[...GLOBAL_MOD, "P"], T("kb.pause")],
+      [[...GLOBAL_MOD, "B"], T("kb.hide")],
       [[...GLOBAL_MOD, "R"], T("kb.rewind")],
       [[...GLOBAL_MOD, "K"], T("kb.copy")],
       [[...GLOBAL_MOD, "1…3"], T("kb.copyN")],

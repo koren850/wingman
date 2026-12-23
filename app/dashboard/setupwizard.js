@@ -362,7 +362,7 @@ function wizAllowStep(v) {
         : a.system === "ok"
           ? chip(T("wiz.sys.acked"), "good", { dot: true })
           : [
-              btn(T("wiz.sys.open"), { id: "wiz-sys-open", cls: "primary sm", icon: "jump", onclick: () => api.setupOpenPrivacy("audio").catch(() => {}) }),
+              btn(T("wiz.sys.open"), { id: "wiz-sys-open", cls: "sm", icon: "jump", onclick: () => api.setupOpenPrivacy("audio").catch(() => {}) }),
               btn(T("wiz.sys.ack"), {
                 id: "wiz-sys-ack",
                 cls: "sm",

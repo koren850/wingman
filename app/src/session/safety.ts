@@ -3,7 +3,7 @@
 // This is a local check (no model call). Items that are still there, or whose status moved to done / answered / dropped / handled, are fine.
 // Items that are gone are put back, and the caller logs `compact.lost`. Pure.
 import { CAPS } from "./caps.ts";
-import type { SessionMemory } from "./types.ts";
+import type { Archive, SessionMemory } from "./types.ts";
 
 export type LostItem = { list: "openQuestions" | "commitments" | "objections"; id: string };
 const LISTS = ["openQuestions", "commitments", "objections"] as const;
@@ -41,8 +41,12 @@ export function restoreLost(prev: SessionMemory, next: SessionMemory, lost: read
       const rank = (x: { id: string }): number => (ids.has(x.id) ? 9 : !inPrev.has(x.id) ? 0 : finishedPrev.has(x.id) ? 1 : 2);
       const order = merged.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || (rank(a.x) === 0 ? num(b.x.id) - num(a.x.id) : a.i - b.i));
       const drop = new Set(order.slice(0, merged.length - cap).map((o) => o.x.id));
+      // what makes room goes to the archive, so it is not lost either
+      const a: Archive = out.archive ?? { commitments: [], openQuestions: [], decisions: [], objections: [] };
+      out.archive = { ...a, [list]: [...(a[list] as { id: string }[]), ...merged.filter((x) => drop.has(x.id))] };
       merged = merged.filter((x) => !drop.has(x.id));
     }
+    if (out.archive) out.archive = { ...out.archive, [list]: (out.archive[list] as { id: string }[]).filter((x) => !ids.has(x.id)) };
     (out[list] as unknown[]) = merged;
   }
   return out;

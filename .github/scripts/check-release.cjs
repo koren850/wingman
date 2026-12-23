@@ -4,6 +4,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pickRelease } = require("../../app/tray/updates.cjs"); // the rule of the update button itself
 
 const MIN_BYTES = 20 * 1024 * 1024; // a real build is well over 50 MB: this only catches an empty or cut file
 const expected = (tag) => [
@@ -37,6 +38,22 @@ function check(tag, dir, assets, minBytes = MIN_BYTES) {
       problems.push(`${name}: differs from the one GitHub lists`);
     sums.push(`${sum}  ${name}`);
   }
+  // Would the update button offer it? The same rule as in the app. A draft has other addresses until it is published, so the final address is filled in.
+  const r = {
+    tag_name: tag,
+    assets: assets.map((a) => ({
+      ...a,
+      browser_download_url: `https://github.com/koren850/wingman/releases/download/${tag}/${a.name}`,
+    })),
+  };
+  for (const [platform, arch] of [
+    ["darwin", "arm64"],
+    ["win32", "x64"],
+  ])
+    if (!pickRelease(r, { current: "0.0.0", platform, arch }))
+      problems.push(
+        `${platform} ${arch}: the update button would not offer this release`,
+      );
   return { sums, problems };
 }
 

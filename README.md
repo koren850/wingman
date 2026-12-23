@@ -7,11 +7,11 @@
 
 <p align="center"><b>A live agent for your meetings. It listens, builds context as the meeting goes, and shows short help cards from what happens.</b></p>
 
-<p align="center"><b>Early version (v0.0.2).</b> It works end to end, but the cards are still hit and miss. See <a href="#how-good-is-it">How good is it?</a></p>
+<p align="center"><b>Early version (v0.0.3).</b> It works end to end, but the cards are still hit and miss. See <a href="#how-good-is-it">How good is it?</a></p>
 
 <p align="center">
   <a href="https://github.com/koren850/wingman/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/koren850/wingman/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 0.0.2, early" src="https://img.shields.io/badge/version-0.0.2%20early-orange.svg">
+  <img alt="Version 0.0.3, early" src="https://img.shields.io/badge/version-0.0.3%20early-orange.svg">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Platforms: macOS 14.2+ (Apple Silicon) and Windows 10/11 (beta)" src="https://img.shields.io/badge/platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20beta-lightgrey.svg">
 </p>
@@ -34,6 +34,7 @@ A **moment** is a point in the call where a short, private nudge would help: a q
 - **Live reading is the default.** The AI reads the call as it grows and decides when to help. **Classic** (the older question gate) is a fallback you turn on in the settings file: `moments: {engine: legacy}`. A language-neutral floor keeps working, without AI, when the AI is down.
 - **A memory of the call.** A small model keeps short notes: topic, people, numbers, promises, open questions. Every AI call reads them.
 - **Cards that stay short.** Answer, Check, Prompt and Fact cards. A line is shown whole. Low-confidence cards become small chips, and "Fewer like this" teaches Wingman what you do not want.
+- **Hide all.** One button or Ctrl+Opt+B (Windows: Ctrl+Alt+Shift+B) takes meeting content off your screen and says when it has. Nobody has checked it during a real screen share.
 - **Your own answers first.** A local pack of prepared answers shows with no AI call. A price, a date or a promise that your notes do not back is held back or marked by a check in code. The check is good, not perfect: read before you say a number.
 - **A practice call first.** A pretend client plays through the real window. It is free and needs no keys.
 - **English and Hebrew**, also mixed in one call, with right-to-left text.
@@ -54,6 +55,8 @@ Both downloads are **not signed yet**, so your system warns you once. This is ex
 
 On macOS 15 and newer, right-click, **Open** no longer works for this. If the steps above do not work, run this in Terminal once, then open the app again: `xattr -dr com.apple.quarantine /Applications/Wingman.app`.
 
+If an update does not start, Wingman puts the version before it back by itself within about a minute. If that did not happen, download the older `.dmg` from the [releases page](https://github.com/koren850/wingman/releases) and drag it onto Applications again. Your calls and settings are kept somewhere else (`~/Library/Application Support/Wingman`) and stay.
+
 ### Windows (10 or 11, 64-bit) - beta
 
 Windows is a **beta**. The installer is built by CI, but it has not been run on a real Windows PC yet, and the sound capture is untested there. There may be no Windows download yet; then build from source (see [DEVELOPMENT.md](docs/DEVELOPMENT.md#building-from-source-on-windows)). It may fail; please report what you see.
@@ -62,6 +65,8 @@ Windows is a **beta**. The installer is built by CI, but it has not been run on 
 2. If Windows shows "Windows protected your PC" (SmartScreen), press **More info**, then **Run anyway**.
 3. The installer asks for no administrator rights. It installs for your user, adds a Start menu shortcut and starts Wingman.
 4. The Wingman icon lives in the notification area (the system tray, bottom right; it may be under the small arrow).
+
+If an update does not start, run the installer of the version before it from the [releases page](https://github.com/koren850/wingman/releases). Your calls and settings stay.
 
 To remove it, use Settings, Apps, Wingman. Your calls and notes stay in `%APPDATA%\Wingman` until you delete that folder.
 
@@ -118,7 +123,11 @@ Two audio streams keep who said what. A shared call memory (topic, people, numbe
 
 ## How good is it?
 
-This is an early release (v0.0.2). Read this before you rely on it.
+This is an early release (v0.0.3). Read this before you rely on it. It has not been used in a call with real people yet, and Windows has not run on a real PC.
+
+**This version**, in short test calls with the real speech service and the real AI (an invented customer with a computer voice): in the last three-call round, 12 of 17 questions got a useful answer. The others got none or a vague one, and one small card said that something was included when the notes did not say so. The checks were made stricter after that round. Some wrong answers can still pass, for example when one sentence of your notes holds two prices.
+
+**Measured with v0.0.1** and not measured again:
 
 - The plumbing works. In short test calls with the real speech service and the real AI (invented scripts, text-to-speech voices), nothing crashed, questions in English and Hebrew were heard, a prepared card showed in under a second, and an AI card in about 1 to 3.5 seconds (slow cases took up to about 5 seconds).
 - Speech to text was right for about 92 percent of the words in English and 77 to 83 percent in Hebrew, on those synthetic voices.
@@ -145,7 +154,7 @@ macOS 14.2 or newer (Apple Silicon) and Windows 10 or 11 (64-bit) have a downloa
 
 English and Hebrew, and calls that mix them. The window and the answer window have both languages, with right-to-left layout. The language of the call is set under Settings, "Language the call is heard in" (`multi` by default, which hears both).
 
-Other languages are not supported yet: Wingman shows a one-time notice and gives no cards for those lines. More languages are planned. Speech to text and the AI already handle many languages, so the work is in Wingman's own language files: the question hints and the price, date and promise guards live in `app/src/lang/`, one file per language, and the window texts live in the `strings` files. The steps are in [DEVELOPMENT.md](docs/DEVELOPMENT.md#adding-a-language).
+Other languages are not supported yet: Wingman shows a notice and suggests no lines to say while the call is in another language, because its price, date and promise checks read English and Hebrew only. Other cards may still appear. More languages are planned. Speech to text and the AI already handle many languages, so the work is in Wingman's own language files: the question hints and the price, date and promise guards live in `app/src/lang/`, one file per language, and the window texts live in the `strings` files. The steps are in [DEVELOPMENT.md](docs/DEVELOPMENT.md#adding-a-language).
 
 ## How it was built
 

@@ -14,8 +14,11 @@
 //   compact   every memory.compactEveryMinutes (6), or when the render goes over its budget, or when a list is nearly full (once a minute at most)
 // Cost guard: at most memory.maxPerHour updater calls an hour (240 is about $0.05 at the planned price of $0.0002 a call).
 // Fallback: after 3 failures in a row the updater rests for a minute and tries again. The memory keeps its last good state, the file stays valid.
-import { buildContext, modelMessages, type ContextOutput, type RawLine, type SharedContext } from "../context/build.ts";
+import { buildContext, modelMessages, oldestThatFit, type ContextOutput, type RawLine, type SharedContext } from "../context/build.ts";
 import { withSettings, type Budgets } from "../context/budget.ts";
+import { voiceNumber } from "../speakers.ts";
+import { callLanguage } from "../calllang.ts";
+import { sameName } from "../session/people.ts";
 import { applyPatch } from "../session/patch.ts";
 import { lostOnCompact, restoreLost } from "../session/safety.ts";
 import { matchRoster } from "../context/names.ts";
@@ -23,7 +26,7 @@ import { MEMORY_UPDATER_INSTRUCTIONS, COMPACTOR_INSTRUCTIONS } from "../session/
 import { renderMemoryDetailed } from "../session/render.ts";
 import { CAPS } from "../session/caps.ts";
 import { toView } from "../session/view.ts";
-import type { MemoryView, SessionMemory } from "../session/types.ts";
+import { ARCHIVED_LISTS, type MemoryView, type SessionMemory } from "../session/types.ts";
 import { spokenNumbers } from "../claims.ts"; // only for interview calls (deps.localNumbers); the v2 path does not use its unit list
 import { generateOnce, providerOptionsFor, cacheOptionsFor, temperatureFor, type ModelRegistry } from "../providers/llm.ts";
 import type { generateText } from "ai";
@@ -88,12 +91,20 @@ export const engineV2 = (settings: unknown): boolean => (settings as { moments?:
 
 // ---------------------------------------------------------------- types
 export type MemRole = "memory" | "compact";
-export type MemoryRequest = { role: MemRole; ctx: ContextOutput; signal: AbortSignal; timeoutMs: number };
+/** `long`: the answer before this one was cut off, so this one may be longer. */
+export type MemoryRequest = { role: MemRole; ctx: ContextOutput; signal: AbortSignal; timeoutMs: number; long?: boolean };
 export type MemoryReply = { text: string; usage?: unknown };
 export type TriggerKind = "number" | "name" | "question" | "topic" | "pause" | "length" | "turn" | "manual";
-export type MemLine = { side: "me" | "them"; text: string; name?: string; at: number };
+/** Said to the updater only when a voice has no name yet, so a call with named voices reads as before. */
+const UNNAMED_VOICES =
+  'A voice with no name yet is labelled "them (Speaker N)". For what that voice said or promised, set who to "Speaker N", never "them". Do not add it to the roster.';
+/** Said only in a Hebrew call: the updater wrote its items in English, and the Hebrew summary then listed each decision and task twice. */
+const HEBREW_VALUES =
+  'The people on this call speak Hebrew: write the text, what, value, due and topic values in Hebrew. Keep who, asker, to and roster names as told above ("me", "Speaker N" or the name). Keep a word you do not understand exactly as it was said.';
+const rawLine = ({ side, text, name, spk }: MemLine): RawLine => ({ side, text, ...(name ? { name } : {}), ...(spk ? { spk } : {}) });
+export type MemLine = { side: "me" | "them"; text: string; name?: string; spk?: number; at: number };
 /** One transcript line for the loop. `final`: the STT marked the end of the speaker's turn (Deepgram speech_final), when the source knows it. */
-export type MemInput = { side: "me" | "them"; text: string; name?: string; final?: boolean };
+export type MemInput = { side: "me" | "them"; text: string; name?: string; spk?: number; final?: boolean };
 export type MemoryDeps = {
   /** Wall ms. */
   now: () => number;
@@ -117,7 +128,8 @@ export type MemoryDeps = {
 };
 
 const MAX_TAIL = 200;
-const MAX_UNREAD = 200;
+/** About an hour of busy talk. Lines wait here while the model is down or catching up. */
+const MAX_UNREAD = 2000;
 const FAIL_REST_MS = 60_000;
 const FAILS_BEFORE_REST = 3;
 const HOUR = 3_600_000;
@@ -194,7 +206,7 @@ export class MemoryLoop {
   contextFor(): { memory: SessionMemory; unread: RawLine[]; ageMs: number } {
     return {
       memory: this.mem,
-      unread: this.unread.map(({ side, text, name }) => ({ side, text, ...(name ? { name } : {}) })),
+      unread: this.unread.map(rawLine),
       ageMs: this.deps.now() - (this.mem.updatedAt || 0),
     };
   }
@@ -217,23 +229,38 @@ export class MemoryLoop {
     if (!clean || this.stopped) return;
     const now = this.deps.now();
     const { text, unknownName } = this.nameStep(line, clean, now);
-    const l: MemLine = { side: line.side, text, ...(line.name ? { name: line.name } : {}), at: now };
+    const l: MemLine = { side: line.side, text, ...(line.name ? { name: line.name } : {}), ...(line.spk ? { spk: line.spk } : {}), at: now };
     this.tail.push(l);
     if (this.tail.length > MAX_TAIL) this.tail.shift();
     this.unread.push(l);
-    if (this.unread.length > MAX_UNREAD) {
-      const gone = this.unread.shift()!;
-      this.unreadWords -= wordCount(gone.text);
-    }
     const words = wordCount(text);
     this.unreadWords += words;
+    this.trimUnread();
     this.lastLineAt = now;
     if (line.name) this.learnName(line.name);
     this.checkPastMention(text);
     this.hints(text, words, now, unknownName, line.final === true);
     // Interview and legacy only: claims.ts numbers (a number with its unit) go into `numbers` without a model call.
     if (this.deps.localNumbers)
-      for (const s of spokenNumbers(text)) this.localNumbers.push({ what: s.unit, value: String(s.n), who: line.side === "me" ? "me" : (line.name ?? "them") });
+      for (const s of spokenNumbers(text))
+        this.localNumbers.push({
+          what: s.unit,
+          value: String(s.n),
+          who: line.side === "me" ? "me" : (line.name ?? (line.spk ? `Speaker ${line.spk}` : "them")),
+        });
+  }
+  private lostLines = 0;
+  private lastLostLogAt = -Infinity;
+  /** The queue is bounded. What falls off its front is never learned, so it is counted and logged (once a minute). */
+  private trimUnread(): void {
+    while (this.unread.length > MAX_UNREAD) {
+      this.unreadWords -= wordCount(this.unread.shift()!.text);
+      this.lostLines++;
+    }
+    const now = this.deps.now();
+    if (!this.lostLines || now - this.lastLostLogAt < 60_000) return;
+    this.lastLostLogAt = now;
+    this.deps.log("events", { type: "memory.lines.lost", n: this.lostLines });
   }
   /**
    * A line names a person who has a "Last time" fact (src "past")? Remember which fact, once. The match is on name words of 3 letters or more, any script;
@@ -263,7 +290,7 @@ export class MemoryLoop {
    * Returns the text to use, and whether a word matched nobody.
    */
   private nameStep(line: MemInput, text: string, now: number): { text: string; unknownName: boolean } {
-    const speaker = `${line.side}:${line.name ?? ""}`;
+    const speaker = `${line.side}:${line.name ?? line.spk ?? ""}`;
     const changed = this.lastSpeaker !== "" && speaker !== this.lastSpeaker;
     this.lastSpeaker = speaker;
     const toks = tokensOf(text);
@@ -374,6 +401,9 @@ export class MemoryLoop {
       }
     }
     this.mem = r.mem;
+    const moved = archivedCount(this.mem) - archivedCount(prev);
+    if (moved > 0 || (this.mem.archive?.dropped ?? 0) > (prev.archive?.dropped ?? 0))
+      this.deps.log("events", { type: "memory.archived", n: moved, dropped: this.mem.archive?.dropped ?? 0 });
     for (const p of this.mem.roster) this.learnName(p.name);
     this.stats.applied++;
     try {
@@ -411,23 +441,52 @@ export class MemoryLoop {
     this.apply({ add: { numbers: add } }, now, "local");
   }
 
+  private budgets(): Budgets {
+    return this.deps.budgets ?? withSettings({ memoryTokens: this.cfg.budgetTokens, rawTailTokens: this.cfg.rawTailTokens });
+  }
+
   private ctxFor(role: MemRole, lines: MemLine[], trigger: string): ContextOutput {
     return buildContext({
       role,
       roleInstructions: role === "memory" ? MEMORY_UPDATER_INSTRUCTIONS : COMPACTOR_INSTRUCTIONS,
       memory: this.mem,
-      rawLines: lines.map(({ side, text, name }) => ({ side, text, ...(name ? { name } : {}) })),
+      rawLines: lines.map(rawLine),
       trigger,
-      budgets: this.deps.budgets ?? withSettings({ memoryTokens: this.cfg.budgetTokens, rawTailTokens: this.cfg.rawTailTokens }),
+      budgets: this.budgets(),
       shared: this.deps.shared?.(),
     });
+  }
+
+  /** A question is not answered while nobody but the person who asked it has spoken since. */
+  private withoutSelfAnswers(v: unknown): unknown {
+    if (!v || typeof v !== "object") return v;
+    const label = (l: MemLine) => (l.side === "me" ? "me" : (l.name ?? (l.spk ? `Speaker ${l.spk}` : "")));
+    const isAsker = (who: string, asker: string) => who !== "" && (who === asker || (voiceNumber(who) === undefined && sameName(who, asker)));
+    const first = this.tail[0]?.at ?? Infinity;
+    const alone = new Set(
+      this.mem.openQuestions
+        .filter((q) => {
+          const from = q.at - 60_000; // q.at is when it was written down, the question itself is older
+          if (this.tail.length >= MAX_TAIL && first > from) return false;
+          const heard = this.tail.filter((l) => l.at >= from);
+          return heard.length > 0 && heard.every((l) => isAsker(label(l), q.asker));
+        })
+        .map((q) => q.id),
+    );
+    if (!alone.size) return v;
+    const p = v as { resolve?: unknown; update?: unknown };
+    return {
+      ...p,
+      ...(Array.isArray(p.resolve) ? { resolve: p.resolve.filter((id) => !alone.has(id)) } : {}),
+      ...(Array.isArray(p.update) ? { update: p.update.filter((u) => !(alone.has(u?.id) && u?.fields?.status === "answered")) } : {}),
+    };
   }
 
   /** Reads the model reply as a patch. Never throws. */
   private take(text: string, role: string, now: number): "applied" | "empty" | "dropped" {
     const raw = parseJsonObject(text);
     if (!raw.ok) return this.drop(role, raw.reason, text);
-    const r = this.apply(raw.value, now, role);
+    const r = this.apply(this.withoutSelfAnswers(raw.value), now, role);
     if (r.applied) return "applied";
     if (r.reason === "nothing to change" || /nothing to change/i.test(r.reason ?? "")) return "empty";
     return this.drop(role, r.reason ?? "invalid", text);
@@ -440,17 +499,22 @@ export class MemoryLoop {
 
   /** The last answer was unusable and its lines went back for one more try. */
   private droppedOnce = false;
-  private async runUpdater(why: string): Promise<void> {
+  /** The last answer was cut off before its JSON ended. */
+  private cutOff = false;
+  private async runUpdater(why: string): Promise<"applied" | "empty" | "dropped" | "failed"> {
     const now = this.deps.now();
     this.busy = "memory";
     this.lastRunAt = now;
     this.runs.push(now);
     while (this.runs.length > 600) this.runs.shift();
-    const batch = this.unread;
-    const batchWords = this.unreadWords;
+    // the oldest lines that fit one request; the rest stay queued for the next run
+    const n = oldestThatFit(this.unread, this.budgets().memory.rawTail);
+    const batch = this.unread.slice(0, n);
+    const rest = this.unread.slice(n);
+    const batchWords = batch.reduce((w, l) => w + wordCount(l.text), 0);
     const hadQuestion = this.questionAt;
-    this.unread = [];
-    this.unreadWords = 0;
+    this.unread = rest;
+    this.unreadWords -= batchWords;
     this.questionAt = 0;
     this.events.clear();
     this.stats.runs++;
@@ -463,10 +527,15 @@ export class MemoryLoop {
       const trigger = names.length
         ? `Update the memory with the new lines. New name heard: ${names.join(", ")}. If it is a garbled form of a name on the roster (${this.mem.roster.map((p) => p.name).join(", ") || "empty"}), use the roster name. If it is a new person, add them to the roster.`
         : "Update the memory with the new lines.";
-      const ctx = this.ctxFor("memory", batch, trigger);
-      const reply = await this.deps.run({ role: "memory", ctx, signal: this.abort.signal, timeoutMs: this.cfg.timeoutMs });
+      const unnamed = batch.some((l) => l.spk && !l.name);
+      const said = this.tail.map((l) => l.text).join("\n");
+      const hebrew = /[\u05d0-\u05ea]/.test(said) && callLanguage(said) === "he";
+      const ctx = this.ctxFor("memory", batch, [trigger, unnamed ? UNNAMED_VOICES : "", hebrew ? HEBREW_VALUES : ""].filter(Boolean).join(" "));
+      const long = this.cutOff;
+      const reply = await this.deps.run({ role: "memory", ctx, signal: this.abort.signal, timeoutMs: this.cfg.timeoutMs, ...(long ? { long } : {}) });
       if (this.stopped && this.abort.signal.aborted) throw new Error("stopped");
       outcome = this.take(reply.text, "memory", this.deps.now());
+      this.cutOff = outcome === "dropped" && !parseJsonObject(reply.text).ok;
       this.fails = 0;
     } catch (e) {
       this.fails++;
@@ -485,11 +554,15 @@ export class MemoryLoop {
     this.droppedOnce = outcome === "dropped" && retry;
     if ((outcome === "failed" || retry) && !this.stopped) {
       // The lines were not learned: put them back in front of what came in meanwhile.
-      this.unread = [...batch, ...this.unread].slice(-MAX_UNREAD);
-      this.unreadWords = this.unread.reduce((n, l) => n + wordCount(l.text), 0);
+      this.unread = [...batch, ...this.unread];
+      this.unreadWords = this.unread.reduce((w, l) => w + wordCount(l.text), 0);
+      this.trimUnread();
       if (hadQuestion && !this.questionAt) this.questionAt = hadQuestion;
     }
+    // a backlog is read at the event pace, not the periodic one
+    else if (rest.length) this.events.add("length");
     this.deps.log("events", { type: "memory.run", why, outcome, words: batchWords, ...(outcome === "dropped" ? { retry } : {}), ms: this.deps.now() - t0 });
+    return outcome;
   }
 
   private async runCompactor(): Promise<void> {
@@ -518,6 +591,43 @@ export class MemoryLoop {
     if (r.skipped) this.deps.log("events", { type: "memory.useredit.skipped", n: r.skipped });
     if (r.applied) this.replaceMemory(r.mem, "user");
     return r.applied;
+  }
+  /** Puts the name on everything noted under "Speaker N" once that voice has one. */
+  nameVoices(nameOf: (spk: number) => string | undefined): boolean {
+    let changed = false;
+    const fix = <T extends object>(items: T[], ...keys: (keyof T)[]): T[] =>
+      items.map((it) => {
+        let out = it;
+        for (const k of keys) {
+          const n = voiceNumber(String(it[k] ?? ""));
+          const name = n ? nameOf(n) : undefined;
+          if (name) {
+            out = { ...out, [k]: name };
+            changed = true;
+          }
+        }
+        return out;
+      });
+    const m = this.mem;
+    const next = {
+      ...m,
+      facts: fix(m.facts, "who"),
+      numbers: fix(m.numbers, "who"),
+      commitments: fix(m.commitments, "who"),
+      openQuestions: fix(m.openQuestions, "asker", "to"),
+      objections: fix(m.objections, "who"),
+      ...(m.archive
+        ? {
+            archive: {
+              ...m.archive,
+              commitments: fix(m.archive.commitments ?? [], "who"),
+              openQuestions: fix(m.archive.openQuestions ?? [], "asker", "to"),
+              objections: fix(m.archive.objections ?? [], "who"),
+            },
+          }
+        : {}),
+    };
+    return changed && this.replaceMemory({ ...next, ver: m.ver + 1 }, "speaker");
   }
   /** The user changed the memory (the call mode): the new memory replaces the old one, is saved and sent to the UI. Returns false when it changed nothing. */
   replaceMemory(next: SessionMemory, why: string): boolean {
@@ -594,7 +704,7 @@ export class MemoryLoop {
       this.deps.log("events", { type: "memory.save.error", error: String((e as Error)?.message ?? e).slice(0, 160) });
     }
   }
-  /** One last updater run for the lines that were not learned yet (shutdown has a few seconds). Returns when it is done or the time is up. */
+  /** The last updater runs for the lines that were not learned yet (shutdown has a few seconds). Returns when they are learned or the time is up. */
   async finalPass(maxMs: number): Promise<void> {
     if (this.stopped || !this.cfg.enabled || !this.unread.length || this.unreadWords < 8 || (this.deps.allowed && !this.deps.allowed("final"))) return;
     const until = this.deps.now() + maxMs;
@@ -602,7 +712,9 @@ export class MemoryLoop {
     if (this.busy) return;
     const timer = setTimeout(() => this.abort.abort(), maxMs);
     try {
-      await this.runUpdater("final");
+      // a failed run stops here: the same lines would only fail again
+      while (this.unread.length && !this.stopped && !this.abort.signal.aborted && (!this.deps.allowed || this.deps.allowed("final")))
+        if ((await this.runUpdater("final")) === "failed") break;
     } finally {
       clearTimeout(timer);
     }
@@ -622,6 +734,8 @@ export function memoryGate(role: MemRole | "final", s: MemoryGateState): boolean
   if (role === "final") return !s.discarding;
   return !s.shuttingDown;
 }
+
+const archivedCount = (m: SessionMemory): number => ARCHIVED_LISTS.reduce((n, k) => n + (m.archive?.[k]?.length ?? 0), 0);
 
 /** True when a list of the memory has room for fewer than 3 more items (CAPS in session/caps.ts). */
 export function nearCap(mem: SessionMemory): boolean {
@@ -703,7 +817,7 @@ export function makeModelRunner(o: RunnerOpts): MemoryDeps["run"] {
     });
     const r = await generateOnce(o.generate, {
       model,
-      maxOutputTokens: req.role === "compact" ? 700 : 500,
+      maxOutputTokens: req.role === "compact" ? 700 : req.long ? 1500 : 500,
       maxRetries: 0,
       abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(req.timeoutMs)]),
       providerOptions: providerOptionsFor(ref, { effort: "low", thinking: false }),

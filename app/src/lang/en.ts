@@ -39,6 +39,9 @@ const DATE = [
   /\b(?:at|by|before|after)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|\b\d{1,2}:\d{2}\b/i,
   // English month names and abbreviations, with or without a day ("Nov 12", "March 5th", "in November"). "may" only with a day or a preposition.
   /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch(?!\s+(?:of|on|to|into|through|forward)\b))?|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?!-)/i,
+  // the month with its day and year is one date, so it can be compared with the notes. "10 may" is not read: "all 10 may need an update"
+  /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?\b(?:,?\s+20\d\d\b)?/i,
+  /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:,?\s+20\d\d\b)?/i,
   /\bmay\s+\d{1,2}\b|\b(?:in|of|by|until|till|since|from|early|late|mid|end of|beginning of)\s+may\b/i,
   /\b\d{1,2}(?:st|nd|rd|th)\b/i,
   // weekdays, any use ("this Thursday", "see you Thursday"), quarters, vague deadlines
@@ -239,7 +242,7 @@ export const en: Language = {
     "check",
   ],
   notQuestionOpeners: [],
-  fillers: ["ok", "okay", "yes", "yeah", "mm"],
+  fillers: ["ok", "okay", "yes", "yeah", "mm", "um", "uh", "uhm", "erm", "hmm"],
   fillerPatterns: [],
   timeAskPatterns: [],
   sendPhrases: ["send me"],
@@ -271,11 +274,29 @@ export const en: Language = {
       year: /(?:\b(?:per|a|each|every)\s|\/\s?)(?:year|yr)\b|\b(?:yearly|annual|annually)\b/iu,
     },
     withdrawnBefore:
-      /\b(?:not|never|no|don't|doesn't|isn't|won't|was|were|used to|instead of|rather than|previous|former|outdated|cancell?ed)\b(?!\s+(?:includ|count|more than|less than))|\bold\s+(?:\w+\s+){0,2}(?:price|rate|fee|offer|quote|plan)\b/iu,
+      /\b(?:not|never|no|don't|doesn't|isn't|won't|was|were|used to|instead of|rather than|previous|former|outdated|expired|cancell?ed)\b(?!\s+(?:includ|count|more than|less than))|\bold\s+(?:\w+\s+){0,2}(?:price|rate|fee|offer|quote|plan)\b/iu,
     withdrawnAfter:
       /\b(?:no longer|not valid|not any ?more|cancell?ed|outdated|expired|withdrawn|is wrong|was wrong|is the old|was the old|last year|before the change)\b/iu,
     open: /\b(?:undecided|tbd|to be decided|not (?:yet )?(?:been )?(?:decided|agreed|final|set|known|confirmed)|pending|unknown|still open)\b/iu,
     current: /\b(?:correction|corrected|updated?|actually|changed to|now|new price)\b/iu,
     joins: /\s+(?:and|but|while)\s+|\s+(?=(?:instead of|rather than)\s)/iu,
+    link: new Set("the a an of for to with our your my their this that".split(" ")),
+    covered:
+      /\b(?:included|covered|part of (?:the|our|your) \w+)\b|\bfree\b(?!\s+(?:to|on|from|until|trial)\b)|\b(?:plan|package|price|subscription|service|fee)\s+(?:also\s+)?(?:includes?|covers?|comes with)\b/iu,
+    asksCovered: /\b(?:free|includ\w*|cover(?:s|ed)?|charge[ds]?|extra|costs?|pay)\b/iu,
+    unsure: /\b(?:confirm|check|verify|ask|whether|if|unsure|not|no|\w+n['’]?t)\b/iu,
+    notSubject: new Set("free part included covered cover covers come comes them everything something extra subscription".split(" ")),
+    generic: new Set(
+      "plan plans package packages service services product products option options website websites site sites client clients customer customers company project thing deal offer price quote monthly yearly annual annually weekly daily standing current starts start starting goes comes begins set full".split(
+        " ",
+      ),
+    ),
+    events:
+      /^(?:call|calls|meeting|meetings|planning|review|reviews|demo|kickoff|workshop|training|session|proposal|draft|estimate|invoice|interview|discussion|signing|approval|survey|audit)$/iu,
+    atLeast: /\b(?:from|starting (?:at|from)|starts? (?:at|from)|at least|as low as|minimum(?: of)?|no less than)\s*$/iu,
+    atMost: /\b(?:up to|at most|no more than|maximum(?: of)?|capped at)\s*$/iu,
+    given: /\b(?:for|with|if|at|your|those|these|you have|you need|you want)\s+(?:(?:the|your|all|about|around)\s+){0,2}$/iu,
+    time: /^(?:second|minute|hour|day|week|month|year|quarter)s?$/iu,
+    digits: { two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" },
   },
 };

@@ -70,11 +70,8 @@ const BAD: [string, unknown][] = [
   ["item not object", { add: { facts: [42] } }],
   ["string item in another list", { add: { decisions: ["x"] } }],
   ["missing field", { add: { numbers: [{ what: "budget" }] } }],
-  ["unknown field", { add: { facts: [{ text: "x", color: "red" }] } }],
   ["empty text", { add: { facts: [{ text: "   " }] } }],
   ["non-text value", { add: { facts: [{ text: { a: 1 } }] } }],
-  ["bad src", { add: { facts: [{ text: "x", src: "brief" }] } }],
-  ["too many items", { add: { facts: Array.from({ length: CAPS.addPerList + 1 }, (_, i) => ({ text: "t" + i })) } }],
   ["bad resolve id", { resolve: ["../etc"] }],
   ["resolve not array", { resolve: "c1" }],
   ["update bad entry", { update: [{ id: "f1" }] }],
@@ -84,7 +81,6 @@ const BAD: [string, unknown][] = [
   ["bad topic", { topic: 12.5 }],
   ["bad kind", { kind: "wedding" }],
   ["roster missing name", { roster: [{ side: "me" }] }],
-  ["good op next to a bad one", { add: { facts: [{ text: "fine" }] }, topic: "" }],
 ];
 for (const [name, p] of BAD) {
   test(`invalid patch is dropped with a reason and leaves memory unchanged: ${name}`, () => {
@@ -94,6 +90,20 @@ for (const [name, p] of BAD) {
     assert.ok(r.reason && r.reason.length > 2);
     assert.equal(r.mem, m, "the very same object");
     assert.equal(validatePatch(p).ok, false);
+  });
+}
+
+const PARTLY: [string, unknown, number][] = [
+  ["unknown field", { add: { facts: [{ text: "x", color: "red" }] } }, 1],
+  ["bad src", { add: { facts: [{ text: "x", src: "brief" }] } }, 1],
+  ["more items than the schema asks", { add: { facts: Array.from({ length: CAPS.addPerList + 1 }, (_, i) => ({ text: "t" + i })) } }, CAPS.addPerList + 1],
+  ["good op next to a bad one", { add: { facts: [{ text: "fine" }] }, topic: "" }, 1],
+];
+for (const [name, p, added] of PARTLY) {
+  test(`only the bad part of a patch is left out: ${name}`, () => {
+    const r = ap(emptyMemory(), p);
+    assert.equal(r.applied, true);
+    assert.equal(r.mem.facts.length, added);
   });
 }
 

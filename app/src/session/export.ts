@@ -8,6 +8,7 @@ import { callLanguage, type CallLang } from "../calllang.ts";
 import { modeSummaryShape } from "../moments/modes.ts";
 import { ME_LABEL } from "../profile.ts";
 import { localWrapFields } from "../summary-wrapup.ts";
+import { CAPS } from "./caps.ts";
 import { coachingForCall, type Coaching } from "./coaching.ts";
 import { followupForCall } from "./followup.ts";
 import { loadMemory } from "./store.ts";
@@ -24,6 +25,8 @@ export type CallExport = {
   durationMin?: number;
   /** "summary" = summary.json; "memory" = no summary file, so the lists come from the call memory. */
   source: "summary" | "memory";
+  /** The summary was made from the call notes because the model was not available: it may miss part of the call. */
+  fromNotes?: true;
   topic?: string;
   summary: string[];
   decisions: string[];
@@ -109,7 +112,8 @@ function savedCoaching(sum: Record<string, unknown> | undefined): Coaching | und
 /** The export of a call folder as data. Throws ExportError when the folder has no summary and an empty memory. */
 export function buildExport(callDir: string): CallExport {
   const callId = basename(callDir);
-  const mem = loadMemory(callDir).mem;
+  const loaded = loadMemory(callDir);
+  const mem = loaded.mem;
   const sum = readJson(callDir, "summary.json");
   const hasSummary = !!sum && sum.v === 1;
   let summary: string[], decisions: string[], openQuestions: string[], nextSteps: ExportStep[];
@@ -118,8 +122,8 @@ export function buildExport(callDir: string): CallExport {
   if (hasSummary) {
     source = "summary";
     summary = lines(sum.summary, 8);
-    decisions = lines(sum.decisions, 12);
-    openQuestions = lines(sum.openQuestions, 12);
+    decisions = lines(sum.decisions, CAPS.summaryItems);
+    openQuestions = lines(sum.openQuestions, CAPS.summaryItems);
     nextSteps = (Array.isArray(sum.nextSteps) ? sum.nextSteps : [])
       .map((n: unknown) => {
         const o = (n && typeof n === "object" ? n : {}) as Record<string, unknown>;
@@ -127,18 +131,22 @@ export function buildExport(callDir: string): CallExport {
         return { who: line(o.who, 40) || ME_LABEL, what: line(o.what), ...(when ? { when } : {}) };
       })
       .filter((n) => n.what)
-      .slice(0, 12);
+      .slice(0, CAPS.summaryItems);
     lang = callLanguage([...summary, ...decisions, ...nextSteps.map((n) => n.what)].join("\n"));
   } else {
     lang = callLanguage([mem.summary, ...mem.decisions.map((d) => d.text), ...mem.commitments.map((c) => c.what)].join("\n"));
     const w = localWrapFields(mem, lang);
     source = "memory";
     summary = lines(w.summary, 8);
-    decisions = lines(w.decisions, 12);
-    openQuestions = lines(w.openQuestions, 12);
+    decisions = lines(w.decisions, CAPS.summaryItems);
+    openQuestions = lines(w.openQuestions, CAPS.summaryItems);
     nextSteps = w.nextSteps.map((n) => ({ who: line(n.who, 40), what: line(n.what), ...(n.when ? { when: line(n.when, 80) } : {}) })).filter((n) => n.what);
     if (!summary.length && !decisions.length && !openQuestions.length && !nextSteps.length)
-      throw new ExportError(`Call ${callId} has nothing to export yet (no summary and an empty call memory).`);
+      throw new ExportError(
+        loaded.status === "unsupported"
+          ? `Call ${callId} was saved by a newer version of Wingman. Update to export it.`
+          : `Call ${callId} has nothing to export yet (no summary and an empty call memory).`,
+      );
   }
   const shape = modeSummaryShape(mem.kind);
   const fu = shape.followUp ? followupForCall(callDir, lang) : undefined;
@@ -153,6 +161,7 @@ export function buildExport(callDir: string): CallExport {
     lang,
     ...durationMin(callDir),
     source,
+    ...(hasSummary && sum.model === "memory" ? { fromNotes: true as const } : {}),
     ...(topic ? { topic } : {}),
     summary,
     decisions,
@@ -178,6 +187,7 @@ const L = {
     min: "min",
     placeholders: "Sentences with a price, a date or a promise were replaced by [fill in]. Complete them before you send.",
     kind: "Kind",
+    fromNotes: "Made from the call notes because the AI was not available. It may miss part of the call.",
   },
   he: {
     call: "שיחה",
@@ -193,6 +203,7 @@ const L = {
     min: "דק׳",
     placeholders: "משפטים עם מחיר, תאריך או הבטחה הוחלפו ב-[fill in]. השלימו אותם לפני השליחה.",
     kind: "סוג",
+    fromNotes: "הסיכום נבנה מהערות השיחה כי ה-AI לא היה זמין. ייתכן שחסר בו חלק מהשיחה.",
   },
 } as const;
 
@@ -214,6 +225,7 @@ export function exportCall(callDir: string, format: ExportFormat): string {
   const list = (title: string, items: string[]) => {
     if (items.length) out.push(`## ${title}`, ...items.map((i) => `- ${i}`), "");
   };
+  if (x.fromNotes) out.push(`_${t.fromNotes}_`, "");
   list(hd("summary"), x.summary);
   list(hd("decisions"), x.decisions);
   list(

@@ -2,14 +2,14 @@
 import { eventError } from "../errtext.ts";
 import { evalMath } from "../calc.ts";
 import { audienceByCues, classify, decideAudience, guardMe } from "../assist.ts";
-import { detect } from "../detector.ts";
+import { detect, fillerOnly } from "../detector.ts";
 import { runReflex, type Tag } from "../reflex.ts";
 import type { SttResult } from "../providers/stt/types.ts";
 import { type ProviderError } from "../providers/errors.ts";
-import { frameText } from "../frame.ts";
-import { log, cost, breakers, S, tracker, contextNotes, lineOf, transcript, prefix, registry, noAi, meGate, sup, PROMPT_V } from "./boot.ts";
+import { memoryForAsk } from "./tail.ts";
+import { log, cost, breakers, S, contextNotes, lineOf, transcript, prefix, registry, noAi, meGate, sup, PROMPT_V } from "./boot.ts";
 import { refreshSignals, llmFailed, usableModels, clearAiBar } from "./degrade.ts";
-import { emitCard, noteModel } from "./cards.ts";
+import { emitCard, noteModel, askLooking } from "./cards.ts";
 import { capTail } from "./capped.ts";
 import { st } from "./state.ts";
 import { askTheCall } from "./askcall.ts";
@@ -27,6 +27,41 @@ const isSolo = () => !st.voice.themSoundSeen && !transcript.some((l) => l.ch ===
 const canMeAi = () => !noAi && st.call.consented && !st.call.shuttingDown && sup.caps.meAns && usableModels().length > 0 && cost.llmState() !== "capped";
 const meLog = (turnId: string, text: string, decision: string, why: string, extra: Record<string, unknown> = {}) =>
   log.write("events", { type: "me.decision", turnId, text, decision, why, ...extra });
+/** A spoken ask ends after this much quiet: speech-to-text cuts a sentence at every breath. */
+export const ASK_PAUSE_MS = 1200;
+/** A sentence that ended this long before the key was pressed (or later) still counts as said after it. */
+const ASK_EARLY_MS = 200;
+/** What was said since the ask key, waiting for the end of the question. */
+let heard: SttResult[] = [],
+  pauseTimer: NodeJS.Timeout | undefined;
+const heardText = () => heard.map((r) => r.text.trim()).join(" ");
+/** (Re)starts the wait for the end of the question. Fillers alone never end it. */
+function waitForPause() {
+  clearTimeout(pauseTimer);
+  if (!fillerOnly(heardText())) pauseTimer = setTimeout(fireAsk, ASK_PAUSE_MS);
+}
+/** The user is still speaking (a partial result of the mic): the question is not over. */
+export function askHeard() {
+  if (heard.length) waitForPause();
+}
+function gatherAsk(r: SttResult) {
+  heard.push(r);
+  const full = heardText();
+  if (/\?\s*$/.test(full) ? !fillerOnly(full) : evalMath(full)) fireAsk();
+  else waitForPause();
+}
+function fireAsk() {
+  clearTimeout(pauseTimer);
+  const text = heardText(),
+    parts = heard;
+  heard = [];
+  disarmAsk("used");
+  if (!parts.length || st.call.shuttingDown) return;
+  log.write("events", { type: "me.detect", text, forced: true, reason: "hotkey" });
+  answerMe({ ...parts[parts.length - 1], text, words: parts.flatMap((p) => p.words) }, true);
+}
+const answerMe = (r: SttResult, forced: boolean) =>
+  void onMeQuestion(r, forced).catch((e) => log.write("events", { type: "me.error", error: eventError(e).slice(0, 200) }));
 /** Ctrl+Opt+A / the "ask" control command: the next thing the user says (within assist.askWindowMs) is a question for Wingman. */
 export function armAsk() {
   if (st.call.shuttingDown) return;
@@ -34,18 +69,23 @@ export function armAsk() {
     console.log("\n(ask ignored: listening has not started yet)");
     return;
   }
-  st.ask.until = Date.now() + S.assist.askWindowMs;
+  if (heard.length && !fillerOnly(heardText())) return fireAsk(); // a second press: the question is over
+  heard = [];
+  st.ask.since = Date.now();
+  st.ask.until = st.ask.since + S.assist.askWindowMs;
   log.write("events", { type: "ask.armed", ms: S.assist.askWindowMs });
   log.write("cards", { type: "ask", on: true, until: st.ask.until, at: Date.now() });
   status("ask", { on: true, until: st.ask.until });
   console.log(`\n🙋 Listening for your question (${Math.round(S.assist.askWindowMs / 1000)} s)…`);
   clearTimeout(st.ask.timer);
-  st.ask.timer = setTimeout(() => disarmAsk("timeout"), S.assist.askWindowMs + 2500); // small grace: a sentence that started inside the window may finish after it
+  st.ask.timer = setTimeout(() => (heard.length && !fillerOnly(heardText()) ? fireAsk() : disarmAsk("timeout")), S.assist.askWindowMs + 2500); // small grace: a sentence that started inside the window may finish after it
 }
 /** Ends the ask window ("used" = a question took it; "timeout" = nothing came). */
 function disarmAsk(why: string) {
   if (!st.ask.until) return;
   st.ask.until = 0;
+  heard = [];
+  clearTimeout(pauseTimer);
   clearTimeout(st.ask.timer);
   log.write("cards", { type: "ask", on: false, at: Date.now() });
   status("ask", { on: false });
@@ -75,27 +115,38 @@ function handleMeCore(joined: SttResult) {
   const text = joined.text.trim();
   if (!text || st.call.shuttingDown || !st.call.consented) return;
   const speechEnd = joined.speechEndWall ?? joined.arrivedAt;
-  const nWords = text.split(/\s+/).filter(Boolean).length;
-  const forced = st.ask.until > 0 && speechEnd <= st.ask.until + 1500 && nWords >= 2; // the ask key was pressed: this is for Wingman
-  if (forced) disarmAsk("used");
-  if (!forced) selfCheckLine(text); // what he said himself (not an ask to Wingman); a tag question ("יש לכם 200 עמודים, נכון?") is still a claim
-  const mode = S.assist.answerMe;
-  if (!forced && mode !== "always") return;
+  // The ask key was pressed and this was said after it: it is for Wingman.
+  if (st.ask.until > 0 && speechEnd >= st.ask.since - ASK_EARLY_MS && (heard.length > 0 || speechEnd <= st.ask.until + 1500)) return gatherAsk(joined);
+  selfCheckLine(text); // what he said himself (not an ask to Wingman); a tag question ("יש לכם 200 עמודים, נכון?") is still a claim
+  if (S.assist.answerMe !== "always") return;
   const math = evalMath(text);
   const d = detect(text);
-  if (!forced && !d.isQuestion && !math) return;
-  log.write("events", { type: "me.detect", text, forced, reason: forced ? "hotkey" : math ? "math" : d.reason });
-  void onMeQuestion(joined, forced).catch((e) => log.write("events", { type: "me.error", error: eventError(e).slice(0, 200) }));
+  if (!d.isQuestion && !math) return;
+  log.write("events", { type: "me.detect", text, forced: false, reason: math ? "math" : d.reason });
+  answerMe(joined, false);
 }
 /** Answers one "me" question. `forced` = the ask key / typed ask was used, so it is surely for Wingman and may wait for a protected card slot.
  *  Steps: 1 audience decision (rules, maybe classifier in parallel with the answer), 2 show gate (meGate, stale check), 2a arithmetic, 2b model. */
 async function onMeQuestion(r: SttResult, forced: boolean) {
   const tStart = Date.now();
   const text = r.text.trim();
-  const turnId = `m${++st.me.seq}`;
+  const seq = ++st.me.seq;
+  const turnId = `m${seq}`;
   const speechEnd = r.speechEndWall ?? r.arrivedAt;
-  st.me.current?.abort();
-  const ac = (st.me.current = new AbortController());
+  const ac = new AbortController();
+  if (forced) {
+    st.me.forced?.abort();
+    st.me.forced = ac;
+    askLooking(true);
+  }
+  // An unasked line takes the place of an older one only once it is known to be for Wingman; it never touches an asked answer.
+  const claim = () => {
+    if (forced || st.me.current === ac) return;
+    if (st.me.claimed > seq) return ac.abort();
+    st.me.claimed = seq;
+    st.me.current?.abort();
+    st.me.current = ac;
+  };
   const dead = () => ac.signal.aborted || st.call.shuttingDown;
   const quietFor = Date.now() - Math.max(st.voice.lastThemSound, st.voice.lastThemText),
     solo = isSolo();
@@ -116,7 +167,7 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
           cache: S.llm.reflex.cache,
           system: prefix,
           text,
-          frame: frameText(tracker.current) || undefined,
+          frame: memoryForAsk(st.m.mem) || undefined,
           recent: transcript
             .slice(-8)
             .map((l) => `${l.ch}: ${l.text}`)
@@ -149,17 +200,19 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
       });
       tDecide = Date.now();
       if (!dead() && !dec.answer) meLog(turnId, text, "skip", dec.why);
+      else if (dec.answer) claim();
     }
     return !dead() && dec.answer;
   };
   if (!verdictP && !dec.answer) {
     meLog(turnId, text, "skip", dec.why);
+    if (forced) askLooking(false);
     return;
   }
+  if (!verdictP) claim();
 
   // 2. Show an answer, unless it would push a fresh card for the other side off the screen (an asked-for answer waits instead).
   const giveUpAt = Date.now() + 30_000;
-  let cardOut = false;
   const show = (say: string, facts: string[], source: "calc" | "ai") => {
     const tryShow = () => {
       if (dead()) return;
@@ -208,8 +261,7 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
           total,
         });
       }
-      emitCard({ id: `${turnId}-me`, turnId, badge: "me", forMe: true, source, question: text, say, facts, at: now });
-      cardOut = true;
+      emitCard({ id: `${turnId}-me`, turnId, badge: "me", forMe: true, asked: forced, source, question: text, say, facts, at: now });
       meLog(turnId, text, "answer", dec.why, { source });
     };
     tryShow();
@@ -228,6 +280,19 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
     if (forced && !dead()) await askTheCall(text, { offline: true });
     return;
   }
+  // The ask key: the same path as a typed question (the whole call, its memory, files and notes), so both give the same answer.
+  if (forced) {
+    meGate.note(Date.now());
+    st.me.shown++;
+    meLog(turnId, text, "answer", dec.why, { source: "ask" });
+    await askTheCall(text, {
+      onFail: (e) => {
+        meLog(turnId, text, "unsure", "forced-error", { kind: e.kind });
+        if (e.kind !== "refusal") countReflexFailure(e, true);
+      },
+    });
+    return;
+  }
   const reserved = usableModels(true),
     usable = reserved.length ? reserved : usableModels(); // a half-open probe slot is taken only right before the request
   let tag: Tag | undefined,
@@ -242,7 +307,7 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
     question: text,
     context: contextNotes,
     signal: ac.signal,
-    frame: frameText(tracker.current) || undefined,
+    frame: memoryForAsk(st.m.mem) || undefined,
     asker: "me",
     solo,
     maxTokens: Math.min(S.llm.reflex.maxTokens, 100),
@@ -278,21 +343,11 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
         log.write("usage", { role: "me", model, prompt: PROMPT_V, turnId, usage, providerMetadata, usd: c.usd, roleTotalUsd: cost.roles.me.usd });
         log.write("events", { type: "reflex.raw", turnId, text: raw });
         if (!shownOnce && tag?.kind !== "ANS") meLog(turnId, text, "skip", `model:${tag?.kind ?? "none"}`);
-        // The user pressed the ask key (or typed `ask`) and nothing came back: say so, never leave an empty screen.
-        if (forced && !cardOut && !shownOnce) {
-          meLog(turnId, text, "unsure", "forced-no-answer");
-          void askTheCall(text); // memory and transcript next; it always ends in a card
-        }
       },
     },
   }).catch((e: ProviderError) => {
     if (dead()) return;
     log.write("events", { type: "me.error", turnId, kind: e?.kind ?? "unknown", error: eventError(e) });
-    // The model call failed (network, 529, 429, timeout). The user pressed the ask key (or typed `ask`): never leave an empty screen, and raise the bar at once.
-    if (forced && !cardOut && !shownOnce) {
-      meLog(turnId, text, "unsure", "forced-error", { kind: e?.kind ?? "unknown" });
-      void askTheCall(text, { offline: true }); // the model just failed: answer from the notes at once, labelled as offline
-    }
-    if (e?.kind !== "refusal") countReflexFailure(e, forced);
+    if (e?.kind !== "refusal") countReflexFailure(e, false);
   });
 }

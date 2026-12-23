@@ -92,7 +92,7 @@ assist:
 
 # ---- Cards ----
 cards:
-  focus: true # "Important cards only": cards only for clear questions (question mark, direct request, the user's name), at most 2 per 2 minutes
+  focus: true # "Important cards only": only clear questions (question mark, direct request, the user's name) count; local cards are also held to 2 per 2 minutes (live-reading cards are not)
   maxPerMinute: 3 # at most this many NEW cards shown per window (calm screen; price and guarantee cards are exempt)
   windowMs: 60000 # the window for maxPerMinute
   maxOnScreen: 4 # cards kept in the overlay
@@ -189,7 +189,7 @@ coach:
 # ---- Lookup: look up one term on a public web page (wingman lookup, Ask tab). Off by default ----
 lookup:
   enabled: false # true = the lookup button and command work. One request per use, https only, no private addresses
-  maxUsdPerCall: 0.05 # most one lookup may cost if it uses the AI to shorten the page text (0 = never use the AI)
+  maxUsdPerCall: 0.05 # not used: a lookup never calls the AI. Still accepted so that existing settings files load
 
 # ---- Background files from "Plan a call" (text the AI may read as background) ----
 attachments:
@@ -224,7 +224,12 @@ budget:
   prices:
     llm: # USD per million tokens
       "anthropic:claude-haiku-5-5": { inUsdPerM: 0.1, outUsdPerM: 0.5, cacheReadUsdPerM: 0.01, cacheWriteUsdPerM: 0.2 } # list price when written; 1h cache write = 2x input
-      "anthropic:claude-sonnet-5-5": { inUsdPerM: 2, outUsdPerM: 10, cacheReadUsdPerM: 0.2, cacheWriteUsdPerM: 4 }
+      "anthropic:claude-haiku-4-5": { inUsdPerM: 1, outUsdPerM: 5, cacheReadUsdPerM: 0.1, cacheWriteUsdPerM: 2 }
+      "anthropic:claude-sonnet-5-5": { inUsdPerM: 2, outUsdPerM: 10, cacheReadUsdPerM: 0.1, cacheWriteUsdPerM: 4 }
+      "anthropic:claude-sonnet-5-6": { inUsdPerM: 2, outUsdPerM: 10, cacheReadUsdPerM: 0.1, cacheWriteUsdPerM: 4 }
+      "anthropic:claude-opus-5-5": { inUsdPerM: 4, outUsdPerM: 20, cacheReadUsdPerM: 0.2, cacheWriteUsdPerM: 8 }
+      "anthropic:claude-opus-5-6": { inUsdPerM: 4, outUsdPerM: 20, cacheReadUsdPerM: 0.2, cacheWriteUsdPerM: 8 }
+      "anthropic:claude-fable-5-2": { inUsdPerM: 8, outUsdPerM: 40, cacheReadUsdPerM: 0.2, cacheWriteUsdPerM: 16 }
     stt: # USD per hour of audio, per channel
       deepgram: 0.55
       soniox: 0.12
@@ -236,8 +241,7 @@ budget:
 privacy:
   requireConsentAck: false # personal use: listening starts with the call. true = the call waits until you press Start listening (Ctrl+Opt+Return) first. In the app: "Ask me before listening starts"
   askBeforeCliStart: true # a call started from the command line (wingman start) first asks you in a window in the app; --practice never asks. In the app: "Ask before a call started from the command line starts listening"
-  # Spoken-style consent line shown as the first card when requireConsentAck is on (Hebrew; min 10 chars).
-  consentText: "אני משתמש בכלי תמלול ועוזר AI שמעבדים את השיחה בענן, רק בשבילי כדי לסכם ולהזכיר לי נקודות. זה בסדר מבחינתך? אם לא, אכבה אותו."
+  consentText: "" # the line to say at the start when requireConsentAck is on. Empty = the built-in one, in the call language (Hebrew or English); your own text is used as written
   retentionDays: 30 # the readiness check lists saved calls older than this
 
 # ---- Updates ----
@@ -246,7 +250,7 @@ updates:
 
 # ---- Interface language ----
 ui:
-  language: auto # language of the answer window labels: auto | he | en. auto = Hebrew unless stt.language is en (a profile can set that). Card text from the engine is not translated. Hebrew stays the default for existing users
+  language: auto # interface language: auto | he | en. auto = the system language, and English when stt.language is en (a profile can set that). Installs from 0.0.2 that showed Hebrew are set to he once
 
 # ---- Answer window (Electron overlay) ----
 overlay:
@@ -255,7 +259,7 @@ overlay:
   allowPrimary: false # true = allow the primary screen when there is only one display. Env: WINGMAN_ALLOW_PRIMARY=1
   contentProtection: true # hide from screen capture (untested with Zoom). Env: WINGMAN_SHOW_IN_CAPTURE=1 turns it off
   layout: focus # focus = the other side's line, one big answer, and a "More" strip; full = every card and panel at once
-  fontPt: 30 # say-line font size
+  fontPt: 30 # size of the answer text (18-60); the main card scales with it, 30 = the standard size
   showLastLine: true # strip above the answers with the latest sentence (both sides, labelled), so you see what the card answers
   liveTextPt: 22 # size of that live strip (14-40)
   hotkeys:

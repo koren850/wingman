@@ -249,8 +249,9 @@ test("hotkey path: the recap key calls ctl.recap, which writes 'recap' to the en
   assert.equal(ctl.getState().phase, "live");
   assert.equal(ctl.recap(), true);
   assert.deepEqual(child.written.slice(-1), ["recap\n"]);
-  assert.equal(trayLib.KEYS.recap, platform.globalKey("Control+Alt+U"));
-  assert.ok(!trayLib.OVERLAY_KEYS.includes(trayLib.KEYS.recap), "not a key of the answer window (Ctrl+Opt+R is rewind)");
+  assert.equal(trayLib.RECAP_KEY, platform.globalKey("Control+Alt+U"));
+  assert.ok(trayLib.OVERLAY_KEYS.includes(trayLib.RECAP_KEY), "one owner: the answer window");
+  assert.ok(!Object.values(trayLib.KEYS).includes(trayLib.RECAP_KEY), "the menu bar app does not take it");
   assert.equal(new Set(Object.values(trayLib.KEYS)).size, Object.keys(trayLib.KEYS).length, "every tray key is different");
 });
 

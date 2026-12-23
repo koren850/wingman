@@ -27,7 +27,7 @@ declare const m: {
   readCalendarUrl(
     url: string,
     o?: ReadOptions,
-  ): Promise<{ text: string; label: string; fields: { title: string; at: number; who: string }; events: number; when: number }>;
+  ): Promise<{ text: string; label: string; fields: { title: string; at: number; who: string }; events: number; when: number; about: string }>;
   fetchSafe(url: string, o?: ReadOptions & { accept?: string }): Promise<{ body: string; type: string; truncated: boolean; url: string }>;
   docxText(bytes: Uint8Array, o?: ReadOptions): Promise<string>;
   docxXmlToText(xml: string): string;

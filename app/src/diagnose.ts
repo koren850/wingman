@@ -5,9 +5,12 @@
 import { existsSync, readFileSync, statSync, openSync, readSync, closeSync } from "node:fs";
 import { arch, platform, release, version as osVersion } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import type { Settings } from "./settings.ts";
 
 export const REPORT_VERSION = 1;
+/** The reasons the call page knows (codes, not speech). */
+const { REASONS } = createRequire(import.meta.url)("../dashboard/reviewlib.js") as { REASONS: Record<string, string> };
 
 // ---------------------------------------------------------------- scrubbing
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
@@ -205,10 +208,62 @@ const DENY_FIELDS = new Set([
 const DEVICE_FIELDS = new Set(["device", "using", "configured", "output", "dev"]);
 // Error text may quote what was parsed (a JSON.parse message holds the start of the model output). Cut the first line at the first quote; drop JSON parser detail.
 const ERROR_FIELD = /error|message|stack|reason/i;
+const NOTE_FIELD = /note/i;
 function safeErrorText(v: string): string {
   const [first = "", ...rest] = v.split("\n");
   const head = /\bJSON\b/.test(first) ? first.replace(/\bJSON\b.*$/s, "JSON").replace(/\s*["'`‘’“”].*$/s, "") : first.replace(/\s*["'`‘’“”].*$/s, "");
   return [head, ...rest.filter((l) => /^\s+at /.test(l))].join("\n");
+}
+// The rows that say why a card did not show. Only these fields are copied: the rows also hold what was said.
+const TURN = ["turnId", "source"];
+const CARD = ["tag", "value", "rank"];
+const RULE = ["mode", "threshold", "action", "placement"];
+const DECISION_FIELDS: Record<string, string[]> = {
+  "moment.decision": [...TURN, ...CARD, ...RULE, "kind", "conf", "reason"],
+  "moment.skip": ["turnId", "source", "why", "latencyMs"],
+  "moment.drop": ["turnId", "source", "why"],
+  "moment.chip": ["turnId", "source", "why"],
+  "moment.invalid": ["turnId", "source", "why"],
+  "moment.retry": ["turnId", "source", "why"],
+  "moment.dropped": [...CARD, "reason", "why"],
+  "moment.observer-drop": ["why", "trigger", "lines"],
+  "moment.guarded": ["rule", "tag"],
+  "moment.error": ["turnId", "source", "kind", "error"],
+  guard: ["turnId", "rule", "where", "source"],
+  "ans.suppressed": ["turnId", "rung"],
+  "stall.suppressed": ["turnId", "why"],
+  "intake.drop": ["side", "why"],
+  "echo.drop": ["score"],
+  "bank.repeat": ["turnId"],
+  "reflex.discard": ["turnId", "why"],
+  "focus.skip": ["reason"],
+  "flow.hold": ["reason"],
+  "head.skip": [],
+  "ifopen.skip": [],
+  detect: ["isQuestion", "reason", "via"],
+  "ai.paused": ["why"],
+  "ai.resumed": [],
+  "memory.error": ["why", "error", "fails"],
+  "memory.save.error": ["error"],
+  "ask.error": ["turnId", "error"],
+  "recap.error": ["turnId", "error"],
+  quiet: ["on"],
+};
+// A `why` can be the model's own sentence: only something shaped like a code of ours is kept.
+const WHY_CODE = /^(guard:[\w-]+|[a-z]+([-.:_][a-z0-9]+)+|answering|answered)$/;
+function safeDecision(e: Row, type: string): Row {
+  const out: Row = { type };
+  if (typeof e.t === "number") out.t = e.t;
+  for (const k of DECISION_FIELDS[type]) {
+    const v = e[k];
+    if (typeof v === "number" || typeof v === "boolean") out[k] = v;
+    else if (typeof v !== "string") continue;
+    else if (k === "why" && type !== "memory.error") out[k] = WHY_CODE.test(v) || Object.hasOwn(REASONS, v) ? v : `<${v.length} chars>`;
+    else if (type === "detect" || type === "focus.skip" || type === "flow.hold")
+      out[k] = v.split(":")[0]; // after ":" is the matched word of the line
+    else out[k] = k === "error" ? clip(scrub(safeErrorText(v)), 300) : clip(scrub(v), 80);
+  }
+  return out;
 }
 const keepEvent = (type: string) => EVENT_TYPES.has(type) || EVENT_PREFIXES.test(type);
 const MAX_EVENTS = 400;
@@ -216,13 +271,18 @@ const MAX_EVENTS = 400;
 /** One event row reduced to safe scalar fields. */
 export function safeEvent(e: Row): Row | undefined {
   const type = typeof e.type === "string" ? e.type : "";
+  if (Object.hasOwn(DECISION_FIELDS, type)) return safeDecision(e, type);
   if (!type || !keepEvent(type)) return undefined;
   const out: Row = {};
   for (const [k, v] of Object.entries(e)) {
-    if (DENY_FIELDS.has(k) && !(type === "health" && k === "text")) continue; // a health bar text is a status line the app wrote, not speech
+    if (DENY_FIELDS.has(k)) continue; // a health bar text too: it can name a device, and the id and level say which bar it was
     if (typeof v === "number" || typeof v === "boolean" || v === null) out[k] = v;
     else if (typeof v === "string")
-      out[k] = DEVICE_FIELDS.has(k) ? clip(scrubDevice(v), 120) : ERROR_FIELD.test(k) ? clip(scrub(safeErrorText(v)), 600) : clip(scrub(v), 300);
+      out[k] = DEVICE_FIELDS.has(k)
+        ? clip(scrubDevice(v), 120)
+        : ERROR_FIELD.test(k) || NOTE_FIELD.test(k)
+          ? clip(scrub(safeErrorText(v)), 600)
+          : clip(scrub(v), 300);
     else if (Array.isArray(v) && v.length <= 12 && v.every((x) => typeof x === "string" || typeof x === "number"))
       out[k] = v.map((x) => (typeof x === "string" ? clip(scrub(x), 120) : x));
   }
@@ -329,6 +389,7 @@ function callSection(dir: string): Row {
   const byType: Record<string, number> = {};
   for (const e of events) if (typeof e.type === "string") byType[e.type] = (byType[e.type] ?? 0) + 1;
   const safeEvents = events.map(safeEvent).filter((x): x is Row => !!x);
+  const isDecision = (x: Row) => Object.hasOwn(DECISION_FIELDS, String(x.type));
   const modelCards = cards.filter((c) => c.type === "card" && !c.health && c.badge !== "info");
   const badges: Record<string, number> = {};
   const models: Record<string, number> = {};
@@ -338,6 +399,7 @@ function callSection(dir: string): Row {
   }
   const ch: Record<string, { lines: number; chars: number }> = {};
   for (const t of transcript) {
+    if (t.type === "gap") continue;
     const k = String(t.ch ?? "?");
     const x = (ch[k] ??= { lines: 0, chars: 0 });
     x.lines++;
@@ -368,7 +430,8 @@ function callSection(dir: string): Row {
       questionChars: typeof c.question === "string" ? c.question.length : 0,
       facts: Array.isArray(c.facts) ? c.facts.length : 0,
     })),
-    events: safeEvents.slice(-MAX_EVENTS),
+    events: safeEvents.filter((x) => !isDecision(x)).slice(-MAX_EVENTS),
+    decisions: safeEvents.filter(isDecision).slice(-MAX_EVENTS), // their own list: they would push the health and error rows out
     eventsOmitted: Math.max(0, safeEvents.length - MAX_EVENTS),
     latency: latency.slice(-200).map(safeLatency),
     usage: usage.map(safeUsage),

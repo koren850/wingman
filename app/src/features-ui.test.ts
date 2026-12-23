@@ -315,7 +315,7 @@ test("window tool: list, search, recap by topic, and forget stored facts", async
   assert.equal(rec.person, "Dana Levi");
   assert.ok((rec.facts as unknown[]).length >= 1);
   // a meeting with a known name uses the Last time facts instead (the review step lists those itself)
-  assert.equal((await handle({ op: "past.recap", title: "x", who: "Dana", topic: "", goal: "" })).by, "name");
+  assert.equal((await handle({ op: "past.recap", title: "Hosting", who: "Dana", topic: "", goal: "" })).by, "name");
   assert.equal((await handle({ op: "past.recap", title: "Plumbing", who: "", topic: "", goal: "" })).by, "none");
   assert.deepEqual(await handle({ op: "past.forget", key: "dana levi" }), { ok: true, removed: true });
   assert.deepEqual((await handle({ op: "past.list" })).people, []);

@@ -29,7 +29,7 @@ import { sttSwitchedCh, sttRetryLoop } from "./stt.ts";
 import { st, mono, chans } from "./state.ts";
 import { isStopping } from "./phase.ts";
 import { liveSources } from "./audio-sources.ts";
-import { llmFailurePolicy, pausedReason } from "./rules.ts";
+import { llmFailurePolicy, pauseBar, pausedReason } from "./rules.ts";
 import { aiPaused } from "./strings.ts";
 
 /** Models whose breaker lets a request through, in configured order. `reserve` (only right before a real request) takes the
@@ -69,10 +69,10 @@ export function currentPause() {
 /** Shows or clears the calm "AI paused" bar when the reason changes. Part of every refresh of the health signals. */
 export function syncPaused(): void {
   if (!v2Active() || st.call.shuttingDown) return;
-  const why = currentPause();
+  const why = pauseBar({ why: currentPause(), costPaused: cost.paused(), rung: sup.rung, usable: usableModels().length });
   if (why === st.m.paused) return;
   st.m.paused = why;
-  log.write("events", { type: why ? "ai.paused" : "ai.resumed", why });
+  log.write("events", { type: why ? "ai.paused" : "ai.resumed", why: why === "hour" ? "cap" : why });
   if (why) health("ai-paused", "info", aiPaused(why));
   else healthClear("ai-paused");
 }
@@ -107,7 +107,8 @@ export const sttAddonSeconds = () => {
     }
   return out;
 };
-let costWarned = false,
+let priceWarned = false,
+  costWarned = false,
   totalWarned = false,
   minutesWarned = false;
 /** Free-space check of the calls folder (at start and every 15 s): amber < 500 MB, red < 100 MB. The red bar also becomes a macOS notification (tray). */
@@ -175,6 +176,8 @@ export function tickHealth() {
   const idleMin = st.call.orphaned ? ORPHAN_IDLE_MIN : S.budget.idleStopMin;
   if (idleMin > 0 && st.call.consented && !fileArg && !st.call.shuttingDown) {
     if (!st.call.consentedMono) st.call.consentedMono = m;
+    // While a side's transcription is down, silence cannot be judged from text: sound on that side is activity.
+    if ([chans.me, chans.them].some((c) => c?.deaf && c.voicedWithin(60_000))) st.voice.lastSpeechMono = m;
     const idle = m - Math.max(st.voice.lastSpeechMono, st.call.consentedMono);
     if (idle >= idleMin * 60_000) {
       log.write("events", { type: "idle.stop", minutes: idleMin, orphaned: st.call.orphaned });
@@ -192,6 +195,12 @@ export function tickHealth() {
   cost.setSttSeconds(sttSeconds(), [chans.me, chans.them].filter(Boolean).length);
   cost.setSttAddonSeconds(sttAddonSeconds());
   sup.set({ sttOnFallback: sttSwitchedCh.size > 0 });
+  const unpriced = priceWarned ? [] : [...cost.unpriced].filter((m) => !m.startsWith("scripted:"));
+  if (unpriced.length) {
+    priceWarned = true;
+    health("price", "amber", ht(UI_LANG, "cost.unpriced", { models: unpriced.join(", ") }));
+    log.write("events", { type: "cost.unpriced", models: unpriced });
+  }
   const costState = cost.llmState();
   if (costState === "warn" && !costWarned) {
     costWarned = true;
@@ -212,7 +221,7 @@ export function tickHealth() {
 /** Ladder change handler: log it, show/clear the "ladder" bar, and at rung 5 (everything down) stop the call. */
 export function renderRung({ from, to, reasons }: { from: Rung; to: Rung; reasons: string[] }) {
   log.write("events", { type: "ladder", from, to, reasons, idle: sup.idle });
-  const d = describeRung(to, reasons, sup.userChoiceOnly, UI_LANG);
+  const d = describeRung(to, reasons, sup.userChoiceOnly, UI_LANG, st.m.lastFailKind);
   if (from !== to) console.log(`\n⇅ ladder: rung ${from} -> ${to} (${reasons.join(", ") || "recovered"})`);
   if (!d) healthClear("ladder");
   else health("ladder", d.level, d.text);

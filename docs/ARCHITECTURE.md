@@ -67,6 +67,8 @@ The tray app starts one call at a time through the controller, which runs `call.
 | Answer bank | `bank.ts`, pack `bank.yaml` | Keyword cards written by the user (title, triggers, a short "say" line, facts). Matching is local. Returns the best card or nothing. |
 | Reflex (legacy engine) | `reflex.ts`, `providers/llm.ts` | The answer call of the legacy engine, a fallback that will be removed after 0.1. One streamed call to a small model. The first line is a tag: `SKIP`, `STALL`, `BANK <id>` or `ANS`; then the card text. A stall line is shown if there is no tag after `reflex.stallAfterMs`. The prompt prefix is cached (Anthropic prompt cache). |
 | Guards | `guards.ts` | Code (regular expressions, not prompts) that blocks prices, dates, deadlines and promises in AI text, in Hebrew and English, including number words. A hit replaces the text with a stall line. |
+| Grounding | `grounding.ts` | Whether a figure or date in a line to say is backed by the user's own material: the same thing, unit and currency, not withdrawn or left open ([ADR 78](DECISIONS.md#adr-78-an-answer-may-keep-a-figure-the-users-own-notes-state)). Local, no model. A `claim.backed` event names the note behind a figure. |
+| Meeting preparation | `digest.ts`, `session/digest-file.ts`, `prepare-cli.ts`, `../shared/digestkey.cjs` | One model call at Prepare turns a meeting's context into `digest.json`, which seeds the call memory. It holds a key of its inputs and is not used when they changed ([ADR 88](DECISIONS.md#adr-88-each-source-is-the-users-or-the-other-sides)). |
 | Calc | `calc.ts` | Local arithmetic for "For you" questions and to keep math away from the price stall line. |
 | Assist | `assist.ts` | Answers questions the user asks out loud (`assist.answerMe`) or after the Ctrl+Opt+A key. Local cues first, then one tiny classifier call only if unsure. |
 | Frame | `frame.ts` | It has no model call. The call memory (`session/`) learns what a call is about, and the call kinds are listed once in `session/types.ts`. What stays in `frame.ts` is pure: the `Frame` shape that tips, the summary and old call folders still read, its parser and stability rules, and `isAgencyTopic(text, kind)`, which takes the kind from its caller (no module-level state). |
@@ -75,16 +77,16 @@ The tray app starts one call at a time through the controller, which runs `call.
 | Tips and notes | `tips.ts`, `notes.ts`, `brief.ts` | At most one small tip every two minutes (AI or local: "you talk more than 75 percent"). Live notes every 30 s. Must-cover reminders from the Plan. |
 | Fact cards | `entities.ts`, `facts-check.ts` | Matches client and domain names in the call against a local snapshot (`entities.json` in the data folder). No network lookup during a call. Off in practice and prep mode. |
 | Capture | `capture.ts` | Finds phone numbers, emails and domains, including spoken Hebrew digit words. |
-| Summary | `summary.ts`, `summary-email.ts`, `summary-wrapup.ts` | When a call ends: one model call over the call memory and the last lines (`summary-wrapup.ts`), or over the saved transcript (`summary.ts`) when there is no memory. Writes `summary.json` (summary, decisions, next steps, open questions, follow-up email draft). The email passes through the guards, so prices, dates and promises become `[להשלים: ...]`. |
+| Summary | `summary.ts`, `summary-email.ts`, `summary-wrapup.ts` | When a call ends: one model call over the call memory and the last lines (`summary-wrapup.ts`), or over the saved transcript (`summary.ts`) when there is no memory. A stretch the speech service never heard is named to the model. Writes `summary.json` (summary, decisions, next steps, open questions, follow-up email draft). The email passes through the guards, so prices, dates and promises become `[להשלים: ...]`. |
 | Reliability rules | `audio.ts`, `engine/shutdown.ts`, `engine/strays.ts`, `engine/control.ts`, `providers/stt/channel.ts` | Every spawned audio source is watched, also while down. Stop writes `endedAt` and phase `ended` first. Stray errors are logged, never fatal before the 16 s guard. The stdin reader starts first; `stop` runs at once. STT events are wired before the sockets open. The STT channel goes back to the primary after 60 s. Speaker numbers restart per STT connection (`SpeakerBook.rebase`). One shutdown deadline (`engine/shutdown-deadline.ts`) is counted from the start of shutdown. See ADR 50. |
 | Health | `health.ts` | A supervisor that turns signals (STT lag, LLM errors, audio silence, cost) into the degrade ladder: full, reduced AI (the AI is slow: answers keep coming and a late one is dropped), provider switch, bank only, transcript only, off. A dead speech channel for the other side is "transcript only" (rung 4) and is retried slowly, never "off". "Off" is only for a user stop. |
 | Resilience | `run.ts`, `clock.ts`, `diskspace.ts`, `errtext.ts` | Core handlers (`onResult`, `acceptResult`, `flush`, `onQuestion`, `handleMe`) are wrapped: an error is logged as `error.survived` and the call goes on (repeated errors still end it). `clock.ts` tells a sleep from a clock change by comparing wall time with the monotonic clock; after wake the idle timer starts again, both audio sources are rebuilt and the speech sockets reopen. `diskspace.ts` checks free space on the data folder (amber under 500 MB, red under 100 MB). `errtext.ts` turns an error into one safe line (raw error objects can contain prompts). |
 | Answer-window relay | `relay.ts`, `call.ts` | A second path from the engine to the answer window, used if writing `cards.jsonl` fails (disk full). The engine writes each cards row to a private unix socket in a 0700 temp folder. `call.ts` forwards the rows to the window, which drops duplicates, and keeps the last rows for a window that restarts. |
-| Profile and pack | `profile.ts`, `pack.ts` | The profile (`~/.config/wingman/profile.yaml`) is validated by a strict schema, including the time zone. A bad edit during a call keeps the last good profile; the file is saved atomically. The pack looks up each file in `WINGMAN_PACK_DIR` or `~/.config/wingman/pack/`, then in `data/example-pack/`. Starter packs (sales, support, interview practice, empty; Hebrew and English) live in `data/starter-packs/` and the setup copies one into your pack folder. See [PACK-FORMAT.md](PACK-FORMAT.md). |
+| Profile and pack | `profile.ts`, `pack.ts` | The profile (`~/.config/wingman/profile.yaml`) is validated by a strict schema, including the time zone. A bad edit during a call keeps the last good profile; the file is saved atomically. The pack looks up each file in `WINGMAN_PACK_DIR` or `~/.config/wingman/pack/`, and reads `data/example-pack/` only for the practice call, the demo and tests; the example never fills a file the user's pack lacks ([ADR 72](DECISIONS.md#adr-72-the-example-pack-is-opt-in)). Starter packs (sales, support, interview practice, empty; Hebrew and English) live in `data/starter-packs/` and the setup copies one into your pack folder. See [PACK-FORMAT.md](PACK-FORMAT.md). |
 | Cost | `cost.ts` | Counts spend from real usage reported by the providers and an editable price table. LLM spend is capped per call; speech spend is tracked and shown. |
-| Settings | `settings.ts`, `settings-edit.ts`, `config/defaults.yaml` | Layered settings validated by a zod schema. Layers, lowest first: built-in defaults, `~/.config/wingman/settings.yaml`, a profile (`profiles/*.yaml`), `WINGMAN_*` environment variables, CLI flags. Unknown keys are errors. |
+| Settings | `settings.ts`, `settings-edit.ts`, `config/defaults.yaml` | Layered settings validated by a zod schema. Layers, lowest first: built-in defaults, `~/.config/wingman/settings.yaml`, a profile (`profiles/*.yaml`), `WINGMAN_*` environment variables, CLI flags. Unknown keys are errors. `ui.language: auto` is the system language (`../shared/uilang.cjs`, [ADR 91](DECISIONS.md#adr-91-what-an-install-does-once-after-an-update)). |
 | Keys | `keychain.cjs`, `securestore.cjs`, `keycheck.cjs`, `keychain.ts`, `keys-cli.ts`, `env.ts` | One key store per platform behind one interface (get, set, remove): the macOS Keychain through `/usr/bin/security` (no shell), Windows data protection (DPAPI) through a fixed PowerShell script, or an owner-only file elsewhere (ADR 70). `keycheck.cjs` checks a pasted key with one cheap request. Keys live only in memory during a call. |
-| First-run window | `dashboard/setupwizard.js`, `setuplib.js`, `setup.css`, `keys-ipc.cjs` (`keys:connect`, `keys:recheck`), `setup-ipc.cjs` | Home shows it until the person finishes or skips: two keys, the sound permissions, then a practice call or a real one. `setuplib.js` holds the decisions (which step, which message for which error) and is unit tested; `setupwizard.js` only draws. The page sends a key once to `keys:connect`, which checks it with the service and saves it only when accepted. |
+| First-run window | `dashboard/setupwizard.js`, `setuplib.js`, `setup.css`, `keys-ipc.cjs` (`keys:connect`, `keys:recheck`), `setup-ipc.cjs` | Home shows it until the person finishes or skips: a practice call offered before any key, then two keys, the sound permissions, and a practice call or a real one. `setuplib.js` holds the decisions (which step, which message for which error) and is unit tested; `setupwizard.js` only draws. The page sends a key once to `keys:connect`, which checks it with the service and saves it only when accepted. |
 | Doctor | `doctor.ts`, `mic-check.ts` | The "Readiness check". Ends with READY, READY WITH WARNINGS or NOT READY. |
 | Logging | `log.ts` | Writes the call folder (files are mode 600). |
 | Data paths | `env.ts`, `../shared/paths.cjs`, `../shared/migrate.cjs` | One module decides where user data lives (the data folder). `migrate.cjs` copies the old in-repo folders once (never moves, never overwrites, writes a marker). |
@@ -96,9 +98,12 @@ The tray app starts one call at a time through the controller, which runs `call.
 - `slot.cjs`: the controller's one slot (`idle`, `doctor`, `call`) and its allowed edges. The call phase edges are `PHASE_EDGES` in `lib.cjs`; an event that does not fit is ignored and logged. Lines from a child that is no longer the current call are dropped. See [ADR 75](DECISIONS.md#adr-75-explicit-state-for-the-tray-call-slot-and-the-capture-channels).
 - `capture-host.cjs` and `capture-chan.cjs`: the hidden capture window and the per-channel state (`idle`, `permission`, `starting`, `live`, `stopping`). Each start has a token; a stop cancels it, also while the macOS prompt is open.
 - `control-socket.cjs`: the local control socket (see below).
-- `attachments.cjs`: background files for a Plan (the accepted types are listed once, in the [User guide](USER-GUIDE.md#meeting-context-what-you-can-add)). One store per prepared meeting.
+- `attachments.cjs`: background files for a Plan (the accepted types are listed once, in the [User guide](USER-GUIDE.md#meeting-context-what-you-can-add)). One store per prepared meeting. A file can be the other side's ("theirs": an empty `<id>.theirs` beside it; mail, invites and web pages start that way). The model reads it, but it never backs a figure to say or a link in the follow-up ([ADR 88](DECISIONS.md#adr-88-each-source-is-the-users-or-the-other-sides)).
 - `plans.cjs` and `../shared/plans.js`: the **prepared meetings** store and its pure rules. Several Plans can wait at once, each in `<data folder>/briefs/plans/<id>/` (`meeting.json`, `files/`, and `brief.yaml` written for the engine when a call starts). A meeting has an optional title and time. A meeting never expires and is not used up: a call records that it used the meeting (`uses`, `usedAt`), and the meeting stays for the next call. Housekeeping removes a meeting nobody touched for 180 days. The single Plan of earlier versions (`latest.yaml` plus flat `attachments/`) becomes one meeting the first time the store is opened (`migrate()`, idempotent). A call starts either **quick** (the engine gets `--no-brief`, nothing is used up) or with **one chosen meeting** (`--brief <its brief.yaml>` and `WINGMAN_ATTACH_DIR=<its files>`); the controller marks that meeting used when the call goes live, never for a practice call.
 - `settings-catalog.cjs`: the plain-words Settings page definitions (grouped options, and an Advanced list).
+- `updates.cjs`: the update button ([ADR 84](DECISIONS.md#adr-84-an-update-button-of-our-own)).
+- `upgrade.cjs`: what a new version does once on an install that was in use. It records it in `.last-run.json` in the data folder: the Hebrew language setting for an install that showed Hebrew, and the version whose sound check passed ([ADR 91](DECISIONS.md#adr-91-what-an-install-does-once-after-an-update)).
+- `awake.cjs`: keeps a Windows computer and screen awake during a live call. On macOS the engine uses `caffeinate`.
 
 ### Window (`app/dashboard/`)
 
@@ -107,7 +112,7 @@ A local-only HTML/JS UI (no framework, no network, strict Content-Security-Polic
 The files in `dashboard/` follow a few patterns:
 
 - **Pairs.** A page script that draws (`knows.js`, `review.js`, `trust.js`, `past.js`, `mode.js`) sits next to a `*lib.js` or `*lib.cjs` file with the pure data side and no DOM (`knowslib.js`, `reviewlib.js`, `trustlib.js`, `modelib.js`, `homelib.js`, `settingslib.js`, `setuplib.js`, `memlib.cjs`, `featureslib.cjs`, `lib.cjs`). Unit tests load the `lib` file directly.
-- **Shell.** `index.html` loads `app.js` (Calls and call review), `home.js`, `live.js` and `settings.js`, then `boot.js` last (window language, navigation). `setup.js` is the guided setup, `context.js` the Meeting context box, `after.js` the "what is still open" part after a call, and `prestart.js` the "What Wingman knows" step before Start.
+- **Shell.** `index.html` loads `app.js` (Calls and call review), `home.js`, `live.js` and `settings.js`, then `boot.js` last (window language, navigation). `setup.js` is the guided setup, `context.js` the Meeting context box, `after.js` the "what is still open" part after a call, `prestart.js` the "What Wingman knows" step before Start, `livefeed.js` the live call panel's data, `update.js` the update button and `cover.js` the cover of "Hide all".
 - **Flow states.** Each flow in the window keeps one small state value and draws from it; nothing is read back from the page to decide what to do. The pure transitions are in `homelib.js` and are unit tested: the readiness check `{status, kind, token}` (a replaced check's answer is dropped), the Start flow `{status: idle|saving|gate|reviewing|starting, planId}` (a second start is refused until it ends), the plan editor `{status: closed|loading|open, id, token}`, and for Home loads the `state.gen` number that `openCall` also uses. The first-run window keeps its step in `WZ.pick` and only changes it from an answer while the person is still on that step. Typed API keys are an in-memory draft per provider (`keyDraft` in `setuplib.js`): never stored, never logged, cleared when sent. `src/dash-harness.ts` runs the page scripts with a fake `api` so tests can overlap async calls (`src/dashboard-flows.test.ts`).
 - **Errors.** `errors.js` is the one table of errors (what happened, what to do, one button) and `errui.js` draws it.
 - **Words.** `i18n.js` with `strings.en.js` and `strings.he.js`, and `bidi.js` for mixed Hebrew and English text.
@@ -116,7 +121,9 @@ The files in `dashboard/` follow a few patterns:
 
 ### Answer window (`app/overlay/`)
 
-A frameless, always-on-top, non-focusable Electron window on the second screen (content protection is on, but untested with Zoom, so the second screen is the real protection). The default **Focus layout** (`overlay.layout: focus`) shows the other side's last line, one big answer and a bar with three main keys (Ask Wingman, More, Pause); a **More** panel (Ctrl+Opt+L) holds the checklist, the client card, notes and captured details. `overlay.layout: full` shows every card and panel at once, with older answers small. Health bars, capture chips and the "what did they say" rewind sheet work in both. **Card model.** `overlay/v2.js` is the pure model (no DOM): the hero seat, chips, stale and collapse rules (3 and 6 minutes; checks, facts and pinned cards never collapse), ratings (`useful`, `not_useful`, `fewer`), the key map and the rule for what a screen reader hears. `v2view.js` only draws it and keeps the keyboard focus across redraws. `act.cjs` writes `tags.jsonl` rows for ratings (`fewer` gives `useful: "n"`) and `overlay-events.jsonl` rows for pin, dismiss and recap. The count of cards shown in the app's life is `overlay-state.json` in the data folder (owner-only), written by `main.cjs`; snapshots never touch it. On exit the orphan guard (`makeBye` in `lib.cjs`) clears every timer and the display listeners. It is started by `call.ts` (the per-call launcher). It reads the call's `cards.jsonl` and also receives rows over the relay socket (see above). Its script is an external file (`app.js`) under a strict Content-Security-Policy; the preload bridge is a fixed list, navigation and `window.open` are blocked, and if the window process crashes it reloads. With one screen it stays closed unless `overlay.allowPrimary` is on.
+A frameless, always-on-top, non-focusable Electron window on the second screen (content protection is on, but untested with Zoom, so the second screen is the real protection). The default **Focus layout** (`overlay.layout: focus`) shows the other side's last line, one big answer and a bar with three main keys (Ask Wingman, More, Pause); a **More** panel (Ctrl+Opt+L) holds the checklist, the client card, notes and captured details. `overlay.layout: full` shows every card and panel at once, with older answers small. Health bars, capture chips and the "what did they say" rewind sheet work in both. **Card model.** `overlay/v2.js` is the pure model (no DOM): the hero seat, chips, stale and collapse rules (3 and 6 minutes; checks, facts and pinned cards never collapse), ratings (`useful`, `not_useful`, `fewer`), the key map and the rule for what a screen reader hears. `v2view.js` only draws it and keeps the keyboard focus across redraws. `act.cjs` writes `tags.jsonl` rows for ratings (`fewer` gives `useful: "n"`) and `overlay-events.jsonl` rows for pin, dismiss and recap. The count of cards shown in the app's life is `overlay-state.json` in the data folder (owner-only), written by `main.cjs`; snapshots never touch it. On exit the orphan guard (`makeBye` in `lib.cjs`) clears every timer and the display listeners. It is started by `call.ts` (the per-call launcher). It reads the call's `cards.jsonl` and also receives rows over the relay socket (see above). Card rows are numbered, so each is applied once and in order, and the window writes `exposure.jsonl` with what it showed ([ADR 82](DECISIONS.md#adr-82-numbered-card-rows-and-a-record-of-what-was-shown)). What a row means (kind, place, over or not) is read by `shared/cardrow.js`, which the main window and the evaluation use too ([ADR 86](DECISIONS.md#adr-86-one-reading-of-a-card-row)). Its script is an external file (`app.js`) under a strict Content-Security-Policy; the preload bridge is a fixed list, navigation and `window.open` are blocked, and if the window process crashes it reloads. With one screen it stays closed unless `overlay.allowPrimary` is on.
+
+**Hide all.** The window reports what is on the screen as a status line, `{"ev":"window","state":"shown|hidden|gone"}`. The controller keeps what was asked (`hideAll`) apart from what is known (`hideState`: pending, hidden, failed); with no answer it says it failed and asks you to stop sharing. The main window covers itself at once ([ADR 87](DECISIONS.md#adr-87-hidden-means-that-the-window-said-so)).
 
 **State in the page.** Each moving part of `app.js` has one state value, and the DOM is drawn from it (nothing is read back from classes or `style.display`). `ui` holds the call phase, `paused`, `quiet`, the open `sheet` (`none`, `rewind`, `recap`, `more` or `checklist`; `setSheet` opens one, closes the others and keeps one timer) and whether a call frame is shown. The Catch me up request is `recap = { status, reqId }` in `v2view.js`: engine rows are used only while a request made in the page is waiting, so a closed sheet stays closed and an old recap replayed after a reload cannot open it. Each live-line strip is `{ mode, text, who, at }`, each tip is `{ el, timer }`, and each legacy card keeps its writing state in one object. Pause belongs to `main.cjs`, which sends the full `{ paused, callId }` state (after every reset too), clears it when a new call starts or the call ends, and keeps it when only the page reloads. One dispatcher (`onMain`) drops every channel after the call ended, except a short allow-list. The card board remembers a close that arrives while a card is pinned and applies it when the card is unpinned; after a reload `main.cjs` sends the pinned ids it reads from `overlay-events.jsonl`. Tests: `src/overlay-states.test.ts` and the `v2-seq-*` scenarios in `overlay/fixtures-v2.cjs`.
 
@@ -124,13 +131,13 @@ A frameless, always-on-top, non-focusable Electron window on the second screen (
 
 The app listens on `~/.config/wingman/run/control.sock` (directory mode 700, socket mode 600, owner check). Only a fixed list of commands is accepted. The CLI (`app/src/cli/`, `wingman` command, exit codes 0 to 9) sends commands such as `status`, `start` (`--quick`, or `--plan <id>` for a prepared meeting; plain `start` never guesses, see ADR 37), `stop`, `ask`, `note`, `plan` (list, new, set --id, attach, delete), `calls` and `settings`, plus `diagnose` and `pack from-notes` (these two run without the app). It never starts a second engine, never prints keys, and destructive commands need `--yes`. A real start from the CLI asks the user in a window in the app (`privacy.askBeforeCliStart`), and `stop --delete` always asks. `wingman update` and `wingman uninstall` are handled by `install.sh` and need no running app. It was built so that an AI coding agent can drive Wingman safely, with `--json` output on every command.
 
-### Shared tokens (`app/shared/`)
+### Shared code (`app/shared/`)
 
-`tokens.css` holds the design tokens (colours, fonts, spacing, dark and light) used by the window and the answer window. `ask.js` is shared UI logic for the ask countdown.
+Code that more than one process needs. `tokens.css` holds the design tokens (colours, fonts, spacing, dark and light) of the window and the answer window. `ask.js` is the ask countdown, `cardrow.js` the one reading of a card row, `memview.js` and `plans.js` pure view and meeting rules. The `.cjs` files cover paths and the data migration, the control pipe, permissions, deleting a call, context sources (`inputs.cjs`, `ics.cjs`), the digest key and the interface language.
 
 ### Brand (`brand/`)
 
-The capybara logo with a yuzu on its head, icons and the build script. `scripts/make-app.sh` copies the Electron runtime to `app/.app/Wingman.app`, renames it, turns off three Electron fuses (`scripts/set-fuses.cjs`) and adds a launcher that loads this repo's code, so the Dock and notifications say "Wingman". `install.sh` at the repo root checks the machine, installs, builds the app and can copy it to `/Applications` (see [DEVELOPMENT.md](DEVELOPMENT.md#install-update-uninstall)). **Packaged app.** `pnpm dist` (`scripts/package-app.cjs`, `electron-builder.cjs`) bundles the engine with esbuild into `src/*.mjs` and builds a self-contained `Wingman.app` and `.dmg` that needs no Node, pnpm or checkout. The app starts its own executable for each tool (`Wingman --wingman-tool <name>`, `Wingman --wingman-overlay`; allow-list in `shared/bin.cjs`, `tray/app-entry.cjs`). There is no asar, because the engine starts child processes and the audiotee binary from the app folder; the `RunAsNode` fuse stays off. Builds are ad hoc signed, not notarised; the release workflow has not run yet. The `wingman` command line is still a dev-checkout feature. See [DEVELOPMENT.md](DEVELOPMENT.md#building-the-app-dmg-and-windows-installer) and [ADR 40](DECISIONS.md#adr-40-a-self-contained-unsigned-app-bundle).
+The capybara logo with a yuzu on its head, icons and the build script. `scripts/make-app.sh` copies the Electron runtime to `app/.app/Wingman.app`, renames it, turns off three Electron fuses (`scripts/set-fuses.cjs`) and adds a launcher that loads this repo's code, so the Dock and notifications say "Wingman". `install.sh` at the repo root checks the machine, installs, builds the app and can copy it to `/Applications` (see [DEVELOPMENT.md](DEVELOPMENT.md#install-update-uninstall)). **Packaged app.** `pnpm dist` (`scripts/package-app.cjs`, `electron-builder.cjs`) bundles the engine with esbuild into `src/*.mjs` and builds a self-contained `Wingman.app` and `.dmg` that needs no Node, pnpm or checkout. The app starts its own executable for each tool (`Wingman --wingman-tool <name>`, `Wingman --wingman-overlay`; allow-list in `shared/bin.cjs`, `tray/app-entry.cjs`). There is no asar, because the engine starts child processes and the audiotee binary from the app folder; the `RunAsNode` fuse stays off. `Wingman --wingman-smoke` checks an install, and also starts the menu-bar app once without network, keys or user data (`--wingman-boot-check`). Builds are ad hoc signed, not notarised; the release workflow has not run yet. The `wingman` command line is still a dev-checkout feature. See [DEVELOPMENT.md](DEVELOPMENT.md#building-the-app-dmg-and-windows-installer) and [ADR 40](DECISIONS.md#adr-40-a-self-contained-unsigned-app-bundle).
 
 ## Module map
 
@@ -158,10 +165,10 @@ The capybara logo with a yuzu on its head, icons and the build script. `scripts/
 |---|---|
 | Settings, paths, keys | `settings.ts`, `settings-edit.ts`, `env.ts`, `keychain.ts` (+ `keychain.cjs`), `keys-cli.ts`, `profile.ts`, `pack.ts` |
 | Audio and devices | `audio.ts`, `audio-platform.ts`, `devices.ts`, `echo.ts`, `phone.ts`, `callapp.ts`, `mic-check.ts` |
-| Question gate and bank (the Classic path and the offline floor) | `detector.ts`, `split.ts`, `multiq.ts`, `normalize.ts`, `bank.ts`, `bank-score.ts`, `guards.ts`, `calc.ts`, `reflex.ts`, `claims.ts`, `selfcheck.ts`, `assist.ts` |
-| Call context | `brief.ts`, `brief-ics.ts`, `attachments.ts`, `digest.ts`, `frame.ts`, `entities.ts`, `capture.ts`, `speakers.ts`, `flow.ts`, `calllang.ts`, `langwatch.ts`, `lang.ts` |
+| Question gate and bank (the Classic path and the offline floor) | `detector.ts`, `split.ts`, `multiq.ts`, `normalize.ts`, `bank.ts`, `bank-score.ts`, `guards.ts`, `grounding.ts`, `calc.ts`, `reflex.ts`, `claims.ts`, `selfcheck.ts`, `assist.ts` |
+| Call context | `brief.ts`, `brief-ics.ts`, `attachments.ts`, `digest.ts`, `frame.ts`, `entities.ts`, `capture.ts`, `speakers.ts`, `flow.ts`, `calllang.ts`, `langwatch.ts`, `lang.ts`, `stt-clean.ts` |
 | Live notes and tips (Classic) | `notes.ts`, `tips.ts` |
-| After the call | `summary.ts` (transcript summary, shared types), `summary-email.ts` (email guards), `summary-wrapup.ts` (summary from the call memory), `tag.ts`, `purge.ts`, `diagnose.ts` |
+| After the call | `summary.ts` (transcript summary, shared types), `summary-email.ts` (email guards), `summary-wrapup.ts` (summary from the call memory), `tag.ts`, `purge.ts`, `diagnose.ts`, `spend.ts` |
 | Health and cost | `health.ts`, `htext.ts`, `cost.ts`, `clock.ts`, `diskspace.ts`, `errtext.ts` |
 | Logs and the answer window | `log.ts`, `relay.ts`, `overlay.ts`, `call.ts` |
 | Tools | `doctor.ts`, `synth.ts`, `stt-gate.ts` (and `gate.ts`, the old name of it), `packgen.ts`, `facts-check.ts`, `text-util.ts` |
@@ -170,9 +177,9 @@ The capybara logo with a yuzu on its head, icons and the build script. `scripts/
 
 | Group | Files |
 |---|---|
-| Boot and shared state | `boot.ts` (settings, models, log, supervisors: built once at load), `state.ts` (the one mutable call state, grouped by topic), `capped.ts` (bounds for per-call maps and sets), `out.ts` (status and health lines), `strings.ts` (texts of the engine's own cards) |
+| Boot and shared state | `boot.ts` (settings, models, log, supervisors: built once at load), `state.ts` (the one mutable call state, grouped by topic), `capped.ts` (bounds for per-call maps and sets), `phase.ts` (the call phase), `out.ts` (status and health lines), `strings.ts` (texts of the engine's own cards) |
 | Lifecycle | `shutdown.ts`, `shutdown-deadline.ts`, `strays.ts`, `lifecycle.ts` (the hooks other modules use to ask for a stop), `control.ts` (stdin commands), `consent.ts` |
-| Audio and speech wiring | `audio-sources.ts`, `start-sources.ts`, `watchdogs.ts`, `mic-watch.ts`, `stt.ts`, `stt-retry.ts` |
+| Audio and speech wiring | `audio-sources.ts`, `start-sources.ts`, `watchdogs.ts`, `mic-watch.ts`, `mic-bar.ts`, `them-dead.ts`, `stt.ts`, `stt-retry.ts` |
 | Every final line | `ingest.ts` (entry), `rules.ts` (routing and gating rules, pure), `flowmode.ts`, `vertical.ts` (the product-vertical hook for topic words) |
 | A question from the other side | `question.ts` (skip, turn, bank, calc, rung), `turn.ts` (the `Turn` record, the cancel scope, the stall line, the failure count), `question-moment.ts` (Live reading model call), `question-classic.ts` (Classic model call), `tail.ts` (what a call without a memory loop reads) |
 | Moment engine glue | `moments.ts` (context, scheduler, cards, usage rows, routing, seed), `moments-observer.ts` (the observer path), `cards-v2.ts`, `memory.ts` (the memory loop) |
@@ -206,7 +213,7 @@ The shared parts (bank, guards, calc, stall line, cards) are used by both paths.
 
 ## Moment core
 
-`app/src/moments/` holds the decision pieces for the new "moment" engine. They are pure: no globals, no network, a clock is passed in.
+`app/src/moments/` holds the decision pieces of the moment engine (Live reading). They are pure: no globals, no network, a clock is passed in.
 
 - `parse.ts` reads the model reply. Line 1 is the verdict (`SKIP`, `ANS`, `BANK <id>`, `STALL`, `REPLY`, `CHECK`, `TERM`, `PROMPT`, `NOTE`), then `VALUE`, `AIM`, `SAY` (14 words at most), `WHY`, `MORE`, `REF`. The verdict is known as soon as line 1 ends. Anything wrong becomes `SKIP` plus an `error.survived` row. It never throws.
 - `intake.ts` drops only structural noise (under 2 tokens, echo, a repeat within 3 s, very low confidence). It never drops a line with a digit or a currency sign, or a line of 2+ tokens ending in `?`. It also gives `TurnFeatures`. It has no word lists.
@@ -225,7 +232,7 @@ For every final line from the other side (`engine/ingest.ts`): intake drops nois
 
 | Route | When | What happens |
 |---|---|---|
-| direct | strong hint | The question path runs (`engine/question.ts`): the bank or calc card shows at once, the stall timer runs (1.8 s). The model call is a `moment` call (`moments/run.ts`), not a reflex call. |
+| direct | strong hint | The question path runs (`engine/question.ts`): the bank or calc card shows at once, the stall timer runs (1.8 s; the generic line shows only with `reflex.stall` on). The model call is a `moment` call (`moments/run.ts`), not a reflex call. |
 | observer | weak hint, no hint but 6+ words or a figure | The line waits in the observer window (`moments/observer.ts`). A due window is one `observer` call (`engine/moments-observer.ts`). At most `moments.observerPerMinute` (6) a minute. |
 | local | the AI is paused | No model call. Bank, calc and the stall line only. |
 | drop | slow model (rung 1), observer off, observer shed by the hourly cap | The line is only context. |
@@ -253,7 +260,7 @@ Tests: `src/moments-engine.test.ts` runs the real engine modules in the test pro
 - **Shutdown and audio start.** One last-resort deadline counted from the start of shutdown (`engine/shutdown-deadline.ts`), a mic watch that starts after the mic does (`engine/mic-watch.ts`), parallel source starts with an 8 s timeout (`engine/start-sources.ts`), per-call maps and the transcript capped (`engine/capped.ts`).
 - **Menu-bar app.** All dialogs are async. On quit, an engine asked to stop more than 3 s ago and still alive gets a synchronous SIGKILL to its process group.
 - **Evidence.** `qa/ship.json` and `pnpm eval --ship` (absolute lines), the split `test-c`, `pnpm morning` and the recorded baseline ([ADR 61](DECISIONS.md#adr-61-ship-thresholds-are-absolute-and-the-final-read-uses-a-split-nobody-tuned-on), [62](DECISIONS.md#adr-62-scripted-is-not-recorded-every-number-is-labelled-and-release-needs-the-recorded-run), [Recording evals](RECORDING-EVALS.md)).
-- **One memory.** the Frame row above loses its own model call and the paused-AI ask path reads the SessionMemory plus a local tail ([ADR 63](DECISIONS.md#adr-63-one-memory-the-call-frame-is-retired)); modes can be locked and written by the user ([ADR 64](DECISIONS.md#adr-64-modes-are-visible-lockable-and-writable-by-the-user)).
+- **One memory.** The call frame has no model call of its own ([ADR 63](DECISIONS.md#adr-63-one-memory-the-call-frame-is-retired)), and modes can be locked and written by the user ([ADR 64](DECISIONS.md#adr-64-modes-are-visible-lockable-and-writable-by-the-user)). See [Context, modes and the call memory](#context-modes-and-the-call-memory).
 
 ### Call memory, wake hints and the prompt cache
 
@@ -273,6 +280,8 @@ One memory. `frame.ts` lost its model call, its own kind list and `trackedKind`;
 
 Names. `engine/memory.ts` replaces a word that is new to the call after a speaker change by the roster name it is close to (`context/names.ts`: edit distance with a Hebrew letter fold, no word list). A word close to nobody wakes the updater once and travels with the roster list; each word is asked about once.
 
+Nothing is dropped in silence. The lists are capped; what a cap pushes out of commitments, open questions, decisions and objections goes to `archive` in `session.json`. The summary, export, follow-up and search read it, and it is never put into a prompt ([ADR 89](DECISIONS.md#adr-89-the-call-memory-loses-nothing-in-silence)).
+
 Compaction safety. After a compaction patch, `session/safety.ts` finds open questions, open promises and unhandled objections that are gone, puts them back (new items give way first if a list is at its cap) and logs `compact.lost`. No model call.
 
 Trim order (`context/build.ts TRIM_STEPS`): chunks after the best one, the oldest raw lines, memory down to its floor (its summary detail goes before any exact item), the best chunk, memory to nothing, role text, trigger, block A. The card's `ctx` record also lists `sources` (chunk id and file name), `trimmed` and `chars` (the input of the token calibration, `context/calibration.ts`).
@@ -285,18 +294,18 @@ Modes. `SessionMemory.kindLocked` (the user chose; a model patch cannot change t
 
 The process diagram is at the top of this document ([Process diagram](#process-diagram)).
 
-One utterance from the other side, step by step:
+One utterance from the other side in Live reading, step by step (the routes are in [Moment engine in the live call](#moment-engine-in-the-live-call-momentsengine-v2)):
 
 ```
 them audio -> Deepgram (interim + final text) -> join/split fragments
-  -> detector: is it a question?   no -> only logged
-  -> bank match (local)  -> Prepared card shown at once (dimmed if the call is not a client call)
-  -> reflex (Haiku, streamed): SKIP | STALL | BANK id | ANS
-        no tag in 1.8 s -> Buy time line shown, model keeps streaming
-        ANS text -> guards -> card (or stall line if a guard hits)
-  -> card rate limit (3 new cards a minute; price/timeline/guarantee stalls are exempt)
+  -> intake (drop noise) -> hint (strong | weak | none) -> route
+  -> direct: bank or calc card at once, moment call to the model
+     observer: the line waits in a window, one call for several lines
+  -> parse -> scheduler (show | chip | drop) -> guards
   -> answer window + cards.jsonl + events.jsonl
 ```
+
+The Classic path replaces the middle with: detector (is it a question?) -> bank match -> one reflex call (`SKIP | STALL | BANK id | ANS`) -> guards -> a limit of 3 new cards a minute (price, timeline and guarantee stalls are exempt).
 
 For lines from the user's own channel ("me"): echo filter, then `assist.ts` decides "is this for Wingman?", then the math evaluator or one model call answers into a "For you" card.
 
@@ -327,9 +336,11 @@ While a call ends, a separate `stopPhase` shows the steps (`wingman status` prin
 
 A long call's summary does not fit the stop budget, so the engine hands it to a background process and sends `summary` with `background: true`. The tray's summary state is then `background`, with a "being written" notice instead of a failure. The call view shows "The summary is being written" and no Write summary button until `summary.json`, a `summary.error` or 10 minutes pass.
 
+Speech that never reached the speech service is marked, not transcribed later: a `gap` row in `transcript.jsonl`, an `stt.gap` event, a notice, and a line in the summary.
+
 Failures and time limits: every speech-to-text open or reopen gives up after 8 s (`STT_OPEN_TIMEOUT_MS`, one rule for all providers) and is retried; at call start the 30 s "start anyway" path then shows the red bar and the retry loop goes on (`src/engine/stt-retry.ts`; a later permanent error upgrades a running loop). A failed model call for an ask by the user shows a card and raises the bar at once; for a question from the other side it shows the "Buy time" line when `reflex.stall` is on, and the bar after two failures (`showStallOrError` and `countReflexFailure` in `engine/turn.ts`). One final with several questions opens one cancel scope: a newer final aborts all of its parts, a part never aborts its sibling, at most three parts run. A crash uses the same stop path as a normal stop, with sources stopping in parallel.
 
-Other lifecycle rules: Stop and delete asks first (Cancel is the default); Quit during a call asks, and if you confirm it stops and saves the call first (up to 20 s); a stuck stop is forced off, mic included; the call stops itself after 15 minutes of silence; the Mac is kept awake with `caffeinate`; a sleep gap longer than 5 s shows a warning and triggers the recovery described under Resilience; the answer window and card files survive a full disk through the relay.
+Other lifecycle rules: Stop and delete asks first (Cancel is the default); Quit during a call asks, and if you confirm it stops and saves the call first (up to 20 s); a stuck stop is forced off, mic included; the call stops itself after 15 minutes of silence (while a speech channel is down, sound on that side counts as speech); the computer is kept awake (`caffeinate` on macOS, `tray/awake.cjs` on Windows); a sleep gap longer than 5 s shows a warning and triggers the recovery described under Resilience; the answer window and card files survive a full disk through the relay.
 
 ## Files on disk
 
@@ -341,13 +352,15 @@ Per call, in `<data folder>/calls/<ulid>/` (owner-only, umask 077; audio is neve
 |---|---|
 | `call.json` | Metadata: id, start and end time, phase, kind, mode, settings summary. |
 | `events.jsonl` | Everything that happened: detections, card decisions, guard hits, provider switches, health ladder changes, frame updates, tips, errors, speed summary. One JSON object per line, flushed per line, so a crash leaves a valid log. |
-| `transcript.jsonl` | Final transcript lines with speaker (`me` or `them`) and time. |
+| `transcript.jsonl` | Final transcript lines with speaker (`me` or `them`) and time, and `gap` rows (side, from, to) for speech that was not heard. |
+| `session.json` | The call memory, with the `archive` of what its capped lists pushed out. `session.prev.json` is the copy before it. Only the live engine moves a damaged file aside; readers change nothing. |
 | `cards.jsonl` | Every card shown (kind, text, source: bank, AI, stall, for you, fact, tip, note). AI cards also carry the model id and a short prompt id (`prompt`). Since schema 2 every row has `schema`, `seq` (its number in the call) and, for a card, `rev` (its revision). Rows of older calls have none of them. |
 | `exposure.jsonl` | What the answer window showed: `{ v, t, id, rev, place }` when a card changes place (`main`, `expanded`, `chip`, `queue`, `covered`, `gone`) and `{ v, t, window }` when the window is shown or hidden. Ids only, no card text. It says what could be read, not that somebody read it. No file (an older call, no window) means unknown. |
 | `latency.jsonl` | Speech end to bank card / tag / first words, per question. |
 | `usage.jsonl` | Tokens and speech seconds, with USD from the price table. The summary row adds the cache hit % and the model and prompt ids. |
 | `summary.json` | Written after the call (summary, decisions, next steps, open questions, follow-up email draft, guard counts, cost). |
 | `tags.jsonl` | Your useful / not useful ratings of cards. |
+| `overlay-events.jsonl` | Pin, dismiss and recap in the answer window. |
 
 Outside the call folders:
 
@@ -358,9 +371,11 @@ Outside the call folders:
 | `~/.config/wingman/keys.env` | Legacy keys file. Still read if present; Settings, Keys can move it into the Keychain. |
 | `~/.config/wingman/run/control.sock` | The control socket. |
 | `<data folder>/calls/tray.log` | Menu-bar app log: status lines only, no call content. |
-| `app/data/example-pack/` (`bank.yaml`, `bank.en.yaml`, `house-style.md`, `keyterms.txt`, `topics.txt`) | The example pack: answer bank, tone rules, speech hints and topic words. It is opt-in: the practice call, the demo and tests use it, and a user pack with its own `bank.yaml` is filled from it file by file. A user with no pack has no prepared cards ([ADR 72](DECISIONS.md#adr-72-the-example-pack-is-opt-in)). |
+| `app/data/example-pack/` (`bank.yaml`, `bank.en.yaml`, `house-style.md`, `keyterms.txt`, `topics.txt`) | The example pack: answer bank, tone rules, speech hints and topic words. It is opt-in: only the practice call, the demo and tests use it, and it never fills a file that a user's pack lacks. A user with no pack has no prepared cards ([ADR 72](DECISIONS.md#adr-72-the-example-pack-is-opt-in)). |
 | `~/.config/wingman/profile.yaml` | Your profile: name, spellings, how to address you, your business. Never in the repo. |
-| `<data folder>/briefs/`, `<data folder>/entities.json` | Saved prepared meetings with their background files, and the optional client snapshot. |
+| `<data folder>/briefs/`, `<data folder>/entities.json` | Saved prepared meetings with their background files (and `digest.json`), and the optional client snapshot. |
+| `<data folder>/people.json`, `<data folder>/learn.json` | What is remembered about people from earlier calls, and counts learned from your ratings. |
+| `<data folder>/.last-run.json` | What the app already did once on this install (see `tray/upgrade.cjs`). |
 
 ## Latency budget and cost model
 
@@ -373,7 +388,7 @@ Measured numbers (from the project's own tests; a real Hebrew call with room noi
 | AI answer for you | about 1.7 s |
 | AI answer for the other side | about 1.4 s |
 | Haiku time to first tag | about 0.85 s in the readiness check |
-| Buy time line | forced at 1.8 s if the model has not tagged |
+| Buy time line | at 1.8 s if the model has not tagged (the generic line only with `reflex.stall` on; off by default) |
 | Stale answers | dropped if the question is older than 4 s |
 
 Cost model (price table is in `config/defaults.yaml`, `budget.prices`, and is an **estimate: check your providers' price pages**):
@@ -381,7 +396,7 @@ Cost model (price table is in `config/defaults.yaml`, `budget.prices`, and is an
 | Item | Price used | Per hour of call |
 |---|---|---|
 | Deepgram Nova-3 | $0.55 per hour per channel, plus the add-ons Wingman turns on (client-channel speaker labels, key terms), two channels | about $1.38 |
-| Claude Haiku | $0.10 / $0.50 per million input / output tokens, cache read $0.01 | roughly 5 to 20 cents (frame, notes, tips and answers together; about $0.04 measured for a 10-card test call, and about 20 cents an hour in the longest test) |
+| Claude Haiku | $0.10 / $0.50 per million input / output tokens, cache read $0.01 | roughly 5 to 20 cents (frame, notes, tips and answers together; about $0.04 measured for a 10-card test call, and about 20 cents an hour in the longest test; measured on the Classic engine) |
 | Summary | one call | about $0.002 to $0.005 |
 
 Caps: `budget.maxUsdPerCall` (default $2) drops AI to bank-only when reached; `budget.maxMinutesPerCall` warns; `budget.maxUsdPerMonth` is checked by the readiness check. Speech spend is not capped, only tracked. Set spend limits in the Deepgram and Anthropic consoles too.
@@ -390,7 +405,7 @@ Caps: `budget.maxUsdPerCall` (default $2) drops AI to bank-only when reached; `b
 
 | Layer | What | Run |
 |---|---|---|
-| Unit tests | about 2,000 tests in about 185 files in `app/src/*.test.ts` and `app/src/e2e/*.test.ts` (node's test runner through tsx, run one file at a time): detector, bank, guards, calc, split, echo, settings, keys (mocked `security`), CLI, control socket, controller (fake child), dashboard security, overlay logic, health ladder, supervised audio, sleep and disk handling, survived errors, install and migration, setup, profile and pack, flow, interview mode, summary, frame, tips, a repo guard (no private words in tracked files, when you set a list), and an offline end-to-end call with scripted speech and scripted AI. CI runs the type check and the unit tests on macOS, Linux and Windows (Windows is experimental and may fail), the end-to-end tests and `pnpm eval` on macOS and Linux only, and lint and the format check on macOS. | `pnpm test`, `pnpm eval` |
+| Unit tests | about 2,300 tests in about 270 files in `app/src/*.test.ts` and `app/src/e2e/*.test.ts` (node's test runner through tsx, run one file at a time): detector, bank, guards, calc, split, echo, settings, keys (mocked `security`), CLI, control socket, controller (fake child), dashboard security, overlay logic, health ladder, supervised audio, sleep and disk handling, survived errors, install and migration, setup, profile and pack, flow, interview mode, summary, frame, tips, a repo guard (no private words in tracked files, when you set a list), and an offline end-to-end call with scripted speech and scripted AI. CI runs the type check and the unit tests on macOS, Linux and Windows (Windows is experimental and may fail), the end-to-end tests and `pnpm eval` on macOS and Linux only, and lint and the format check on macOS. | `pnpm test`, `pnpm eval` |
 | Test kit | A policy fake model (the test says what the model replies, fails, hangs or injects), a cassette layer (`WINGMAN_LLM_MODE=replay` answers from a file, no key), prompt snapshots, a virtual clock and golden-meeting helpers. See [DEVELOPMENT.md](DEVELOPMENT.md#test-kit-model-tests-without-a-key). | `pnpm test:unit` |
 | Corpora | Detector precision/recall on `data/questions.tsv`; bank accuracy on 40 held-out utterances. | `pnpm detector`, `pnpm banktest` |
 | STT gate | Scores Deepgram on your recording of 40 Hebrew sentences with English tech terms (term recall, endpoint-to-final lag). | `pnpm gate` |

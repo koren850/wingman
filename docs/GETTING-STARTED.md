@@ -41,7 +41,7 @@ xattr -dr com.apple.quarantine /Applications/Wingman.app
 
 The command removes the "downloaded from the internet" mark from the app. It changes nothing else.
 
-**Permissions.** Wingman asks for **Microphone** (your voice) and **System Audio Recording** (the other side). The first window walks you through both. If Wingman is not in the System Audio Recording list, that is normal before your first real call: go on, and press **Allow** when macOS asks as the first real call starts. If the other side is still not heard in that call, quit and reopen Wingman: macOS gives no live status for it. Wingman does not need Screen Recording, Accessibility or Camera.
+**Permissions.** Wingman asks for **Microphone** (your voice) and **System Audio Recording** (the other side). The first window walks you through both. After a later update macOS may ask for both again: Home then offers a free sound check. If Wingman is not in the System Audio Recording list, that is normal before your first real call: go on, and press **Allow** when macOS asks as the first real call starts. If the other side is still not heard in that call, quit and reopen Wingman: macOS gives no live status for it. Wingman does not need Screen Recording, Accessibility or Camera.
 
 ### On Windows (10 or 11, 64-bit) - beta
 
@@ -114,7 +114,7 @@ Press **Start practice call** in the setup, or **Practice call (offline, free)**
 
 What you see:
 
-- The **answer window** (second screen): one big card, and older cards as small chips. Each card has a label: Prepared (from your pack, you wrote it), AI (check it before you say it), Buy time (a safe stalling line), Check (a number does not match), Prompt (a topic you wanted to cover), For you (an answer to something you asked), Math. Bars at the top show problems, such as the other side not being heard.
+- The **answer window** (second screen): one big card, and older cards as small chips. Each card has a label: Prepared (from your pack, you wrote it), AI (check it before you say it), Buy time (a safe stalling line), Careful (a number does not match), Suggestion (a topic you wanted to cover), For you (an answer to something you asked), Math. Bars at the top show problems, such as the other side not being heard.
 - The **Wingman window** (Home, Calls, Settings): the live call, the readiness state, and after the call the summary and a follow-up email draft.
 
 The price question is the main idea: the client asks "how much" and Wingman shows a safe line, never an invented number. Prices, dates and promises are checked in code.
@@ -129,7 +129,11 @@ The Readiness check (Home, **Run readiness check**) tests the microphone, the sy
 
 **Optional: give Wingman context first.** On Home choose **Add meeting context…**. Paste an invite, an email or notes, drop a file (.txt, .md, .docx, .eml, .pdf or .ics), give a web address (https), a calendar link, or choose your next calendar event. **Prepare** shows what Wingman understood. Before the call starts, Wingman shows **What Wingman knows** once: who is joining, the kind of call, and the facts, each with its source line. Untick or edit any line. **Start without review** is one click. If you add no context, this step is skipped.
 
+Attached mail, invites and web pages are marked **Theirs**: Wingman reads them but does not suggest their prices or dates as your words ([Whose words](USER-GUIDE.md#meeting-context-what-you-can-add)).
+
 Press **Start** on a meeting, or **Start a call** (a quick call, with no meeting) on Home. (Developers on a Mac can also run `wingman start --quick` from a terminal; the app asks you to confirm in a window.) Then talk, or join your call. Wingman builds its memory as you go ("So far" in the live view shows it). When it ends, press **Stop call** and then **Open summary**. Wingman saves the transcript and writes a summary and a follow-up email draft. Everything is in `~/Library/Application Support/Wingman/calls/` on a Mac and `%APPDATA%\Wingman\calls\` on Windows. See [EXAMPLES.md](EXAMPLES.md#d-a-call-summary-and-follow-up-email) for what the summary looks like.
+
+If you must share your screen, **Hide all** (Ctrl+Opt+B; on Windows Ctrl+Alt+Shift+B) takes the answer window off the screen and covers the Wingman window. Wait for the confirmation before you share.
 
 Tell the people you talk to that you use a call assistant if the law or your rules ask for it. See [Privacy and security](PRIVACY-AND-SECURITY.md).
 

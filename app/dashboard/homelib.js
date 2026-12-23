@@ -94,6 +94,7 @@
       files: m.files || 0,
       uses: m.uses || 0,
       pending: !!m.pending,
+      stale: !!m.stale,
       startLabel: t("home.startNamed", { name: Plans.label(m).slice(0, 50) }),
     }));
     return { next: next ? rows.find((r) => r.id === next.id) : null, rows };

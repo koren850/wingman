@@ -43,6 +43,7 @@ function fake() {
     notify: () => {},
     onChange: () => {},
     env: {},
+    platform: "darwin", // Windows has no gentle signal: win-stop.test.ts
   });
   return { ctl, spawned, kills, timers, tmpDir };
 }

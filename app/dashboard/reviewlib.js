@@ -24,6 +24,16 @@
     "leaked-tag": "The reply was not usable",
     language: "Wrong language",
     truncated: "The reply was cut off",
+    "guard:price": "Held back: a price your notes do not back",
+    "guard:date": "Held back: a date your notes do not back",
+    "guard:number": "Held back: a number your notes do not back",
+    "guard:promise": "Held back: a promise that is yours to make",
+    "guard:unclaimed": "Held back: something your notes do not say about you",
+    "unsupported-language": "No lines to say in a language Wingman cannot check",
+    "hold-direct": "Shown small: you were reading an answer",
+    "low-confidence": "Shown small: the AI was not sure",
+    "same-text": "Said already",
+    "model-card-replaces": "A newer answer took its place",
   };
   const clip = (s, n) =>
     String(s == null ? "" : s)

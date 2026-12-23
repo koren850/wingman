@@ -121,7 +121,14 @@ function create(ctx) {
   // State sent to the page: controller state + the readiness result + a clock. `now` is the main-process clock at send time.
   const view = () => {
     const s = fake || controller.getState();
-    return { ...s, hideAll: fake ? process.env.WINGMAN_DASHBOARD_FAKE_HIDE === "1" : s.hideAll, doctor: fakeDoc || s.doctor, now: Date.now(), fake: !!fake };
+    return {
+      ...s,
+      hideAll: fake ? process.env.WINGMAN_DASHBOARD_FAKE_HIDE === "1" : s.hideAll,
+      hideState: fake ? "hidden" : lib.hideState(s),
+      doctor: fakeDoc || s.doctor,
+      now: Date.now(),
+      fake: !!fake,
+    };
   };
 
   // Live conversation: tails the running call's transcript.jsonl / cards.jsonl (never the @@wingman status lines). Not used for fake/snapshot states.
@@ -175,6 +182,27 @@ function create(ctx) {
   }
 
   /** Open (or focus) the window. Only called from a user action: a menu click, a second launch, or `pnpm dashboard`. */
+  /** A page that dies or hangs must leave a line in the log, and a dead one is loaded again once. Never call text: names, codes and places only. */
+  function watch(w) {
+    const log = (s) => controller.logLine?.(`ERR window: ${s}`);
+    let reloaded = false;
+    w.webContents.on("render-process-gone", (_e, d) => {
+      if (d.reason === "clean-exit" || w.isDestroyed()) return;
+      log(`the page process ended (${d.reason})`);
+      if (!reloaded) {
+        reloaded = true;
+        w.webContents.reload();
+      } else w.destroy(); // the next open starts fresh
+    });
+    w.webContents.on("did-fail-load", (_e, code, description) => log(`the page did not load (${code} ${description})`));
+    w.on("unresponsive", () => log("the page stopped answering"));
+    w.webContents.on("console-message", (e) => {
+      if (e.level !== "error") return;
+      const kind = /^Uncaught (?:\(in promise\) )?(\w*(?:Error|Exception))\b/.exec(String(e.message))?.[1] || "error";
+      log(`script ${kind} at ${path.basename(String(e.sourceId || "?"))}:${e.lineNumber || 0}`);
+    });
+  }
+
   function open(o = {}) {
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();
@@ -214,6 +242,7 @@ function create(ctx) {
     // The window only ever shows the local page: no popups, no navigation away (a stray link cannot load remote content).
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
+    watch(win);
     win.on("closed", () => {
       win = undefined;
       if (!SNAP && app.dock) {
@@ -298,6 +327,11 @@ function create(ctx) {
   handle("calls:get", async (id) => {
     const d = data.getCall(CALLS, id);
     if (d && d.memory) d.memory = memLib.afterCall(CALLS, id, { meNames: await meNames() });
+    // One follow-up draft: the summary's email, else the guarded one the engine code builds from the call notes.
+    if (d && d.memory && !d.callSummary?.followUpEmail && !fake && !SNAP) {
+      const r = await feat("followup", { id: String(id) });
+      d.memory.draft = r.ok && typeof r.text === "string" ? r.text : "";
+    }
     if (d) d.held = features.readHeld(CALLS, id); // ratings of held-back moments (Review), { key: "wanted" | "fine" }
     return d;
   });
@@ -499,6 +533,7 @@ function create(ctx) {
     if (fake || SNAP) return { ok: true, people: require("./snapshot-fixtures.cjs").PAST_PEOPLE };
     return feat("past.list");
   });
+  handle("past:reset", async () => (fake || SNAP ? { ok: false, error: "preview" } : feat("past.reset")));
   handle("past:forget", async (key, callId) => {
     if (typeof key !== "string" || !key || key.length > 100 || (callId && !/^[0-9A-Za-z_-]{1,60}$/.test(callId))) throw new Error("bad argument");
     if (fake || SNAP) return { ok: false, error: "preview" };
@@ -532,6 +567,7 @@ function create(ctx) {
     atInput: Plans.toInputValue(m.at),
     createdAt: m.createdAt,
     updatedAt: m.updatedAt,
+    stale: !!m.stale,
     liveAt: m.liveAt,
     usedAt: m.usedAt,
     uses: m.uses,
@@ -650,14 +686,7 @@ function create(ctx) {
     const r = d.id ? plans.update(d.id, f) : plans.create(f, { adoptDraft: true });
     if (!r.ok) return { ok: false, error: r.error };
     try {
-      // the saved text may have changed: an old digest of it is stale (Prepare makes a new one)
-      const dg = digestFileOf(r.meeting.id);
-      if (dg) fs.rmSync(dg.file, { force: true });
-    } catch {
-      /* nothing to remove */
-    }
-    try {
-      writeRecent(data.recentAdd(readRecent(), { title: "", at: "", who: "", goal: "", notes: "", mustCover: "", ...d }));
+      writeRecent(data.recentAdd(readRecent(), { title: "", at: "", who: "", goal: "", notes: "", mustCover: "", ...d, id: r.meeting.id }));
     } catch {
       /* the plan itself is saved; the recent list is a convenience */
     }
@@ -721,6 +750,15 @@ function create(ctx) {
     controller.refreshPlans();
     return { ok: !!r.ok, error: r.error, truncated: !!r.truncated, state: attState(id) };
   });
+  handle("attach:owner", (id, fileId, theirs) => {
+    planId(id);
+    if (typeof fileId !== "string" || fileId.length > 30 || typeof theirs !== "boolean") throw new Error("bad id");
+    if (!fake && !SNAP) {
+      plans.files(id)?.setOwner(fileId, theirs);
+      controller.refreshPlans();
+    }
+    return attState(id);
+  });
   handle("attach:remove", (id, fileId) => {
     planId(id);
     if (typeof fileId !== "string" || fileId.length > 30) throw new Error("bad id");
@@ -761,7 +799,7 @@ function create(ctx) {
     try {
       const r = await inputs.readCalendarUrl(url, {});
       calCache = { text: r.text, label: r.label, fields: r.fields, when: r.when, at: Date.now() };
-      return { ok: true, title: r.label, when: r.when, who: r.fields.who, events: r.events };
+      return { ok: true, title: r.label, when: r.when, who: r.fields.who, about: r.about, events: r.events };
     } catch (e) {
       calCache = null;
       return { ok: false, error: plain(e) };
@@ -786,6 +824,15 @@ function create(ctx) {
   });
 
   // ---- readiness (doctor) ----
+  // After an update: is the sound still allowed? (tray/upgrade.cjs soundCheck; the check itself is free.)
+  handle("sound:due", () => !!ctx.sound && ctx.sound.due());
+  handle("sound:dismiss", () => void (ctx.sound && ctx.sound.done()));
+  handle("sound:check", async () => {
+    if (!ctx.sound) return null;
+    const r = await controller.runDoctor({ audio: true });
+    if (r.ran && r.ok) ctx.sound.done();
+    return r;
+  });
   handle("doctor:run", async (offline) => {
     if (fakeDoc) return { ...fakeDoc, at: Date.now() };
     if (SNAP) return null;
@@ -819,9 +866,11 @@ function create(ctx) {
         p.stdin?.end(input);
       }
     });
+  const configDir = () => path.join(require("node:os").homedir(), ".config", "wingman");
+  const userSettingsFile = () => process.env.WINGMAN_USER_SETTINGS || path.join(configDir(), "settings.yaml");
   const readSettings = async () => {
     const r = await child(["src/settings-edit-cli.ts", "read"]);
-    if (!r.ok) return { ok: false, message: String(r.message || "unknown error").slice(0, 600) };
+    if (!r.ok) return { ok: false, message: String(r.message || "unknown error").slice(0, 600), userFile: r.userFile ? String(r.userFile) : "" };
     return {
       ok: true,
       items: catalog.describe(r),
@@ -851,12 +900,26 @@ function create(ctx) {
   handle("settings:reveal", (what) => {
     if (what !== "keys" && what !== "settings") throw new Error("bad target");
     return readSettings().then((s) => {
-      const f = what === "keys" ? s.keysFile : s.userFile;
-      if (!f) return false;
+      // With a settings file that cannot be read there is no answer to take the path from: the usual place is shown.
+      const usual = what === "keys" ? path.join(configDir(), "keys.env") : userSettingsFile();
+      const f = (what === "keys" ? s.keysFile : s.userFile) || usual;
       const p = f.startsWith("~/") ? path.join(require("node:os").homedir(), f.slice(2)) : f;
       shell.showItemInFolder(p);
       return true;
     });
+  });
+  // Only for a file that cannot be read: it is renamed, never deleted, and Wingman starts from the defaults.
+  handle("settings:reset", async () => {
+    if (fake || SNAP) return { ok: false, error: "preview" };
+    const r = await readSettings();
+    if (r.ok) return { ok: false, message: "" };
+    const file = r.userFile || userSettingsFile();
+    try {
+      await writes(async () => fs.renameSync(file, `${file}.${new Date().toISOString().replace(/[:.]/g, "-")}.bak`));
+    } catch (e) {
+      return { ok: false, message: String(e.message).slice(0, 300) };
+    }
+    return { ok: true, state: await readSettings() };
   });
   // Advanced (read-only) list for debugging.
   handle(
@@ -897,6 +960,7 @@ function create(ctx) {
   return {
     open,
     push,
+    setSetting,
     pushUpdate,
     live,
     get win() {

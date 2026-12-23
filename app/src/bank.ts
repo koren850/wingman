@@ -196,6 +196,7 @@ export function stallCard(bank: BankCard[]): BankCard {
       triggers: [],
       facts: [],
       say: "אני רוצה לבדוק את זה כמו שצריך ולחזור עם תשובה מדויקת.",
+      en: { say: "I want to check that properly and come back with an exact answer.", facts: [] },
     }
   );
 }

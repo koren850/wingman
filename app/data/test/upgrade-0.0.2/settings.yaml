@@ -1,0 +1,214 @@
+# Every setting of Wingman 0.0.2, each set to something other than its default. Frozen: do not edit (src/upgrade.test.ts).
+v: 1
+stt:
+  provider: soniox
+  fallback:
+    - deepgram
+  model: nova-3 x
+  speakers: false
+  language: he
+  endpointMs: 201
+  utteranceEndMs: 1001
+  keepAliveMs: 5001
+  flushFallbackMs: 801
+  joinWindowMs: 1501
+  keyterms:
+    enabled: on
+    file: " x"
+    max: 99
+  circuit:
+    failures: 4
+    windowMs: 10001
+  reconnect:
+    ringMs: 2001
+  dropForeignScript: false
+  deepgram:
+    mipOptOut: true
+llm:
+  reflex:
+    model: anthropic:claude-sonnet-5-5
+    fallbacks:
+      - anthropic:claude-sonnet-5-5
+    timeoutMs: 6001
+    maxTokens: 201
+    maxRetries: 1
+    effort: medium
+    thinking: true
+    cache: off
+    slowMs: 2501
+  circuit:
+    failures: 4
+    cooldownMs: 15001
+reflex:
+  stallAfterMs: 1801
+  dropStaleMs: 4001
+  allowAns: false
+  stall: true
+moments:
+  engine: legacy
+  observerPerMinute: 7
+  windowSeconds: 41
+  checkPromises: false
+  earlyStart: true
+  minValue:
+    default: 1
+    STALL: 2
+memory:
+  enabled: false
+  model: anthropic:claude-sonnet-5-5
+  everySeconds: 21
+  minNewWords: 26
+  compactEveryMinutes: 7
+  budgetTokens: 1801
+ctx:
+  rawTailTokens: 1201
+digest:
+  model: anthropic:claude-sonnet-5-5
+assist:
+  answerMe: hotkey
+  askWindowMs: 10001
+  model: anthropic:claude-sonnet-5-5
+  classifyTimeoutMs: 3001
+  themQuietMs: 4001
+  minGapMs: 4001
+  maxPerMin: 7
+  protectThemMs: 5001
+cards:
+  focus: false
+  maxPerMinute: 4
+  windowMs: 60001
+  maxOnScreen: 5
+  quiet: true
+audio:
+  system:
+    source: device
+    device: BlackHole 2ch x
+  mic:
+    device: :default x
+  watchdog:
+    silentThemMs: 8001
+    silentPeak: 0.060000000000000005
+    micSilentMs: 10001
+    micPeak: 0.055
+  warnBluetooth: false
+  echo:
+    mode: gate
+    gatePeak: 0.07
+    gateHangoverMs: 251
+    filterWindowMs: 2501
+    filterThreshold: 0.8500000000000001
+    filterDelayMs: 701
+capture:
+  enabled: false
+facts:
+  enabled: false
+  file: data/private/entities.json x
+  sslWarnDays: 31
+  minAliasLen: 5
+  proposeClient: false
+notes:
+  enabled: false
+  model: anthropic:claude-sonnet-5-5
+  everyMs: 30001
+  minNewWords: 26
+  timeoutMs: 8001
+summary:
+  enabled: false
+  model: anthropic:claude-sonnet-5-5
+  minWords: 151
+  timeoutMs: 20001
+reminders:
+  enabled: false
+  firstAfterMin: 16
+  everyMin: 11
+frame:
+  windowMin: 4
+flow:
+  enabled: false
+  holdCards: false
+  topic: false
+  model: anthropic:claude-sonnet-5-5
+  topicEveryMs: 45001
+  timeoutMs: 6001
+selfCheck:
+  enabled: false
+  careful: false
+  fix: false
+  minGapMs: 8001
+  timeoutMs: 6001
+tips:
+  enabled: false
+  model: anthropic:claude-sonnet-5-5
+  minGapMs: 120001
+  afterAnswerMs: 20001
+  talkRatio: false
+  wrapUpAfterMin: 21
+  plannedMin: 1
+  timeoutMs: 10001
+coach:
+  nudges: true
+  talkShareMax: 71
+  paceMax: 181
+lookup:
+  enabled: true
+  maxUsdPerCall: 1.05
+attachments:
+  maxChars: 39999
+context:
+  calendarUrl: https://calendar.example.com/me.ics
+  pastCalls: false
+health:
+  tickMs: 1001
+  recoverStableMs: 60001
+  slowSttMs: 1501
+  minSamples: 4
+budget:
+  maxUsdPerCall: 3
+  warnAt: 0.8500000000000001
+  maxMinutesPerCall: 91
+  idleStopMin: 16
+  warnUsdPerCall: 4
+  maxUsdPerMonth: 50
+  maxLlmUsdPerHour: 1.4
+  prices:
+    llm:
+      openai:gpt-5-mini:
+        inUsdPerM: 1
+        outUsdPerM: 2
+    stt:
+      deepgram: 0.5
+privacy:
+  requireConsentAck: true
+  askBeforeCliStart: false
+  consentText: אני משתמש בכלי תמלול ועוזר AI שמעבדים את השיחה בענן, רק בשבילי כדי לסכם ולהזכיר לי נקודות. זה בסדר מבחינתך? אם לא, אכבה אותו. x
+  retentionDays: 31
+updates:
+  check: false
+ui:
+  language: he
+overlay:
+  enabled: false
+  display: primary
+  allowPrimary: true
+  contentProtection: false
+  layout: full
+  fontPt: 31
+  showLastLine: false
+  liveTextPt: 23
+  hotkeys:
+    clear: Control+Alt+C+Shift
+    pause: Control+Alt+P+Shift
+    rewind: Control+Alt+R+Shift
+    copy: Control+Alt+K+Shift
+    checklist: Control+Alt+L+Shift
+  rewindSeconds: 31
+  restartMax: 3
+system:
+  caffeinate: false
+  sleepGapMs: 5001
+keys:
+  file: ~/.config/wingman/keys.env x
+run:
+  file: call.wav
+  noAi: true
+  discard: true

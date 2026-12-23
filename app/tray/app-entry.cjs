@@ -31,6 +31,7 @@ const argv = process.argv.slice(1);
 const toolAt = argv.indexOf("--wingman-tool");
 const overlay = argv.includes("--wingman-overlay");
 const smoke = argv.includes("--wingman-smoke");
+const bootCheck = argv.includes("--wingman-boot-check");
 
 // Finder gives apps only /usr/bin:/bin. ffmpeg (microphone) and pdftotext (optional) are looked up on the PATH, so add the usual places
 // (macOS only: see shared/platform.cjs). Children (the engine, the answer window) inherit this.
@@ -38,8 +39,10 @@ process.env.PATH = appPath(process.env.PATH);
 process.env.WINGMAN_APP = "1";
 // Tools and the answer window run only for the menu-bar app (or a tool it started): see shared/entry-guard.cjs. The menu-bar app makes a secret
 // for this run; its children inherit it.
-if (toolAt < 0 && !overlay) process.env.WINGMAN_TOOL_TOKEN = guard.newToken();
-else {
+if (toolAt < 0 && !overlay) {
+  guard.dropTestEnv(process.env); // only here: what the app sets later for its own children stays
+  process.env.WINGMAN_TOOL_TOKEN = guard.newToken();
+} else {
   const why = guard.callerProblem({
     env: process.env,
     ppid: process.ppid,
@@ -151,11 +154,22 @@ if (toolAt >= 0) {
       execPath: process.execPath,
       env: process.env,
       newToken: guard.newToken,
+      userFiles: argv.includes("--wingman-user-files"), // the updater: can this version read the user's own files?
     });
     console.log("WINGMAN-SMOKE " + JSON.stringify(r));
     require("../shared/smoke.cjs").writeReport(r);
     finish(r.ok ? 0 : 1);
   });
+} else if (bootCheck) {
+  // Startup check, run by the smoke mode: the real menu-bar startup on a scratch profile (tray/main.cjs). Any throw ends it with code 1.
+  quietCrashes();
+  backgroundProcess("boot");
+  delete process.env.WINGMAN_DASHBOARD_SNAPSHOT;
+  setTimeout(() => {
+    console.error("wingman: the startup did not finish");
+    finish(1);
+  }, 45_000).unref();
+  require("./main.cjs");
 } else if (overlay) {
   backgroundProcess("overlay");
   process.argv = [process.argv[0], path.join(ROOT, "overlay", "main.cjs"), ...afterDash(argv)];

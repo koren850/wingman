@@ -201,11 +201,15 @@ test("matrix: corrupt session.json: the load never throws; bad file moved aside;
     ["a list", "[1,2,3]"],
   ] as const) {
     writeFileSync(join(d, SESSION_FILE), bytes);
-    const r = loadMemory(d, 5);
+    // a reader (export, search, the summary) gets the same memory and leaves the folder as it is
+    assert.equal(loadMemory(d, 5).mem.ver, 3, `${name}: a reader gets the previous good copy`);
+    assert.ok(!existsSync(join(d, "session.bad")), `${name}: a reader moves nothing`);
+    const r = loadMemory(d, 5, { quarantine: true }); // as the engine does
     assert.ok(checkMemory(r.mem).ok, `${name}: the memory that comes back is valid`);
     assert.equal(r.status, "recovered", name);
     assert.equal(r.mem.ver, 3, `${name}: the previous good copy is used`);
     assert.ok(existsSync(join(d, "session.bad")), `${name}: the bad file is kept for a look`);
+    rmSync(join(d, "session.bad"));
   }
   // both files bad: an empty memory, a call never fails to start
   writeFileSync(join(d, SESSION_FILE), "nope");

@@ -82,6 +82,8 @@ type Opts = {
   version?: string;
   smoke?: boolean;
   spawnError?: boolean;
+  readable?: boolean;
+  rejects?: string;
 };
 function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
   const root = fs.mkdtempSync(join(tmpdir(), "wm-upd-"));
@@ -122,6 +124,10 @@ function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
       seen.cmds.push([cmd, ...args].join(" "));
       if (cmd === "ditto") fs.mkdirSync(args[1]!, { recursive: true });
       if (cmd === "Wingman" && o.smoke === false) throw new Error("smoke failed");
+      if (cmd === "Wingman") {
+        const userFiles = o.rejects && args.includes("--wingman-user-files") ? { file: "settings", key: o.rejects } : undefined;
+        return { stdout: `WINGMAN-SMOKE ${JSON.stringify({ ok: true, userFiles })}\n`, stderr: "" };
+      }
       if (cmd === "PlistBuddy") return { stdout: args[1]!.includes("Identifier") ? "com.wingman.app\n" : `${o.version ?? "0.2.0"}\n`, stderr: "" };
       if (cmd === "codesign" && args[0] === "-dv") {
         const team = args[1]!.endsWith("/Wingman.app") ? o.team?.[0] : o.team?.[1];
@@ -137,6 +143,7 @@ function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
     },
     enabled: async () => o.enabled ?? true,
     busy: () => world.busy,
+    readable: async () => o.readable ?? true,
     quit: () => void seen.quits++,
     openPage: (url: string) => void seen.pages.push(url),
     onChange: () => void seen.phases.push(u.state().phase),
@@ -227,6 +234,24 @@ test("a file that is not the listed one, or an app that fails a check, is delete
   }
 });
 
+test(
+  "a new version that cannot read the user's settings is not installed, unless this one cannot either",
+  { skip: process.platform === "win32" },
+  async (t) => {
+    const no = setup(t, { rejects: "tips.enabled" });
+    await no.u.check();
+    await no.u.install();
+    assert.deepEqual([no.u.state().phase, no.u.state().error, no.u.state().detail], ["failed", "settings", "tips.enabled"]);
+    assert.deepEqual([no.seen.spawned.length, no.seen.quits, no.left()], [0, 0, []]);
+    // A file that is already broken today must not keep the user away from the version that may fix it.
+    const broken = setup(t, { rejects: "tips.enabled", readable: false });
+    await broken.u.check();
+    await broken.u.install();
+    await broken.tick();
+    assert.equal(broken.seen.quits, 1);
+  },
+);
+
 test("a blocked installer is reported, and the app stays open", async (t) => {
   const { u, seen, tick } = setup(t, { platform: "win32", spawnError: true });
   await u.check();
@@ -274,18 +299,53 @@ test(
       fs.writeFileSync(join(root, name, "v"), v);
       return join(root, name);
     };
-    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WINGMAN_SWAP_WAIT: "10" };
+    const run = (next: string, app: string, pid = "999999") => ["-c", U.SWAP, "x", pid, next, app, `${next}.old`];
+    const v = (dir: string) => fs.readFileSync(join(dir, "v"), "utf8");
     const app = mk("Wingman app.app", "old"); // a space, as in a folder a user made
     const next = mk(".next.app", "new");
     const running = spawn(process.execPath, ["-e", "setTimeout(() => {}, 1500)"]);
-    const swap = spawn("/bin/sh", ["-c", U.SWAP, "x", String(running.pid), next, app, `${next}.old`], { env });
+    const swap = spawn("/bin/sh", run(next, app, String(running.pid)), { env: { ...env, WINGMAN_SWAP_WAIT: "300" } });
     await new Promise((r) => setTimeout(r, 500));
-    assert.equal(fs.readFileSync(join(app, "v"), "utf8"), "old", "not while it runs");
+    assert.equal(v(app), "old", "not while it runs");
+    while (!fs.existsSync(join(root, "opened"))) await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual([v(app), v(`${next}.old`)], ["new", "old"], "the old app is kept until the new one has started");
+    fs.writeFileSync(`${next}.old.ok`, "");
     await new Promise((r) => swap.on("exit", r));
-    assert.equal(fs.readFileSync(join(app, "v"), "utf8"), "new");
     assert.deepEqual(fs.readdirSync(root).sort(), ["Wingman app.app", "bin", "opened"]);
-    spawnSync("/bin/sh", ["-c", U.SWAP, "x", "999999", join(root, "missing.app"), app, join(root, "o.old")], { env });
-    assert.equal(fs.readFileSync(join(app, "v"), "utf8"), "new", "put back");
-    assert.equal(fs.readFileSync(join(root, "opened"), "utf8"), `${app}\n${app}\n`);
+
+    spawnSync("/bin/sh", run(join(root, "missing.app"), app), { env });
+    assert.equal(v(app), "new", "put back");
+
+    spawnSync("/bin/sh", run(mk(".broken.app", "broken"), app), { env });
+    assert.equal(v(app), "new", "a new app that never says it started, and does not run, is taken out again");
+    assert.deepEqual(fs.readdirSync(root).sort(), ["Wingman app.app", "bin", "opened"]);
+    assert.equal(fs.readFileSync(join(root, "opened"), "utf8"), `${app}\n`.repeat(4));
   },
 );
+
+test("the new app confirms its start next to the old copy, and touches nothing else", (t) => {
+  const { apps } = setup(t);
+  const old = ".Wingman-0.2.0-0a1b2c3d.app.old";
+  fs.mkdirSync(join(apps, old));
+  fs.mkdirSync(join(apps, "Other.app.old"));
+  let later = () => {};
+  const o = {
+    platform: "darwin",
+    execPath: "/Applications/Wingman.app/Contents/MacOS/Wingman",
+    log: () => {},
+    setTimeout: (f: () => void) => void (later = f),
+  };
+  const at = (p: string) => p.replace("/Applications", apps);
+  U.confirmStart({
+    ...o,
+    fs: {
+      readdirSync: (p: string) => fs.readdirSync(at(p)),
+      writeFileSync: (p: string, d: string) => fs.writeFileSync(at(p), d),
+      rmSync: (p: string, x: object) => fs.rmSync(at(p), x),
+    },
+  });
+  assert.deepEqual(fs.readdirSync(apps).sort(), [old, `${old}.ok`, "Other.app.old", "Wingman.app"].sort());
+  later();
+  assert.deepEqual(fs.readdirSync(apps).sort(), ["Other.app.old", "Wingman.app"]);
+});

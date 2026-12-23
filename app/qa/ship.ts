@@ -10,6 +10,8 @@ import { fmt, type Unit, type V2Result } from "./eval-v2.ts";
 import type { ControlResult } from "./eval-v2.ts";
 
 export const SHIP_FILE = join(ROOT, "qa", "ship.json");
+/** Policy 2, proposed: see its `about`. Policy 1 (SHIP_FILE) stays as it is and still decides. */
+export const SHIP2_FILE = join(ROOT, "qa", "ship-2.json");
 export type ShipLine = {
   id: string;
   label: string;

@@ -2,6 +2,7 @@
 // a count word), never at a list of words. A number the user says is compared with the numbers in the briefing notes and the call memory.
 // It reports a mismatch only when it can pair the two: the same unit AND (a currency sign or %, or a shared content word). With nothing to
 // compare against (no briefing, no memory) it reports nothing. Pure: no clock, no state, no globals.
+import { ungroup } from "../guards.ts";
 
 /** One number in a text with the unit that goes with it. `unit` is "" when there is none; a currency sign or % is kept as it is; a word is cut to 3 letters. */
 export type Quantity = { value: number; unit: string; money: boolean; raw: string; words: string[] };
@@ -41,7 +42,7 @@ const withSigns = (s: string): string =>
 /** Every number in `text` with its unit and the content words of its sentence (a number inside a longer word, like a version tag, is skipped). */
 export function quantities(text: string): Quantity[] {
   const out: Quantity[] = [];
-  for (const sentence of withSigns(String(text ?? "")).split(/(?<=[.!?؟])\s+|\n+/)) {
+  for (const sentence of withSigns(ungroup(String(text ?? ""))).split(/(?<=[.!?؟])\s+|\n+/)) {
     const words = contentWords(sentence.replace(NUM, " "));
     for (const m of sentence.matchAll(NUM)) {
       const value = toNumber(m[2]);

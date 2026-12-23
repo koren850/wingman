@@ -27,9 +27,25 @@ const M = {
     (p) => `רק כרטיסים מוכנים מראש: ה-AI לא זמין${p.why}. בדוק חיבור לאינטרנט ומפתח בהגדרות`,
     (p) => `Prepared cards only: AI is not available${p.why}. Check your internet connection and the key in Settings`,
   ),
+  "rung.3.cap": m(
+    "רק כרטיסים מוכנים מראש: הגעת לתקרת העלות של ה-AI בשיחה הזו. אין מה לבדוק; בשיחה הבאה ה-AI חוזר",
+    "Prepared cards only: this call reached its AI budget cap. Nothing to check; the AI is back in your next call",
+  ),
+  "rung.3.key": m(
+    "רק כרטיסים מוכנים מראש: ספק ה-AI דחה את המפתח. בדוק את המפתח בהגדרות",
+    "Prepared cards only: the AI provider refused the key. Check the key in Settings",
+  ),
+  "rung.3.credit": m(
+    "רק כרטיסים מוכנים מראש: בחשבון ספק ה-AI נגמר הקרדיט או הגעת לתקרת ההוצאה. בדוק את החשבון אצל הספק",
+    "Prepared cards only: the AI provider account is out of credit or at its spending limit. Check the account with the provider",
+  ),
+  "rung.3.busy": m(
+    "רק כרטיסים מוכנים מראש: ספק ה-AI עמוס כרגע. אין מה לעשות; זה חוזר לבד",
+    "Prepared cards only: the AI provider is overloaded right now. Nothing to do; it comes back by itself",
+  ),
   "rung.4": m(
-    (p) => `אין כרטיסים לצד השני${p.why}. תשובות אליך (Ctrl+Opt+A) עדיין פועלות; בדוק חיבור לאינטרנט`,
-    (p) => `No cards for the other side${p.why}. Answers for you (Ctrl+Opt+A) still work; check your internet connection`,
+    (p) => `אין כרטיסים לצד השני${p.why}. תשובות אליך (Ctrl+Opt+A) עדיין פועלות`,
+    (p) => `No cards for the other side${p.why}. Answers for you (Ctrl+Opt+A) still work`,
   ),
   "rung.5": m(
     (p) => `Wingman כבוי${p.why}. פתח את חלון Wingman ופתח שיחה חדשה`,
@@ -61,7 +77,8 @@ const M = {
     (p) => `ה-AI בהפסקה (${p.why}). ממשיכים עם כרטיסים מוכנים, חישובים ושורת קנייה בזמן`,
     (p) => `AI paused (${p.why}). Prepared cards, calculations and the buy-time line still work`,
   ),
-  "ai.paused.cap": m("תקרת עלות", "spend cap"),
+  "ai.paused.cap": m("תקרת עלות לשיחה, עד סוף השיחה", "call spend cap, until this call ends"),
+  "ai.paused.hour": m("תקרת עלות לשעה, חוזר לבד", "hourly spend cap, comes back by itself"),
   "ai.paused.down": m("המודל לא עונה", "the model is not answering"),
   "ai.paused.net": m("אין חיבור לאינטרנט", "no internet"),
   "moment.check": m(
@@ -99,6 +116,10 @@ const M = {
     "אין שמע מהצד השני (ערוץ השמע של המערכת לא שולח כלום). התשובות אליך עדיין פועלות. בדוק שהשמע של השיחה מופעל ושהווליום למעלה",
     "No audio from the other side (the system audio channel sends nothing). Answers for you still work. Check that the call audio is on and the volume is up",
   ),
+  "sys.silent": m(
+    "עוד לא נשמע שום צליל מהמחשב. ייתכן שאין הרשאה להקלטת שמע המערכת: הגדרות המערכת ← פרטיות ואבטחה ← הקלטת שמע המערכת, אפשר את Wingman ופתח אותו מחדש",
+    "No sound has come from this computer yet. Permission to record system audio may be off: System Settings → Privacy & Security → System Audio Recording, allow Wingman, then reopen it",
+  ),
   "only.you": m(
     "אני שומע רק אותך. כדי לקבל תשובות גם לצד השני, הצטרף לשיחה או הפעל את השמע שלה. אפשר לשאול אותי כל דבר: Ctrl+Opt+A",
     "I hear only you. To get answers for the other side too, join the call or play its audio. You can ask me anything: Ctrl+Opt+A",
@@ -117,6 +138,10 @@ const M = {
   "stt.connecting": m(
     (p) => `מתחבר לשירות התמלול (${p.name})…`,
     (p) => `Connecting to the transcription service (${p.name})…`,
+  ),
+  "stt.gap": m(
+    (p) => `התמלול ${p.ch} חזר. לא נשמע מ-${p.from} עד ${p.to}`,
+    (p) => `Transcription ${p.ch} is back. Not heard from ${p.from} to ${p.to}`,
   ),
   "stt.disconnected": m(
     (p) => `תמלול ${p.ch} התנתק – מנסה להתחבר מחדש. בדוק את חיבור האינטרנט`,
@@ -146,6 +171,10 @@ const M = {
   idle: m(
     (p) => `אף אחד לא דיבר ${p.min} דקות. השיחה תיעצר לבד בעוד כ-2 דקות`,
     (p) => `Nobody has spoken for ${p.min} minutes. The call will stop by itself in about 2 minutes`,
+  ),
+  "cost.unpriced": m(
+    (p) => `אין מחיר ל-${p.models}, ולכן העלות מחושבת לפי מחיר גבוה. כדאי להוסיף את המחיר לקובץ ההגדרות`,
+    (p) => `No price for ${p.models}, so its cost is counted at a high rate. Add its price to the settings file`,
   ),
   "cost.ai": m(
     (p) => `עלות AI ${p.line}. אפשר להמשיך; לעצירה לחץ ״עצור שיחה״`,
@@ -239,6 +268,10 @@ const M = {
   "consent.stop.tty": m("לא רוצים להקליט: Ctrl+C", "Do not want to record: Ctrl+C"),
   "consent.start.ctl": m("להתחלת האזנה: Ctrl+Opt+Return", "To start listening: Ctrl+Opt+Return"),
   "consent.start.tty": m("להתחלת האזנה: Enter", "To start listening: Enter"),
+  "consent.line": m(
+    "יש לי כלי תמלול ועוזר AI שמעבדים את השיחה בענן, רק בשבילי, כדי לסכם ולהזכיר לי נקודות. זה בסדר מבחינתך? אם לא, אכבה אותו.",
+    "I have a transcription tool and an AI assistant that process this conversation in the cloud, only for me, to sum up and remind me of points. Is that all right with you? If not, I will turn it off.",
+  ),
   "consent.started": m("ההאזנה התחילה. התמלול פעיל.", "Listening has started. Transcription is on."),
   "tip.long": m("התשובה עברה 90 שניות: סכם במשפט אחד ושאל אם להרחיב.", "This answer passed 90 seconds. Sum it up in one sentence and ask if they want more."),
   "side.propose": m(
@@ -257,7 +290,10 @@ const M = {
     (p) => `Speaker ${p.n}`,
   ),
   // language not supported
-  "lang.unsupported": m("השפה הזו עדיין לא נתמכת. Wingman מבין אנגלית ועברית.", "This language is not supported yet. Wingman understands English and Hebrew."),
+  "lang.unsupported": m(
+    "השפה הזו עדיין לא נתמכת. Wingman מבין אנגלית ועברית, ולכן לא יוצעו כאן משפטים לומר.",
+    "This language is not supported yet. Wingman understands English and Hebrew, so it suggests no lines to say here.",
+  ),
 } satisfies Record<string, Msg>;
 
 export type HKey = keyof typeof M;

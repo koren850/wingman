@@ -2277,8 +2277,8 @@ tbody tr.go .rowlink.q {
   font-weight: 600;
 }
 .bigtime {
-  font-size: 56px;
-  line-height: 56px;
+  font-size: 32px;
+  line-height: 40px;
   font-weight: 600;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
@@ -2512,8 +2512,8 @@ select {
 }
 [dir="rtl"] select {
   background-position:
-    17px 14px,
-    12px 14px;
+    12px 14px,
+    17px 14px;
 }
 .actions {
   display: flex;
@@ -4105,7 +4105,7 @@ button.chip.spk-btn:focus-visible,
   padding: 0;
 }
 .su-keys .keyrow {
-  padding-inline: 0;
+  padding-inline: 16px;
 }
 .su-mic select {
   max-width: 320px;
@@ -4584,8 +4584,12 @@ button.chip.spk-btn:focus-visible,
 .knows.kview-folded {
   padding-block: 12px;
 }
-.latest-body .lf-card {
-  font-size: 1.05em;
+/* The newest card on Home is what a person with one screen reads in the call: the biggest text there. */
+.latest-body .lf-card .lf-say {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  color: var(--text);
 }
 .latest-q {
   margin: 8px 0 0;
@@ -4744,9 +4748,13 @@ button.chip.spk-btn:focus-visible,
   font-size: 12px;
   height: 24px;
   max-width: 12em;
-  padding: 0 6px;
+  padding-block: 0;
+  padding-inline: 8px 28px;
   color: var(--text);
-  background: var(--s1);
+  background-color: var(--s1);
+  background-position:
+    calc(100% - 15px) 9px,
+    calc(100% - 10px) 9px; /* the arrow of every other select, at this height */
   border: 1px solid var(--input-line);
   border-radius: var(--r-pill, 12px);
 }
@@ -4839,4 +4847,14 @@ button.chip.spk-btn:focus-visible,
 }
 body.covered {
   overflow: hidden;
+}
+
+/* The window language sits alone in its list: the same padding as a setting row. */
+.setlist > .field {
+  padding: 14px 16px;
+}
+[dir="rtl"] .mode-sel {
+  background-position:
+    10px 9px,
+    15px 9px;
 }

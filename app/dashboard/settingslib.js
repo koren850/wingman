@@ -24,7 +24,7 @@
     { id: "basics", keys: ["stt.language", "@mic", "overlay.display", "overlay.layout", "ui.language"] },
     { id: "keys", keys: [] },
     { id: "engine", keys: ["run.noAi", "cards.quiet", "summary.enabled", "budget.maxUsdPerCall", "coach.nudges"] },
-    { id: "privacy", keys: ["privacy.requireConsentAck", "context.pastCalls", "lookup.enabled"] },
+    { id: "privacy", keys: ["stt.deepgram.mipOptOut", "privacy.requireConsentAck", "context.pastCalls", "lookup.enabled"] },
     { id: "advanced", keys: [] },
   ];
   const TAB_IDS = TABS.map((t) => t.id);

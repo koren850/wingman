@@ -2,10 +2,11 @@
 // The update button: asks GitHub for the newest published release, and on a click downloads it, checks it, installs it and restarts Wingman.
 //   check()    one request to api.github.com, only when the setting updates.check is on. Nothing about the user or the calls is in it.
 //   install()  only after a click. The file must have the size and the SHA-256 that GitHub lists for it. On a Mac the new app must also be Wingman, of that
-//              version, with an intact signature (and from the same developer when this copy has one), and pass its own install check, before anything is touched.
+//              version, with an intact signature (and from the same developer when this copy has one), pass its own install check (which starts its menu-bar
+//              app once, hidden) and read the user's settings and profile, before anything is touched.
 // The builds are not signed by a known developer yet, so electron-updater cannot be used on a Mac (it needs a signature). What the checks prove is that the
 // file is the one on the project's release page. They cannot prove who put it there.
-// The running app is never changed: a small script waits until it has ended, swaps the two apps, and puts the old one back if that fails.
+// The running app is never changed: a small script waits until it has ended, swaps the two apps, and puts the old one back if that fails, or if the new one does not start.
 // Everything with an effect comes in through `d`, so the tests run on any system without a network.
 const path = require("node:path");
 const { createHash, randomBytes } = require("node:crypto");
@@ -55,6 +56,16 @@ function macBundle(execPath) {
   return m && !m[1].startsWith("/Volumes/") && !m[1].includes("/AppTranslocation/") ? m[1] : "";
 }
 
+/** What the new app's smoke report says about the user's own files (shared/smoke.cjs), or null. */
+function userFilesOf(stdout) {
+  const m = /^WINGMAN-SMOKE (\{.*\})$/m.exec(String(stdout || ""));
+  try {
+    return (m && JSON.parse(m[1]).userFiles) || null;
+  } catch {
+    return null;
+  }
+}
+
 // $1 pid of the running app, $2 new app, $3 installed app, $4 place for the old app while it is swapped
 const SWAP = `
 n=0
@@ -63,24 +74,60 @@ while kill -0 "$1" 2>/dev/null; do
   sleep 0.2
 done
 rm -rf "$4"
+rm -f "$4.ok"
+moved=
 if mv "$3" "$4"; then
-  if mv "$2" "$3"; then rm -rf "$4"; else mv "$4" "$3"; fi
+  if mv "$2" "$3"; then moved=1; else mv "$4" "$3"; fi
 fi
 rm -rf "$2"
 open "$3"
+[ -n "$moved" ] || exit 0
+# The old app is deleted only after the new one said that it started (confirmStart). When it did not, and it does not run, the old one comes back.
+n=0
+while [ ! -e "$4.ok" ] && [ "$n" -lt "\${WINGMAN_SWAP_WAIT:-300}" ]; do n=$((n+1)); sleep 0.2; done
+if [ -e "$4.ok" ]; then rm -rf "$4" "$4.ok"; exit 0; fi
+pgrep -f "$3/Contents/MacOS/" >/dev/null && exit 0
+mv "$3" "$2" && mv "$4" "$3" && rm -rf "$2" && open "$3"
 `;
 
+/** The new app runs: tells the waiting swap script (a file next to the old app), and removes what an earlier update could not. Mac only. */
+function confirmStart(o) {
+  const mine = o.platform === "darwin" ? macBundle(o.execPath) : "";
+  if (!mine) return;
+  const dir = path.posix.dirname(mine);
+  let names = [];
+  try {
+    names = o.fs.readdirSync(dir).filter((n) => /^\.Wingman-\d+\.\d+\.\d+-[0-9a-f]{8}\.app\.old$/.test(n));
+  } catch {
+    return;
+  }
+  for (const n of names) {
+    const old = path.posix.join(dir, n);
+    try {
+      o.fs.writeFileSync(`${old}.ok`, "", { mode: 0o600 });
+    } catch (e) {
+      o.log(`update: could not confirm the start: ${short(e)}`);
+    }
+    // The script normally does this. It may be gone (the computer was restarted).
+    const t = (o.setTimeout || setTimeout)(() => {
+      for (const f of [old, `${old}.ok`]) o.fs.rmSync(f, { recursive: true, force: true });
+    }, 90_000);
+    if (t && t.unref) t.unref();
+  }
+}
+
 class Refused extends Error {
-  /** @param {string} code download | verify | place | install */
-  constructor(code, message) {
+  /** @param {string} code download | verify | settings | place | install */
+  constructor(code, message, detail = "") {
     super(message);
     this.code = code;
+    this.detail = detail; // settings: the key the new version rejects
   }
 }
 
 /**
  * d: { version, platform, arch, packaged, execPath, pid, tmpDir, fetch, fs, execFile(file, args, opts) -> Promise<{stdout, stderr}>, spawn, enabled() -> Promise<boolean>,
- *      busy() -> boolean (a call or a check runs), quit(), openPage(url), onChange(), log(line), now() }
+ *      readable?() -> Promise<boolean> (this version reads the user's files), busy() -> boolean (a call or a check runs), quit(), openPage(url), onChange(), log(line), now() }
  */
 function createUpdater(d) {
   const fs = d.fs;
@@ -90,6 +137,7 @@ function createUpdater(d) {
   let phase = "none"; // none | available | downloading | ready | installing | failed
   let percent = 0;
   let error = "";
+  let detail = "";
   /** @type {number} */
   let lastCheck = -Infinity;
   /** @type {Promise<void> | null} */
@@ -107,13 +155,14 @@ function createUpdater(d) {
   };
   /** Can a click install it? A copy built from source, or one in a place this user cannot write to, gets the release page. */
   const canInstall = () => !!d.packaged && (d.platform === "win32" || (!!bundle && writable(path.posix.dirname(bundle))));
-  const set = (p, /** @type {{ percent?: number, error?: string }} */ more = {}) => {
+  const set = (p, /** @type {{ percent?: number, error?: string, detail?: string }} */ more = {}) => {
     phase = p;
     if (more.percent !== undefined) percent = more.percent;
     error = more.error || "";
+    detail = more.detail || "";
     d.onChange();
   };
-  const state = () => ({ phase, version: offer ? offer.version : "", percent, error, canInstall: canInstall() });
+  const state = () => ({ phase, version: offer ? offer.version : "", percent, error, detail, canInstall: canInstall() });
 
   async function ask() {
     if (!(await d.enabled())) return;
@@ -192,7 +241,10 @@ function createUpdater(d) {
       const team = async (app) => /^TeamIdentifier=([A-Z0-9]+)$/m.exec(String((await run("/usr/bin/codesign", ["-dv", app])).stderr))?.[1] || "";
       const mine = await team(bundle);
       if (mine && (await team(next)) !== mine) throw new Refused("verify", "the new version is signed by somebody else");
-      await run(path.join(next, "Contents", "MacOS", "Wingman"), ["--wingman-smoke"], 90_000);
+      const readable = d.readable ? await d.readable() : false;
+      const smoke = await run(path.join(next, "Contents", "MacOS", "Wingman"), ["--wingman-smoke", ...(readable ? ["--wingman-user-files"] : [])], 90_000);
+      const bad = readable && userFilesOf(smoke.stdout);
+      if (bad) throw new Refused("settings", `the new version cannot read the ${bad.file} file (${bad.key})`, bad.key || bad.file);
       return next;
     } catch (e) {
       fs.rmSync(next, { recursive: true, force: true });
@@ -220,7 +272,7 @@ function createUpdater(d) {
   function fail(e) {
     d.log(`update to ${offer ? offer.version : "?"} failed: ${short(e)}`);
     prepared = null;
-    set("failed", { error: e instanceof Refused ? e.code : "install" });
+    set("failed", { error: e instanceof Refused ? e.code : "install", detail: e instanceof Refused ? e.detail : "" });
   }
 
   /** The click. Resolves when the restart has begun, when the release page was opened, or when it failed (see state().error). */
@@ -251,4 +303,4 @@ const short = (e) =>
     .replace(/\s+/g, " ")
     .slice(0, 300);
 
-module.exports = { createUpdater, pickRelease, newer, assetName, macBundle, SWAP, API, RECHECK_MS };
+module.exports = { createUpdater, confirmStart, pickRelease, newer, assetName, macBundle, SWAP, API, RECHECK_MS };

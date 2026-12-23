@@ -47,6 +47,7 @@ function fake(extra: Record<string, unknown> = {}) {
     notify: (t: string) => notes.push(t),
     onChange: () => changes++,
     env: {},
+    platform: "darwin", // the signal timers checked here; Windows is in win-stop.test.ts
     ...extra,
   });
   return { ctl, spawned, kills, timers, notes, changes: () => changes };
@@ -477,4 +478,12 @@ test("M7: no call or practice call starts while the app is stopping the call to 
   assert.equal(spawned.length, 1, "nothing was spawned");
   quitting = false; // the quit was cancelled
   assert.equal(ctl.start({}), true);
+});
+
+test("the ask and recap keys with no live call say so once, not on every press", () => {
+  const notes: string[] = [];
+  const { ctl } = fake({ notify: (title: string) => notes.push(title) });
+  assert.equal(ctl.askWingman(), false);
+  assert.equal(ctl.recap(), false);
+  assert.equal(notes.length, 1);
 });

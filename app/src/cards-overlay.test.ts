@@ -174,6 +174,18 @@ test("main card: a pinned or picked card, and any card against a prompt, a chip 
   assert.equal(update.hero.id, "c", "an update never moves a card");
 });
 
+test("a tapped warning keeps its place for three minutes; then only an answer that came after the tap takes it", () => {
+  const b = new V.Board();
+  b.apply(row({ id: "a", kind: "answer", at: T0 }), T0);
+  b.apply(row({ id: "c", kind: "check", placement: "chip", at: T0 + 1000 }), T0 + 1000);
+  b.promote("c");
+  b.apply(row({ id: "soon", kind: "answer", at: T0 + 60_000 }), T0 + 60_000);
+  assert.equal(b.hero.id, "c", "still being read");
+  const late = T0 + 1000 + V.STALE_MS + 10_000;
+  b.apply(row({ id: "late", kind: "answer", at: late }), late);
+  assert.equal(b.hero.id, "late", "the tap does not block the rest of the call");
+});
+
 test("announce: the first card, a check, and the first card after a pause; nothing else", () => {
   assert.equal(V.shouldAnnounce("answer", 0, T0), true, "the first card of the call");
   assert.equal(V.shouldAnnounce("answer", T0, T0 + 5000), false);
@@ -680,6 +692,7 @@ for (const lang of ["en", "he"] as const) {
     const busy = by(rs, "v2-busy");
     assert.ok(busy.live.startsWith(kindWord(lang, "check")), "the last announcement is the check, not the answers after it: " + busy.live);
     assert.ok(by(rs, "v2-answer").live.startsWith(kindWord(lang, "answer")), "the first card of a call is announced");
+    assert.ok(by(rs, "v2-answer").live.includes(strings.t(lang, "badge.ai")), "and it says who wrote it: " + by(rs, "v2-answer").live);
     const rtl = by(rs, "v2-rtl").probe;
     assert.equal(rtl.heroDir, "rtl");
     assert.equal(rtl.ageDir.dir, lang === "he" ? "rtl" : "ltr", "the age follows the window language, not the card");

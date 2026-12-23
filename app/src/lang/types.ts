@@ -32,6 +32,29 @@ export type ClaimWords = {
   current: RegExp;
   /** Where one sentence goes on to the next thing. */
   joins: RegExp;
+  /** Words inside a name ("hosting for Acme"): they join it. Every other filler word ends the name. */
+  link: ReadonlySet<string>;
+  /** Words that tell two things apart from nothing ("plan", "package"): never a reason to say it is another client or tier. */
+  generic: ReadonlySet<string>;
+  /** Things that happen around the subject ("delivery planning call" is not the delivery). */
+  events: RegExp;
+  /** Right before a figure: it is a lowest or a highest price, not the price. */
+  atLeast: RegExp;
+  atMost: RegExp;
+  /** Right before a number that is only taken as given ("for 60 people"). */
+  given: RegExp;
+  /** Says that something is included, covered or free. */
+  covered: RegExp;
+  /** The question asks for that ("is it free?", "is it included?"). */
+  asksCovered: RegExp;
+  /** Before such a claim: the line asks or checks, it does not claim. */
+  unsure: RegExp;
+  /** Words of such a claim that do not name its subject. */
+  notSubject: ReadonlySet<string>;
+  /** Units of time: "2 minutes" says nothing about another number of minutes. */
+  time: RegExp;
+  /** Number words, two to ten. */
+  digits: Readonly<Record<string, string>>;
 };
 
 export type Language = {

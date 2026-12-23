@@ -64,9 +64,9 @@ function rig(vc: VClock, o: { cfg?: Partial<MemoryConfig>; start?: SessionMemory
   return { loop, pm, saved, views, events, usage, vc };
 }
 /** Adds a line and ticks every second for `seconds`. */
-async function talk(r: Rig, lines: { side?: "me" | "them"; text: string }[], gapSec: number, seconds = 0) {
+async function talk(r: Rig, lines: { side?: "me" | "them"; text: string; name?: string }[], gapSec: number, seconds = 0) {
   for (const l of lines) {
-    r.loop.addLine({ side: l.side ?? "them", text: l.text });
+    r.loop.addLine({ side: l.side ?? "them", text: l.text, ...(l.name ? { name: l.name } : {}) });
     for (let i = 0; i < gapSec; i++) {
       await r.vc.advance(1000);
       r.loop.tick();
@@ -168,6 +168,35 @@ test("resolve by id: a later patch closes the question and the promise", async (
     assert.equal(r.loop.memory.commitments[0].status, "done");
     assert.equal(openLoops(r.loop.memory).length, 0);
     assert.deepEqual(r.views.at(-1)?.open, []);
+  });
+});
+
+test("a question stays open while only the person who asked it has spoken", async () => {
+  await withVClock(async (vc) => {
+    for (const [other, status] of [
+      [{ name: "Dana" }, "open"],
+      [{ side: "me" as const }, "answered"],
+    ] as const) {
+      const r = rig(vc);
+      r.pm.reply({ role: "memory", nth: 1 }, JSON.stringify({ add: { openQuestions: [{ asker: "Dana", text: "What is the price" }] } }));
+      r.pm.reply({ role: "memory", nth: 1 }, JSON.stringify({ resolve: ["q1"] }));
+      await talk(r, [{ text: words(30), name: "Dana" }], 21);
+      await talk(r, [{ text: words(30), ...other }], 21);
+      assert.equal(r.loop.memory.openQuestions[0].status, status);
+    }
+  });
+});
+
+test("a Hebrew call asks for Hebrew items; an English one reads as before", async () => {
+  await withVClock(async (vc) => {
+    for (const [text, hebrew] of [
+      ["אנחנו רוצים להעביר אליכם אתרים ".repeat(8), true],
+      [words(30), false],
+    ] as const) {
+      const r = rig(vc);
+      await talk(r, [{ text }], 21);
+      assert.equal(/speak Hebrew/.test(JSON.stringify(r.pm.calls[0])), hebrew);
+    }
   });
 });
 

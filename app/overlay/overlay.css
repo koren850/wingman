@@ -1045,7 +1045,8 @@ kbd {
 /* ---- Focus layout (overlay.layout: focus, the default) ----
    The other side's line, one big answer, one small line for the one before it. Checklist, client and fact cards, AI notes,
    tips and captured details sit in #morebox behind the "More" strip. Full layout (overlay.layout: full) ignores all of this. */
-body.focus #health .adv {
+/* Calm notices wait; an amber warning (disk, microphone, the call about to stop) is always readable. */
+body.focus #health .adv:not(.warn):not([data-id="health-ai-paused"]) {
   display: none;
 }
 body.focus #cards {
@@ -1194,7 +1195,7 @@ body.focus #keys {
    Size S/M/L is body.size-s/m/l (--ui); theme is <html data-theme="dark|light">. Every font size is at least 12px. */
 body {
   --ui: 1;
-  --hero-pt: 22px;
+  --hero-pt: calc(var(--say-pt) * 28 / 30); /* overlay.fontPt: 30, the default, is 28px on the main card */
   font-variant-numeric: lining-nums;
 }
 body.size-s {
@@ -1227,6 +1228,9 @@ body.paused #watch {
   max-height: 25vh; /* the hero never takes more than a quarter of the window; detail opens past it, see .more-on */
   min-width: 0;
   overflow: hidden;
+}
+#hero .hcard > * {
+  flex-shrink: 0; /* a row is never squeezed: when the card is too tall, the line gets smaller (v2view.js) */
 }
 /* one border pulse when the hero changes (reduced motion turns every animation off, see the media query above) */
 .hcard.pulse {
@@ -1293,6 +1297,14 @@ body.paused #watch {
   font-size: max(12px, calc(14px * var(--ui)));
   padding: 1px 10px;
 }
+.hcard .pill[data-src="bank"] {
+  color: var(--good);
+  border-color: var(--good);
+}
+.hcard .pill[data-src="stall"] {
+  color: var(--muted);
+  border-color: var(--muted);
+}
 .hcard .pill .gl {
   font-size: max(12px, calc(14px * var(--ui)));
 }
@@ -1316,6 +1328,9 @@ body.paused #watch {
   font-weight: 700;
   color: var(--text);
   overflow-wrap: anywhere;
+}
+.hcard .hsay.long {
+  font-size: calc(var(--hero-pt) * 22 / 28 * var(--ui));
 }
 /* a long line shows 3 lines and a More button (the page builds the button); More opens the whole line */
 .hsay.clamp {
@@ -1632,7 +1647,7 @@ body.paused #watch {
   unicode-bidi: plaintext;
 }
 #nudge.on {
-  display: flex;
+  display: block; /* running text: as a flex row the number stood apart from its words */
 }
 /* Idle: what Wingman understands so far */
 #idle {
@@ -1983,15 +1998,15 @@ body.fit.bar #wrap {
 }
 /* Check arrival: an amber flash (animated), on top of a static amber frame while it is new (reduced motion keeps the frame) */
 .hcard.flash {
-  box-shadow: 0 0 0 3px var(--t-careful);
+  box-shadow: inset 0 0 0 3px var(--t-careful); /* inside: #stage cuts what is outside the card */
   animation: cflash 0.9s ease-out 2;
 }
 @keyframes cflash {
   from {
-    box-shadow: 0 0 0 8px var(--t-careful);
+    box-shadow: inset 0 0 0 8px var(--t-careful);
   }
   to {
-    box-shadow: 0 0 0 3px var(--t-careful);
+    box-shadow: inset 0 0 0 3px var(--t-careful);
   }
 }
 /* the old hero joins the rail with a short slide */

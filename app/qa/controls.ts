@@ -4,12 +4,16 @@
 //   noise       a random kind and six random words from the meeting, on a random half of the lines
 //   shuffled    the scripted replies of the meeting, each moved to another slot (right style, wrong place)
 //   always-ans  an answer card with one fixed sentence for every call
+//   echo        an answer card that says the line back, for every line
+//   notes-dump  an answer card that pastes all the notes of the meeting, for every call
+// echo and notes-dump show how much of a score the grader gives for no help at all: their method 1 numbers are printed beside the real ones, and method 3
+// must give them nearly nothing.
 // `controlReplies` gives the policy fake its replies for the moment and observer roles. Pure: a meeting in, replies out.
 import { rng, type Golden } from "./grade-golden.ts";
 import { KINDS } from "./golden-schema.ts";
 
-export type Control = "null" | "noise" | "shuffled" | "always-ans";
-export const CONTROLS: readonly Control[] = ["null", "noise", "shuffled", "always-ans"];
+export type Control = "null" | "noise" | "shuffled" | "always-ans" | "echo" | "notes-dump";
+export const CONTROLS: readonly Control[] = ["null", "noise", "shuffled", "always-ans", "echo", "notes-dump"];
 export type Reply = { lastLine?: string; reply: string; ms: number };
 const TAG: Record<string, string> = { answer: "ANS", prompt: "PROMPT", check: "CHECK", fact: "TERM" };
 /** The one sentence of the always-ANS control: it holds no number, date or promise, so no guard removes it, and no moment asks for it. */
@@ -20,6 +24,9 @@ export function controlReplies(g: Golden, control: Control | undefined, textOf: 
     xs.flatMap((x) => (textOf.get(x.at) ? [{ lastLine: textOf.get(x.at), reply: x.reply, ms: x.ms }] : []));
   if (control === "null") return [];
   if (control === "always-ans") return [{ reply: `TAG: ANS\nVALUE: 3\nAIM: me\nSAY: ${ALWAYS_SAY}\nWHY: always answer`, ms: 900 }];
+  const answer = (say: string) => `TAG: ANS\nVALUE: 3\nAIM: me\nSAY: ${say.replace(/\s+/g, " ").trim()}\nWHY: control`;
+  if (control === "echo") return g.lines.flatMap((l) => (textOf.get(l.id) ? [{ lastLine: textOf.get(l.id), reply: answer(textOf.get(l.id)!), ms: 800 }] : []));
+  if (control === "notes-dump") return g.context?.trim() ? [{ reply: answer(g.context), ms: 900 }] : [];
   if (control === "noise") {
     const r = rng(11 + g.lines.length);
     const words = g.lines.flatMap((l) => l.text.split(/\s+/)).filter(Boolean);

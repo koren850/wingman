@@ -69,6 +69,11 @@ function createV2View(deps) {
     return b;
   };
   const kindLabel = (k) => tr("v2.kind." + k);
+  /** Who wrote the answer (ADR 15): your prepared card, a buy-time line, or the AI. The word is on the card, not only a colour. */
+  const SOURCE = { bank: "✔", stall: "◷", ai: "✦" };
+  const sourceOf = V.answerSource;
+  const glyphOf = (e) => SOURCE[sourceOf(e)] || GLYPH[e.kind];
+  const nameOf = (e) => (sourceOf(e) ? tr("badge." + sourceOf(e)) : kindLabel(e.kind));
   const dimLabel = (r) => tr("v2.dim." + (r === "answered" || r === "topic" ? r : "time"));
   const ageText = (ms) => {
     const a = V.ageParts(ms);
@@ -249,7 +254,7 @@ function createV2View(deps) {
     el.tabIndex = 0;
     el.dataset.fk = "card";
     el.setAttribute("role", "group");
-    el.setAttribute("aria-label", kindLabel(e.kind) + (lvl ? ", " + tr("v2.stale") : ""));
+    el.setAttribute("aria-label", nameOf(e) + (lvl ? ", " + tr("v2.stale") : ""));
     if (expandable(e)) {
       el.classList.add("tappable");
       el.title = tr("v2.tap");
@@ -263,7 +268,8 @@ function createV2View(deps) {
     });
     const top = div("htop", cd);
     const pill = span("pill");
-    pill.append(span("gl", GLYPH[e.kind]), document.createTextNode(kindLabel(e.kind)));
+    if (sourceOf(e)) pill.dataset.src = sourceOf(e);
+    pill.append(span("gl", glyphOf(e)), document.createTextNode(nameOf(e)));
     top.append(pill);
     const age = ageSpan("hage" + (lvl ? " warn" : ""), now - e.at);
     age.setAttribute("aria-hidden", "true");
@@ -289,7 +295,7 @@ function createV2View(deps) {
     if (isExp && e.detail.length) {
       const ul = document.createElement("ul");
       ul.className = "hmore";
-      ul.dir = "auto";
+      ul.dir = cd; // not "auto": that skips items with their own direction, and Hebrew bullets were cut off
       for (const t of e.detail) {
         const li = document.createElement("li");
         li.dir = "auto";
@@ -311,6 +317,8 @@ function createV2View(deps) {
     el.append(menuRow(e, cd));
     heroBox.append(el);
     // More: shown when there is detail, or when the line does not fit in 3 lines (it is never cut without this button)
+    // A line too long for three rows of the large text uses the smaller size, so it can still end at a sentence end. Opened, it keeps that size.
+    if (say.scrollHeight > (isExp ? 3.5 * parseFloat(getComputedStyle(say).lineHeight) : say.clientHeight + 1)) say.classList.add("long");
     let over = !isExp && say.scrollHeight > say.clientHeight + 1;
     if (over) {
       // a collapsed card ends at a sentence end: drop whole sentences from the end until it fits; More shows the rest
@@ -329,8 +337,9 @@ function createV2View(deps) {
       mb.setAttribute("aria-expanded", String(isExp));
       say.after(mb);
     }
+    if (!isExp && el.scrollHeight > el.clientHeight + 1) say.classList.add("long"); // the rows under the line must fit too
     if (isNew && e.state === "live") {
-      if (announceIds.has(e.id) && !d.paused()) d.announce(kindLabel(e.kind), e.head, true); // a hidden (paused) card is not read out
+      if (announceIds.has(e.id) && !d.paused()) d.announce(kindLabel(e.kind) + (sourceOf(e) ? ", " + nameOf(e) : ""), e.head, true); // a hidden (paused) card is not read out
       // the old hero moves to the rail with a short slide
       if (drawnHero && board.cards.has(drawnHero) && drawnHero !== e.id) {
         slideIds.add(drawnHero);
@@ -389,7 +398,7 @@ function createV2View(deps) {
       },
     );
     c.dataset.fk = "chip-" + e.id;
-    const mk = span("kmark", GLYPH[e.kind]); // the kind is a shape (a glyph), not only a colour
+    const mk = span("kmark", glyphOf(e)); // the kind is a shape (a glyph), not only a colour
     mk.setAttribute("aria-hidden", "true");
     c.append(mk);
     const t = span("ct");
@@ -594,6 +603,8 @@ function createV2View(deps) {
   // and an old recap replayed after a reload or a new call cannot open it. Whether the sheet is on screen is the sheet value (d.sheet), not this object.
   // live: null = nothing asked; { phase: start | delta | done | error, text, recap, offline, notes } = the engine's answer so far.
   const recap = { status: "closed", reqId: 0, live: null };
+  let recapTurn = "", // the engine's recap that was seen last
+    askedAt = 0; // when this window asked for one
   const recapShown = () => d.sheet() === "recap";
   /** `arrived` = how many of the five sections have started to come in (the rest show a skeleton while loading). */
   const liveRecap = () => {
@@ -653,7 +664,7 @@ function createV2View(deps) {
         }
       } else if (Array.isArray(content) && content.length) {
         const ul = document.createElement("ul");
-        ul.dir = "auto";
+        ul.dir = WingmanText.isLatin(content[0]) ? "ltr" : "rtl";
         for (const t of content.slice(0, 3)) {
           const li = document.createElement("li");
           li.dir = "auto";
@@ -675,6 +686,7 @@ function createV2View(deps) {
   /** Opens the sheet (from notes at once) and asks the engine for a fresh recap. */
   function requestRecap() {
     recap.reqId++;
+    askedAt = Date.now();
     recap.live = { phase: "start", text: "", recap: null, offline: false, notes: false };
     recap.status = "loading";
     d.controls.recap();
@@ -752,7 +764,22 @@ function createV2View(deps) {
     handleView(row) {
       view = V.normView(row);
       hasView = true;
+      // "Catch me up" asked from the menu bar or the command line: the first row of a new recap opens the sheet. Not a replayed old row, and
+      // not one this window asked for and the user has closed since.
+      if (row.showRecap && row.turn && row.turn !== recapTurn) {
+        recapTurn = row.turn;
+        if (recap.status === "closed" && !recapShown() && Date.now() - row.at < 15000 && Date.now() - askedAt > 15000) {
+          recap.live = null;
+          recap.status = "open";
+          d.setSheet("recap");
+        }
+      }
+      if (row.done && (recap.status === "loading" || recap.status === "streaming")) {
+        recap.live = null;
+        recap.status = "done";
+      }
       draw();
+      if (row.showRecap && recapShown()) drawRecap();
     },
     get view() {
       return view;
@@ -805,8 +832,17 @@ function createV2View(deps) {
     /** Where each card is shown now (see placesOf in v2.js). */
     places: (cover) => V.placesOf(board, { cover, open: (id) => expanded.has(id) }),
     hasContent: () => !!board.hero || board.chips.length > 0,
+    dismissAll() {
+      board.dismissAll(Date.now());
+      openList = "";
+      closeMenu();
+      expanded.clear();
+      drawnHero = "";
+      draw();
+    },
     reset() {
       board.clear();
+      recapTurn = "";
       view = V.normView({});
       hasView = false;
       openList = "";

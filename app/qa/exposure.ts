@@ -13,7 +13,9 @@ type Board = {
   has(id: string): boolean;
 };
 type V2 = { Board: new () => Board; isV2(row: unknown): boolean; kindOf(row: unknown): string; chipText(e: Entry, kindWord: string): string };
-const V = createRequire(import.meta.url)("../overlay/v2.js") as V2;
+const req = createRequire(import.meta.url);
+const V = req("../overlay/v2.js") as V2;
+const { asCard } = req("../shared/cardrow.js") as { asCard(row: unknown): Record<string, unknown> | null };
 
 /** One card row of a call as the engine sent it, with its time from the start of the meeting. */
 export type HistoryRow = { atMs: number; id: string } & Record<string, unknown>;
@@ -40,8 +42,9 @@ const STEP = 1000; // the window redraws once a second
 const str = (x: unknown) => (typeof x === "string" ? x : "");
 const lines = (x: unknown) => (Array.isArray(x) ? x.map(str).filter(Boolean) : []);
 
-/** Plays the rows on the board until `endMs`. Pure: same rows in, same exposures out. Rows the engine hid, and health messages, never reach the board. */
-export function exposuresOf(rows: HistoryRow[], endMs: number): Exposure[] {
+/** `old`: also the rows without `kind` (prepared answers, arithmetic, buy-time lines), which the real window draws too. Method 2 was made without them and stays so.
+ *  Plays the rows on the board until `endMs`. Pure: same rows in, same exposures out. Rows the engine hid, and health messages, never reach the board. */
+export function exposuresOf(rows: HistoryRow[], endMs: number, o: { old?: boolean } = {}): Exposure[] {
   const board = new V.Board();
   const by = new Map<string, Exposure>();
   const open = new Map<string, Revision>();
@@ -75,7 +78,8 @@ export function exposuresOf(rows: HistoryRow[], endMs: number): Exposure[] {
       if (board.tick(clock)) look(clock);
     }
   };
-  for (const row of [...rows].sort((a, b) => a.atMs - b.atMs)) {
+  for (const raw of [...rows].sort((a, b) => a.atMs - b.atMs)) {
+    const row = (o.old && !raw.withdraw && !raw.closes && asCard(raw) ? { ...raw, ...asCard(raw) } : raw) as HistoryRow;
     if (row.atMs > endMs) break;
     until(row.atMs);
     const known = board.has(row.id);

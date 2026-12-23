@@ -45,7 +45,7 @@ export function deferred<T = any>() {
   return { promise, resolve };
 }
 
-/** Runs a classic script from another folder of the app (for example tray/prompt.js) in a context with the given globals. */
-export function runScript(file: string, globals: Record<string, any>) {
-  vm.runInContext(fs.readFileSync(`${ROOT}/${file}`, "utf8"), vm.createContext({ ...globals }), { filename: file });
+/** Runs a classic script from another folder of the app (for example tray/prompt.js) in a context with the given globals. Returns the value of `result`. */
+export function runScript(file: string, globals: Record<string, any>, result = "undefined"): any {
+  return vm.runInContext(`${fs.readFileSync(`${ROOT}/${file}`, "utf8")}\n;${result}`, vm.createContext({ ...globals }), { filename: file });
 }

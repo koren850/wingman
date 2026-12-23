@@ -11,7 +11,7 @@ import { rescueBases } from "../log.ts";
 import type { Channel } from "../providers/stt/types.ts";
 import { sttChain } from "../providers/stt/index.ts";
 import { describe, type ProviderError } from "../providers/errors.ts";
-import { runSummary, formatShort, backgroundSummaryArgs } from "../summary.ts";
+import { runSummary, formatShort, backgroundSummaryArgs, frameFromMemory } from "../summary.ts";
 import { runWrapup } from "../summary-wrapup.ts";
 import { errBrief, status, health, healthClear } from "./out.ts";
 import { ht } from "../htext.ts";
@@ -103,15 +103,17 @@ async function postCallSummary() {
   }
   try {
     log.write("events", { type: "context.snapshot", contextNotes, aiNotes: liveNotes }); // lets `pnpm summary <id>` rebuild the same input later
+    const loop = memoryLoop()?.memory;
     const data = {
       lines: transcript.map((l) => ({ ch: l.ch, text: l.text, ...(l.who ? { who: speakers.name(l.who.spk) ?? `Speaker ${l.who.spk}` } : {}) })),
       contextNotes,
       aiNotes: liveNotes,
-      frame: tracker.current,
+      frame: (loop && frameFromMemory(loop)) ?? tracker.current,
+      gaps: st.stt.gaps,
     };
     // v2: the wrap-up reads the call memory (open loops, follow-up) and the last lines, with no second full pass over the transcript. If it cannot run
     // (no memory, discard, crash, AI off) or cannot save, today's transcript summary below takes over.
-    const mem = engineV2(S) ? memoryLoop()?.memory : undefined;
+    const mem = engineV2(S) ? loop : undefined;
     let r: Awaited<ReturnType<typeof runSummary>> | undefined;
     if (mem) {
       r = await runWrapup({
@@ -126,6 +128,7 @@ async function postCallSummary() {
         crashed: st.call.crashed,
         mem,
         lines: data.lines,
+        gaps: data.gaps,
         contextNotes,
         write: (stream, row) => log.write(stream, row),
       });
@@ -152,7 +155,8 @@ async function postCallSummary() {
     if (r.skipped) return;
     if (r.ok) console.log(formatShort(r.summary!, UI_LANG));
     else console.log(`\nSummary failed: ${r.error}`);
-    status("summary", { ok: r.ok, id: log.id });
+    // "fromNotes": the model was not available, so the summary is only the call notes
+    status("summary", { ok: r.ok, id: log.id, ...(r.summary?.model === "memory" ? { fromNotes: true } : {}) });
   } catch (e) {
     try {
       log.write("events", { type: "summary.error", error: eventError(e) });
@@ -199,6 +203,7 @@ export async function shutdown() {
   transition("closing");
   runStopHooks(); // timers and observers of the modules stop and are not started again
   st.turn.current?.abort();
+  for (const ac of st.turn.held.splice(0)) ac.abort();
   notesAbort.abort();
   void flushMemory(); // session.json is on disk before anything slow starts (also on the crash path: crash() calls shutdown())
   endCallLearning(); // the ratings of this call go to learn.json (counts only)
@@ -225,6 +230,7 @@ export async function shutdown() {
   for (const t of meTimers2) clearTimeout(t);
   meTimers2.clear();
   st.me.current?.abort();
+  st.me.forced?.abort();
   clearTimeout(st.ask.timer);
   for (const ch of ["me", "them"] as Channel[]) {
     clearTimeout(pending[ch]?.timer);

@@ -145,6 +145,14 @@ function drawSettingsBody(body) {
           "div",
           { class: "actions" },
           btn(T("set.showFile"), { icon: "folder", onclick: () => api.reveal("settings") }),
+          btn(T("set.fileProblem.reset"), {
+            icon: "refresh",
+            onclick: async () => {
+              const x = await api.resetSettings();
+              if (x && x.ok) announce(T("set.fileProblem.resetDone"));
+              viewSettings();
+            },
+          }),
           btn(T("app.tryAgain"), { icon: "refresh", onclick: () => viewSettings() }),
         ),
       ),
@@ -521,7 +529,7 @@ async function loadKeyState() {
 }
 function keyStatusChip(st) {
   if (!st || st.source === "missing") return chip(T("key.missing"), "bad", { dot: true });
-  const tail = "\u2026" + st.last4;
+  const tail = "\u2066\u2026" + st.last4 + "\u2069"; // isolated left to right, or Hebrew shows the dots at the wrong end
   if (st.source === "keychain") return chip(T("key.keychain") + " \u00b7 " + tail, "good", { dot: true });
   if (st.source === "file") return chip(T("key.file") + " \u00b7 " + tail, "warn", { dot: true });
   return chip(T("key.env") + " \u00b7 " + tail, "", { dot: true });

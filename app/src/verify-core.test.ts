@@ -299,6 +299,8 @@ test("cassette-record: arguments are checked (suite, cap, pace)", () => {
   assert.match(String(parseArgs(["--suite", "dev", "--cap", "0"])), /--cap/);
   assert.match(String(parseArgs(["--suite", "nope", "--cap", "1"])), /--suite/);
   assert.match(String(parseArgs(["--suite", "dev", "--cap", "1", "--pace", "0"])), /--pace/);
+  assert.match(String(parseArgs(["--suite", "dev", "--cap", "1", "--prep", "wrong-notes"])), /--prep/);
+  assert.equal((parseArgs(["--suite", "dev", "--cap", "1", "--prep", "none"]) as { prep?: string }).prep, "none");
   assert.deepEqual(parseArgs(["--suite", "test-b", "--cap", "2.5", "--final", "--only", "x"]), {
     suite: "test-b",
     cap: 2.5,
@@ -399,16 +401,16 @@ test("controls: the replies of each bad model are what they say (pure)", () => {
 });
 
 test(
-  "controls: null, noise, shuffled and always-ANS each score under their limit on the real engine; a broken engine fails the baseline; a high control fails the self-test",
+  "controls: each bad model scores under its limit on the real engine; a broken engine fails the baseline; a high control fails the self-test",
   { timeout: 170_000 },
   async () => {
-    // four meetings of different kinds, played clean and with every control: 20 child processes
+    // four meetings of different kinds, played clean and with every control: 28 child processes
     const ids = ["dev-sales-en", "dev-support-he", "dev-noq-decision-en", "dev-noq-objection-he"];
     const meetings = subsetOf(ids);
-    // play() runs the controls on every fourth meeting by default; here all four controls run on all four meetings
+    // play() runs the controls on every fourth meeting by default; here every control runs on all four meetings
     const full = await play(meetings, { split: () => "dev", noisy: false, controlsOn: ids });
     const results = controlResults(meetings, full.controls);
-    assert.equal(results.length, 4);
+    assert.equal(results.length, CONTROLS.length);
     for (const r of results) assert.deepEqual(r.problems, [], `${r.name}: recall ${r.recall} precision ${r.precision}`);
     const clean = poolGrades(
       full.clean.map((run) => ({
@@ -420,7 +422,9 @@ test(
       })),
     );
     assert.ok(clean.recall > 0.6, `the scripted engine is far above the controls (${clean.recall})`);
-    for (const r of results) assert.ok(r.recall < clean.recall - 0.4, `${r.name} is well under the engine`);
+    // echo and notes-dump are yardsticks for methods 1 and 2: only method 3 must give them nearly nothing (their `problems` above)
+    for (const r of results.filter((x) => x.name !== "echo" && x.name !== "notes-dump"))
+      assert.ok(r.recall < clean.recall - 0.4, `${r.name} is well under the engine`);
 
     // a deliberately broken engine (shuffled replies as the engine under test) fails the committed baseline
     const base = JSON.parse(readFileSync(join(MEETINGS, "..", "..", "qa", "eval-baseline.json"), "utf8")).v2 as V2Baseline;
@@ -453,7 +457,7 @@ test(
     assert.ok(controlProblems("shuffled", { recall: 0.9, precision: 0.1, cards: 10 }).length);
     assert.deepEqual(controlProblems("shuffled", { recall: 0.05, precision: 0.1, cards: 10 }), []);
     assert.ok(CONTROL_LIMITS.shuffledRecall <= 0.2 && CONTROL_LIMITS.ansPrecision <= 0.4);
-    assert.deepEqual([...CONTROLS], ["null", "noise", "shuffled", "always-ans"]);
+    assert.deepEqual([...CONTROLS], ["null", "noise", "shuffled", "always-ans", "echo", "notes-dump"]);
     assert.ok(controlSubset(loadSplit("dev")).length >= 6);
   },
 );

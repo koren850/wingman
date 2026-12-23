@@ -54,9 +54,10 @@ test("window security flags stay on", () => {
 // Why static: Every window must keep its CSP, sender checks and fixed command lists. A regression here is silent at runtime (the page just becomes less safe), so the check reads the source.
 test("snapshot mode: no Tray, no global shortcuts, no spawn, no single-instance lock", () => {
   const t = read("tray/main.cjs");
-  assert.match(t, /spawn: SNAPSHOT\s*\?\s*\(\) => \{\s*throw new Error\("snapshot mode never spawns a process"\);\s*\}\s*: spawn/);
+  assert.match(t, /const DRY = SNAPSHOT \|\| BOOT;/); // the boot check is at least as closed as a snapshot
+  assert.match(t, /spawn: DRY\s*\?\s*\(\) => \{\s*throw new Error\("snapshot mode never spawns a process"\);\s*\}\s*: spawn/);
   assert.match(t, /if \(!SNAPSHOT\) \{\s*const img[\s\S]*?new Tray\([\s\S]*?registerKeys\(\);/);
-  assert.match(t, /if \(!SNAPSHOT\) \{\s*app\.dock && app\.dock\.hide\(\);[^\n]*\n\s*gotLock = app\.requestSingleInstanceLock/);
+  assert.match(t, /if \(!DRY\) \{\s*app\.dock && app\.dock\.hide\(\);[^\n]*\n\s*gotLock = app\.requestSingleInstanceLock/);
   assert.match(read("dashboard/window.cjs"), /if \(fake \|\| SNAP\) return \{ ok: false, error: "preview" \}/);
 });
 
@@ -186,7 +187,7 @@ test("installer scripts: syntax, flags, no sudo, and the launcher shows both dia
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.engines.node, ">=24");
   assert.match(pkg.packageManager, /^pnpm@11\./);
-  assert.equal(pkg.version, "0.0.2");
+  assert.equal(pkg.version, /^## (\d+\.\d+\.\d+) /m.exec(read("../CHANGELOG.md"))?.[1], "the version is the newest one in the changelog");
   assert.doesNotMatch(pkg.description, /throwaway|dogfood/i);
   assert.match(pkg.scripts.postinstall, /postinstall\.cjs$/);
   assert.doesNotMatch(pkg.scripts.postinstall, /\|\|\s*true/);

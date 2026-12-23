@@ -59,14 +59,14 @@ function keystoreProblem({ keychain }) {
 /**
  * Runs one bundled tool the way the tray does (a child of this process with the per-run token), so the parent check of
  * shared/entry-guard.cjs is exercised too. Resolves "" when the tool printed what it should and exited 0, else a short reason.
- * @param {{ execFile: any, execPath: string, env: any, tool?: string, expect?: RegExp, expectKey?: RegExp }} o
+ * @param {{ execFile: any, execPath: string, env: any, tool?: string, expect?: RegExp, expectKey?: RegExp, args?: string[] }} o
  */
-function toolProblem({ execFile, execPath, env, tool = "settings-cli", expect = /Effective Wingman settings/, expectKey = undefined }) {
+function toolProblem({ execFile, execPath, env, tool = "settings-cli", expect = /Effective Wingman settings/, expectKey = undefined, args = undefined }) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     execFile(
       execPath,
-      ["--wingman-tool", tool, "--"],
+      args || ["--wingman-tool", tool, "--"],
       { env, timeout: 60_000, windowsHide: true, maxBuffer: 1 << 20, encoding: "utf8" },
       (err, out, errOut) => {
         if (err) {
@@ -91,8 +91,32 @@ function toolProblem({ execFile, execPath, env, tool = "settings-cli", expect = 
 }
 
 /**
+ * The user's own files as this version reads them: "" or { file, key } of the first one it rejects. d.env is the real environment (no keys are
+ * read), and nothing is written. A tool that gives no answer is not a rejection: the checks above say whether tools run at all.
+ */
+async function userFileProblem({ execFile, execPath, env }) {
+  for (const [file, tool] of [
+    ["settings", "settings-edit-cli"],
+    ["profile", "profile-edit-cli"],
+  ]) {
+    const out = await new Promise((resolve) =>
+      execFile(execPath, ["--wingman-tool", tool, "--", "read"], { env, timeout: 20_000, windowsHide: true, maxBuffer: 2_000_000, encoding: "utf8" }, (_e, o) =>
+        resolve(String(o || "")),
+      ),
+    );
+    try {
+      const r = JSON.parse(out.trim().split("\n").pop() || "");
+      if (r.ok === false) return { file, key: String(r.key || "").slice(0, 80) };
+    } catch {
+      /* no answer */
+    }
+  }
+  return "";
+}
+
+/**
  * The whole smoke run. Returns { ok, problems, platform, version }.
- * d: { root, resources, platform, fs, os, version, makeKeychain(scratchDir), execFile, execPath, env, newToken }
+ * d: { root, resources, platform, fs, os, version, makeKeychain(scratchDir), execFile, execPath, env, newToken, userFiles? }
  */
 async function runSmoke(d) {
   const platform = d.platform || process.platform;
@@ -132,6 +156,16 @@ async function runSmoke(d) {
     };
     const t = await toolProblem({ execFile: d.execFile, execPath: d.execPath, env, expectKey: seeded ? /DEEPGRAM_API_KEY\s+present/ : undefined });
     if (t) problems.push(`tool: ${t}`);
+    // The menu-bar app's own startup: a release that cannot start would take the update button with it.
+    const boot = await toolProblem({
+      execFile: d.execFile,
+      execPath: d.execPath,
+      env,
+      tool: "startup",
+      args: ["--wingman-boot-check"],
+      expect: /WINGMAN-BOOT ok/,
+    });
+    if (boot) problems.push(boot);
   } finally {
     try {
       fs.rmSync(scratch, { recursive: true, force: true });
@@ -139,7 +173,14 @@ async function runSmoke(d) {
       /* the temp folder is cleaned by the system */
     }
   }
-  return { ok: problems.length === 0, problems, platform, version: d.version };
+  const result = { ok: problems.length === 0, problems, platform, version: d.version };
+  if (!d.userFiles || !result.ok) return result;
+  const own = await userFileProblem({
+    execFile: d.execFile,
+    execPath: d.execPath,
+    env: { ...d.env, NO_COLOR: "1", WINGMAN_TOOL_TOKEN: d.newToken(), WINGMAN_PARENT_PID: String(d.pid || process.pid) },
+  });
+  return own ? { ...result, userFiles: own } : result;
 }
 
 /**

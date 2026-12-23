@@ -18,14 +18,14 @@ cd app
 WINGMAN_SKIP_APP=1 pnpm install
 ./node_modules/.bin/tsc --noEmit -p .   # type check
 pnpm test:unit                          # the quick unit tests, no keys
-pnpm test                               # unit plus end-to-end tests (about 2,000 in all)
+pnpm test                               # unit plus end-to-end tests (about 2,300 in all)
 pnpm demo                               # the offline demo call, no keys (1 to 2 minutes)
-pnpm eval                               # detector, bank and guard quality numbers, no keys
+pnpm eval                               # the scripted evaluation, no keys
 ```
 
 Before you open a pull request, `pnpm check` runs the type check, lint, format check, unit tests and `pnpm eval` in one go.
 
-To build and run the code you need Node 24 or newer, git and pnpm 11 (through `corepack enable`; the version is pinned in `package.json`). The full app and the macOS installer script need macOS 14.2 or newer. `ffmpeg` is optional: it is used only for file replay and terminal runs, because the app records the microphone itself. The app does not need ffmpeg, but the tests do. Poppler (`pdftotext`) is optional, for PDF attachments. The unit tests also run on Linux and Windows. Keys are not needed for unit tests: they use mocks and fake keys, and the real Keychain runner refuses to run under the test runner. For live work, add keys with `pnpm keys set deepgram` and `pnpm keys set anthropic`. Never commit keys.
+To build and run the code you need Node 24 or newer, git and pnpm 11 (through `corepack enable`; the version is pinned in `package.json`). The full app and the macOS installer script need macOS 14.2 or newer. `ffmpeg` is needed only for the tests, file replay and terminal runs; the app records the microphone itself. Poppler (`pdftotext`) is optional, for PDF attachments. The unit tests also run on Linux and Windows. Keys are not needed for unit tests: they use mocks and fake keys, and the real Keychain runner refuses to run under the test runner. For live work, add keys with `pnpm keys set deepgram` and `pnpm keys set anthropic`. Never commit keys.
 
 ## Try it from the code, with no keys
 
@@ -226,15 +226,16 @@ What `pnpm install` does in `app/`:
 | `pnpm overlay` | The answer window alone. |
 | `pnpm wingman <cmd>` | The CLI (`wingman help`). `scripts/wingman-cli.sh` is the same command and can be symlinked onto your PATH. |
 | `pnpm run doctor [--offline]` | The Readiness check. (`pnpm doctor` is a different pnpm command.) |
-| `pnpm keys status|set|remove|migrate` | The saved keys (macOS Keychain, Windows data protection). |
+| `pnpm keys status\|set\|remove\|migrate` | The saved keys (macOS Keychain, Windows data protection). |
 | `pnpm settings` | Prints the effective settings and which layer each value came from. |
 | `pnpm brief` | Writes a Plan from the terminal. |
-| `pnpm summary <id|latest>` | Writes or rebuilds a call's summary. |
+| `pnpm summary <id\|latest>` | Writes or rebuilds a call's summary. |
 | `pnpm tag [id]` | Rate each card y/n; prints useful cards per hour. |
-| `pnpm purge <id>|--older-than N|--all` | Deletes saved calls. |
+| `pnpm purge <id>\|--older-than N\|--all` | Deletes saved calls. |
 | `pnpm detector` | Question-detector precision and recall on `data/questions.tsv`. |
 | `pnpm banktest` | Bank accuracy on held-out utterances. |
-| `pnpm gate` | Hebrew STT gate on recordings in `data/gold/recordings/` (`--count`, `--ids`, `--no-keyterms`, `--language he|multi|en`). |
+| `pnpm gate` | Hebrew STT gate on recordings in `data/gold/recordings/` (`--count`, `--ids`, `--no-keyterms`, `--language he\|multi\|en`). |
+| `pnpm diagnose` | Writes a file for a bug report, with no transcript or card text. |
 | `pnpm synth` | Rebuilds the synthetic test audio with the macOS Hebrew voice. |
 | `pnpm factscheck` | Counts false fact-card hits on ordinary lines. |
 | `pnpm qa` | Synthetic QA harness (below). |
@@ -244,7 +245,7 @@ What `pnpm install` does in `app/`:
 
 ## Tests
 
-- Unit tests are `src/*.test.ts` (`pnpm test:unit`, about 1,800 tests; several minutes on a quiet Mac, and 18 minutes when the machine was busy); end-to-end tests that start the engine as a subprocess are `src/e2e/*.test.ts` (`pnpm test:e2e`). About 2,000 tests in all (unit plus end-to-end); a full `pnpm test` can take about half an hour on a busy machine, so use `pnpm test:unit` while you work. `pnpm test` runs both with `tsx --test --test-concurrency=1`. Run one file with `pnpm exec tsx --test src/guards-table.test.ts` (use the file you need).
+- Unit tests are `src/*.test.ts` (`pnpm test:unit`, about 2,200 tests; several minutes on a quiet Mac, and 18 minutes when the machine was busy); end-to-end tests that start the engine as a subprocess are `src/e2e/*.test.ts` (`pnpm test:e2e`). About 2,300 tests in all (unit plus end-to-end); a full `pnpm test` can take about half an hour on a busy machine, so use `pnpm test:unit` while you work. `pnpm test` runs both with `tsx --test --test-concurrency=1`. Run one file with `pnpm exec tsx --test src/guards-table.test.ts` (use the file you need).
 - Do not start a second `pnpm test` while one is running; they share ports and files.
 - Test names say what they protect. Bug fixes should come with a regression test.
 - The "repo guard" test fails if a tracked source, data or config file contains a word from your private word list. Set it with `WINGMAN_DENYLIST="word1,word2" pnpm test`, or one word per line in the git-ignored `app/data/private/denylist.txt`. With no list it skips. How and why: [CONTRIBUTING.md](../CONTRIBUTING.md#the-private-word-list-repo-guard).
@@ -280,7 +281,7 @@ Six files prove the Live reading engine (setting `v2`) as a whole. They use no n
 
 How they work: `v2-kit.ts` wraps the policy fake so that every call reports the usage of its real prompt, with a simulated prompt cache (a marked prefix is cached from 1024 tokens, read at the cache-read price, written at the cache-write price). `v2-worker.ts` plays one golden meeting in a child process, because the engine is one call per process. Scripted replies prove plumbing, timing, budgets and state logic. They do not prove model judgement or Hebrew quality; that needs a recorded run (`pnpm cassette:record`).
 
-## Gate tests (`app/src/e2e/r3-gates-*.test.ts`)
+## Gate tests (`app/src/e2e/gates-*.test.ts`)
 
 Five end-to-end files that run the real engine modules on the virtual clock with fake streams and the policy fake model. No network, no key, no audio. Each file holds one engine, so run it alone (`tsx --import ./src/test-setup.ts --test src/e2e/gates-soak.test.ts`). All numbers they print are **scripted**. `gates-kit.ts` has the shared fake stream and provider (an open that can be a black hole).
 
@@ -309,7 +310,7 @@ Every number is marked **scripted** (the replies in the golden files; they prove
 | `pnpm eval --only id1,id2` | Some dev meetings (numbers are not comparable with the baseline). |
 | `pnpm snapshots` | `scripts/snapshot-check.sh [outDir]`: hidden overlay checks in English and Hebrew (44 specs each) and the dashboard matrix (24 pictures, both languages, light and dark, narrow). Fails on clipping, contrast, font size, direction or a window that took focus. About 2 to 4 minutes. |
 
-**Two methods, two tables.** Method 1 is the older table with the baseline and the ship lines. Method 2 (`qa/score2.ts`, [ADR 83](DECISIONS.md#adr-83-a-second-evaluation-method-beside-the-first)) plays every card row through the board of the real answer window and asks what was **visible in time**: a line behind More or behind "+N" was sent, not seen. Never compare a number of one with a number of the other. Method 2 has no limits yet: set them from a recorded run. A ship line with fewer cases than its `min` in `qa/ship.json` says "insufficient evidence", which is not a pass. To see what a real window showed in a real call, read `exposure.jsonl` of that call with `shownIn` (`qa/exposure.ts`).
+**Three methods, three tables.** Method 1 is the older table with the baseline and the ship lines. Method 2 (`qa/score2.ts`, [ADR 83](DECISIONS.md#adr-83-a-second-evaluation-method-beside-the-first)) plays every card row through the board of the real answer window and asks whether the words of a label were **visible in time**, anywhere: a diagnostic, not a rate of right answers: a line behind More or behind "+N" was sent, not seen. Never compare a number of one with a number of the other. Method 3 (`qa/score3.ts`, [ADR 85](DECISIONS.md#adr-85-right-answers-refusals-and-interruptions-are-three-numbers)) is the one to read for quality: right answers on the main card in time, figures refused and kept, and main cards nobody asked for. Its proposed limits are in `qa/ship-2.json`; they decide nothing until the owner adopts them. A ship line with fewer cases than its `min` in `qa/ship.json` says "insufficient evidence", which is not a pass. To see what a real window showed in a real call, read `exposure.jsonl` of that call with `shownIn` (`qa/exposure.ts`).
 
 Budgets (`qa/budgets.json`): per role, USD per call and USD per hour; per card path (direct question, observer), time to card p50 and p95; the whole call per hour (release gate $0.25). A role or path over its budget by more than 20 percent fails the eval, and `src/e2e/v2-cost.test.ts` fails the same way per call. The `oneShot` entries (digest, wrap-up) are measured by `v2-cost.test.ts`.
 
@@ -322,6 +323,7 @@ Recording calls the real model and costs money. An agent never runs it, CI refus
 ```bash
 cd app
 ANTHROPIC_API_KEY=... pnpm cassette:record --suite dev --cap 1 --judge
+ANTHROPIC_API_KEY=... pnpm cassette:record --suite dev --prep none --cap 1 --judge   # as a new user: no example pack
 ANTHROPIC_API_KEY=... pnpm cassette:record --suite test-b --final --cap 0.25 --judge
 ANTHROPIC_API_KEY=... pnpm cassette:record --suite test --final --cap 0.25 --judge
 pnpm eval --cassette data/cassettes/dev.cassette.json --update      # first recorded baseline and budgets
@@ -381,7 +383,7 @@ Used for UX checks and for the images in `docs/ux/`. They need the Electron runt
 
 ## Building the app (.dmg and Windows installer)
 
-`pnpm dist` builds the app of the system you run it on. It carries its own engine and needs no Node, no pnpm and no checkout. On macOS it writes `app/dist/Wingman-<version>-arm64.dmg` and the app itself in `app/dist/mac-arm64/`. On Windows it writes `app/dist/Wingman-Setup-<version>-x64.exe` (an NSIS installer: one click, current user only, no administrator rights) and the app folder in `app/dist/win-unpacked/`. A foreign build is refused (`scripts/build-target.cjs`); `pnpm dist --win --stage-only` (or `--mac`) only fills `app/.stage` and works anywhere. On Windows run `pnpm install` with `WINGMAN_SKIP_APP=1` first; The `.cmd` names matter: a default PowerShell refuses to run the `npm.ps1` and `pnpm.ps1` scripts ("running scripts is disabled on this system").
+`pnpm dist` builds the app of the system you run it on. It carries its own engine and needs no Node, no pnpm and no checkout. On macOS it writes `app/dist/Wingman-<version>-arm64.dmg` and the app itself in `app/dist/mac-arm64/`. On Windows it writes `app/dist/Wingman-Setup-<version>-x64.exe` (an NSIS installer: one click, current user only, no administrator rights) and the app folder in `app/dist/win-unpacked/`. A foreign build is refused (`scripts/build-target.cjs`); `pnpm dist --win --stage-only` (or `--mac`) only fills `app/.stage` and works anywhere. On Windows run `pnpm install` with `WINGMAN_SKIP_APP=1` first.
 
 electron-builder downloads the Windows Electron files itself. It needs a normal `pnpm install` first (esbuild and electron-builder are dev dependencies). The dev setup above (`pnpm`, `tsx`, `install.sh`, `make-app.sh`) does not change.
 
@@ -391,11 +393,12 @@ electron-builder downloads the Windows Electron files itself. It needs a normal 
 - **Data.** Settings, keys, packs and calls are in the same places as for the dev app (`~/.config/wingman`, the Keychain, `~/Library/Application Support/Wingman`), so the two builds share them. Do not run both at once.
 - **Windows differences.** There is no `audiotee` (macOS system audio only). Keys are kept with Windows data protection (DPAPI, through `src/securestore.cjs`) in `<data folder>\secrets\` instead of the Keychain; this also works under plain node in a dev checkout. The tray uses `brand/wingman.ico` (`shared/platform.cjs`). `shared/entry-guard.cjs` finds the parent process with `tasklist`. 
 - **Third-party licenses.** `scripts/package-app.cjs` writes `THIRD-PARTY-NOTICES.txt` into the app folder from the packages that esbuild really bundled. The licenses of Electron and Chromium are next to `Wingman.exe` on Windows and in `Contents/Resources` on macOS (`scripts/after-pack.cjs`).
-- **Install check.** `Wingman --wingman-smoke` (macOS and Windows) checks that the install is complete, tries the key store in a scratch folder (Windows), runs one bundled tool as a child, prints `WINGMAN-SMOKE {json}` and exits 0 or 1. It opens no window and uses no network or key. On macOS start it with its full path. With `WINGMAN_SMOKE_OUT=<file>` the JSON is also written to a file (a Windows GUI program has no console). `.github/scripts/windows-smoke.ps1` runs it on the unpacked app and on the silently installed app, and also checks the fuses, the Start menu shortcut, a 15 second tray start and the silent uninstall.
+- **Install check.** `Wingman --wingman-smoke` (macOS and Windows) checks that the install is complete, tries the key store in a scratch folder (Windows), runs one bundled tool as a child, starts the menu-bar app once with no window, network, keys or user data (`--wingman-boot-check`), prints `WINGMAN-SMOKE {json}` and exits 0 or 1. It opens no window and uses no network or key. On macOS start it with its full path. With `WINGMAN_SMOKE_OUT=<file>` the JSON is also written to a file (a Windows GUI program has no console). `.github/scripts/windows-smoke.ps1` runs it on the unpacked app and on the silently installed app, and also checks the fuses, the Start menu shortcut, a 15 second tray start and the silent uninstall.
 - **Not needed in the app.** The app records the microphone itself (hidden capture window, `tray/capture/`), so users need no `ffmpeg`. Developers still need it for file replay (`--file`) and terminal runs, where it is found on the PATH with `/opt/homebrew/bin` added. Check the real capture page without a microphone with `./node_modules/.bin/electron scripts/capture-selftest.cjs`. `pdftotext` is optional. The `wingman` command-line tool stays a dev feature for now: it needs the checkout.
 - **Unsigned.** There is no Apple Developer account yet, so the app is only ad hoc signed. A downloaded copy shows a macOS warning on first start: open System Settings, Privacy & Security, and choose "Open Anyway". An app you build yourself is not quarantined, so it normally opens without this. Microphone and system-audio permissions are asked again after each new build, because an ad hoc signature changes with every build.
 - **Signing later.** Set `WINGMAN_SIGN=1` plus `CSC_LINK`, `CSC_KEY_PASSWORD` (Developer ID certificate) and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` (or an App Store Connect API key). `WINGMAN_NOTARIZE=0` signs without notarizing. The entitlements are in `build/entitlements.mac.plist`.
-- **Release.** `.github/workflows/release.yml` runs on a `v*` tag: the `release` job makes a draft release if there is none, the `dmg` job (macOS runner) and the `exe` job (Windows runner) build, check and attach `Wingman-<version>-arm64.dmg` and `Wingman-Setup-<version>-x64.exe`. A public repository has free minutes for both runners. It has not been run yet. Users get the Update button (`app/tray/updates.cjs`) only when the release is **published** as a normal release (not a draft or a pre-release) and holds the file for their system. So publish after both files are attached, and never replace a file of a published release: raise the version instead.
+- **Release.** `.github/workflows/release.yml` runs on a `v*` tag. It stops unless the tagged commit is on `main`, the tag equals the version in `app/package.json`, the tag has no published release, and the whole CI workflow passes on that commit. Then the `dmg` job (macOS runner) and the `exe` job (Windows runner) build and check `Wingman-<version>-arm64.dmg` and `Wingman-Setup-<version>-x64.exe` with a read-only token, and the `publish` job puts both, with `SHA256SUMS.txt`, in a **draft** release. Only the workflow creates releases, so do not create one by hand before tagging. A person reads the run and clicks "Publish release". A public repository has free minutes for both runners. 0.0.3 is its first run in this form. Users get the Update button (`app/tray/updates.cjs`) only when the release is **published** as a normal release (not a draft or a pre-release) and holds the file for their system. Never replace a file of a published release: raise the version instead.
+- **Before publishing the draft: update a real install.** On a Mac and on Windows, start from the last published version with changed settings, both keys, one prepared meeting and one saved call. Update with the Update button, then check that Wingman opens and that all of them are still there. Old files are also held by `app/src/upgrade.test.ts` (frozen fixtures in `app/data/test/upgrade-<version>/`): a removed setting goes into `RETIRED_KEYS`, a removed option value needs a mapping.
 - **Check a build without showing windows.** Run `dist/mac-arm64/Wingman.app/Contents/MacOS/Wingman` with `WINGMAN_DASHBOARD_SNAPSHOT=<out.png>` (hidden window). The bundle's tools (`--wingman-tool`) refuse to start outside the menu-bar app, so do not run them by hand.
 
 ## Building the .app
@@ -410,7 +413,7 @@ electron-builder downloads the Windows Electron files itself. It needs a normal 
 
 ## Building from source on Windows
 
-Install Node 24 (nodejs.org or `winget install OpenJS.NodeJS`) and git. Then, in PowerShell (the same steps CI runs):
+Install Node 24 (nodejs.org or `winget install OpenJS.NodeJS`) and git. Then, in PowerShell (the same steps CI runs). The `.cmd` names matter: a default PowerShell refuses to run the `npm.ps1` and `pnpm.ps1` scripts ("running scripts is disabled on this system").
 
 ```powershell
 git clone https://github.com/koren850/wingman.git
@@ -469,7 +472,7 @@ Plan for a real Hebrew-quality check before you call a language supported: recor
 | `shared/` | Design tokens, shared UI helpers, `paths.cjs` (where user data lives) and `migrate.cjs` (one-time copy from the old in-repo folders) |
 | `config/defaults.yaml` | Every setting, documented |
 | `profiles/` | Named setting overrides (`--profile`) |
-| `data/` | Shipped data only: `example-pack/` (bank, house style, keyterms, topics), question corpus, gold-set script, demo and test fixtures. Your own data is in `~/Library/Application Support/Wingman`. `data/private/` is git-ignored and only holds the optional denylist |
+| `data/` | Shipped data only: `example-pack/` (bank, house style, keyterms, topics), question corpus, gold-set script, demo and test fixtures, starter packs, the golden meetings, judgement and memory sets and the cassettes. Your own data is in `~/Library/Application Support/Wingman`. `data/private/` is git-ignored and only holds the optional denylist |
 | `qa/` | Synthetic QA harness |
 | `scripts/` | `wingman.sh` (start the app), `wingman-cli.sh`, `make-app.sh`, `check-env.cjs`, `postinstall.cjs`, `set-fuses.cjs` |
 | `../install.sh` | Installer, updater, uninstaller |

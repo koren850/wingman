@@ -11,10 +11,11 @@ import { stall, log, interview, cost, breakers, bank, sup, contextNotes, prefix,
 import { refreshSignals, llmFailed, clearAiBar } from "./degrade.ts";
 import { interviewAllowed } from "./selfcheck.ts";
 import { st } from "./state.ts";
+import { noGuardFor } from "./moments.ts";
 
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
-import { type Turn, askKind, fresh, meSpokeSince, onReflexError, countReflexFailure } from "./turn.ts";
+import { type Turn, askKind, fresh, meSpokeSince, onReflexError, countReflexFailure, takeOver } from "./turn.ts";
 
 /** Streams the model's answer for this question. */
 export function askModel(t: Turn, usable: string[]): Promise<void> {
@@ -79,6 +80,7 @@ function onTag(t: Turn, tagIn: Tag) {
   const { id: turnId, lat, hit, ai, ac } = t;
   let tag = tagIn;
   if (ac.signal.aborted) return;
+  if (tag.kind !== "SKIP") takeOver(t);
   lat.tagAt = Date.now();
   lat.tag = tag.kind + (tag.bankId ? ` ${tag.bankId}` : "");
   sup.recordTag(Number(lat.tagAt) - Number(lat.reqAt));
@@ -183,10 +185,11 @@ function onSayComplete(t: Turn, say: string) {
   if (!/^(ANS|BANK)/.test(String(lat.tag ?? "")) || (!fresh(t) && t.shown?.id !== t.stallId)) return;
   if (String(lat.tag).startsWith("BANK") && t.shown?.badge === "bank") return; // bank card already up
   // The model leaked its own control words into the say-line ("... לכן SKIP עדיף כרגע"): it was not sure, so no card.
-  if (leakedTag(ai.say)) {
+  const why = leakedTag(ai.say) ? "leaked-tag" : noGuardFor(t.r.text) ? "unsupported-language" : undefined;
+  if (why) {
     clearTimeout(t.stallTimer);
     t.modelIgnored = true;
-    log.write("events", { type: "reflex.discard", turnId, why: "leaked-tag" });
+    log.write("events", { type: "reflex.discard", turnId, why });
     if (t.shown?.id === t.stallId) {
       emitCard({ ...t.shown, withdraw: true });
       t.shown = undefined;

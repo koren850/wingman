@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { z } from "zod";
 import { STT_IDS } from "./providers/catalog.ts";
+import uilang from "../shared/uilang.cjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const APP_DIR = join(HERE, "..");
@@ -185,7 +186,7 @@ export const schema = z.strictObject({
   privacy: z.strictObject({
     requireConsentAck: z.boolean(),
     askBeforeCliStart: z.boolean(),
-    consentText: z.string().min(10),
+    consentText: z.string().refine((t) => t === "" || t.length >= 10, "empty (the built-in line) or at least 10 characters"),
     retentionDays: int(1, 365),
   }),
   updates: z.strictObject({ check: z.boolean() }),
@@ -220,10 +221,10 @@ export function missingMomentPrices(s: Pick<Settings, "memory" | "digest" | "bud
   return [...new Set([s.memory.model, s.digest.model])].filter((r) => !r.startsWith("scripted:") && !s.budget.prices.llm[r]);
 }
 
-/** Language of the answer window labels: ui.language, with "auto" = Hebrew unless the call language (stt.language, which a profile can set) is English only. */
+/** Interface language: ui.language, with "auto" = the system language (shared/uilang.cjs). An English-only call (stt.language, which a profile can set) is English. */
 export function resolveUiLanguage(s: Pick<Settings, "ui" | "stt">): "he" | "en" {
   if (s.ui.language !== "auto") return s.ui.language;
-  return s.stt.language === "en" ? "en" : "he";
+  return uilang.autoLanguage(s.stt.language);
 }
 
 export type LayerName = "default" | "user" | "profile" | "env" | "cli";
@@ -239,11 +240,17 @@ export class SettingsError extends Error {
     this.name = "SettingsError";
   }
 }
+/** One line that names the first bad key and its file. */
+export function settingsErrorLine(e: SettingsError): string {
+  const i = e.issues[0];
+  return i ? `settings invalid: ${i.key}: ${i.message} (${i.file})` : "settings invalid";
+}
 /** Human-readable multi-line text for a SettingsError (shown in the terminal and the app). */
 export function formatSettingsError(e: SettingsError): string {
   return [
     "Wingman settings are invalid:",
     ...e.issues.map((i) => `  file:    ${i.file}\n  key:     ${i.key}\n  problem: ${i.message}${i.allowed ? `\n  allowed: ${i.allowed}` : ""}\n`),
+    settingsErrorLine(e), // last: the menu bar's notification shows only the last line
   ].join("\n");
 }
 
@@ -273,7 +280,8 @@ export function unflatten(flat: Flat): Record<string, unknown> {
 }
 
 /** Reads a settings YAML into flat keys. An empty file is fine; invalid YAML or a non-mapping top level throws SettingsError. */
-/** Keys that existed and were removed because nothing read them. A settings file or profile that still has one loads; the key is ignored. */
+/** Keys that existed and were removed because nothing read them. A settings file or profile that still has one loads; the key is ignored.
+ *  A removed or renamed key MUST be listed here, and a removed option value needs an old-to-new mapping: src/upgrade.test.ts holds 0.0.2 to that. */
 export const RETIRED_KEYS: ReadonlySet<string> = new Set([
   "cards.lockoutMs",
   "frame.enabled",

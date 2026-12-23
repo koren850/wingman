@@ -2,6 +2,7 @@
 // The menu and the window both talk to tray/controller.cjs, which runs `src/call.ts` with WINGMAN_CONTROL=1 (stdin commands, @@wingman status lines).
 // The only network use here is the update button (tray/updates.cjs); the only listener is the owner-only control socket for the CLI (tray/control-socket.cjs). Start: pnpm tray (menu bar only) or pnpm dashboard (menu bar + window).
 // Snapshot mode (WINGMAN_DASHBOARD_SNAPSHOT): hidden window only, no Tray, no global shortcuts, no call is ever spawned.
+// Boot check (--wingman-boot-check, run by the smoke mode): the whole startup, Tray and updater included, without network, keys, hotkeys or user data.
 const {
   app,
   Tray,
@@ -28,11 +29,14 @@ const { askClock } = require("../shared/ask.js");
 const { createController } = require("./controller.cjs");
 require("../shared/permissions.cjs").install(app); // no browser permission is ever granted to a window
 const windowHost = require("../dashboard/window.cjs");
+const callData = require("../dashboard/lib.cjs");
 const { createControlServer } = require("./control-socket.cjs");
 const { createPlanStore } = require("./plans.cjs");
 const { createCaptureHost } = require("./capture-host.cjs");
 const { createCaptureBridge } = require("./capture-bridge.cjs");
-const { createUpdater } = require("./updates.cjs");
+const { createUpdater, confirmStart } = require("./updates.cjs");
+const upgrade = require("./upgrade.cjs");
+const { createKeepAwake } = require("./awake.cjs");
 const { isPackaged } = require("../shared/bin.cjs");
 const { tt } = require("./menu-text.cjs");
 const { pt } = require("./prompt-text.js");
@@ -46,6 +50,8 @@ const CALLS_DIR = userPaths.callsDir();
 const LOGS = path.join(CALLS_DIR, "tray.log");
 const BRIEFS_DIR = userPaths.briefsDir();
 const SNAPSHOT = !!process.env.WINGMAN_DASHBOARD_SNAPSHOT;
+const BOOT = process.argv.includes("--wingman-boot-check");
+const DRY = SNAPSHOT || BOOT; // nothing outside this process is touched
 const WANT_WINDOW = SNAPSHOT || process.argv.includes("--open-window") || process.env.WINGMAN_OPEN_WINDOW === "1";
 
 let plans,
@@ -60,6 +66,7 @@ let plans,
   updates, // the update button (never in snapshot mode)
   captureBridge, // serves it to the engine process
   allowQuit = false; // true once the user confirmed quitting (or no call runs): before-quit lets the quit through
+let keepAwake = (_live) => {}; // replaced in whenReady (Windows)
 let uiLanguage = () => "he"; // replaced in whenReady: the interface language (ui.language) for the menu
 
 // Single-instance guard (not in snapshot mode, so snapshots can run beside a real app).
@@ -74,7 +81,7 @@ if (SNAPSHOT && process.platform === "darwin") {
   }
 }
 if (process.platform === "win32") app.setAppUserModelId("com.wingman.app"); // the id of the installed shortcut (electron-builder.cjs appId): Windows shows no notification without it
-if (!SNAPSHOT) {
+if (!DRY) {
   app.dock && app.dock.hide(); // menu-bar first: in the Dock only while the window is open
   gotLock = app.requestSingleInstanceLock(); // a second launch hands over to the first one (second-instance below) and exits
   if (!gotLock) app.quit();
@@ -83,7 +90,7 @@ if (!SNAPSHOT) {
 /** Silent macOS notification. `go` (openWindow arg) makes a click open the Wingman window there. Never throws. */
 function notify(title, body, go) {
   try {
-    if (SNAPSHOT) return;
+    if (DRY) return;
     const n = new Notification({ title, body, silent: true });
     if (go) n.on("click", () => openWindow(go));
     n.show();
@@ -100,6 +107,7 @@ function openWindow(o) {
 }
 /** Controller state changed: redraw the menu bar and push the new state to the window. */
 function onChange() {
+  keepAwake(state().phase === "live");
   refresh();
   host && host.push();
 }
@@ -138,7 +146,7 @@ ipcMain.handle("prompt:submit", (e, kind, data) => {
   return true;
 });
 
-// Global keys while a call runs. The answer window owns Ctrl+Opt+C/P/R/K/L and Ctrl+Opt+1-3 (lib.OVERLAY_KEYS); the menu-bar app never takes those.
+// Global keys while a call runs. The answer window owns its own (lib.OVERLAY_KEYS, Catch me up among them); the menu-bar app never takes those.
 // Ctrl+Opt+A = ask Wingman (the next sentence, within the answer window time, is a question for it).
 const KEYS = lib.KEYS;
 /** Registers the note and ask global keys. A key another app already owns just gets logged, not fatal. */
@@ -151,7 +159,7 @@ function registerKeys() {
   )
     bad.push(KEYS.note);
   if (!globalShortcut.register(KEYS.ask, () => ctl.askWingman())) bad.push(KEYS.ask);
-  if (!globalShortcut.register(KEYS.recap, () => ctl.recap())) bad.push(KEYS.recap);
+  if (!globalShortcut.register(KEYS.hide, () => ctl.setHideAll(!state().hideAll))) bad.push(KEYS.hide);
   if (bad.length) logLine(`could not register ${bad.join(", ")}`);
 }
 
@@ -274,7 +282,7 @@ function refresh() {
     });
     items.push({
       label: t("recap"),
-      accelerator: KEYS.recap,
+      accelerator: lib.RECAP_KEY,
       registerAccelerator: false,
       enabled: s.phase === "live",
       click: () => ctl.recap(),
@@ -300,7 +308,15 @@ function refresh() {
   }
   if (running || s.hideAll) {
     items.push({ type: "separator" });
-    items.push({ label: t("hideAll"), type: "checkbox", checked: !!s.hideAll, click: (mi) => ctl.setHideAll(mi.checked) });
+    if (lib.hideState(s) === "failed") items.push({ label: t("nHideFailed"), enabled: false });
+    items.push({
+      label: t("hideAll"),
+      type: "checkbox",
+      checked: !!s.hideAll,
+      accelerator: KEYS.hide,
+      registerAccelerator: false,
+      click: (mi) => ctl.setHideAll(mi.checked),
+    });
   }
   items.push({ type: "separator" });
   items.push({
@@ -329,7 +345,9 @@ app.on("activate", () => {
 
 app.whenReady().then(() => {
   if (!gotLock) return;
-  if (!SNAPSHOT) {
+  // Every process started from here resolves ui.language=auto from the same system language (shared/uilang.cjs).
+  process.env.WINGMAN_SYSTEM_LOCALE ||= app.getPreferredSystemLanguages?.()[0] || app.getLocale?.() || "";
+  if (!DRY) {
     // One-time copy of data from the old in-repo folders; the old folders stay (you can delete them). Never in snapshot mode.
     const mig = ensureUserData({
       log: (m) => {
@@ -348,13 +366,15 @@ app.whenReady().then(() => {
       );
     fs.mkdirSync(CALLS_DIR, { recursive: true, mode: 0o700 });
   }
-  plans = createPlanStore({ dir: BRIEFS_DIR, readOnly: SNAPSHOT }); // snapshot mode never converts, sweeps or writes
+  plans = createPlanStore({ dir: BRIEFS_DIR, readOnly: DRY }); // snapshot mode never converts, sweeps or writes
+  const settingsFile = process.env.WINGMAN_USER_SETTINGS || path.join(require("node:os").homedir(), ".config", "wingman", "settings.yaml");
+  const marker = DRY ? null : upgrade.startMarker(userPaths.dataDir(), settingsFile, app.getVersion());
   // Interface language for the practice call: read from the settings in the background (at most every 5 s), the last known value is used now.
-  let uiLang = "he",
+  let uiLang = marker && marker.used && !marker.languageKept ? "he" : lib.uiLanguageOf({}),
     uiLangAt = 0;
   const readSettings = lib.settingsReader({ execFile: require("node:child_process").execFile, root: ROOT });
   uiLanguage = () => {
-    if (!SNAPSHOT && Date.now() - uiLangAt > 5000) {
+    if (!DRY && Date.now() - uiLangAt > 5000) {
       uiLangAt = Date.now();
       readSettings().then((r) => {
         if (r && r.ok) uiLang = lib.uiLanguageOf(r.values);
@@ -374,29 +394,45 @@ app.whenReady().then(() => {
       dir: path.join(__dirname, "capture"),
     });
     captureBridge = createCaptureBridge({ host: captureHost, log: logLine });
-    captureBridge.listen().catch((e) => logLine("ERR capture bridge " + e.message)); // without it the engine falls back to ffmpeg
+    if (!BOOT) captureBridge.listen().catch((e) => logLine("ERR capture bridge " + e.message)); // without it the engine falls back to ffmpeg
   }
+  if (!DRY)
+    keepAwake = createKeepAwake({
+      powerSaveBlocker: require("electron").powerSaveBlocker,
+      platform: process.platform,
+      allowed: () => readSettings().then((r) => !(r && r.ok && r.values && r.values["system.caffeinate"] === false)),
+    });
   ctl = createController({
     captureEnv: () => (captureBridge ? captureBridge.env() : {}),
     deleteCall: (id) => require("../shared/delete-call.cjs").deleteCall(CALLS_DIR, id),
     canStart: () => appPhase !== "quitting", // no new call while the app stops the call to quit
     uiLanguage,
     // Snapshot mode can never start anything: the spawn function itself refuses.
-    spawn: SNAPSHOT
+    spawn: DRY
       ? () => {
           throw new Error("snapshot mode never spawns a process");
         }
       : spawn,
     root: ROOT,
     plans,
-    logPath: SNAPSHOT ? "" : LOGS,
+    logPath: DRY ? "" : LOGS,
+    version: app.getVersion(),
     tmpDir: app.getPath("temp"),
-    notify: (t, b, kind) => notify(t, b, kind === "summary" ? { view: "call", id: ctl.getState().callId, tab: "followup" } : undefined),
+    notify: (t, b, kind, id) => notify(t, b, kind === "summary" ? { view: "call", id: id || ctl.getState().callId, tab: "followup" } : undefined),
+    summaryStatus: (id) => {
+      try {
+        if (fs.existsSync(path.join(CALLS_DIR, id, "summary.json"))) return "ready";
+        return callData.callSummaryPending(CALLS_DIR, id) ? "pending" : "failed";
+      } catch {
+        return "failed";
+      }
+    },
     onChange,
   });
   if (!SNAPSHOT) {
     const { execFile } = require("node:child_process");
     const readForUpdates = lib.settingsReader({ execFile, root: ROOT });
+    const readProfile = lib.settingsReader({ execFile, root: ROOT, script: "src/profile-edit-cli.ts" });
     updates = createUpdater({
       version: app.getVersion(),
       platform: process.platform,
@@ -409,8 +445,9 @@ app.whenReady().then(() => {
       fs,
       execFile: require("node:util").promisify(execFile),
       spawn,
-      // Not readable = not allowed: without a clear yes nothing is asked.
-      enabled: () => readForUpdates().then((r) => !!(r && r.ok && r.values && r.values["updates.check"] === true)),
+      enabled: () => readForUpdates().then((r) => lib.updatesAllowed(r)),
+      // Can this version read the user's settings and profile? Only then is the new one asked the same before it replaces this one.
+      readable: async () => !!(await readForUpdates())?.ok && !!(await readProfile())?.ok,
       busy: () => ctl.isRunning() || !!state().doctorRunning,
       quit: () => quitApp(),
       openPage: (url) => void shell.openExternal(url),
@@ -436,8 +473,13 @@ app.whenReady().then(() => {
     systemPreferences,
     controller: ctl,
     plans,
+    sound: DRY ? undefined : upgrade.soundCheck({ dataDir: userPaths.dataDir(), version: app.getVersion(), platform: process.platform }),
   });
   ctl.refreshPlans();
+  if (!DRY)
+    upgrade
+      .keepHebrew({ dataDir: userPaths.dataDir(), read: readSettings, write: host.setSetting })
+      .catch((e) => logLine("ERR keeping the language " + e.message));
   uiLanguage();
   // Local control channel for the `wingman` CLI: owner-only Unix socket, fixed command list (tray/control-socket.cjs). Never in snapshot mode.
   if (!SNAPSHOT) {
@@ -456,7 +498,7 @@ app.whenReady().then(() => {
         stopDelete: () => lib.confirmCliStopDelete({ dialog, lang: uiLanguage() }),
       },
     });
-    controlServer.start().catch((e) => logLine("control socket not started: " + e.message));
+    if (!BOOT) controlServer.start().catch((e) => logLine("control socket not started: " + e.message));
   }
   if (!SNAPSHOT) {
     const img = fs.existsSync(ICON) ? nativeImage.createFromPath(ICON) : nativeImage.createEmpty();
@@ -465,6 +507,8 @@ app.whenReady().then(() => {
     if (img.isEmpty()) tray.setTitle("Wingman");
     if (process.platform === "win32") tray.on("click", () => openWindow({ view: "home" })); // Windows opens the menu on a right click only
     refresh();
+  }
+  if (tray && !BOOT) {
     registerKeys();
     // 1 s tick: updates the live timer, and picks up prepared meetings written, used or expired outside the app (e.g. by the CLI).
     clock = setInterval(() => {
@@ -472,8 +516,11 @@ app.whenReady().then(() => {
       refresh();
     }, 1000);
   }
-  if (updates) void updates.check();
+  if (updates && !BOOT) void updates.check();
   if (WANT_WINDOW) host.open({ view: "home" });
+  // Last: everything above ran. After a few seconds of running, an update that replaced this app may delete the old copy.
+  if (!DRY) setTimeout(() => confirmStart({ platform: process.platform, execPath: process.execPath, fs, log: logLine }), 5000);
+  if (BOOT) process.stdout.write("WINGMAN-BOOT ok\n", () => app.exit(0));
 });
 // @ts-expect-error Electron's typings leave out the event argument that this handler needs.
 app.on("window-all-closed", (e) => {

@@ -145,6 +145,9 @@ function cleanShort(raw: string, maxWords: number, maxChars: number): string {
 
 const needsSay = (t: MomentTag) => t !== "SKIP" && t !== "BANK" && t !== "STALL";
 
+/** "BANK 1.1": the number of a line of the user's notes, not the id of a bank card (an id has no dot). The model means "the notes answer this": its own SAY is the answer. */
+const NOTE_ROW = /^[<[]?\d{1,3}(?:\.\d{1,3})+[>\]]?[\s.,:;]*$/;
+
 /** What may follow the id or kind on line 1: nothing, or punctuation. Any other text is the model thinking aloud ("BANK php-version Hmm, wait ..."). */
 const TAG_TAIL_OK = /^[\s.,:;!)\]>\-–—]*$/;
 
@@ -154,6 +157,7 @@ function parseTagLine(line: string): (TagInfo & { aloud?: boolean }) | undefined
   const tag = m[1].toUpperCase() as MomentTag;
   const rest = m[2].trim();
   if (tag === "BANK") {
+    if (NOTE_ROW.test(rest)) return { tag: "ANS" }; // with no SAY it is dropped like any other answer without text
     const hit = rest.match(/^[<[]?([A-Za-z0-9][\w-]{0,63})[>\]]?(?=\s|$|[.,:;!])(.*)$/);
     if (!hit) return undefined; // a BANK verdict with no id is not usable
     // A choice followed by more words is a choice the model took back. The card is not shown; it is not a format error to log as bad-tag.
@@ -347,7 +351,8 @@ function parseInner(buf: string, final: boolean, out: ParsedMoment): ParsedMomen
   // A field that is there but wrong (VALUE: 9, AIM: nobody) is still a bad reply.
   if (out.fields.value === undefined) {
     if ("VALUE" in f) return skip("missing:VALUE");
-    out.fields.value = 1;
+    // "VAL: $180" in place of VALUE: the model mixed up the two names. A sure answer to a question for the user is worth showing, not a small chip.
+    out.fields.value = tag.tag === "ANS" && "VAL" in f && out.fields.aim === "me" && out.fields.conf === "high" ? 2 : 1;
     fail("defaulted:VALUE", text);
   }
   if (out.fields.aim === undefined) {
@@ -402,6 +407,31 @@ export function momentFromParsed(tag: TagInfo, f: ParsedMoment["fields"]): Momen
     ...(f.val ? { val: f.val } : {}),
     ...(f.fit === false ? { fit: false } : {}),
   };
+}
+
+/** The model named a bank card that does not exist, but wrote the answer itself ("BANK 2", then a SAY from the notes): that is an answer. The guards still check it.
+ *  Undefined when there is no text to show. */
+export function answerInsteadOfCard(f: ParsedMoment["fields"]): Moment | undefined {
+  if (!f.say?.trim()) return undefined;
+  const { say, fit } = fitSay(f.say);
+  return momentFromParsed({ tag: "ANS" }, { ...f, say, ...(fit ? {} : { fit: false }) });
+}
+
+/**
+ * The model wrote a remark first and the real reply under it ("SAY is not in the notes, so ... REPLY VALUE: 2 ..."). For a direct question the complete
+ * reply is used: without it the user gets nothing. Only a whole one counts, with its own verdict line, a value, an aim and a line to say.
+ */
+export function replyBelowRemark(reply: string, truncated = false): Moment | undefined {
+  const rows = reply.split("\n");
+  if (truncated) rows.pop(); // the last line was cut; the lines before it are whole
+  for (let i = 1; i < rows.length; i++) {
+    if (!/^(?:ANS|REPLY|STALL \w+)$/.test(rows[i]!.trim())) continue;
+    const block = rows.slice(i).join("\n");
+    if (/\bSKIP\b/.test(block)) continue; // taken back again
+    const p = parseMomentStream(block, true);
+    if (!p.errors.length && p.moment && p.moment.tag !== "SKIP" && p.fields.say && p.fields.value !== undefined && p.fields.aim) return p.moment;
+  }
+  return undefined;
 }
 
 /** Convenience for a complete reply: always a valid moment. */

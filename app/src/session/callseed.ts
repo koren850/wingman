@@ -35,12 +35,16 @@ const dedupe = (xs: string[]): string[] => {
 };
 
 /** The "Last time" facts for a call, or []. Updates the people index first (cheap: it reads only calls that ended since the last run). */
-export function pastForCall(o: Pick<CallSeedInput, "who" | "pastCalls" | "callsDir" | "peopleFile" | "callId">, roster: Digest["roster"]): PastFact[] {
+export function pastForCall(
+  o: Pick<CallSeedInput, "who" | "pastCalls" | "callsDir" | "peopleFile" | "callId">,
+  roster: Digest["roster"],
+  about: string[] = [],
+): PastFact[] {
   if (!o.pastCalls) return [];
   const names = namesForCall(roster, o.who);
   if (!names.length) return [];
   indexFinishedCalls({ callsDir: o.callsDir, file: o.peopleFile, ...(o.callId ? { skipId: o.callId } : {}) });
-  return pastFactsFor(names, { file: o.peopleFile, ...(o.callId ? { exclude: o.callId } : {}) });
+  return pastFactsFor(names, { file: o.peopleFile, about, ...(o.who ? { who: o.who } : {}), ...(o.callId ? { exclude: o.callId } : {}) });
 }
 
 export function seedForCall(o: CallSeedInput): SessionMemory {
@@ -51,5 +55,7 @@ export function seedForCall(o: CallSeedInput): SessionMemory {
     agenda: dedupe([...(o.mustCover ?? []), ...saved.agenda]),
     facts,
   };
-  return seedFromDigest(d, o.now, pastForCall(o, saved.roster));
+  // the plan's notes without the app's own labels ("Goal of the call:"), and without the lines that only name people or the mode
+  const about = [...o.notes.filter((n) => !/^(On this call|Call kind):/i.test(n)).map((n) => n.replace(/^(Goal of the call|Topic):/i, "")), ...d.agenda];
+  return seedFromDigest(d, o.now, pastForCall(o, saved.roster, about));
 }

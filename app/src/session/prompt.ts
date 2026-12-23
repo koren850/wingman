@@ -70,7 +70,7 @@ export const MEMORY_PATCH_JSON_SCHEMA = {
       },
     },
     topic: { type: "string" },
-    kind: { type: "string", enum: ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"] },
+    kind: { type: "string", enum: ["client", "support", "vendor", "team", "consult", "personal", "other"] },
     roster: {
       type: "array",
       items: {

@@ -1,6 +1,6 @@
 # Architecture remediation: results
 
-Date: 2026-12-22. Branch: `refactor/wingman-architecture-remediation`, from `main` at 59bb2a5; released as 0.0.2. Details per finding: [ARCHITECTURE-REMEDIATION.md](ARCHITECTURE-REMEDIATION.md).
+Date: 2026-12-22. Branch: `refactor/wingman-architecture-remediation`, from `main` at 59bb2a5; part of 0.0.2, which was not published. Details per finding: [ARCHITECTURE-REMEDIATION.md](ARCHITECTURE-REMEDIATION.md).
 
 Words used here. **Implemented**: the code is there. **Tested**: automated tests cover it. **Verified**: a test failed before the fix and passes after it, or the real program was run. **Unverified**: nobody tried it for real. **Blocked**: needs something that this work may not do or have.
 
@@ -78,9 +78,11 @@ Scripted replies on the 32 dev meetings. They prove plumbing and timing. **They 
 
 Ship lines: 11 pass, 3 fail (answer precision 70.8% against 80%, 73 cards an hour against 40, wrong language 0.7% against 0%), 2 need a recorded run. Six lines failed before; these three are what is left.
 
-| Method 2 (what was visible) | Before N1 | After |
+**Read the next table with care.** The audit of 0.0.2 showed that method 2 gives full credit to a warning, the label of a chip or a card that flashed for a millisecond, when the words match. It is a count of visible labels, not of right answers. Method 3 (ADR 85) replaces it as the headline.
+
+| Method 2 (visible label coverage) | Before N1 | After |
 |---|---|---|
-| Usable answer visible within 2.5 s | 39.3% (22 of 56) | 85.7% (48 of 56) |
+| Words of the label visible within 2.5 s | 39.3% (22 of 56) | 85.7% (48 of 56) |
 
 The "before" of method 2 still counted details behind More; the "after" does not. The two numbers are therefore close to comparable, not exactly.
 
@@ -88,7 +90,15 @@ Without a pack (N2, 12 meetings, before the details were corrected): moments sen
 
 ## 8. Test results
 
-@TESTS@
+| Run | Where | Commit | Result |
+|---|---|---|---|
+| CI of the release: unit, end-to-end, evaluation, lint, types; Windows packaging; macOS install check | GitHub runners (Ubuntu, macOS, Windows) | c7c1e3a, the same tree as the tag d46b7a4 | all five jobs passed, see [pull request #32](https://github.com/koren850/wingman/pull/32) |
+| Unit tests | a Mac (Apple Silicon) | ba685f0 | 2123 pass, 0 fail, 6 skipped |
+| Unit tests | the same Mac | c4d9318 | 2126 pass, 2 fail; both fixed before the release commit |
+| End-to-end tests | the same Mac, busy | c4d9318 | 157 pass, 1 fail: a test that waited a fixed time; it now waits for the card (after 0.0.2) |
+| Build and install checks of the files | [release run](https://github.com/koren850/wingman/actions/runs/51026705519) | d46b7a4 | passed |
+
+The skipped tests need another system or a tool that is not there (Windows only, ffmpeg).
 
 Also run by hand on this Mac: an app built from the source tree and its install check; a real update from 0.0.1 to 0.0.2 with a stand-in for GitHub (19 s); the real answer window with a missing and a stale link, with the display record, and with Hide all; pictures of the new screens in English and Hebrew.
 

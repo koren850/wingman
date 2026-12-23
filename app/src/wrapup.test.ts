@@ -239,3 +239,28 @@ test("wrapUpItems: the items the reminder lists, at most three, agenda first", (
   assert.match(items[0], /Timeline/);
   assert.deepEqual(wrapUpItems(emptyMemory(0)), []);
 });
+
+test("a task of a voice without a name merges with the named person's row and keeps its date; two voices stay two rows", () => {
+  const base = { summary: ["x"], decisions: [], openQuestions: [], followUpEmail: "" };
+  const m0 = mem();
+  const of = (rows: { who: string; what: string; due?: string }[]) => ({
+    ...m0,
+    commitments: rows.map((r, i) => ({ ...m0.commitments[0]!, id: `c${i + 1}`, status: "open" as const, due: undefined, ...r })),
+  });
+  const send = "send the file";
+  const one = mergeWrapFields(
+    { ...base, nextSteps: [{ who: "Dana Levi", what: send }] } as never,
+    of([{ who: "Speaker 1", what: send, due: "tomorrow" }]) as never,
+    "en",
+  );
+  assert.deepEqual(one.nextSteps, [{ who: "Dana Levi", what: send, when: "tomorrow" }]);
+  const two = mergeWrapFields(
+    { ...base, nextSteps: [{ who: "Dana", what: send }] } as never,
+    of([
+      { who: "Speaker 2", what: send },
+      { who: "Dana", what: send },
+    ]) as never,
+    "en",
+  );
+  assert.deepEqual(two.nextSteps.map((n) => n.who).sort(), ["Dana", "Speaker 2"]);
+});

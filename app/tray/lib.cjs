@@ -7,7 +7,9 @@ const path = require("node:path");
 const { askClock } = require("../shared/ask.js");
 const { tt } = require("./menu-text.cjs");
 const { globalKey } = require("../shared/platform.cjs");
+const { DEFAULT_HOTKEYS: OVERLAY_HOTKEYS } = require("../overlay/window.cjs");
 const Plans = require("../shared/plans.js");
+const { autoLanguage } = require("../shared/uilang.cjs");
 const PREFIX = "@@wingman ";
 const STOP_PHASES = ["saving", "summary", "done"];
 
@@ -20,6 +22,8 @@ function initialState() {
     liveAt: 0,
     quiet: false,
     hideAll: false, // "Hide all meeting content": kept over the end of the call and into the next one
+    hideFailed: false, // the answer window did not say in time that it is hidden
+    window: "gone", // the answer window, as it reported itself: "" (starting, unknown) | shown | hidden | gone
     proposed: "",
     client: "",
     notes: 0,
@@ -59,6 +63,15 @@ function parseStatus(line) {
   }
 }
 
+// Free text of a status line can name the client or a device: the log keeps only its length.
+const PRIVATE_FIELDS = ["title", "text", "name", "say", "question", "topic", "note"];
+/** A status message as it is written to the log. */
+function logStatus(m) {
+  const safe = { ...m };
+  for (const k of PRIVATE_FIELDS) if (typeof safe[k] === "string") safe[k] = `<${safe[k].length} chars>`;
+  return PREFIX + JSON.stringify(safe);
+}
+
 /**
  * The call phases and the edges between them. Any other change is ignored (the reducer returns the same state object, the controller logs it),
  * so a late engine line cannot undo "stopping": starting -> waiting | live | stopping, waiting -> live | stopping, live -> stopping, stopping -> idle.
@@ -75,6 +88,16 @@ const PHASE_EDGES = Object.freeze({
 const canMove = (from, to) => from === to || (PHASE_EDGES[from] || []).includes(to);
 /** The phase an event moves the call to, or "" for an event that does not change the phase. */
 const EVENT_PHASE = Object.freeze({ waiting: "waiting", consented: "live", stopping: "stopping", ended: "stopping", exit: "idle" });
+
+/**
+ * Where "Hide all" stands for the answer window: "" (off), "pending" (asked, no answer yet), "hidden" (the window said so, or there is none), "failed" (no answer in time).
+ * Only "hidden" may be shown as done.
+ */
+function hideState(s) {
+  if (!s.hideAll) return "";
+  if (s.window === "hidden" || s.window === "gone") return "hidden";
+  return s.hideFailed ? "failed" : "pending";
+}
 
 /** Pure state reducer: (state, event m from run.ts or the controller) -> new state. Unknown events leave the state unchanged. */
 function reduce(s, m) {
@@ -93,6 +116,7 @@ function reduce(s, m) {
         briefReady: s.briefReady,
         plansKey: s.plansKey,
         hideAll: s.hideAll,
+        window: "",
         planId: typeof m.planId === "string" ? m.planId : "",
         doctor: s.doctor,
         practice: !!m.practice,
@@ -116,6 +140,16 @@ function reduce(s, m) {
       break;
     case "hideAll":
       n.hideAll = !!m.on;
+      n.hideFailed = false;
+      break;
+    case "window": // the answer window reports what is on the screen: shown | hidden | gone
+      if (!["shown", "hidden", "gone"].includes(m.state)) return s;
+      n.window = m.state;
+      if (m.state !== "shown") n.hideFailed = false;
+      break;
+    case "hide.timeout":
+      if (hideState(s) !== "pending") return s;
+      n.hideFailed = true;
       break;
     case "quiet":
       n.quiet = !!m.on;
@@ -124,7 +158,8 @@ function reduce(s, m) {
       n.notes = m.count | 0;
       break;
     case "health":
-      if (m.level === "red" || m.level === "amber") n.health[m.id] = { level: m.level, text: String(m.text || "") };
+      // info rows are dropped, except the AI pause: on one screen this state is the only place it can show.
+      if (m.level === "red" || m.level === "amber" || m.id === "ai-paused") n.health[m.id] = { level: m.level, text: String(m.text || "") };
       break;
     case "health.clear":
       delete n.health[m.id];
@@ -207,21 +242,23 @@ function reduce(s, m) {
   return n;
 }
 
+// Amber warnings that are lost if nobody reads them now: nothing is saved, the microphone is gone, the call is about to stop.
+const URGENT = ["disk", "disk-space", "mic-device", "idle", "sys-silent"];
+
 /** Notifications to show for the state change before -> after caused by event m, in the interface language. Returns [{title, body, kind}]. */
 function notifications(before, after, m, lang = "en") {
   const out = [];
   const add = (kind, title, body) => out.push({ kind, title: tt(lang, title), body });
   if (m.ev === "waiting") add("waiting", "nReady", tt(lang, "nReadyBody"));
-  if (m.ev === "propose" && !before.proposed)
-    add("propose", "nClient", after.hideAll ? tt(lang, "nClientHidden") : tt(lang, "nClientBody", { name: after.proposed }));
+  if (m.ev === "propose" && !before.proposed) add("propose", "nClient", tt(lang, "nClientBody")); // no name: a notification is not hidden from a screen share
   if (m.ev === "overlay" && !m.restarting) add("overlay", "nOverlay", tt(lang, m.reason === "one-screen" ? "nOverlayOne" : "nOverlayClosed"));
   if (m.ev === "summary" && !m.skipped) {
     if (m.background) add("summary-later", "nSumLater", tt(lang, "nSumLaterBody"));
-    else if (m.ok) add("summary", "nSum", tt(lang, "nSumBody"));
+    else if (m.ok) add("summary", "nSum", tt(lang, m.fromNotes ? "nSumNotesBody" : "nSumBody"));
     else add("summary-failed", "nNoSum", tt(lang, "nNoSumBody"));
   }
   if (m.ev === "off") add("off", "nOff", tt(lang, "nOffBody", { why: (m.reasons || []).join(", ") || "health" }));
-  if (m.ev === "health" && m.level === "red" && !before.health[m.id]) add("health", "nProblem", String(m.text || ""));
+  if (m.ev === "health" && (m.level === "red" || URGENT.includes(m.id)) && !before.health[m.id]) add("health", "nProblem", String(m.text || ""));
   return out;
 }
 
@@ -266,7 +303,7 @@ function view(s, now, lang = "en") {
   }
   const healthLines = [
     ...(s.overlayDown ? ["🟠 " + t(s.overlayDown === "one-screen" ? "stOneScreen" : "stOverlayClosed")] : []),
-    ...Object.values(s.health).map((h) => `${h.level === "red" ? "🔴" : "🟠"} ${h.text}`.slice(0, 90)),
+    ...Object.values(s.health).map((h) => `${h.level === "red" ? "🔴" : h.level === "info" ? "ℹ️" : "🟠"} ${h.text}`.slice(0, 90)),
   ];
   return { title, statusLine: status, healthLines, tooltip: status };
 }
@@ -398,7 +435,7 @@ function menuKey(s, running, now = 0) {
     s.proposed,
     s.client,
     s.quiet,
-    s.hideAll,
+    hideState(s),
     s.askArmed,
     s.briefReady,
     s.plansKey,
@@ -441,18 +478,11 @@ const KEYS = {
   consent: globalKey("Control+Alt+Return"),
   note: globalKey("Control+Alt+N"),
   ask: globalKey("Control+Alt+A"),
-  recap: globalKey("Control+Alt+U"),
+  hide: globalKey("Control+Alt+B"), // B = blank: Hide all, in any phase
 };
-const OVERLAY_KEYS = [
-  "Control+Alt+C",
-  "Control+Alt+P",
-  "Control+Alt+R",
-  "Control+Alt+K",
-  "Control+Alt+L",
-  "Control+Alt+1",
-  "Control+Alt+2",
-  "Control+Alt+3",
-].map((k) => globalKey(k));
+/** "Catch me up" belongs to the answer window, which shows the recap: the menu only names the key. */
+const RECAP_KEY = globalKey(OVERLAY_HOTKEYS.recap);
+const OVERLAY_KEYS = [...Object.values(OVERLAY_HOTKEYS), "Control+Alt+1", "Control+Alt+2", "Control+Alt+3"].map((k) => globalKey(k));
 
 /**
  * The Start listening key exists only while a call is waiting. sync(true/false) registers or unregisters it; it never throws.
@@ -594,6 +624,22 @@ function askNative(o, box) {
 }
 
 /** () => Promise of the settings state JSON (src/settings-edit-cli.ts read), or null. The child gets a bare environment: it never needs a key. */
+function updatesAllowed(r, fs = require("node:fs")) {
+  if (!r) return false; // the settings tool gave no answer: without a clear yes nothing is asked
+  if (r.ok) return r.values?.["updates.check"] === true;
+  // A settings file that cannot be read must not keep the release that fixes it away. An explicit "check: false" still counts.
+  let text;
+  try {
+    text = fs.readFileSync(String(r.userFile), "utf8");
+  } catch {
+    return false;
+  }
+  try {
+    return require("yaml").parse(text)?.updates?.check !== false;
+  } catch {
+    return !/\bcheck\s*:\s*false\b/.test(text);
+  }
+}
 function settingsReader(o) {
   const env = { HOME: process.env.HOME || "", PATH: process.env.PATH || "/usr/bin:/bin", TMPDIR: process.env.TMPDIR || "", NO_COLOR: "1", FORCE_COLOR: "0" };
   if (process.env.WINGMAN_TOOL_TOKEN) env.WINGMAN_TOOL_TOKEN = process.env.WINGMAN_TOOL_TOKEN; // the packaged app refuses a child without it (shared/entry-guard.cjs)
@@ -601,10 +647,9 @@ function settingsReader(o) {
   if ((o.platform || process.platform) === "win32")
     for (const k of ["USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "SystemDrive", "TEMP", "TMP", "ComSpec", "PATHEXT", "WINGMAN_DATA_DIR"])
       if (process.env[k]) env[k] = process.env[k];
+  const script = o.script || "src/settings-edit-cli.ts";
   // o.tsx (tests) replaces the tool path; otherwise shared/bin.cjs picks .bin/tsx, node + the tsx CLI (Windows) or the packaged app's own engine.
-  const t = o.tsx
-    ? { cmd: o.tsx, args: ["src/settings-edit-cli.ts", "read"] }
-    : require("../shared/bin.cjs").binCommand("tsx", ["src/settings-edit-cli.ts", "read"], o.root);
+  const t = o.tsx ? { cmd: o.tsx, args: [script, "read"] } : require("../shared/bin.cjs").binCommand("tsx", [script, "read"], o.root);
   return () =>
     new Promise((resolve) =>
       o.execFile(t.cmd, t.args, { cwd: o.root, timeout: 20_000, maxBuffer: 2_000_000, env }, (e, out) => {
@@ -638,11 +683,11 @@ async function askBeforeCliStart(o) {
   }
 }
 
-/** Interface language ("he" or "en") from the flat settings values; "auto" is Hebrew unless the call language is English only (same rule as resolveUiLanguage in settings.ts). */
+/** Interface language ("he" or "en") from the flat settings values; same rule as resolveUiLanguage in settings.ts. */
 function uiLanguageOf(values) {
   const v = values || {};
   if (v["ui.language"] === "en" || v["ui.language"] === "he") return v["ui.language"];
-  return v["stt.language"] === "en" ? "en" : "he";
+  return autoLanguage(v["stt.language"]);
 }
 
 /** Poll until pred() is true or ms passed. Resolves true when pred became true. */
@@ -691,11 +736,13 @@ module.exports = {
   askBeforeCliStart,
   settingsReader,
   uiLanguageOf,
+  updatesAllowed,
   CLI_CONFIRM_MS,
   planMenu,
   PHASE_EDGES,
   canMove,
   KEYS,
+  RECAP_KEY,
   OVERLAY_KEYS,
   createStartKey,
   confirmStopDelete,
@@ -703,9 +750,11 @@ module.exports = {
   requestQuit,
   writeSilentWav,
   menuKey,
+  hideState,
   PREFIX,
   initialState,
   parseStatus,
+  logStatus,
   reduce,
   notifications,
   view,

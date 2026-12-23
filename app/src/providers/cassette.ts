@@ -45,7 +45,19 @@ export type Entry = {
   ms: number;
 };
 /** `pace` is the virtual clock speed the recording ran at (1 = real time). Recorded model times are only true at pace 1. Absent in older files. */
-type File = { v: 1; pace?: number; entries: Entry[] };
+type File = { v: 1; pace?: number; prep?: Prepared; entries: Entry[] };
+/** What the user had prepared in the recorded calls. A replay must play the same, or every prompt differs. Absent: the example pack. */
+type Prepared = "none" | "notes";
+
+/** What a cassette file was recorded with, or undefined when the file does not say. */
+export function cassettePrepOf(path: string): Prepared | undefined {
+  try {
+    const p = (JSON.parse(readFileSync(path, "utf8")) as File).prep;
+    return p === "none" || p === "notes" ? p : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** The pace a cassette file was recorded at, or undefined when the file does not say. Reads only the header field. */
 export function cassettePaceOf(path: string): number | undefined {
@@ -105,12 +117,14 @@ export class Cassette {
   private byKey = new Map<string, Entry>();
   /** The pace of the recording (see File). Set by the recorder; kept when the file is read and written again. */
   pace?: number;
+  prep?: Prepared;
   constructor(readonly path?: string) {
     if (path && existsSync(path)) {
       const f = JSON.parse(readFileSync(path, "utf8")) as File;
       if (f.v !== 1) throw new Error(`cassette ${path}: unknown version ${String(f.v)}`);
       for (const e of f.entries) this.byKey.set(e.key, e);
       if (typeof f.pace === "number") this.pace = f.pace;
+      this.prep = f.prep;
     }
   }
   get size() {
@@ -150,6 +164,7 @@ export class Cassette {
     const f: File = {
       v: 1,
       ...(this.pace === undefined ? {} : { pace: this.pace }),
+      ...(this.prep ? { prep: this.prep } : {}),
       entries: [...this.byKey.values()].sort((a, b) => a.key.localeCompare(b.key)),
     };
     const tmp = `${path}.tmp${process.pid}`;

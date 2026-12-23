@@ -175,18 +175,19 @@ function sameWord(want: string, got: string): boolean {
   }
   return want.length >= 4 && got.startsWith(want);
 }
-const sameTok = (want: Tok, got: Tok): boolean =>
-  want.n !== undefined ? got.n === want.n && (!want.cur || !got.cur || want.cur === got.cur) : got.n === undefined && sameWord(want.w, got.w);
+const sameTok = (want: Tok, got: Tok, strict = false): boolean =>
+  want.n !== undefined ? got.n === want.n && (!want.cur || (!strict && !got.cur) || want.cur === got.cur) : got.n === undefined && sameWord(want.w, got.w);
 
 /** Words that may stand between two parts of one label. */
 const GAP = 2;
-export function states(text: string, label: string, have = toks(text)): boolean {
+/** `strict`: a label with a currency needs that currency ("50 pages" is not "$50"). */
+export function states(text: string, label: string, have = toks(text), strict = false): boolean {
   const want = toks(label);
   if (!want.length) return true;
   const from = (wi: number, start: number, end: number): boolean => {
     if (wi === want.length) return true;
     for (let i = start; i < Math.min(end, have.length); i++) {
-      if (sameTok(want[wi]!, have[i]!) && from(wi + 1, i + 1, i + 2 + GAP)) return true;
+      if (sameTok(want[wi]!, have[i]!, strict) && from(wi + 1, i + 1, i + 2 + GAP)) return true;
       // "check out" for "checkout", "wi fi" for "wifi"
       const a = have[i]!,
         b = have[i + 1];

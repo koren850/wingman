@@ -14,7 +14,19 @@ import { existsSync, readFileSync } from "node:fs";
 import { CALLS, USER_DATA } from "./env.ts";
 import { learnSummary, noteWanted, resetLearning } from "./moments/learn.ts";
 import { MOMENT_TAGS, type MomentTag } from "./moments/types.ts";
-import { PEOPLE_FILE, forgetPast, indexFinishedCalls, listPast, meetingWords, namesForCall, pastCallsLike, pastFactsFor } from "./session/people.ts";
+import { followupForCall } from "./session/followup.ts";
+import {
+  PEOPLE_FILE,
+  forgetPast,
+  indexFinishedCalls,
+  listPast,
+  loadIndex,
+  meetingWords,
+  namesForCall,
+  pastCallsLike,
+  pastFactsFor,
+  resetPast,
+} from "./session/people.ts";
 import { askPast } from "./session/past.ts";
 import { lookup } from "./session/lookup.ts";
 import { loadSettings } from "./settings.ts";
@@ -67,8 +79,15 @@ export async function handle(i: Record<string, unknown>): Promise<Record<string,
       noteWanted(tag as MomentTag);
       return { ok: true };
     }
+    case "followup": {
+      const id = str(i.id, 40);
+      if (!/^[0-9A-Za-z_-]{8,40}$/.test(id)) return { ok: false, reason: "bad-input" };
+      return { ok: true, text: followupForCall(join(CALLS, id)).text };
+    }
     case "past.list":
-      return { ok: true, people: listPast(peopleFile) };
+      return { ok: true, people: listPast(peopleFile), ...(loadIndex(peopleFile).state === "unreadable" ? { unreadable: true } : {}) };
+    case "past.reset":
+      return { ok: true, reset: resetPast(peopleFile, CALLS) };
     case "past.forget": {
       const key = str(i.key, 100),
         callId = str(i.callId, 60);
@@ -91,7 +110,8 @@ export async function handle(i: Record<string, unknown>): Promise<Record<string,
       const who = str(i.who, 300);
       indexFinishedCalls({ callsDir: CALLS, file: peopleFile });
       const names = namesForCall(undefined, who);
-      const byName = names.length ? pastFactsFor(names, { file: peopleFile, max: 5 }) : [];
+      const about = [str(i.title, 120), str(i.topic, 120), str(i.goal, 200)];
+      const byName = names.length ? pastFactsFor(names, { file: peopleFile, max: 5, who, about }) : [];
       if (byName.length) return { ok: true, by: "name", facts: byName.map((f) => ({ text: f.text, at: f.at, callId: f.callId })) };
       const like = pastCallsLike(meetingWords({ title: str(i.title, 120), who, topic: str(i.topic, 120), goal: str(i.goal, 200) }), {
         file: peopleFile,

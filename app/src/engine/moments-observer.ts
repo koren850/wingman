@@ -3,8 +3,9 @@
 import { emitCard, recordLatency, noteModel, checkBook, closeCards, answerSince, type Card } from "./cards.ts";
 import { placementOf } from "./cards-v2.ts";
 import { st, callKind } from "./state.ts";
+import { chosenKind } from "../session/types.ts";
 import { onStop } from "./lifecycle.ts";
-import { S, log, sup, tracker, speakers, interview, registry, bank, observer, notesAbort } from "./boot.ts";
+import { S, log, sup, speakers, interview, registry, bank, observer, notesAbort } from "./boot.ts";
 import { nameRegex } from "../profile.ts";
 import { type ContextOutput } from "../context/build.ts";
 import { SHORTER } from "../moments/prompt.ts";
@@ -14,6 +15,7 @@ import { localCue } from "../moments/cue.ts";
 import { speedHint, speedReason, SHORT_LINE_WORDS, type SpeedCtx } from "../moments/hint.ts";
 import type { TurnFeatures } from "../moments/intake.ts";
 import type { HintLevel, Moment } from "../moments/types.ts";
+import { detect } from "../detector.ts";
 import { runMoment, type MomentDone } from "../moments/run.ts";
 import type { ParsedMoment } from "../moments/parse.ts";
 import type { ObserverWindow } from "../moments/observer.ts";
@@ -38,6 +40,7 @@ import {
   noteMomentFail,
   noteMomentSwitch,
   sayAllowed,
+  logEvidence,
   bankMomentCard,
 } from "./moments.ts";
 
@@ -212,8 +215,8 @@ async function runObserver(w: ObserverWindow): Promise<void> {
     .map((l) => l.text)
     .join(" / ")
     .slice(-400);
-  const ctx = momentContext("observer", trigger, lines);
   const question = (last?.text ?? "").slice(0, 200);
+  const ctx = momentContext("observer", trigger, lines, [], question);
   lat.reqAt = Date.now();
   noteModel(turnId, models[0]);
   let shown = false,
@@ -368,7 +371,9 @@ type ObsPresent = {
 };
 function presentObserver(m: Moment, o: ObsPresent) {
   const num = Number(o.turnId.slice(1));
-  const d = decideMoment(m, { source: "observer", turnId: num, cardId: o.cardId, lineAt: o.lineAt });
+  // Only a line that is a question can be another question. Under a statement the observer repeats an older answer, and there the topic rule must hold.
+  const asked = m.tag === "ANS" && detect(o.question).isQuestion ? o.question : undefined;
+  const d = decideMoment(m, { source: "observer", turnId: num, cardId: o.cardId, lineAt: o.lineAt, ...(asked ? { asked } : {}) });
   o.lat.value = m.value;
   if (d.action === "drop") {
     logMomentRow("moment.drop", o.turnId, "observer", d.reason, { tag: m.tag, value: m.value, aim: m.aim });
@@ -384,10 +389,11 @@ function presentObserver(m: Moment, o: ObsPresent) {
     if (!c) return logMomentRow("moment.drop", o.turnId, "observer", "unknown-bank-id", { bankId: m.bankId });
     card = bankMomentCard(c, m, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, place });
   } else if (m.tag === "STALL") {
+    const kind = chosenKind(st.m.mem);
     const gate = agencyGate({
       interview,
-      kind: tracker.kind,
-      kindIsAgency: !!tracker.kind && isAgencyKind(tracker.kind),
+      kind,
+      kindIsAgency: !!kind && isAgencyKind(kind),
       agencyTopic: isAgencyTopic(o.hintText),
       agencyRecent: Date.now() - st.turn.lastAgencyTopicAt < 60_000,
       stallEnabled: S.reflex.stall,
@@ -408,6 +414,7 @@ function presentObserver(m: Moment, o: ObsPresent) {
       log.write("events", { type: "guard", turnId: o.turnId, rule: ok.why, source: "observer" });
       return logMomentRow("moment.drop", o.turnId, "observer", ok.why ?? "guard", { tag: m.tag });
     }
+    if (m.tag === "ANS" || m.tag === "REPLY") logEvidence(o.turnId, m.say, q);
     card = momentCard(m, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, dim: chip || undefined, place });
   }
   if (chip && !card.dim) card.dim = true;

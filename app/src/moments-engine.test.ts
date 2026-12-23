@@ -561,3 +561,192 @@ test("language: a MORE line and a WHY line in the other language are dropped fro
   assert.deepEqual(card.more, ["גרסה 14 ומעלה"]);
   assert.equal(card.why, undefined);
 });
+
+test("over-promise: the switch in Settings (selfCheck.careful) turns the Check card about your own figure off", async () => {
+  await e.reset();
+  e.st.m.mem = { ...e.st.m.mem, numbers: [{ id: "n1", what: "quoted price for the whole project", value: "5000 ₪", at: 0 }] };
+  e.boot.S.selfCheck.careful = false;
+  try {
+    e.say("me", "So the quoted price for the project is 4000 ₪ in total");
+    await e.vc.advance(500);
+    assert.deepEqual(
+      e.screen().filter((c) => c.kind === "check"),
+      [],
+    );
+  } finally {
+    e.boot.S.selfCheck.careful = true;
+  }
+});
+
+test("each request ends with the language to answer in: the question's, not another line's", async () => {
+  await e.reset();
+  e.pm.reply({ role: "moment", user: /<trigger>[^<]*discount/ }, reply("SKIP", ""));
+  e.pm.reply({ role: "moment", user: /<trigger>[^<]*החבילה/ }, reply("SKIP", ""));
+  const last = async (line: string) => {
+    e.say("them", line);
+    await e.vc.advance(2500);
+    return e.pm.callsFor("moment").at(-1)!.view.user.trimEnd().split("\n").at(-1);
+  };
+  const start =
+    "The card is about the text in the trigger; earlier questions are only background. There are no bank cards for this: do not write BANK. Begin with the verdict word, no remark before it. ";
+  assert.equal(await last("Can you give us a twenty percent discount?"), start + "Write SAY, LABEL, ABOUT, WHY and MORE in English only.");
+  assert.equal(await last("כמה עולה החבילה העסקית לחודש?"), start + "Write SAY, LABEL, ABOUT, WHY and MORE in Hebrew only.");
+});
+
+test("a question of one word goes out with the line before it; a remark above a whole reply does not hide the reply", async () => {
+  await e.reset();
+  e.pm.reply({ role: "observer" }, "SKIP");
+  e.pm.reply(
+    { role: "moment", user: /<trigger>And you keep the backups for sixty days\. Correct\?<\/trigger>/ },
+    "The notes say it.\n\nANS\nVALUE: 3\nAIM: me\nCONF: high\nSAY: We check the backup terms and tell you.\n",
+  );
+  e.say("them", "And you keep the backups for sixty days.");
+  await e.vc.advance(300);
+  e.say("them", "Correct?");
+  await e.vc.advance(3000);
+  const texts = e.screen().map((c) => c.say);
+  assert.ok(texts.includes("We check the backup terms and tell you."), JSON.stringify(texts));
+});
+
+test("the line before a short question: only of the same side, and only for one or two words", async () => {
+  const { askedWith } = await import("./engine/question-moment.ts"); // after setupEngine
+  const them = (text: string) => ({ side: "them" as const, text });
+  assert.equal(askedWith("Is that right?", [them("It is $180."), them("Is that right?")]), "Is that right?");
+  assert.equal(askedWith("Correct?", [them("It is $180."), them("Correct?")]), "It is $180. Correct?");
+  assert.equal(askedWith("Correct?", [them("It is $180. Correct?")]), "It is $180. Correct?");
+  assert.equal(askedWith("Correct?", [{ side: "me", text: "I said so." }, them("Correct?")]), "Correct?");
+  const cut = [
+    { ...them("We want to move 12 sites"), at: 1000 },
+    { ...them("how much does the plan cost?"), at: 4400 },
+  ];
+  assert.equal(askedWith("how much does the plan cost?", cut), "We want to move 12 sites how much does the plan cost?");
+  assert.equal(
+    askedWith("how much does the plan cost?", [
+      { ...cut[0]!, at: 1000 },
+      { ...cut[1]!, at: 9000 },
+    ]),
+    "how much does the plan cost?",
+    "too long ago",
+  );
+  assert.equal(
+    askedWith("how much does the plan cost?", [
+      { ...cut[0]!, spk: 1 },
+      { ...cut[1]!, spk: 2 },
+    ]),
+    "how much does the plan cost?",
+    "another voice",
+  );
+  assert.equal(
+    askedWith("Correct?", [
+      { ...them("It is $180."), at: 0 },
+      { ...them("Correct?"), at: 60_000 },
+    ]),
+    "Correct?",
+    "a minute later",
+  );
+  assert.equal(askedWith("נכון?", [them("זה עולה 640 שקלים."), them("נכון?")]), "זה עולה 640 שקלים. נכון?");
+});
+
+test("the line before a short question never vouches for a price of something else", async () => {
+  for (const [before, asked, shown] of [
+    ["We already pay someone for hosting.", "And design?", false],
+    ["So hosting is $50 per month.", "Correct?", true],
+  ] as const) {
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "SKIP");
+    e.pm.reply(
+      { role: "moment", user: new RegExp(`<trigger>[^<]*${asked.replace("?", "\\?")}</trigger>`) },
+      reply("ANS", shown ? "Yes, hosting is $50 per month." : "It is $50 per month."),
+    );
+    e.say("me", "Hosting is $50 per month.");
+    await e.vc.advance(12_000);
+    e.say("them", before);
+    await e.vc.advance(300);
+    e.say("them", asked);
+    await e.vc.advance(3000);
+    assert.equal(
+      e.screen().some((c) => String(c.say).includes("$50")),
+      shown,
+      `${before} ${asked} ${JSON.stringify(e.screen().map((c) => c.say))}`,
+    );
+  }
+});
+
+test("AIM other: with one other voice a sure answer still shows; with two voices, or a name in front, it does not", async () => {
+  const run = async (spks: number[], line: string) => {
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "SKIP");
+    e.pm.reply({ role: "moment" }, "ANS\nVALUE: 3\nAIM: other\nCONF: high\nSAY: Yes, we work that way.\n");
+    for (const spk of spks) {
+      e.say("them", "We talked about the plan before.", spk);
+      await e.vc.advance(4000);
+    }
+    e.say("them", line, spks[0]!);
+    await e.vc.advance(3000);
+    return e.screen().some((c) => c.say === "Yes, we work that way.");
+  };
+  assert.equal(await run([0], "Do you work in sprints?"), true);
+  assert.equal(await run([0, 1], "Do you work in sprints?"), false);
+  assert.equal(await run([0], "Mike, do you work in sprints?"), false);
+});
+
+test("a whole answer under a taken-back card number is used when the reply was cut off after it", async () => {
+  await e.reset();
+  e.pm.reply({ role: "observer" }, "SKIP");
+  e.pm.on(
+    { role: "moment" },
+    truncate(
+      400,
+      "BANK 1\nHmm, no. There is no bank list.\n\nANS\nVALUE: 3\nAIM: me\nCONF: high\nSAY: We check the terms and tell you.\nLABEL: Terms\nMORE:\n- Incl",
+    ),
+  );
+  e.say("them", "What are the terms of the invoice process?");
+  await e.vc.advance(3000);
+  assert.ok(
+    e.screen().some((c) => c.say === "We check the terms and tell you."),
+    JSON.stringify(e.screen().map((c) => c.say)),
+  );
+});
+
+test("stall lines off: a price the model cannot back still gets a line to say, in the language of the question; another stall is logged", async () => {
+  const { S } = await import("./engine/boot.ts"); // after setupEngine
+  const before = S.reflex.stall;
+  try {
+    S.reflex.stall = false;
+    for (const [verdict, asked, shown] of [
+      ["STALL guarantee", "Which databases can the reporting tool connect to?", /^[^\u05d0-\u05ea]+$/],
+      ["STALL guarantee", "לאילו מסדי נתונים הכלי מתחבר?", /[\u05d0-\u05ea]/],
+      ["STALL other", "Which databases can the reporting tool connect to?", undefined],
+    ] as const) {
+      await e.reset();
+      e.pm.reply({ role: "observer" }, "SKIP");
+      e.pm.reply({ role: "moment" }, `${verdict}\nVALUE: 3\nAIM: me\nCONF: high\nSAY: Let me check.\n`);
+      e.say("them", asked);
+      await e.vc.advance(3000);
+      const lines = e.screen().filter((c) => c.badge === "stall");
+      assert.equal(lines.length, shown ? 1 : 0, `${verdict} ${asked}`);
+      if (shown) assert.match(String(lines[0]!.say), shown);
+      if (shown) {
+        e.say("them", asked.replace("?", " today?"));
+        await e.vc.advance(3000);
+        assert.equal(e.screen().filter((c) => c.badge === "stall" && c.turnId !== lines[0]!.turnId).length, 0, "once a minute");
+      }
+    }
+  } finally {
+    S.reflex.stall = before;
+  }
+});
+
+test("a short question in the other language after a Hebrew line still gets its answer", async () => {
+  await e.reset();
+  e.pm.reply({ role: "observer" }, "SKIP");
+  e.pm.reply({ role: "moment", user: /WordPress\?<\/trigger>/ }, reply("ANS", "כן, אנחנו עובדים עם וורדפרס כל יום."));
+  e.say("them", "אנחנו רוצים להעביר את האתר שלנו.");
+  await e.vc.advance(300);
+  e.say("them", "WordPress?");
+  await e.vc.advance(3000);
+  assert.ok(
+    e.screen().some((c) => String(c.say).includes("וורדפרס")),
+    JSON.stringify(e.screen().map((c) => c.say)),
+  );
+});

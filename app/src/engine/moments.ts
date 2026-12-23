@@ -6,6 +6,7 @@
 // The direct path (a strong hint) is in question-moment.ts, the observer path (lines without a clear question) in moments-observer.ts.
 // The model decides meaning; this file decides timing, budgets, safety and fallbacks. A hint from the old gate never silences a line.
 import { noteModel, cardSched, logDecision, type Card } from "./cards.ts";
+import { classifyFinal } from "../langwatch.ts";
 import { st, callKind } from "./state.ts";
 import {
   S,
@@ -18,7 +19,8 @@ import {
   brief,
   briefArg,
   contextNotes,
-  background,
+  ownBackground,
+  prepared,
   bank,
   intake,
   schedCfg,
@@ -45,6 +47,7 @@ import { CALLS, USER_DATA } from "../env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEmptyMemory } from "../session/types.ts";
+import { evidence, uncovered } from "../grounding.ts";
 import { guardGrounded } from "../guards.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
@@ -102,15 +105,27 @@ export function ensureSeeded(): void {
 /** The newest transcript lines as raw lines for the context builder. */
 export function rawTail(n = 40): RawLine[] {
   return transcript.slice(-n).map((l) => {
-    const name = l.ch === "them" && l.who ? speakers.current(l.who)?.name : undefined;
-    return { side: l.ch, text: l.text, ...(name ? { name } : {}) };
+    const who = l.ch === "them" ? speakers.current(l.who) : undefined;
+    return { side: l.ch, text: l.text, at: l.at, ...(who?.name ? { name: who.name } : {}), ...(who ? { spk: who.spk } : {}) };
   });
 }
 export const toCandidates = (cands: readonly { card: BankCard }[] = []): BankCandidate[] =>
   cands.slice(0, 3).map((c) => ({ id: c.card.id, title: c.card.title, say: c.card.say }));
 
-/** The input of one moment or observer call. `trigger` is the sentence that caused it. */
-export function momentContext(role: MomentRole, trigger: string, lines: RawLine[], cands: readonly BankCandidate[] = []): ContextOutput {
+/** Says which language to write in: the rules ask for the language of the question, and the small model sometimes misses it. sayAllowed then drops the
+ *  card, and the user gets no answer. The same reference as sayAllowed, and nothing for a language that langOf cannot tell apart. */
+export function languageLine(question: string, callLang: "he" | "en" | undefined = st.m.lang): string | undefined {
+  const lang = noGuardFor(question) ? undefined : (langOf(question) ?? callLang);
+  return lang && `Write SAY, LABEL, ABOUT, WHY and MORE in ${lang === "he" ? "Hebrew" : "English"} only.`;
+}
+/** The input of one moment or observer call. `trigger` is the text that caused it, `question` its newest line. */
+export function momentContext(
+  role: MomentRole,
+  trigger: string,
+  lines: RawLine[],
+  cands: readonly BankCandidate[] = [],
+  question: string = trigger,
+): ContextOutput {
   ensureSeeded();
   const m = st.m.mem;
   const frame = frameText(tracker.current);
@@ -128,6 +143,15 @@ export function momentContext(role: MomentRole, trigger: string, lines: RawLine[
     memory: m,
     rawLines: lines,
     trigger,
+    // The last thing the model reads. Without a card list it still tried BANK, took it back in words, and the answer under those words was lost.
+    ending: [
+      role === "moment" ? "The card is about the text in the trigger; earlier questions are only background." : "",
+      cands.length ? "" : "There are no bank cards for this: do not write BANK.",
+      "Begin with the verdict word, no remark before it.",
+      languageLine(question) ?? "",
+    ]
+      .filter(Boolean)
+      .join(" "),
     budgets,
     shared: sharedCtx,
   });
@@ -294,38 +318,65 @@ export function bankMomentCard(
     priority: STALL_TIER.has(c.id) || c.id.startsWith("stall-") || undefined,
   };
 }
+/** The price, date and promise guards read English and Hebrew only. A call, or a line, in another language gets no line to say. Unknown is not "other". */
+export const noGuardFor = (question: string) => st.stt.unsupportedLang || classifyFinal(question) === "latin";
 /** The model's text may be shown to the user only if it carries no price, date or promise of its own (ANS and REPLY are lines the user may say aloud). */
-export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | undefined = st.m.lang): { ok: boolean; why?: string } {
+/** `langOfLine`: the text that sets the language, when it is more than the question ("אנחנו רוצים להעביר את האתר" + "WordPress?"). */
+export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | undefined = st.m.lang, langOfLine = question): { ok: boolean; why?: string } {
   const spoken = m.tag === "ANS" || m.tag === "REPLY";
   if (spoken && leakedTag(m.say)) return { ok: false, why: "leaked-tag" };
-  if (m.tag === "ANS" && wrongLanguage(question, m.say)) return { ok: false, why: "language" };
+  if (spoken && noGuardFor(question)) return { ok: false, why: "unsupported-language" };
+  if (m.tag === "ANS" && wrongLanguage(langOfLine, m.say)) return { ok: false, why: "language" };
   // Every text card follows the language of what was asked, else of the call: a Hebrew "careful" card in an English call is noise (in a recorded run: 6% of cards).
-  const ref = langOf(question) ?? callLang;
+  const ref = langOf(langOfLine) ?? callLang;
   if (m.tag !== "ANS" && m.say && ref && wrongTextLanguage(ref, m.say)) return { ok: false, why: "language" };
   if (!spoken) return { ok: true };
   // A figure, date or promise may stay only when the user's own material states it about the same thing (grounding.ts). Anything else is still a stall.
+  if (m.tag === "ANS" && m.conf === "low" && uncovered(m.say, ownMaterial(), question)) return { ok: false, why: "guard:uncovered" };
   const own = guardGrounded(m.say, ownMaterial(), question);
   return own.ok ? { ok: true } : { ok: false, why: `guard:${own.rule}` };
 }
 /** The user's own text for this call: typed notes, the brief, background files, the facts the user or the brief gave, the prepared cards and what the user said in this call. Never what the other side said. */
 export function ownMaterial(): string {
+  return ownSources()
+    .map((s) => s.text)
+    .join("\n");
+}
+/** The same, with where each part comes from. */
+function ownSources(): { from: string; text: string }[] {
   const m = st.m.mem;
   const mine = transcript
     .slice(-80)
     .filter((l) => l.ch === "me")
     .map((l) => l.text);
+  const as = (from: string, texts: readonly string[]) => texts.filter(Boolean).map((text) => ({ from, text }));
   return [
-    ...contextNotes,
-    brief?.goal ?? "",
-    ...(brief?.notes ?? []),
-    ...(brief?.mustCover ?? []),
-    background ?? "",
-    ...m.facts.filter((f) => f.src === "brief" || f.src === "user").map((f) => f.text),
-    ...m.mustCover.map((x) => x.text),
+    ...as("notes", contextNotes),
+    ...as("plan", [brief?.goal ?? "", ...(brief?.notes ?? []), ...(brief?.mustCover ?? [])]),
+    ...as("background", [ownBackground]),
+    ...m.facts.filter((f) => f.src === "user" || (f.src === "brief" && !f.theirs)).map((f) => ({ from: `memory:${f.id}`, text: f.text })),
+    ...as(
+      "plan",
+      // the agenda Prepare's model wrote is not the user's words
+      m.mustCover.map((x) => x.text).filter((t) => !prepared?.agenda.includes(t)),
+    ),
     // the title says what a card is about ("Hosting: from $50 per month")
-    ...(bank ?? []).flatMap((c) => [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])].filter(Boolean).map((t) => (c.title ? `${c.title}: ${t}` : t))),
-    ...mine,
-  ].join("\n");
+    ...(bank ?? []).flatMap((c) =>
+      as(`prepared:${c.id}`, [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])]).map((s) => (c.title ? { ...s, text: `${c.title}: ${s.text}` } : s)),
+    ),
+    ...as("you", mine),
+  ];
+}
+/** Which of the user's own lines back the figures of a line to say. Written to events.jsonl, so a wrong figure can be traced to its source. */
+export function logEvidence(turnId: string, say: string, question: string) {
+  if (!/\p{Nd}/u.test(say)) return;
+  const sources = ownSources();
+  const found = evidence(say, ownMaterial(), question).map((e) => ({
+    ...e,
+    line: e.line.slice(0, 200),
+    from: sources.find((s) => s.text.includes(e.line))?.from ?? "",
+  }));
+  if (found.length) log.write("events", { type: "claim.backed", turnId, found });
 }
 
 // ---------------------------------------------------------------- logs and cost

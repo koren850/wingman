@@ -139,7 +139,8 @@ export async function calls(ctx: Ctx, args: string[]): Promise<Result> {
       const id = resolveId(ctx, positionals[0]);
       let s = dataLib.getCall(ctx.calls, id).callSummary;
       let generated = false;
-      if (!s && values.generate) {
+      // a summary made from the call notes (no model at the time) counts as not written yet
+      if (values.generate && (!s || s.model === "memory")) {
         if (!(await generate(ctx, id)))
           throw new CliError(
             "generate_failed",

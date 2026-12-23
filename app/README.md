@@ -2,7 +2,7 @@
 
 This is the detailed guide for the app in `app/`. For what Wingman is, requirements and install steps, read the [root README](../README.md). Problems: [TROUBLESHOOTING](../docs/TROUBLESHOOTING.md). Writing your answer cards: [PACK-FORMAT](../docs/PACK-FORMAT.md). Design: [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md). Decisions: [docs/DECISIONS.md](../docs/DECISIONS.md). Privacy: [docs/PRIVACY-AND-SECURITY.md](../docs/PRIVACY-AND-SECURITY.md). Developing: [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md). Limits: macOS and Windows (unsigned apps), English and Hebrew, needs Deepgram and Anthropic keys, costs money per call, and is not a recording or consent tool.
 
-Wingman is a live agent for client, support and team calls. It listens to a call or meeting (any kind, or just you thinking aloud), builds context as the call goes, shows cards when something needs your attention, answers questions **you** ask it, and writes notes, tips and a summary. The answer bank (your pack; an example web/hosting pack is included) is one knowledge source, used when the call is about that kind of work.
+Wingman is a live agent for client, support and team calls. It listens to a call or meeting (any kind, or just you thinking aloud), builds context as the call goes, shows cards when something needs your attention, answers questions **you** ask it, writes notes and a summary, and reminds you of the time. The answer bank (your pack; an example web/hosting pack is included) is one knowledge source, used when the call is about that kind of work.
 
 **Ask Wingman:** press **Ctrl+Opt+A**, then say your question within 10 s; the answer appears in a violet "For you" card. With `assist.answerMe: always` (default) it also answers questions you ask out loud that are clearly for it ("כמה זה 36 ועוד 42?", "מה ההבדל בין CDN ל-DNS?"), and stays quiet when you ask the other person ("מה התקציב שלכם?"). Arithmetic is computed locally, no AI.
 
@@ -19,7 +19,7 @@ Launched from the app or the terminal. Audio goes to Deepgram (and text to Anthr
 Working on the code without the app? `cd app && WINGMAN_SKIP_APP=1 pnpm install` skips the Electron download.
 
 ## Commands
-Most people start calls from the app (Home, **Quick call**). `pnpm start` runs the engine alone in a terminal (cards print there; add `pnpm overlay` for the answer window), and `pnpm call` is the terminal launcher that starts the engine and the answer window together. The rest are tools for checks and after-call work.
+Most people start calls from the app (Home, **Start a call**). `pnpm start` runs the engine alone in a terminal (cards print there; add `pnpm overlay` for the answer window), and `pnpm call` is the terminal launcher that starts the engine and the answer window together. The rest are tools for checks and after-call work.
 
 | Command | What it does |
 |---|---|
@@ -72,7 +72,7 @@ Files are user-only (umask 077). Delete calls you don't need with `pnpm purge`; 
 Decision rule: client call only if the gate passes (term recall >= 85% after one alias/keyterm rerun, or the miss is understood and accepted); otherwise self-call with `--no-ai`.
 
 ## It works for any kind of call
-Wingman does not assume a client call: it works for any kind of call. The call memory (`src/session/`, settings `memory.*`) learns the kind of call (client, support, vendor, team, consult, personal or other), its topic, goal, people and a checklist of what this kind of call should cover. This replaced the older "call frame" model call ([ADR 63](../docs/DECISIONS.md#adr-63-one-memory-the-call-frame-is-retired)), so those settings were removed. The memory feeds the answers, the **live tips** (`src/tips.ts`, settings `tips.*`: at most one small tip per two minutes), the summary (its sections follow the kind) and the answer window / dashboard (header line, `3/6` checklist). On a call that is not with a client, bank cards are weak (dimmed, the model may drop them); price / timeline / guarantee stall cards stay. A prepared meeting (the "Plan") also takes background files (.txt, .md, pasted text; .pdf when `pdftotext` is installed): `tray/attachments.cjs`. QA for this: `pnpm qa vendor-hosting team-planning consult-accountant personal-casual`.
+Wingman does not assume a client call: it works for any kind of call. The call memory (`src/session/`, settings `memory.*`) learns the kind of call (client, support, vendor, team, consult, personal or other), its topic, goal, people and a checklist of what this kind of call should cover. This replaced the older "call frame" model call ([ADR 63](../docs/DECISIONS.md#adr-63-one-memory-the-call-frame-is-retired)), so those settings were removed. The memory feeds the answers, the **live tips** (`src/tips.ts`, settings `tips.*`: at most one small tip per two minutes), the summary (its sections follow the kind) and the answer window / dashboard (header line, `3/6` checklist). On a call that is not with a client, bank cards are weak (dimmed, the model may drop them); price / timeline / guarantee stall cards stay. A prepared meeting (the "Plan") also takes background files and pasted text (which files, and whose words they count as: [User guide](../docs/USER-GUIDE.md#meeting-context-what-you-can-add)). QA for this: `pnpm qa vendor-hosting team-planning consult-accountant personal-casual`.
 
 ## Several speakers and group call mode
 **Several people on the other side.** With `stt.speakers` on (the default), the other side's voices are told apart ("Speaker 1", 2... or names taken from introductions and from the meeting's attendees). A name is only taken from an introduction when it matches an attendee or is a short intro line ("this is Zoom" does not name a voice). Rename a voice on the dashboard or with `wingman speaker <n> "<name>"` (`--clear` removes it). A rename also relabels the earlier lines, for the AI and the summary. Names live only for the call.
@@ -139,9 +139,8 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 | Label in the app | Setting | Default |
 |---|---|---|
 | AI answers to my own questions | `assist.answerMe` | always |
-| Help engine | `moments.engine` | Live reading (Classic is the fallback) |
 | Keep a memory of the call | `memory.enabled` | on |
-| Look a term up on the web | `lookup.enabled` | off |
+| Look a term up on the web (Ask tab and wingman lookup) | `lookup.enabled` | off |
 | Use the AI at all | `run.noAi` | on |
 | AI answers to the other side's questions | `reflex.allowAns` | on |
 | Start every call in quiet mode | `cards.quiet` | off |
@@ -162,7 +161,6 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 | Spend cap per call | `budget.maxUsdPerCall` | 2 USD |
 | Warn when a call costs more than | `budget.warnUsdPerCall` | 3 USD |
 | Soft AI spend cap per hour | `budget.maxLlmUsdPerHour` | 0.4 USD |
-| Most one lookup may cost | `lookup.maxUsdPerCall` | 0.05 USD |
 
 **Audio and screens**
 
@@ -170,9 +168,10 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 |---|---|---|
 | Warn me about AirPods and Bluetooth | `audio.warnBluetooth` | on |
 | Answer window goes to | `overlay.display` | secondary |
-| Language of the answer window labels | `ui.language` | auto |
+| Answer window language | `ui.language` | auto |
 | Answer window layout | `overlay.layout` | focus |
 | Show what the other side just said | `overlay.showLastLine` | on |
+| Size of the answer text | `overlay.fontPt` | 30 pt |
 | Size of the live text | `overlay.liveTextPt` | 22 pt |
 | Show answer window in screen share | `overlay.contentProtection` | off |
 
@@ -187,9 +186,11 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 
 
 Notes on a few of them:
-- `cards.focus` ("Important cards only"): a card only for a clear question to you (a question mark, a direct request, your name), at most 2 every 2 minutes. Price and date cards and the cards about what you said always show. Off: every likely question gets a card, up to `cards.maxPerMinute` (3). Interview mode ignores the limit.
+- The groups above follow the settings catalog. The window shows them on five tabs: Basics, Keys, AI and cost, Privacy and Advanced.
+- `moments.engine` (Live reading or Classic) is set in the settings file (`moments: {engine: legacy}`). The page shows its row, under Advanced, only when the file already set Classic.
+- `cards.focus` ("Important cards only"): only clear questions to you (a question mark, a direct request, your name) count. Local cards are also held to 2 every 2 minutes; live-reading cards, price and date cards and the cards about what you said are not. Off: every likely question counts. New cards are limited to `cards.maxPerMinute` (3). Interview mode ignores the limit.
 - `reflex.stall` (“Buy time” lines): off by default. Price, timeline and guarantee cards always show. `reflex.stallAfterMs` (1.8 s) is the wait before a stall line when `reflex.stall` is on; it is not on the Settings page.
-- `ui.language`: language of the answer window labels. `auto` shows Hebrew unless the speech language is English. The Wingman window itself follows the system language (English or Hebrew); **Settings, Window language** can change it.
+- `ui.language`: language of the answer window, the menu and the warnings. `auto` is the system language, and English when `stt.language` is `en`; a call started from a terminal without the app reads `auto` as Hebrew. The Wingman window itself follows the system language; **Settings, Basics, Window language** can change it, and sets `ui.language` to the same choice.
 - `privacy.askBeforeCliStart`: a call started with `wingman start` first asks you in a window in the app. Without your click the start is refused (exit 4). Practice calls never ask. Stopping a call with `--delete` always asks.
 - `privacy.requireConsentAck`: the call waits for **Start listening** before any audio is sent.
 - `overlay.allowPrimary`: lets the answer window open on the only screen. Never share that screen.
@@ -231,11 +232,12 @@ Model strings are `provider:model`. Only Anthropic is installed. For others run 
 
 ## Keys, stopping and quitting (menu-bar app)
 
-The keys are written for macOS (Ctrl+Opt). On Windows the same keys are Ctrl+Alt+... (Alt is Option).
+The keys are written for macOS (Ctrl+Opt). On Windows the same keys are Ctrl+Alt+Shift+... (Shift keeps them apart from AltGr).
 
 | Key | What it does |
 |---|---|
 | Ctrl+Opt+A | Ask Wingman: your next sentence is a question for it. The menu shows "Listening for your question…" until it is taken or times out. |
+| Ctrl+Opt+B | Hide all meeting content, or show it again. Works at any time, also before and after a call. |
 | Ctrl+Opt+N | Add a note for the AI. |
 | Ctrl+Opt+Return | Start listening. Registered only while a call is waiting ("Ask me before listening starts" on). |
 | Ctrl+Opt+C / P / R / K / L | Answer window: clear, pause, rewind, copy newest capture, More (checklist). The bar shows Ask Wingman, More and Pause; the **?** button lists all keys. |
@@ -243,14 +245,14 @@ The keys are written for macOS (Ctrl+Opt). On Windows the same keys are Ctrl+Alt
 
 **Stopping.** Stop call saves the call and writes the summary in steps (saving, summary, done); `wingman status` shows the step while it runs. "Stop and delete this call…" asks first (Cancel is the default). **Quit Wingman** during a call asks too; if you confirm it stops and saves the call first (up to 20 s), then closes.
 
-**Quick call and prepared meetings.** Home has two ways to start. **Quick call** starts right now with no Plan and never touches a prepared meeting. **Prepared meetings** is a list of Plans you wrote for specific calls (who, kind, topic, goal, notes, must-cover checklist, background files, an optional title and an optional date and time); pick one and press Start. The soonest one is highlighted ("Next: Dana at 14:30"). A prepared meeting does not expire and a call does not use it up: you can start many calls with it. Housekeeping removes a meeting only when nothing touched it for 180 days. The menu bar has Start quick call and a Start prepared meeting submenu. CLI: `wingman start --quick`, `wingman start --plan <id>`, `wingman plan list | new | set --id <id> | attach --id <id> | delete <id> --yes`. Plain `wingman start` picks a Plan only when exactly one meeting is scheduled within 30 minutes of now (no prepared meetings at all means a quick call; anything else is refused with the list). A Plan saved by an earlier version becomes one prepared meeting automatically.
+**Quick call and prepared meetings.** Home has two ways to start. **Start a call** (a quick call) starts right now with no Plan and never touches a prepared meeting. **Prepared meetings** is a list of Plans you wrote for specific calls (who, kind, topic, goal, notes, must-cover checklist, background files, an optional title and an optional date and time); pick one and press Start. The soonest one is highlighted ("Next: Dana at 14:30"). A prepared meeting does not expire and a call does not use it up: you can start many calls with it. Housekeeping removes a meeting only when nothing touched it for 180 days. The menu bar has Start quick call and a Start prepared meeting submenu. CLI: `wingman start --quick`, `wingman start --plan <id>`, `wingman plan list | new | set --id <id> | attach --id <id> | delete <id> --yes`. Plain `wingman start` picks a Plan only when exactly one meeting is scheduled within 30 minutes of now (no prepared meetings at all means a quick call; anything else is refused with the list). A Plan saved by an earlier version becomes one prepared meeting automatically.
 
 **Practice call.** The practice call uses the next prepared meeting (or the only one) and says so on the button; the meeting is kept. A practice with none (`wingman start --practice --quick`) is a plain practice.
 
 ## Answers for you (assist.*)
 | Setting | Default | What it does |
 |---|---|---|
-| `assist.answerMe` | `always` | `always`: a question you ask out loud that is for Wingman gets a "For you" card. `hotkey`: only after Ctrl+Opt+A. `off`: never, except after the key. Settings → Answers → "Answer my own questions". |
+| `assist.answerMe` | `always` | `always`: a question you ask out loud that is for Wingman gets a "For you" card. `hotkey`: only after Ctrl+Opt+A. `off`: never, except after the key. The setting is **AI answers to my own questions**. |
 | `assist.askWindowMs` | 10000 | After Ctrl+Opt+A the next thing you say within this time is for Wingman, whatever the setting. The answer window shows "Listening for your question…". |
 | `assist.themQuietMs`, `minGapMs`, `maxPerMin`, `protectThemMs` | 4 s, 4 s, 6, 5 s | Unsure cases answer only when the other side was silent 4 s (or the call is solo). At most 6 unasked answers a minute, 4 s apart. A "For you" card never lands within 5 s after a card for the other side (an asked-for answer waits instead). |
 

@@ -46,6 +46,7 @@ export async function answerAsk(d: FlowDeps, question: string): Promise<void> {
     turnId,
     badge: "me",
     forMe: true,
+    asked: true,
     source: "ai",
     question: q,
     say,
@@ -103,10 +104,10 @@ export async function showRecap(d: FlowDeps): Promise<void> {
   const turnId = `r${d.seq()}`;
   const env = d.env();
   try {
-    const r = await runRecap(env, (rc) => d.log("cards", viewRow(env.memory, rc, "ok", d.now(), true)));
+    const r = await runRecap(env, (rc) => d.log("cards", { ...viewRow(env.memory, rc, "ok", d.now(), true), turn: turnId }));
     if (r.usage) usageRow(d, "ask", turnId, r.usage, r.record);
     const ai = r.ai ? "ok" : "offline";
-    d.log("cards", viewRow(env.memory, r.recap, ai, d.now(), true));
+    d.log("cards", { ...viewRow(env.memory, r.recap, ai, d.now(), true), turn: turnId, done: true });
     const text = recapText(r.recap, d.recapLabel);
     d.log("events", {
       type: "recap.done",
@@ -133,6 +134,7 @@ const infoCard = (d: FlowDeps, turnId: string, say: string): Card => ({
   turnId,
   badge: "me",
   forMe: true,
+  asked: true,
   source: "ai",
   question: "",
   say,

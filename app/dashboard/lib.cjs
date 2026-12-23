@@ -227,7 +227,7 @@ function readSummary(dir) {
   // nextSteps[].who: the client, another name (control and bidi characters stripped), or by default the user. Hebrew labels are the stored values.
   const steps = (Array.isArray(o.nextSteps) ? o.nextSteps : [])
     .filter((n) => n && typeof n.what === "string" && n.what)
-    .slice(0, 12)
+    .slice(0, 500)
     .map((n) => ({
       who:
         n.who === "לקוח"
@@ -242,10 +242,10 @@ function readSummary(dir) {
     generatedAt: typeof o.generatedAt === "string" ? o.generatedAt : "",
     model: typeof o.model === "string" ? o.model.slice(0, 80) : "",
     summary: strs(o.summary, 6),
-    decisions: strs(o.decisions, 12),
+    decisions: strs(o.decisions, 500),
     nextSteps: steps,
-    openQuestions: strs(o.openQuestions, 12),
-    followUpEmail: typeof o.followUpEmail === "string" ? o.followUpEmail.slice(0, 3000) : "",
+    openQuestions: strs(o.openQuestions, 500),
+    followUpEmail: typeof o.followUpEmail === "string" ? o.followUpEmail.slice(0, 20000) : "",
     guardReplaced: o.guard && Number.isFinite(o.guard.replaced) ? o.guard.replaced : 0,
     costUsd: Number.isFinite(o.costUsd) ? o.costUsd : 0,
     coaching: review.cleanCoaching(o.coaching),
@@ -320,13 +320,17 @@ function getCall(callsDir, id) {
     summaryPending: summaryPending(events, !!callSummary), // the engine handed a long call's summary to a background process: it is still being written
     callFrame: readFrame(events),
     memory: memLib.afterCall(callsDir, id), // open loops and decisions from the call memory (null when the call has none)
-    transcript: read(dir, "transcript.jsonl").map((r) => ({
-      t: r.t,
-      ch: r.ch,
-      text: r.text,
-      ...(Number.isInteger(r.spk) && r.spk >= 1 && r.spk <= 20 ? { spk: r.spk } : {}),
-      ...(cleanName(r.name) ? { name: cleanName(r.name) } : {}),
-    })),
+    transcript: read(dir, "transcript.jsonl").map((r) =>
+      r.type === "gap"
+        ? { t: r.t, ch: r.side === "me" ? "me" : "them", text: "", gap: { from: Number(r.from) || 0, to: Number(r.to) || 0 } }
+        : {
+            t: r.t,
+            ch: r.ch,
+            text: r.text,
+            ...(Number.isInteger(r.spk) && r.spk >= 1 && r.spk <= 20 ? { spk: r.spk } : {}),
+            ...(cleanName(r.name) ? { name: cleanName(r.name) } : {}),
+          },
+    ),
     speakers: speakerNames(rows),
     cards: [...final.values()],
     captures: rows.filter((c) => c.type === "capture"),
@@ -366,7 +370,7 @@ function searchCalls(callsDir, q) {
     try {
       const dir = callDir(callsDir, n);
       const rows = read(dir, "transcript.jsonl");
-      const line = rows.findIndex((r) => String(r.text).toLowerCase().includes(needle));
+      const line = rows.findIndex((r) => typeof r.text === "string" && r.text.toLowerCase().includes(needle));
       if (line < 0) continue;
       const meta = readJson(dir, "call.json");
       const t0 = Date.parse(meta.startedAt) || (rows[0] && rows[0].t) || 0;
@@ -403,14 +407,17 @@ function cleanPlan(p) {
     if (typeof p[k] !== "string" || p[k].length > 1500) return null;
     o[k] = p[k].replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim();
   }
-  return PLAN_KEYS.some((k) => o[k]) ? o : null;
+  if (!PLAN_KEYS.some((k) => o[k])) return null;
+  // The meeting it came from, so deleting that meeting takes this copy too (tray/plans.cjs).
+  if (typeof p.id === "string" && /^m[0-9a-z]{6,12}$/.test(p.id)) o.id = p.id;
+  return o;
 }
 // Two plans with the same "who|goal" count as the same plan (the newer one replaces the older in the recent list).
 const planKey = (p) => (p.who + "|" + p.goal).toLowerCase();
 function recentAdd(list, plan) {
   const p = cleanPlan(plan);
   if (!p) return recentClean(list);
-  return [p, ...recentClean(list).filter((x) => planKey(x) !== planKey(p))].slice(0, RECENT_MAX);
+  return [p, ...recentClean(list).filter((x) => planKey(x) !== planKey(p) && !(p.id && x && x.id === p.id))].slice(0, RECENT_MAX);
 }
 function recentClean(raw) {
   return (Array.isArray(raw) ? raw : []).map(cleanPlan).filter(Boolean).slice(0, RECENT_MAX);

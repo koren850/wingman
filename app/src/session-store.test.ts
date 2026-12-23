@@ -67,7 +67,7 @@ test("a kill in the middle of the temp write leaves the old file whole and the s
   const full = JSON.stringify(withFact(m1, "second", 2));
   // the process died after half the bytes: only a .tmp exists, session.json was never touched
   writeFileSync(join(d, `${SESSION_FILE}.4242-1.tmp`), full.slice(0, full.length >> 1));
-  const r = loadMemory(d);
+  const r = loadMemory(d, 0, { quarantine: true });
   assert.equal(r.status, "ok");
   assert.deepEqual(r.mem, m1);
   assert.ok(!existsSync(join(d, `${SESSION_FILE}.4242-1.tmp`)));
@@ -91,7 +91,7 @@ test("corrupt file: moved to session.bad, the previous good copy is used", () =>
   saveMemory(d, m1);
   saveMemory(d, withFact(m1, "newer", 2));
   writeFileSync(join(d, SESSION_FILE), '{"v":1,"facts":[{"text":');
-  const r = loadMemory(d);
+  const r = loadMemory(d, 0, { quarantine: true });
   assert.equal(r.status, "recovered");
   assert.deepEqual(r.mem, m1);
   assert.ok(existsSync(join(d, "session.bad")));
@@ -102,7 +102,7 @@ test("corrupt file: moved to session.bad, the previous good copy is used", () =>
 test("corrupt file and no previous copy: start empty, keep the bad file", () => {
   const d = dir();
   writeFileSync(join(d, SESSION_FILE), "not json at all");
-  const r = loadMemory(d, 9);
+  const r = loadMemory(d, 9, { quarantine: true });
   assert.equal(r.status, "corrupt");
   assert.equal(r.mem.ver, 0);
   assert.ok(existsSync(join(d, "session.bad")));
@@ -138,7 +138,7 @@ test("a file that parses but breaks the schema is treated as corrupt", () => {
   }
   assert.equal(checkMemory(JSON.parse(JSON.stringify(good))).ok, true);
   writeFileSync(join(d, SESSION_FILE), JSON.stringify({ ...good, v: 2 }));
-  assert.equal(loadMemory(d).status, "corrupt");
+  assert.equal(loadMemory(d).status, "unsupported");
   rmSync(d, { recursive: true });
 });
 

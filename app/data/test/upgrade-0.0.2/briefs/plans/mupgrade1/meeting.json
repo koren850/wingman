@@ -1,0 +1,17 @@
+{
+ "id": "mupgrade1",
+ "title": "Quarterly review with Harel",
+ "who": "Harel",
+ "goal": "Agree on the renewal",
+ "kind": "vendor",
+ "topic": "Renewal terms",
+ "notes": ["Ask about the discount", "לשאול על לוח הזמנים"],
+ "mustCover": ["Delivery dates"],
+ "at": 1765000000000,
+ "createdAt": 1764000000000,
+ "updatedAt": 1764100000000,
+ "liveAt": 1764200000000,
+ "usedAt": 1764200005000,
+ "uses": 2,
+ "callId": "01KBZ0000000000000000000AA"
+}

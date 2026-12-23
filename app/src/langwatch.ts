@@ -50,6 +50,8 @@ export class LangWatch {
   readonly counts = { foreign: 0, latin: 0, notices: 0 };
   private streak: { kind: "foreign" | "latin"; times: number[] } = { kind: "foreign", times: [] };
   private shown = false;
+  /** A streak of another language is running (set with the notice, but also after the notices are used up). Cleared by two English or Hebrew lines. */
+  unsupported = false;
   private okRun = 0;
   private o: Required<LangWatchOptions>;
   constructor(opts: LangWatchOptions = {}) {
@@ -60,10 +62,13 @@ export class LangWatch {
     if (k === "neutral") return null;
     if (k === "supported") {
       this.streak.times = [];
-      if (this.shown && ++this.okRun >= 2) {
-        this.shown = false;
+      if (this.unsupported && ++this.okRun >= 2) {
+        this.unsupported = false;
         this.okRun = 0;
-        return "clear";
+        if (this.shown) {
+          this.shown = false;
+          return "clear";
+        }
       }
       return null;
     }
@@ -73,6 +78,7 @@ export class LangWatch {
     const win = k === "foreign" ? this.o.foreignWindowMs : this.o.latinWindowMs,
       need = k === "foreign" ? this.o.foreignCount : this.o.latinCount;
     this.streak.times = [...this.streak.times.filter((t) => now - t <= win), now];
+    if (this.streak.times.length >= need) this.unsupported = true;
     if (this.streak.times.length >= need && !this.shown && this.counts.notices < this.o.maxShows) {
       this.shown = true;
       this.counts.notices++;

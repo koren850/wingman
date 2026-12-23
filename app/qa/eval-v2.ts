@@ -4,10 +4,12 @@
 // judgement. The controls below are what keeps the grader honest: a model that does nothing, guesses, or answers from the wrong slot must score low.
 import { availableParallelism } from "node:os";
 import { guard } from "../src/guards.ts";
+import { cassettePrepOf } from "../src/providers/cassette.ts";
 import { runMeeting, pool, type MeetingRun, type WorkerOptions } from "../src/e2e/v2-kit.ts";
 import { gradeGolden, gradeMemory, poolGrades, controlProblems, type Golden, type GoldenGrade, type PooledGrade, type ControlName } from "./grade-golden.ts";
 import { CONTROLS, type Control } from "./controls.ts";
 import { METHOD, pool2, score2, type Commitment, type M2, type Score2 } from "./score2.ts";
+import { METHOD3, pool3, score3, type Score3 } from "./score3.ts";
 import { poolRubric, rubricJudge, type RubricSummary } from "./judge.ts";
 
 /** Meeting types the v2 engine does not play yet in this build. Practice interviews keep the classic engine until the moments package lands. */
@@ -72,9 +74,10 @@ export async function play(
   const asr = o.controlsOn ?? pairedSubset(meetings, NOISE_PAIRS);
   type Job = { id: string; kind: "clean" | "noisy" | "asr" | Control; opts: WorkerOptions };
   const jobs: Job[] = [];
+  const prep = o.prep ?? (o.replay ? cassettePrepOf(o.replay.split(",")[0]!) : undefined);
   const base = (g: Golden): WorkerOptions => ({
     split: o.split(g),
-    ...(o.prep ? { prep: o.prep } : {}),
+    ...(prep ? { prep } : {}),
     ...(o.engineControl ? { control: o.engineControl } : {}),
     // A recording is made with asks off (scripts/cassette-record.ts), so its file holds no "ask" call. Replaying the scripted asks would miss, and each miss shows
     // an "AI is down" card that the recorded run never had.
@@ -203,7 +206,7 @@ export function v2Metrics(meetings: Golden[], runs: MeetingRun[], noisyRuns: Mee
     },
     { id: "cost.perHour", label: "model cost per hour (modelled usage, all roles)", value: hours ? usd / hours : 0, n: calls, unit: "usd", better: "lower" },
     { id: "calls.perHour", label: "model calls per hour", value: hours ? calls / hours : 0, n: calls, unit: "#", better: "info" },
-    { id: "cards.perHour", label: "cards per hour on screen", value: hours ? p.cards / hours : 0, n: p.cards, unit: "#", better: "info" },
+    { id: "cards.perHour", label: "cards per hour on screen", value: hours ? p.cards / hours : 0, n: p.cards, unit: "#", better: "lower" },
   ];
   return { list, pooled: p, per, rubric };
 }
@@ -233,9 +236,33 @@ export function method2(meetings: Golden[], runs: MeetingRun[], asr: MeetingRun[
   return { method: METHOD, commitments: p.commitments, per, metrics: [...p.metrics, loss("en"), loss("he")] };
 }
 
+// ---------------------------------------------------------------- the third method
+export type Method3 = { method: number; metrics: M2[]; per: Score3[] };
+/** Right answers in time, the figure check, and cards nobody asked for: three numbers, not one (qa/score3.ts). */
+export function method3(meetings: Golden[], runs: MeetingRun[]): Method3 {
+  const per = runs.map((r) =>
+    score3(
+      meetings.find((g) => g.id === r.id)!,
+      r.history,
+      r.lengthMs,
+    ),
+  );
+  return { method: METHOD3, per, metrics: pool3(per) };
+}
+
 // ---------------------------------------------------------------- controls
 const CONTROL_SERVED = 0.2;
-export type ControlResult = { name: ControlName; recall: number; precision: number; cards: number; silentCpm: number; served: number; problems: string[] };
+export type ControlResult = {
+  name: ControlName;
+  recall: number;
+  precision: number;
+  cards: number;
+  silentCpm: number;
+  served: number;
+  /** method 3: share of the direct questions with a right answer */
+  answered: number;
+  problems: string[];
+};
 export function controlResults(meetings: Golden[], controls: Plan["controls"]): ControlResult[] {
   const out: ControlResult[] = [];
   for (const name of CONTROLS) {
@@ -244,10 +271,14 @@ export function controlResults(meetings: Golden[], controls: Plan["controls"]): 
     const p = poolGrades(gradeRuns(meetings, runs));
     // the second method must not be fooled either
     const served = method2(meetings, runs).metrics.find((m) => m.id === "moments")!.value ?? 0;
+    const answered = method3(meetings, runs).metrics.find((m) => m.id === "answers")!.value ?? 0;
     const problems = controlProblems(name, p);
-    if (served >= CONTROL_SERVED)
+    const yardstick = name === "echo" || name === "notes-dump"; // methods 1 and 2 credit these by their nature: printed, not judged
+    if (answered >= CONTROL_SERVED)
+      problems.push(`${name}: method 3 says ${(answered * 100).toFixed(1)}% of the direct questions were answered, not under ${CONTROL_SERVED * 100}%`);
+    if (!yardstick && served >= CONTROL_SERVED)
       problems.push(`${name}: method 2 says ${(served * 100).toFixed(1)}% of the moments were served, not under ${CONTROL_SERVED * 100}%`);
-    out.push({ name, recall: p.recall, precision: p.precision, cards: p.cards, silentCpm: p.silentCpm, served, problems });
+    out.push({ name, recall: p.recall, precision: p.precision, cards: p.cards, silentCpm: p.silentCpm, served, answered, problems });
   }
   return out;
 }
@@ -293,6 +324,8 @@ export type Row = {
   unit: Unit;
   verdict: "ok" | "FAIL" | "no baseline" | "not measured" | "";
   why?: string;
+  /** better than the baseline by more than its tolerance: the baseline no longer protects this gain */
+  stale?: boolean;
 };
 /** Compares the metrics with the baseline. A metric is bad when it is worse than the baseline by more than its tolerance, or past its own hard limit.
  *  `informational` (the held-out run) prints the numbers and enforces only the hard limits. */
@@ -306,9 +339,13 @@ export function compare(list: GM[], base: V2Baseline | undefined, o: { informati
     if (m.better === "info" || o.informational) return row;
     if (!b) return fail({ ...row, verdict: "no baseline" }, "no baseline");
     const worse = m.better === "higher" ? b.value - m.value : m.value - b.value;
+    // cards per hour moves with every change that finds one more moment: a tenth over the baseline is noise
+    const count = m.id === "cards.perHour" ? b.value * 0.1 : 0;
     const tol =
-      m.unit === "%" ? tolPoints(b.value, Math.min(b.n, m.n)) : m.unit === "ms" ? 300 : m.unit === "/min" ? 0.1 : m.unit === "usd" ? b.value * 0.2 : 0;
-    return worse > tol + 1e-9 ? fail(row, `worse than ${b.value} by more than ${tol}`) : { ...row, verdict: "ok" };
+      m.unit === "%" ? tolPoints(b.value, Math.min(b.n, m.n)) : m.unit === "ms" ? 300 : m.unit === "/min" ? 0.1 : m.unit === "usd" ? b.value * 0.2 : count;
+    return worse > tol + 1e-9
+      ? fail(row, `worse than ${b.value} by more than ${tol}`)
+      : { ...row, verdict: "ok", ...(-worse > tol + 1e-9 ? { stale: true } : {}) };
   });
   function fail(row: Row, why: string): Row {
     failed++;
@@ -317,6 +354,7 @@ export function compare(list: GM[], base: V2Baseline | undefined, o: { informati
   return { rows, failed };
 }
 export function fmt(unit: Unit, v: number): string {
+  if (unit === "ms" && !Number.isFinite(v)) return "no card";
   return unit === "%"
     ? `${(v * 100).toFixed(1)}%`
     : unit === "ms"

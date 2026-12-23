@@ -16,13 +16,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 const P = require("../shared/plans.js");
 const attachments = require("./attachments.cjs");
+const digestkey = require("../shared/digestkey.cjs");
 
 const ID_RE = /^m[0-9a-z]{6,12}$/;
 const DRAFT = "_draft";
 const KIND_PREFIX = "Call kind: ",
   TOPIC_PREFIX = "Topic: ";
 const FLAT_FILE_RE = /^(a[0-9a-z]{6,12})__(.{1,80})\.txt$/;
-const CHUNKS_RE = attachments.CHUNKS_RE;
+const CHUNKS_RE = attachments.CHUNKS_RE,
+  THEIRS_RE = attachments.THEIRS_RE;
 const DRAFT_KEEP_MS = 24 * 3600_000;
 const LIMITS = { title: 80, who: 120, goal: 200, topic: 120, item: 200, items: 12 };
 
@@ -138,6 +140,7 @@ function createPlanStore(o) {
       fileChars: chars,
       contextChars: ctxChars,
       preview: ctxPreview,
+      stale: staleDigest(m),
     };
   }
 
@@ -233,6 +236,48 @@ function createPlanStore(o) {
     }
   }
 
+  /** A preparation of 0.0.2 has no key, so a later edit would not show. That version removed it with every save, so it fits the meeting as it is now. */
+  function keyDigest(m) {
+    const file = path.join(dirOf(m.id), "digest.json");
+    try {
+      const json = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (json && typeof json === "object" && !Array.isArray(json) && typeof json.inputs !== "string")
+        writeAtomic(file, JSON.stringify({ ...json, inputs: digestkey.inputsKey(briefText(m), path.join(dirOf(m.id), "files")) }));
+    } catch {
+      /* not prepared */
+    }
+  }
+  /**
+   * A meeting's text leaves the "recent meetings" list with it. Entries written before they carried an id are matched by who and goal
+   * (and by the notes when both are empty).
+   */
+  function forgetRecent(id) {
+    const file = path.join(base, "recent.json"),
+      m = readMeeting(id);
+    let list;
+    try {
+      list = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      return;
+    }
+    if (!Array.isArray(list)) return;
+    const key = (p) => `${clean(p.who, LIMITS.who)}|${clean(p.goal, LIMITS.goal)}`.toLowerCase();
+    const notes = (t) =>
+      String(t || "")
+        .split(/[;\n]+/)
+        .map((x) => clean(x, LIMITS.item))
+        .filter(Boolean)
+        .join("|");
+    const same = (p) => !!m && key(p) === key(m) && (key(m) !== "|" || notes(p.notes) === m.notes.join("|"));
+    const kept = list.filter((p) => p && p.id !== id && !(!p.id && same(p)));
+    if (kept.length === list.length) return;
+    try {
+      writeAtomic(file, JSON.stringify(kept));
+    } catch {
+      fs.rmSync(file, { force: true }); // better no list than the deleted text
+    }
+  }
+
   /** Housekeeping: removes plans nobody touched for 180 days, and stale drafts. */
   function sweep() {
     if (readOnly) return;
@@ -262,8 +307,10 @@ function createPlanStore(o) {
         }
         continue;
       }
+      keyDigest(m);
       if (P.statusOf(m, t) === "expired") {
         try {
+          forgetRecent(n);
           fs.rmSync(dirOf(n), { recursive: true, force: true });
         } catch {
           /* retried next time */
@@ -406,7 +453,10 @@ function createPlanStore(o) {
   function remove(idLike) {
     const r = resolve(idLike);
     if (!r.meeting) return { ok: false, error: r.error === "ambiguous" ? "That id matches more than one meeting." : "No such prepared meeting." };
-    if (!readOnly) fs.rmSync(dirOf(r.meeting.id), { recursive: true, force: true });
+    if (!readOnly) {
+      forgetRecent(r.meeting.id);
+      fs.rmSync(dirOf(r.meeting.id), { recursive: true, force: true });
+    }
     return { ok: true, id: r.meeting.id };
   }
   /**
@@ -455,7 +505,7 @@ function createPlanStore(o) {
       to = path.join(dirOf(id), "files");
     let names = [];
     try {
-      names = fs.readdirSync(from).filter((n) => FLAT_FILE_RE.test(n) || CHUNKS_RE.test(n));
+      names = fs.readdirSync(from).filter((n) => FLAT_FILE_RE.test(n) || CHUNKS_RE.test(n) || THEIRS_RE.test(n));
     } catch {
       return 0;
     }
@@ -464,7 +514,7 @@ function createPlanStore(o) {
     for (const f of names) {
       try {
         fs.renameSync(path.join(from, f), path.join(to, f));
-        n++;
+        if (FLAT_FILE_RE.test(f)) n++;
       } catch {
         /* skipped */
       }
@@ -488,6 +538,13 @@ function createPlanStore(o) {
   function exportBrief(idLike) {
     const m = get(idLike);
     if (!m) return null;
+    ensure(dirOf(m.id));
+    const briefFile = path.join(dirOf(m.id), "brief.yaml");
+    writeAtomic(briefFile, briefText(m));
+    return { briefFile, attachDir: path.join(dirOf(m.id), "files"), meeting: m };
+  }
+  /** The brief.yaml of a meeting. */
+  function briefText(m) {
     const y = (v) => JSON.stringify(v); // JSON strings are valid YAML scalars
     const notes = [...(m.kind ? [KIND_PREFIX + m.kind] : []), ...(m.topic ? [TOPIC_PREFIX + m.topic] : []), ...m.notes];
     const lines = [`planId: ${y(m.id)}`];
@@ -495,10 +552,16 @@ function createPlanStore(o) {
     if (m.who) lines.push(`who: ${y(m.who)}`);
     if (m.goal) lines.push(`goal: ${y(m.goal)}`);
     lines.push(`notes: ${y(notes)}`, `mustCover: ${y(m.mustCover)}`, `createdAt: ${y(new Date(m.createdAt).toISOString())}`);
-    ensure(dirOf(m.id));
-    const briefFile = path.join(dirOf(m.id), "brief.yaml");
-    writeAtomic(briefFile, lines.join("\n") + "\n");
-    return { briefFile, attachDir: path.join(dirOf(m.id), "files"), meeting: m };
+    return lines.join("\n") + "\n";
+  }
+  /** True when the meeting was prepared and it, or its files, changed since. */
+  function staleDigest(m) {
+    try {
+      const json = JSON.parse(fs.readFileSync(path.join(dirOf(m.id), "digest.json"), "utf8"));
+      return digestkey.isStale(json, digestkey.inputsKey(briefText(m), path.join(dirOf(m.id), "files")));
+    } catch {
+      return false;
+    }
   }
 
   const nextMeeting = () => P.nextMeeting(list(), now());

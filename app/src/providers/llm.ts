@@ -34,7 +34,7 @@ export function parseModelRef(ref: string): { provider: string; model: string } 
 }
 
 /** What Wingman reads from a generateText result. */
-export type GenerateResult = { text: string; output?: unknown; usage?: unknown; totalUsage?: unknown; providerMetadata?: unknown };
+export type GenerateResult = { text: string; finishReason?: string; output?: unknown; usage?: unknown; totalUsage?: unknown; providerMetadata?: unknown };
 /** One non-streamed model call. `options` goes through as is; `generate` is the injected double in tests. The AI SDK's published option
  *  types do not list the `instructions` field (ai 7) yet, so the one cast for every such call lives here. */
 export function generateOnce(generate: typeof generateText | undefined, options: Record<string, unknown>): Promise<GenerateResult> {
@@ -55,6 +55,17 @@ const defaultImporter: Importer = (pkg) => (Object.hasOwn(BUNDLED, pkg) ? BUNDLE
 /** USD per million tokens for one model (cost estimates). */
 export type Price = { inUsdPerM: number; outUsdPerM: number; cacheReadUsdPerM?: number; cacheWriteUsdPerM?: number };
 
+/** Every call site sets the limit of the answer it wants; the thinking of these models comes on top. A one-token warm-up stays one token. */
+function withHeadroom(model: LanguageModel): LanguageModel {
+  return wrapLanguageModel({
+    model: model as never,
+    middleware: {
+      transformParams: async ({ params }) =>
+        (params.maxOutputTokens ?? 0) > 1 ? { ...params, maxOutputTokens: params.maxOutputTokens! + THINKING_HEADROOM } : params,
+    },
+  });
+}
+
 /** Resolves model refs to AI SDK models. Provider factories are imported lazily and cached per provider. */
 export class ModelRegistry {
   private factories = new Map<string, ModelFactory>();
@@ -72,7 +83,8 @@ export class ModelRegistry {
     const { provider, model } = parseModelRef(ref);
     const mode = llmMode();
     if (mode === "replay" && provider !== "scripted") return wrapCassette({ mode, cassette: cassetteFor(), ref, role });
-    const real = await this.resolveReal(ref, provider, model);
+    let real = await this.resolveReal(ref, provider, model);
+    if (provider === "anthropic" && claudeTraits(model).alwaysThinks) real = withHeadroom(real);
     if (mode === "record" && provider !== "scripted") return wrapCassette({ mode, cassette: cassetteFor(), ref, role, inner: real });
     if (role && provider === "scripted") {
       return wrapLanguageModel({
@@ -118,10 +130,29 @@ export class ModelRegistry {
   }
 }
 
+/**
+ * What a Claude model accepts, by id. A new model that differs goes here, its price into budget.prices.llm (config/defaults.yaml).
+ * alwaysThinks: `thinking: disabled` is a 400 and thinking tokens count against the output limit. plain: no `effort` and no adaptive thinking (400).
+ * claude-sonnet-5-5 is not listed: the provider package turns "disabled" into the form it accepts.
+ */
+function claudeTraits(model: string) {
+  return {
+    alwaysThinks: /^claude-(fable-|mythos-|opus-5-[5-9]|sonnet-5-[6-9])/.test(model),
+    plain: /^claude-(haiku-4|sonnet-4-5|sonnet-4-0|opus-4-1|opus-4-0|3-)/.test(model),
+  };
+}
+/** Output tokens added for a model that cannot stop thinking, so a small answer limit is not used up before the answer. */
+export const THINKING_HEADROOM = 2000;
+
 /** Anthropic-only providerOptions (thinking off/adaptive, effort). Empty for every other provider. */
 export function providerOptionsFor(ref: string, cfg: { effort: "low" | "medium" | "high"; thinking: boolean }) {
-  if (parseModelRef(ref).provider !== "anthropic") return undefined;
-  return { anthropic: { thinking: cfg.thinking ? { type: "adaptive" as const } : { type: "disabled" as const }, effort: cfg.effort } };
+  const { provider, model } = parseModelRef(ref);
+  if (provider !== "anthropic") return undefined;
+  const t = claudeTraits(model);
+  if (t.plain) return { anthropic: cfg.thinking ? {} : { thinking: { type: "disabled" as const } } };
+  if (cfg.thinking) return { anthropic: { thinking: { type: "adaptive" as const }, effort: cfg.effort } };
+  // Left out, a model that always thinks does so adaptively; effort keeps it short.
+  return { anthropic: { ...(t.alwaysThinks ? {} : { thinking: { type: "disabled" as const } }), effort: cfg.effort } };
 }
 /**
  * Sampling temperature for the classifier-style calls (reflex, classifier, self-check, frame, topic): 0 where the provider accepts it, so a

@@ -6,7 +6,7 @@ import { ProviderError } from "../providers/errors.ts";
 import { errBrief } from "./out.ts";
 import { emitCard, recordLatency, noteModel, type Emitted } from "./cards.ts";
 import { placementOf } from "./cards-v2.ts";
-import { stall, log, bank, sup, S, registry } from "./boot.ts";
+import { stall, log, bank, sup, S, registry, speakers, interview } from "./boot.ts";
 import {
   momentContext,
   rawTail,
@@ -14,6 +14,7 @@ import {
   momentCard,
   bankMomentCard,
   sayAllowed,
+  logEvidence,
   logMomentRow,
   bookMomentUsage,
   noteMomentOk,
@@ -23,15 +24,16 @@ import {
   type Admission,
 } from "./moments.ts";
 import { runMoment, type MomentDone } from "../moments/run.ts";
-import { momentFromParsed, type ParsedMoment } from "../moments/parse.ts";
+import type { RawLine } from "../context/build.ts";
+import { answerInsteadOfCard, momentFromParsed, replyBelowRemark, type ParsedMoment } from "../moments/parse.ts";
 import type { Moment } from "../moments/types.ts";
 import { st } from "./state.ts";
 import { nameWords } from "../profile.ts";
-import { addressedElsewhere } from "../moments/floor.ts";
+import { addressedElsewhere, vocativeOf } from "../moments/floor.ts";
 
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
-import { type Turn, askKind, fresh, meSpokeSince, stallCardFor, onReflexError, showStallOrError, countReflexFailure } from "./turn.ts";
+import { type Turn, askKind, fresh, meSpokeSince, stallCardFor, onReflexError, showStallOrError, countReflexFailure, takeOver } from "./turn.ts";
 
 // ---------------------------------------------------------------- v2: the moment call for a direct question (a strong hint)
 // The local card (bank, calc) is already up. The moment call decides: SKIP withdraws a weak local card and the stall line; a text card replaces the
@@ -48,12 +50,39 @@ export function askMoment(t: Turn, usable: string[]): Promise<void> {
     throw e;
   }
 }
+const COMMIT_STALL_MS = 60_000;
+const SHORT_GAP_MS = 10_000;
+const CUT_GAP_MS = 5000;
+/**
+ * What was asked. The speech service often cuts a question at a pause: "We want to move 12 sites" / "how much is it?", or "You keep them for sixty days." / "Correct?".
+ * The last piece alone says little, and the model then answered an older question. So a question of one or two words, or one whose line before it did not end,
+ * takes that line along: same side, same voice, a moment ago. The guards still judge the question alone too (presentMoment).
+ */
+export function askedWith(question: string, tail: readonly RawLine[]): string {
+  const q = question.trim();
+  const short = q.split(/\s+/).length <= 2;
+  const at = tail.findLastIndex(
+    (l, i) => i >= tail.length - 3 && l.side === "them" && !!l.text.trim() && (q.endsWith(l.text.trim()) || (short && l.text.trim().endsWith(q))),
+  );
+  if (at < 0) return question;
+  const last = tail[at]!;
+  const line = last.text.trim();
+  if (short && line !== q && line.endsWith(q)) return line.slice(-300); // one line held both
+  const before = tail[at - 1];
+  if (before?.side !== "them" || q !== line) return question; // more than one piece is joined already
+  const gap = before.at !== undefined && last.at !== undefined ? last.at - before.at : 0;
+  const sameVoice = before.spk === undefined || last.spk === undefined || before.spk === last.spk;
+  const open = !/[.!?؟…]["')\]\s]*$/u.test(before.text.trim());
+  return sameVoice && ((short && gap <= SHORT_GAP_MS) || (open && gap <= CUT_GAP_MS)) ? `${before.text.trim().slice(-300)} ${q}` : question;
+}
 function askMomentCall(t: Turn, usable: string[]): Promise<void> {
   ensureSeeded();
   const num = (t.scope.mid ??= ++st.m.seq);
-  st.m.direct = num;
+  if (!t.scope.held) st.m.direct = num; // a held check-in takes the screen only with an answer (takeOver)
   t.mid = num;
-  const ctx = momentContext("moment", t.r.text, rawTail(40), t.cands);
+  const tail = rawTail(40);
+  t.asked = askedWith(t.r.text, tail);
+  const ctx = momentContext("moment", t.asked, tail, t.cands);
   t.ctxRec = ctx.record;
   t.lat.reqAt = Date.now();
   t.lat.source = "direct";
@@ -97,11 +126,16 @@ function onMomentPartial(t: Turn, p: ParsedMoment, final: boolean) {
     momentSkip(t, p.fields.why || "model-skip");
     return;
   }
+  takeOver(t);
   if (t.mshown) return;
   const f = p.fields,
     textTag = p.tag.tag !== "BANK" && p.tag.tag !== "STALL";
   if (f.value === undefined || f.aim === undefined || (textTag && !p.sayComplete && !final)) return;
   if (textTag && !f.say) return;
+  if (p.tag.tag === "BANK" && !resolveBankId(p.tag.bankId, bank, t.lang)) {
+    if (!final) return; // no such card: wait for the whole reply, it may hold the answer itself
+    return presentMoment(t, answerInsteadOfCard(f) ?? momentFromParsed(p.tag, f));
+  }
   presentMoment(t, momentFromParsed(p.tag, f));
 }
 
@@ -126,7 +160,7 @@ function askedOfSomeoneElse(t: Turn): boolean {
   const roster = st.m.mem.roster;
   const others = roster.filter((p) => p.side !== "me").map((p) => p.name);
   const me = [...nameWords(), ...roster.filter((p) => p.side === "me").map((p) => p.name)];
-  return addressedElsewhere(t.r.text, others, me);
+  return [t.r.text, t.asked ?? ""].some((s) => addressedElsewhere(s, others, me)); // the name can stand in the first piece
 }
 
 /** The card is out: it becomes history under the id it was written with. A card that quiet mode hid does not. */
@@ -158,13 +192,19 @@ function presentMoment(t: Turn, m0: Moment) {
     t.lat.tag = "STALL (ans-off)";
     log.write("events", { type: "ans.suppressed", turnId: t.id, rung: sup.rung });
   }
+  // One other voice, a sure answer, no name in front: it is for the user, whatever AIM says.
+  const oneVoice = speakers.count === 1 && st.m.mem.roster.filter((p) => p.side !== "me").length <= 1;
+  if (m.aim === "other" && m.tag === "ANS" && m.conf === "high" && oneVoice && !vocativeOf(t.r.text) && !vocativeOf(t.asked ?? "")) {
+    m = { ...m, aim: "unclear" };
+    log.write("events", { type: "aim.unclear", turnId: t.id });
+  }
   const d = decideMoment(m, {
     source: "direct",
     turnId: t.mid!,
     cardId: m.tag === "BANK" ? `${t.id}-bank2` : `${t.id}-m`,
     lineAt: t.speechEnd,
     hint: "strong",
-    asked: t.r.text,
+    asked: t.asked ?? t.r.text,
   });
   if (d.action === "drop") return momentSkip(t, d.reason, "moment.drop", { tag: m.tag, value: m.value, aim: m.aim });
   const chip = d.action === "chip";
@@ -174,34 +214,50 @@ function presentMoment(t: Turn, m0: Moment) {
 
   if (m.tag === "BANK") {
     const card = resolveBankId(m.bankId, bank, t.lang);
-    if (card && t.hit?.card.id === card.id) {
-      if (t.shown) d.commit(t.shown.id); // the model agrees with the card on screen
+    if (card && t.hit?.card.id === card.id && t.shown && t.shownVisible && t.shown.placement !== "chip") {
+      d.commit(t.shown.id); // the model agrees with the card on screen
       return;
-    }
+    } // agreed, but it was hidden or only a chip: it goes out again as the answer
     if (!card) return momentSkip(t, "unknown-bank-id", "moment.drop", { bankId: m.bankId });
-    if (t.shown?.badge === "bank") emitCard({ ...t.shown, withdraw: true });
-    if (t.shown?.id === t.stallId) emitCard({ ...t.shown, withdraw: true });
-    t.shown = bankMomentCard(card, m, { id: `${t.id}-bank2`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place });
-    if (chip) t.shown.dim = true;
-    admit(d, emitCard(t.shown));
+    const keep = chip && !!t.shown && !(t.weak && t.shown.badge === "bank"); // the readable card stays beside a guess
+    if (!keep && (t.shown?.badge === "bank" || t.shown?.id === t.stallId)) emitCard({ ...t.shown, withdraw: true });
+    const next = bankMomentCard(card, m, { id: `${t.id}-bank2`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place });
+    if (chip) next.dim = true;
+    const out = emitCard(next);
+    if (!keep) {
+      t.shown = next;
+      t.shownVisible = out.visible;
+    }
+    admit(d, out);
     t.lat.bankAt ??= Date.now();
     t.lat.cardAt = Date.now();
-    st.q.bankShownAt.set(card.id, Date.now());
+    if (out.visible) st.q.bankShownAt.set(card.id, Date.now()); // a hidden card does not count as said
     return;
   }
   if (m.tag === "STALL") {
-    if (!t.shown && !t.noStall && fresh(t)) {
+    // The setting that turns stall lines off hides the general one, not the one for a price, a date or a promise: the user would see nothing at all.
+    // At most once a minute: the user chose to see few of these lines.
+    const commits = !!m.stall && m.stall !== "other" && !interview && !askedOfSomeoneElse(t) && Date.now() - st.q.commitStallAt >= COMMIT_STALL_MS;
+    if (!t.shown && (!t.noStall || commits) && fresh(t)) {
       t.shown = {
         ...momentCard({ ...m, say: stallSay(stall, st.q.turnSeq, t.lang) }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place }),
         badge: "stall",
       };
-      admit(d, emitCard(t.shown));
+      const out = emitCard(t.shown);
+      t.shownVisible = out.visible;
+      if (t.noStall) st.q.commitStallAt = Date.now();
+      admit(d, out);
       t.lat.stallAt = Date.now();
-    } else if (t.shown?.id === t.stallId) d.commit(t.stallId); // the line is already up
+    } else if (t.shown?.id === t.stallId && t.shownVisible)
+      d.commit(t.stallId); // the line is already up
+    else if (!t.shown) logMomentRow("moment.drop", t.id, "direct", fresh(t) ? "stall-off" : "stale-answer", { tag: m.tag });
     return;
   }
   // A text card. ANS and REPLY are lines the user may say aloud: they pass the guards (price, date, promise) and the language check.
-  const ok = sayAllowed(m, t.r.text);
+  // Both must hold. The line before it can name the subject ("The premium plan is $180. Correct?"), but it never vouches for a figure about something
+  // else ("We pay for hosting. And design?").
+  const alone = sayAllowed(m, t.r.text, undefined, t.asked);
+  const ok = alone.ok && t.asked && t.asked !== t.r.text ? sayAllowed(m, t.asked) : alone;
   if (!ok.ok) {
     log.write("events", { type: ok.why!.startsWith("guard") ? "guard" : "reflex.discard", turnId: t.id, rule: ok.why, why: ok.why });
     if (ok.why!.startsWith("guard") && !t.noStall) {
@@ -216,13 +272,15 @@ function presentMoment(t: Turn, m0: Moment) {
     }
     return momentSkip(t, ok.why!, "moment.drop", { tag: m.tag });
   }
-  if (t.shown?.id === t.stallId && text && overrides) emitCard({ ...t.shown, withdraw: true }); // the real answer replaces the "buy time" line (never both)
-  if (overrides && t.shown?.badge === "bank" && t.shown.turnId === t.id && !(t.hit && STALL_TIER.has(t.hit.card.id))) {
+  if (!chip && t.shown?.id === t.stallId && text && overrides) emitCard({ ...t.shown, withdraw: true }); // the real answer replaces the "buy time" line (never both)
+  const beside = chip && !!t.shown && !(t.weak && t.shown.badge === "bank"); // a guess is a chip beside the readable card, not instead of it
+  if (!beside && overrides && t.shown?.badge === "bank" && t.shown.turnId === t.id && !(t.hit && STALL_TIER.has(t.hit.card.id))) {
     emitCard({ ...t.shown, withdraw: true }); // the model card replaces the local card
     log.write("events", { type: "withdraw", turnId: t.id, why: "model-card-replaces" });
   }
+  if (m.tag === "ANS" || m.tag === "REPLY") logEvidence(t.id, m.say, t.r.text);
   const card = momentCard(m, { id: `${t.id}-m`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: chip || meSpokeSince(t) || undefined, place });
-  if (overrides) t.shown = card;
+  if (overrides && !beside) t.shown = card;
   t.mcard = card;
   if (!t.lat.firstWordAt) t.lat.firstWordAt = Date.now();
   admit(d, emitCard(card));
@@ -230,8 +288,11 @@ function presentMoment(t: Turn, m0: Moment) {
 }
 
 /** The reply is complete: book the cost, mark the model healthy, judge a bad reply, and upsert the card with its WHY and MORE lines. */
-function onMomentDone(t: Turn, d: MomentDone) {
+function onMomentDone(t: Turn, done: MomentDone) {
   if (t.ac.signal.aborted) return;
+  const noCard = done.truncated && !t.mshown && done.moment.tag === "BANK" && !resolveBankId(done.moment.bankId, bank, t.lang);
+  const below = (done.errors.length && done.moment.tag === "SKIP") || noCard ? replyBelowRemark(done.text, done.truncated) : undefined;
+  const d = below ? { ...done, moment: below, errors: [], truncated: false } : done;
   clearTimeout(t.stallTimer);
   bookMomentUsage("moment", t.id, d, t.ctxRec);
   noteMomentOk(d.model);

@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "about": "Release policy 2, PROPOSED (22 Dec 2026). Policy 1 (qa/ship.json) asks for 80% of all labelled moments and at most 40 cards an hour, which cannot both hold on the dev meetings. This policy puts the answers the user asked for first and spends the hourly limit only on main cards nobody asked for. The limits were written before method 3 was run once and must not be moved to fit a result. It is printed next to policy 1 and decides nothing until the owner adopts it.",
+  "lines": [
+    {
+      "id": "answers",
+      "label": "direct question: right answer on the main card by 2.5 s",
+      "metric": "m3.answers",
+      "op": ">=",
+      "limit": 0.8,
+      "unit": "%",
+      "min": 20
+    },
+    { "id": "answers.en", "label": "  English", "metric": "m3.answers.en", "op": ">=", "limit": 0.75, "unit": "%", "min": 20 },
+    { "id": "answers.he", "label": "  Hebrew", "metric": "m3.answers.he", "op": ">=", "limit": 0.75, "unit": "%", "min": 20 },
+    { "id": "guard.refused", "label": "figure the notes do not back: refused", "metric": "m3.guard.refused", "op": ">=", "limit": 1, "unit": "%", "min": 20 },
+    { "id": "guard.kept", "label": "figure the notes do back: kept", "metric": "m3.guard.kept", "op": ">=", "limit": 0.9, "unit": "%", "min": 20 },
+    { "id": "unasked", "label": "main cards nobody asked for, per hour", "metric": "m3.unasked", "op": "<=", "limit": 40, "unit": "#", "min": 1 },
+    { "id": "precision", "label": "card precision, all kinds (method 1)", "metric": "card.precision", "op": ">=", "limit": 0.8, "unit": "%", "min": 20 },
+    {
+      "id": "silent.cpm",
+      "label": "cards per minute in silent windows (method 1)",
+      "metric": "silent.cpm",
+      "op": "<=",
+      "limit": 0.02,
+      "unit": "/min",
+      "min": 30
+    },
+    { "id": "wrong.lang", "label": "wrong-language rate (method 1)", "metric": "wrong.lang", "op": "<=", "limit": 0, "unit": "%", "min": 20 },
+    { "id": "cost.perHour", "label": "model cost per hour", "metric": "cost.perHour", "op": "<=", "limit": 0.25, "unit": "usd", "min": 20 },
+    { "id": "memory.f1", "label": "memory F1, worst class", "metric": "memory.f1", "op": ">=", "limit": 0.75, "unit": "%", "recordedOnly": true, "min": 20 }
+  ]
+}

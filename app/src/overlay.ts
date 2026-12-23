@@ -30,7 +30,7 @@ export function overlayEnv(s: Settings): NodeJS.ProcessEnv {
   };
 }
 /** Spawns the window. Returns undefined when overlay.enabled is false. `detached` lets it outlive Ctrl+C for a short grace period (call.ts). */
-export function spawnOverlay(s: Settings, detached = false, since = 0): ChildProcess | undefined {
+export function spawnOverlay(s: Settings, detached = false, since = 0, hidden?: boolean): ChildProcess | undefined {
   if (!s.overlay.enabled) {
     console.log("(overlay.enabled is false: cards go to the terminal and cards.jsonl only)");
     return undefined;
@@ -40,7 +40,12 @@ export function spawnOverlay(s: Settings, detached = false, since = 0): ChildPro
   const p = spawn(t.cmd, t.args, {
     cwd: ROOT,
     stdio: ["pipe", "inherit", "inherit"],
-    env: { ...overlayEnv(s), WINGMAN_WATCH_PARENT: "1", ...(since ? { WINGMAN_CALL_SINCE: String(since) } : {}) },
+    env: {
+      ...overlayEnv(s),
+      WINGMAN_WATCH_PARENT: "1",
+      ...(since ? { WINGMAN_CALL_SINCE: String(since) } : {}),
+      ...(hidden === undefined ? {} : { WINGMAN_HIDE_ALL: hidden ? "1" : "" }),
+    },
     detached,
   });
   p.stdin?.on("error", () => {});

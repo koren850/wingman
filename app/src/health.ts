@@ -61,12 +61,22 @@ export function capabilities(r: Rung) {
   return { detect: r <= 3, bank: r <= 3, llm: r <= 2, ans: r <= 2, listening: r <= 4, meAns: r <= 4 };
 }
 
+/** Each cause of "no AI" has its own next step: a budget cap is not fixed by checking the internet or the key. */
+function rung3Key(reasons: string[], failKind?: string) {
+  if (!reasons.includes("no LLM provider usable")) return reasons.includes("LLM budget cap reached") ? "rung.3.cap" : "rung.3";
+  if (failKind === "auth") return "rung.3.key";
+  if (failKind === "quota" || failKind === "spend_cap") return "rung.3.credit";
+  if (failKind === "overload" || failKind === "rate") return "rung.3.busy";
+  return "rung.3";
+}
+
 /** User-facing bar text in the UI language (default Hebrew) and level. noAi alone is the user's own choice: info, not a warning. */
 export function describeRung(
   r: Rung,
   reasons: string[],
   userChoiceOnly = false,
   lang: UiLang = "he",
+  failKind?: string, // the last model failure (providers/errors.ts), for rung 3
 ): { level: "red" | "amber" | "info"; text: string } | null {
   const list = reasons.map((x) => reasonText(lang, x));
   const why = list.length ? ` (${list.join(", ")})` : "";
@@ -78,7 +88,7 @@ export function describeRung(
     case 2:
       return { level: "amber", text: ht(lang, "rung.2", { why }) };
     case 3:
-      return userChoiceOnly ? { level: "info", text: ht(lang, "rung.3.user") } : { level: "red", text: ht(lang, "rung.3", { why }) };
+      return userChoiceOnly ? { level: "info", text: ht(lang, "rung.3.user") } : { level: "red", text: ht(lang, rung3Key(reasons, failKind), { why }) };
     case 4:
       return { level: "red", text: ht(lang, "rung.4", { why }) };
     case 5:

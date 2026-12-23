@@ -102,6 +102,7 @@ async function one(spec) {
       rewind: "Control+Alt+R",
       copy: "Control+Alt+K",
       checklist: "Control+Alt+L",
+      more: "Control+Alt+M",
       ask: "Control+Alt+A",
     },
     theme,

@@ -37,10 +37,10 @@ export const st = {
   },
   /** Last time a card for the other side appeared: answers for the user must not push it off the screen. */
   cards: { lastThemCardAt: 0 },
-  /** The running answer for the other side; a new question aborts it. */
-  turn: { current: undefined as AbortController | undefined, lastAgencyTopicAt: 0 },
+  /** The running answer for the other side; a new question aborts it (`held`: left running under a short line that has no answer yet). */
+  turn: { current: undefined as AbortController | undefined, held: [] as AbortController[], lastAgencyTopicAt: 0 },
   /** Per-call state of the question path (engine/question.ts): turn counter, consecutive model failures, when each prepared card was last shown. */
-  q: { turnSeq: 0, reflexErrors: 0, bankShownAt: new Map<string, number>() },
+  q: { turnSeq: 0, reflexErrors: 0, bankShownAt: new Map<string, number>(), commitStallAt: 0 },
   /** Moment engine (engine/moments.ts, moments.engine = v2): model call counter, the newest direct and observer call (an older stream cannot show a card), the
    *  scheduler state, the call memory every model call reads (the memory updater replaces it; a failed update keeps the last good one) and the "AI paused" reason. */
   m: {
@@ -51,7 +51,7 @@ export const st = {
     obs: 0,
     sched: newSchedulerState(),
     mem: emptyMemory() as SessionMemory,
-    paused: undefined as "cap" | "down" | "net" | undefined,
+    paused: undefined as "cap" | "hour" | "down" | "net" | undefined,
     lastFailKind: undefined as string | undefined,
     lastPromiseAt: 0,
     promised: new Set<string>(),
@@ -69,10 +69,18 @@ export const st = {
     themHeard: (() => {}) as () => void,
   }, // clears the "I only hear you" banner when the other side's audio or text returns
   /** The ask window (Ctrl+Opt+A / the "ask" command). */
-  ask: { until: 0, timer: undefined as NodeJS.Timeout | undefined },
+  ask: { until: 0, since: 0, timer: undefined as NodeJS.Timeout | undefined },
   /** Answers for the user's own questions. */
-  me: { seq: 0, shown: 0, current: undefined as AbortController | undefined, lat: [] as { total: number; source: string }[] },
-  stt: { foreignDropped: 0 },
+  /** `current` = the unasked answer (`claimed` = its turn number), `forced` = the one the user asked for: only a newer ask cancels it. */
+  me: {
+    seq: 0,
+    shown: 0,
+    claimed: 0,
+    current: undefined as AbortController | undefined,
+    forced: undefined as AbortController | undefined,
+    lat: [] as { total: number; source: string }[],
+  },
+  stt: { foreignDropped: 0, unsupportedLang: false, gaps: [] as { ch: "me" | "them"; from: number; to: number }[] },
   /** Speakers mode: mic gate + echo text filter (echo.ts). */
   echo: {
     mode: startEcho,

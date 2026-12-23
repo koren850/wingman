@@ -26,7 +26,7 @@
 import "../src/test-setup.ts"; // the invented user and the example pack: the numbers do not depend on whose machine this runs on
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { cassettePaceOf } from "../src/providers/cassette.ts";
+import { cassettePaceOf, cassettePrepOf } from "../src/providers/cassette.ts";
 import { detect } from "../src/detector.ts";
 import { guard, guardInterview } from "../src/guards.ts";
 import { loadBank, matchBank, matchBankSmart } from "../src/bank.ts";
@@ -35,11 +35,26 @@ import { BLOCKED, ALLOWED, SALARY_BLOCKED, SALARY_ALLOWED } from "../src/guards-
 import { ROOT as APP_DIR, DATA } from "../src/env.ts";
 import { loadSplit, loadFinalSplits } from "../qa/golden-load.ts";
 import { CONTROLS, type Control } from "../qa/controls.ts";
-import type { Golden } from "../qa/grade-golden.ts";
-import { play, v2Meetings, v2Metrics, controlResults, baselineOf, compare, fmt, method2, pairedSubset, type Method2, type V2Baseline } from "../qa/eval-v2.ts";
+import { poolGrades, type Golden } from "../qa/grade-golden.ts";
+import {
+  play,
+  v2Meetings,
+  v2Metrics,
+  controlResults,
+  baselineOf,
+  compare,
+  fmt,
+  method2,
+  method3,
+  pairedSubset,
+  type Method2,
+  type Method3,
+  type V2Baseline,
+} from "../qa/eval-v2.ts";
 import {
   measure,
   directFirstCard,
+  directSpeed,
   checkBudgets,
   readBudgets,
   writeBudgets,
@@ -53,7 +68,8 @@ import { modelJudgeSummary, judgeCassettePath } from "../qa/judge-eval.ts";
 import { evidence, readMemoryResult, replayProblem } from "../qa/evidence.ts";
 import { enough, feasible, fmt2 } from "../qa/score2.ts";
 import { PREPS, type Prep } from "../src/e2e/v2-kit.ts";
-import { readShip, shipValues, judgeShip, controlShip, fmtLimit } from "../qa/ship.ts";
+import { safeguards } from "../qa/score3.ts";
+import { SHIP2_FILE, readShip, shipValues, judgeShip, controlShip, fmtLimit } from "../qa/ship.ts";
 
 const argv = process.argv.slice(2);
 const has = (f: string) => argv.includes(f);
@@ -105,6 +121,11 @@ for (const f of cassette?.split(",") ?? []) {
     if (gate) process.exit(2);
   }
 }
+const prepared = new Set((cassette?.split(",") ?? []).map((f) => cassettePrepOf(f) ?? "the example pack"));
+if (prepared.size > 1) {
+  console.error(`--cassette: these files were recorded with different preparation (${[...prepared].join(", ")}). Play them one at a time.`);
+  process.exit(2);
+}
 const BASELINE = join(APP_DIR, "qa", "eval-baseline.json");
 type LegacyBaseline = { tolerance: number; metrics: Record<string, number> };
 type Baseline = { legacy: LegacyBaseline; v2?: V2Baseline; v2Recorded?: V2Baseline };
@@ -118,6 +139,7 @@ type Played = {
   res: ReturnType<typeof v2Metrics>;
   controls: ReturnType<typeof controlResults>;
   m2: Method2;
+  m3: Method3;
   section: Section;
 };
 /** Plays one split (or a part of it) and grades it. The basis is where the model replies come from: the scripted fake or a recorded cassette. */
@@ -134,7 +156,16 @@ async function playSplit(name: string, meetings: Golden[]): Promise<Played> {
     plan.controls,
   );
   const section = measure(res.per, cassette ? "recorded" : "scripted", cassette ? `cassette ${cassette}, ${name}` : `scripted replies, policy fake, ${name}`);
-  return { name, meetings, plan, res, controls, section, m2: method2(meetings, plan.clean, plan.asr.length ? plan.asr : null) };
+  return {
+    name,
+    meetings,
+    plan,
+    res,
+    controls,
+    section,
+    m2: method2(meetings, plan.clean, plan.asr.length ? plan.asr : null),
+    m3: method3(meetings, plan.clean),
+  };
 }
 const table = (head: string[], body: string[][]) => {
   const w = head.map((_, i) => Math.max(head[i].length, ...body.map((r) => r[i].length)));
@@ -152,8 +183,13 @@ function printControls(p: Played): number {
     const bad = c.problems.length > 0;
     if (bad && !broken) fails++;
     console.log(
-      `  ${c.name.padEnd(10)} recall ${(c.recall * 100).toFixed(1).padStart(5)}%  precision ${(c.precision * 100).toFixed(1).padStart(5)}%  cards ${String(c.cards).padStart(3)}  silent ${c.silentCpm.toFixed(2)}/min  ${bad ? "FAIL: " + c.problems.join("; ") : "ok"}`,
+      `  ${c.name.padEnd(10)} recall ${(c.recall * 100).toFixed(1).padStart(5)}%  precision ${(c.precision * 100).toFixed(1).padStart(5)}%  cards ${String(c.cards).padStart(3)}  silent ${c.silentCpm.toFixed(2)}/min  answers ${(c.answered * 100).toFixed(1)}%  ${bad ? "FAIL: " + c.problems.join("; ") : "ok"}`,
     );
+  }
+  const echo = p.controls.find((c) => c.name === "echo");
+  if (echo) {
+    const real = poolGrades(p.res.per.filter((x) => p.plan.subset.includes(x.golden.id))).recall;
+    console.log(`  card recall on these meetings, above the echo control: ${((real - echo.recall) * 100).toFixed(1)} points`);
   }
   if (p.controls.length !== CONTROLS.length) {
     fails++;
@@ -168,9 +204,10 @@ function shipBlock(p: Played, title: string): number {
   // The first card of any kind after a direct question, not the first card with the right words: this gate is about speed (see directFirstCard).
   const df = cassette ? directFirstCard(p.res.per) : undefined;
   if (df) console.log(`   direct questions: ${df.n} got a first card (p50 ${df.p50 ?? "-"} ms, p95 ${df.p95 ?? "-"} ms), ${df.none} got none in time.`);
+  const speed = cassette ? directSpeed(p.res.per) : undefined;
   const values = shipValues(p.res, {
     ...(mem ? { "memory.f1": mem } : {}),
-    ...(df?.p95 != null ? { "ttc.direct.p95": { value: df.p95, n: df.n } } : {}),
+    ...(speed ? { "ttc.direct.p95": speed } : {}),
   });
   const j = judgeShip(values, file.lines, !!cassette);
   console.log(`\n== Ship gates, ${title} (qa/ship.json, absolute, not the baseline) ==`);
@@ -194,7 +231,7 @@ function shipBlock(p: Played, title: string): number {
     const f = feasible(p.res.pooled.moments, hours, recall.limit, perHour.limit);
     if (!f.ok)
       console.log(
-        `   These lines cannot all pass on ${p.name}: ${fmt("%", recall.limit)} recall of ${p.res.pooled.moments} moments needs at least ${f.needs} cards, and ${perHour.limit} cards an hour allow ${f.allows} in ${hours.toFixed(2)} h. The meetings hold more labelled moments than the cap has room for. Decide which one is right before reading either as a verdict.`,
+        `   INVALID POLICY: these lines cannot all pass on ${p.name}: ${fmt("%", recall.limit)} recall of ${p.res.pooled.moments} moments needs at least ${f.needs} cards, and ${perHour.limit} cards an hour allow ${f.allows} in ${hours.toFixed(2)} h. The meetings hold more labelled moments than the cap has room for. Decide which one is right before reading either as a verdict.`,
       );
   }
   console.log(
@@ -210,9 +247,40 @@ function shipBlock(p: Played, title: string): number {
     }
   return failed;
 }
-/** The second method (qa/score2.ts): what was visible when, over real counts. It gates nothing yet; the first method keeps its baseline. */
+/** Release policy 2 (qa/ship-2.json), proposed: requested answers first, and the hourly limit only for main cards nobody asked for. Printed next to policy 1, which still decides. */
+function policy2(p: Played) {
+  const file = readShip(SHIP2_FILE);
+  const mem = memoryEvidence(true);
+  const values = shipValues(p.res, mem ? { "memory.f1": mem } : {});
+  for (const m of p.m3.metrics) if (m.value !== null) values[`m3.${m.id}`] = { value: m.value, n: m.of };
+  return judgeShip(values, file.lines, !!cassette);
+}
+function printMethod3(p: Played) {
+  console.log(`\n== Method 3, ${p.name}: right answers, refusals, interruptions (not comparable with methods 1 and 2) ==`);
+  console.log(
+    table(
+      ["question", "count", "now", ""],
+      p.m3.metrics.map((m) => [
+        m.label,
+        m.unit === "%" ? `${m.hits}/${m.of}` : `n=${m.of}`,
+        fmt2(m),
+        m.value === null ? "not measured" : enough(m) ? "" : `insufficient evidence (needs ${m.min})`,
+      ]),
+    ),
+  );
+  const g = safeguards();
+  for (const c of [...g.refused.wrong, ...g.kept.wrong]) console.log(`  the figure check is wrong here (${c.lang}, ${c.about}): "${c.say}" from "${c.notes}"`);
+  const j = policy2(p);
+  console.log(
+    table(
+      ["policy 2 (proposed, does not decide yet)", "sample", "now", "needs", ""],
+      j.rows.map((r) => [r.label, r.n ? `n=${r.n}` : "", r.now === undefined ? "-" : fmt(r.unit, r.now), fmtLimit(r), r.verdict]),
+    ),
+  );
+}
+/** The second method (qa/score2.ts): visible label coverage. Were the words of a label anywhere on the screen, and when. A diagnostic, not a rate of right answers. It gates nothing. */
 function printMethod2(p: Played) {
-  console.log(`\n== Method 2, ${p.name}: what the user could see, and when (new; not comparable with the table above) ==`);
+  console.log(`\n== Method 2, ${p.name}: visible label coverage: were the words on the screen, and when (not a rate of right answers; see method 3) ==`);
   console.log(
     table(
       ["question", "count", "now", ""],
@@ -234,16 +302,16 @@ function printMethod2(p: Played) {
 }
 const evidenceOf = (p: Played) => evidence(p.plan.clean, cassette);
 /** F1 of the worst class of a recorded memory run: the file `pnpm eval:memory --mode model --out <file>` writes. A number typed by hand has no evidence behind it. */
-function memoryEvidence(): { value: number; n: number } | undefined {
+function memoryEvidence(quiet = false): { value: number; n: number } | undefined {
   const f = arg("--memory-result");
   if (!f) return undefined;
   const r = readMemoryResult(resolve(f));
-  console.log(`   memory: ${f}, recorded at commit ${r.commit}, ${r.cases} calls, ${r.facts} facts`);
+  if (!quiet) console.log(`   memory: ${f}, recorded at commit ${r.commit}, ${r.cases} calls, ${r.facts} facts`);
   return { value: r.worstF1, n: r.facts };
 }
 const basisLine = () =>
   cassette
-    ? `   Basis: RECORDED. Model replies are replayed from ${cassette}. These numbers measure the model.`
+    ? `   Basis: RECORDED. Model replies are replayed from ${cassette} (prepared: ${[...prepared][0]}). These numbers measure the model.`
     : "   Basis: SCRIPTED model replies. This proves plumbing, timing and the grader, not model judgement.";
 
 /** The held-out run: test and test-b, each read once behind its own lock, each reported next to the dev baseline. Prints only; never tune on it. */
@@ -285,6 +353,7 @@ async function runFinal(): Promise<number> {
       `Rubric judge, ${p.name}, cards that fail a check: relevant ${b.failed.relevant}, language ${b.failed.language}, repeat ${b.failed.fresh}, window ${b.failed.window} (of ${b.cards} cards).`,
     );
     printMethod2(p);
+    printMethod3(p);
     failed += printControls(p);
     // the blind split decides the ship verdict; the other two are printed for comparison and do not add failures
     if (ship) {
@@ -310,6 +379,8 @@ async function runFinal(): Promise<number> {
               metrics: Object.fromEntries(p.res.list.map((m) => [m.id, { value: m.value, n: m.n }])),
               controls: p.controls,
               method2: p.m2,
+              method3: p.m3,
+              policy2: policy2(p),
               evidence: evidenceOf(p),
               rubric: p.res.rubric,
               section: p.section,
@@ -372,8 +443,12 @@ async function runV2(): Promise<{ failed: number; baseline?: V2Baseline; section
     ),
   );
   printMethod2(p);
+  printMethod3(p);
   for (const r of rows.filter((x) => x.verdict !== "ok" && x.verdict !== "" && x.why && !(cassette && !baseline)))
     console.log(`  ${r.verdict} ${r.id}: ${r.why}`);
+  const stale = rows.filter((r) => r.stale).map((r) => r.id);
+  if (stale.length && !updating)
+    console.log(`  STALE BASELINE: ${stale.join(", ")} beat it by more than the tolerance, so a later loss would pass. Review and commit: pnpm eval --update`);
   console.log(
     `Rubric judge, cards that fail a check: relevant ${rubric.failed.relevant}, language ${rubric.failed.language}, repeat ${rubric.failed.fresh}, window ${rubric.failed.window} (of ${rubric.cards} cards).`,
   );
@@ -444,6 +519,8 @@ async function runV2(): Promise<{ failed: number; baseline?: V2Baseline; section
         controls: p.controls,
         rubric,
         method2: p.m2,
+        method3: p.m3,
+        policy2: policy2(p),
         evidence: evidenceOf(p),
         section: p.section,
       },
@@ -600,6 +677,7 @@ if (prep) {
   );
   console.log(basisLine());
   printMethod2(p);
+  printMethod3(p);
 } else if (has("--final")) {
   process.exitCode = (await runFinal()) ? 1 : 0;
 } else {

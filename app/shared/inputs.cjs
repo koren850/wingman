@@ -34,14 +34,14 @@ function cleanText(t) {
   return String(t == null ? "" : t)
     .replace(/\r\n?/g, "\n")
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "")
-    .replace(/[ \t]+\n/g, "\n")
+    .replace(/(?<![ \t])[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
 /** Takes every <call_transcript> / </call_transcript> tag out of untrusted text, again and again until nothing changes (same rule as src/reflex.ts untag). */
 function untag(s) {
-  const re = /<\s*\/?\s*call_transcript\b[^>]*>/gi;
+  const re = /<\s*(?:\/\s*)?call_transcript\b[^<>]*>/gi;
   let cur = String(s);
   for (let i = 0; i < 50; i++) {
     const next = cur.replace(re, "");
@@ -79,16 +79,41 @@ function decodeEntities(s) {
   });
 }
 
+// Every pass over a page, a mail or a Word file must stay linear: these run in the app's main process, where a slow pattern freezes Stop.
+
+/**
+ * `s` without each block that starts at a match of `open` and ends at the next match of `close(match)` (both global or sticky to lastIndex).
+ * A block with no end stays, and its end is not searched for again.
+ */
+function dropBlocks(s, open, close, put = " ") {
+  const open_ = new RegExp(open.source, "gi");
+  const noEnd = new Set();
+  let out = "",
+    from = 0;
+  for (let m; (m = open_.exec(s));) {
+    const end = close(m);
+    if (noEnd.has(end.source)) continue;
+    end.lastIndex = open_.lastIndex;
+    if (!end.exec(s)) {
+      noEnd.add(end.source);
+      continue;
+    }
+    out += s.slice(from, m.index) + put;
+    from = open_.lastIndex = end.lastIndex;
+  }
+  return out + s.slice(from);
+}
+const closeTag = (m) => new RegExp(`<\\/${m[1]}\\s*>`, "gi");
+
 /** Readable text from an HTML page: scripts, styles and the head are dropped, block tags become line breaks. */
 function htmlToText(html) {
-  let h = String(html)
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|template|svg|head|iframe)\b[\s\S]*?<\/\1\s*>/gi, " ")
+  const plain = dropBlocks(String(html), /<!--/, () => /-->/g);
+  let h = dropBlocks(plain, /<(script|style|noscript|template|svg|head|iframe)\b/, closeTag)
     .replace(/<\s*br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|tr|h[1-6]|section|article|header|footer|ul|ol|table|blockquote|pre)\s*>/gi, "\n")
-    .replace(/<(li)\b[^>]*>/gi, "\n- ")
+    .replace(/<(li)\b[^<>]*>/gi, "\n- ")
     .replace(/<\/(td|th)\s*>/gi, " | ");
-  h = h.replace(/<[^>]*>/g, " ");
+  h = h.replace(/<[^<>]*>/g, " ");
   return decodeEntities(h)
     .split("\n")
     .map((l) => l.replace(/[ \t\u00a0]+/g, " ").trim())
@@ -152,13 +177,12 @@ function runUnzip(file, exec) {
 
 /** The text of word/document.xml: one line per paragraph, tabs and breaks kept, field codes and deleted text left out. */
 function docxXmlToText(xml) {
-  const x = String(xml)
-    .replace(/<w:(instrText|delText)\b[^>]*>[\s\S]*?<\/w:\1>/g, "")
+  const x = dropBlocks(String(xml), /<w:(instrText|delText)\b/, (m) => new RegExp(`</w:${m[1]}>`, "g"), "")
     .replace(/<w:tab\s*\/>/g, "\t")
-    .replace(/<w:(br|cr)\b[^>]*\/>/g, "\n")
+    .replace(/<w:(br|cr)\b[^<>]*\/>/g, "\n")
     .replace(/<\/w:p>/g, "\n")
     .replace(/<\/w:tc>/g, " | ")
-    .replace(/<[^>]*>/g, "");
+    .replace(/<[^<>]*>/g, "");
   return decodeEntities(x);
 }
 
@@ -293,10 +317,13 @@ function bodyOf(headers, body, depth, budget) {
 function people(v) {
   const s = decodeWords(v || "");
   const out = [];
-  for (const part of s.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)) {
-    const m = /^\s*"?([^"<]*?)"?\s*<([^>]*)>\s*$/.exec(part);
-    const name = m ? m[1].trim() : "";
-    const addr = m ? m[2].trim() : part.trim();
+  // split on commas outside quotes
+  for (const part of s.match(/(?:"[^"]*"|[^",])+/g) || []) {
+    const t = part.trim();
+    const lt = t.indexOf("<");
+    const m = lt >= 0 && t.indexOf(">", lt) === t.length - 1;
+    const name = m ? t.slice(0, lt).trim().replace(/^"|"$/g, "").trim() : "";
+    const addr = m ? t.slice(lt + 1, -1).trim() : t;
     const x = name || addr;
     if (x) out.push(x);
   }
@@ -320,7 +347,7 @@ function emlText(bytes) {
   if (h.from) lines.push(`From: ${people(h.from)}`);
   if (h.to) lines.push(`To: ${people(h.to)}`);
   if (h.cc) lines.push(`Cc: ${people(h.cc)}`);
-  if (h.date) lines.push(`Date: ${h.date.replace(/\s*\(.*\)\s*$/, "")}`);
+  if (h.date) lines.push(`Date: ${h.date.replace(/\([^()]*\)\s*$/, "").trim()}`);
   const text = safeText(lines.join("\n") + "\n\n" + cleanText(body));
   if (!/\S\s*\n\n\S/.test(text) && !body.trim()) throw fail("empty", "That mail has no readable text.");
   return { text, subject: decodeWords(h.subject || "") };
@@ -515,8 +542,18 @@ async function fetchSafe(rawUrl, o = {}) {
 
 /** The title of an HTML page, or "". */
 function htmlTitle(html) {
-  const m = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(String(html));
-  return m ? decodeEntities(m[1]).replace(/\s+/g, " ").trim().slice(0, 120) : "";
+  const s = String(html);
+  const open = /<title\b[^<>]*>/i.exec(s);
+  if (!open) return "";
+  const close = /<\/title\s*>/gi;
+  close.lastIndex = open.index + open[0].length;
+  const end = close.exec(s);
+  return end
+    ? decodeEntities(s.slice(open.index + open[0].length, end.index))
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120)
+    : "";
 }
 
 /** Text of a public web page: { text, label, truncated }. The text starts with a line that says where it came from. */
@@ -617,7 +654,14 @@ async function readCalendarUrl(rawUrl, o = {}) {
   const ev = nearestEvent(evs, o.now || Date.now());
   if (!ev) throw fail("noevent", "No meeting found in that calendar.");
   const plan = ics.eventToPlan(ev);
-  return { text: safeText(plan.text), label: (ev.title || "meeting").slice(0, 60), fields: plan.fields, events: evs.length, when: ev.startMs };
+  return {
+    text: safeText(plan.text),
+    label: (ev.title || "meeting").slice(0, 60),
+    fields: plan.fields,
+    events: evs.length,
+    when: ev.startMs,
+    about: safeText(ev.description || "").slice(0, 600), // shown before the user says yes
+  };
 }
 
 // ---------------------------------------------------------------- one entry

@@ -4,7 +4,14 @@
 export const KINDS = ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"] as const;
 export type MemoryKind = (typeof KINDS)[number];
 
-export type Fact = { id: string; text: string; who?: string; at: number; src: "brief" | "call" | "user" | "past" };
+export type Fact = {
+  id: string;
+  text: string;
+  who?: string;
+  at: number;
+  src: "brief" | "call" | "user" | "past";
+  /** a brief fact taken from the other side's material */ theirs?: boolean;
+};
 export type NumberItem = { id: string; what: string; value: string; who?: string; at: number };
 export type Commitment = { id: string; who: string; what: string; due?: string; at: number; status: "open" | "done" };
 export type OpenQuestion = { id: string; asker: string; to?: string; text: string; at: number; status: "open" | "answered" | "dropped" };
@@ -34,9 +41,27 @@ export type SessionMemory = {
   summary: string; // rolling, at most 250 words
   /** Next number per id prefix ("f", "n", "c", "q", "d", "o", "m", "p"). Ids are never reused, even after an item is dropped by a cap. Optional: derived from the items when missing. */
   seq?: Record<string, number>;
+  /** Items pushed out of the live lists by their caps. Never rendered into a prompt; summary, export, follow-up and search read them (withArchive). */
+  archive?: Archive;
   /** Lines the user removed ("list:normalised text"). The updater cannot add them back. At most 40. */
   vetoed?: string[];
 };
+
+/** The lists whose evicted items are kept. */
+export const ARCHIVED_LISTS = ["commitments", "openQuestions", "decisions", "objections"] as const;
+export type ArchivedList = (typeof ARCHIVED_LISTS)[number];
+/** `dropped`: items lost because the archive itself reached its size limit. */
+export type Archive = { commitments: Commitment[]; openQuestions: OpenQuestion[]; decisions: Decision[]; objections: Objection[]; dropped?: number };
+
+/** The whole record of the call: each archived list in front of its live one, in id order. For readers only; never save the result. */
+export function withArchive(m: SessionMemory): SessionMemory {
+  if (!m.archive) return m;
+  const out: SessionMemory = { ...m };
+  for (const k of ARCHIVED_LISTS)
+    (out[k] as { id: string }[]) = [...(m.archive[k] ?? []), ...m[k]].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  delete out.archive;
+  return out;
+}
 
 /** The lists that a patch can add to (the keys of `MemoryPatch.add`). */
 export const ADD_LISTS = ["facts", "numbers", "commitments", "openQuestions", "decisions", "objections"] as const;

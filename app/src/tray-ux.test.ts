@@ -110,7 +110,8 @@ test("practice: uses the next prepared meeting (--brief <its file>, its files fo
   assert.equal(a[a.indexOf("--brief") + 1], join(plans.dirOf(m.id), "brief.yaml"));
   assert.equal(spawned[0].opts.env.WINGMAN_ATTACH_DIR, join(plans.dirOf(m.id), "files"));
   assert.ok(a.includes("--file") && a.includes("demo"), "still the offline file mode with the demo profile");
-  assert.match(notes.find((n) => n[0] === "Practice call")![1], /Dana, Acme.*in use/);
+  assert.match(notes.find((n) => n[0] === "Practice call")![1], /prepared meeting is in use/);
+  assert.doesNotMatch(notes.find((n) => n[0] === "Practice call")![1], /Dana|Acme/, "no name on a system notification");
   spawned[0].say("consented", { id: "P1" });
   assert.equal(plans.get(m.id).status, "ready", "a practice call does not use up the meeting");
 });
