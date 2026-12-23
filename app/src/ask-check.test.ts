@@ -110,3 +110,27 @@ test("the day of another thing with a one-word name, and a price for another len
   ] as const)
     assert.equal(recallProblem(answer, source, question) === undefined, ok, `${question} ${answer}`);
 });
+
+test("the unit of a sentence with two amounts, a replaced date, and one date in two ways to write it", () => {
+  const widget = "The booking widget is €2,400 one time plus €95 a month for support.";
+  const he = "הווידג'ט עולה 2,400 ₪ חד פעמי פלוס 95 ₪ לחודש לתמיכה. ההדגמה נדחתה ל-9 באפריל מ-2 באפריל.";
+  const dates = "Tutoring in spring 2027. The mock exam is on 12-05-2027. The demo was pushed to April 9 from April 2.";
+  for (const [source, question, answer, ok] of [
+    [widget, "How much is support?", "Support is €95 a month.", true],
+    [widget, "How much is support?", "Support is €90 a month.", false],
+    ["Support is €95 a month.", "How much is support?", "Support is €95 a year.", false],
+    [he, "כמה עולה התמיכה?", "התמיכה עולה 95 ₪ לחודש.", true],
+    [he, "כמה עולה התמיכה?", "התמיכה עולה 90 ₪ לחודש.", false],
+    [he, "מתי ההדגמה?", "ההדגמה ב-9 באפריל.", true],
+    [he, "מתי ההדגמה?", "ההדגמה ב-2 באפריל.", false],
+    [he, "מתי ההדגמה היתה לפני הדחייה?", "ההדגמה היתה ב-2 באפריל.", true],
+    [dates, "When is the mock exam?", "The mock exam is on 12 May 2027.", true],
+    [dates, "When is the mock exam?", "The mock exam is on 13 May 2027.", false],
+    [dates, "When is the demo?", "The demo is on April 9.", true],
+    [dates, "When is the demo?", "The demo is on April 2.", false],
+    ["Phase 1: Jan 4 -> Jan 15", "When is phase 1?", "Phase 1 is Jan 4 to Jan 15.", true],
+    ["Phase 1: Jan 4 -> Jan 15", "When is phase 1?", "Phase 1 is on Jan 4.", false],
+    [dates, "Was the demo moved?", "Yes, it was on April 2 before.", true],
+  ] as const)
+    assert.equal(recallProblem(answer, source, question) === undefined, ok, `${question} ${answer}`);
+});

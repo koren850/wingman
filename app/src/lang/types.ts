@@ -76,6 +76,8 @@ export type ClaimWords = {
   /** The words around the old and the new figure after such a verb ("from # to #"), and before a new one alone ("to #"). */
   changedFrom: RegExp;
   changedTo: RegExp;
+  /** The new figure first ("to # from #"). */
+  changedToFrom: RegExp;
   /** The two ends of a range ("# to #", "between # and #"). */
   rangeOf: RegExp;
 
@@ -122,9 +124,9 @@ export type ClaimWords = {
   asks: RegExp;
 
   // ---- our own cost, and who pays ----
-  /** What the user pays, never the price: "hosting costs us", "we pay". */
+  /** What the user pays, never the price: "hosting costs us". */
   ownCost: RegExp;
-  /** The same in words that some people also use for their price ("our cost"): only when the notes give another price for the thing. */
+  /** The same in words that can also mean the price ("our cost") or what others get ("we pay $50 for a referral"): only when the notes give another price for the thing. */
   maybeOwnCost: RegExp;
   /** The only subject of a sentence that goes on about the last one ("we sell it for"). */
   pronoun: RegExp;
@@ -142,7 +144,10 @@ export type ClaimWords = {
   excludes: RegExp;
   /** "X is excluded", "X is not included": the thing comes before it. */
   excluded: RegExp;
-  /** Comes on top of a price ("+ VAT", "before tax"): the thing comes after it. */
+  /**
+   * Comes on top of a price: the thing comes after it. Only a tax ("+ VAT", "before tax"), or a thing with a price or a fee of its own ("+ $10 per extra site").
+   * "$99 a month plus unlimited support" is what one gets for the price.
+   */
   onTop: RegExp;
   /** The user does not have it or do it ("we do not offer X", "no X"): the thing comes after it. */
   refuses: RegExp;
@@ -150,6 +155,8 @@ export type ClaimWords = {
   refused: RegExp;
   /** A condition after such a claim ("free if you sign for a year", "for yearly plans only"). */
   onlyIf: RegExp;
+  /** It holds for everyone ("included in every plan, only by email"): what comes after it is no condition. */
+  forAll: RegExp;
   /** It is included or free only for some ("free for yearly customers, otherwise $200"). */
   otherwise: RegExp;
   /** Such a claim about someone else's offer, or not about an offer at all. */

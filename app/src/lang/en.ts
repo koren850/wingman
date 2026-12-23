@@ -42,8 +42,11 @@ const DATE = [
   // the month with its day and year is one date, so it can be compared with the notes. "10 may" is not read: "all 10 may need an update"
   /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?\b(?:,?\s+20\d\d\b)?/i,
   /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:,?\s+20\d\d\b)?/i,
+  /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?may,?\s+20\d\d\b/i, // with a year it is the month
   /\bmay\s+\d{1,2}\b|\b(?:in|of|by|until|till|since|from|early|late|mid|end of|beginning of)\s+may\b/i,
   /\b\d{1,2}(?:st|nd|rd|th)\b/i,
+  // "on 12.3." at the end of a sentence: the shared pattern does not read a day before a full stop, because "4.5." can be any number
+  /(?<=\b(?:on|until|till)\s)(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])(?=[.,](?!\d))/i,
   // weekdays, any use ("this Thursday", "see you Thursday"), quarters, vague deadlines
   /\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b/i,
   /\bQ[1-4]\b|\b(?:asap|a\.s\.a\.p|fortnight|(?:later|by|until|before|sometime|earlier) today)\b/i,
@@ -349,6 +352,7 @@ export const en: Language = {
       /\b(?:(?:was|were|is|are|has|have|had|got|been)\s+){0,2}(?:moved|postponed|delayed|rescheduled|pushed(?:\s+back|\s+out)?|shifted|brought forward|changed|raised|increased|reduced|lowered|dropped|(?:went|gone)\s+(?:up|down))\b/iu,
     changedFrom: /\bfrom\s*#\s*to\s*#$/iu,
     changedTo: /^\s*to\s*#$/iu,
+    changedToFrom: /\bto\s*#\s*from\s*#$/iu,
     rangeOf: /#\s*to\s*#$|\bbetween\s*#\s*and\s*#$/iu,
     label:
       /^(?:(?:the|our|for)\s+)?(?:client|customer|company|account|project|plan|package|tier|product|service|site|supplier|vendor|prospect|lead)(?:\s+name)?$/iu,
@@ -383,8 +387,8 @@ export const en: Language = {
       /(?<=\b(?!(?:in|on|by|of|to|from|until|till|since|before|after|and|or|this|next|last|early|mid|late|end|you|party)\b)\p{L}{1,30}\s)may\s+(?=\p{L})(?!be\s+(?:made|paid|used|split|cancell?ed)\b)|^may\s+(?:be|not)\b|\b(?:might|could|maybe|perhaps|possibly|probably|likely|tentative(?:ly)?|hopefully|not sure|unsure|should be|expect(?:ed)? to|expected|propos(?:e|es|ed|ing)|suggest(?:s|ed|ing)?|consider(?:ing)?|thinking (?:of|about)|to be confirmed|tbc|ideas?|open questions?)\b|^proposal\s*:/iu,
     asks: /^(?:(?:so|and|but|or|also)\s+)?(?:(?:can|could|should|shall|may|is|are|do|does|did|will|would)\s+(?:we|i|you|they|he|she|it|there|this|that|the|our|your)|what if|how about|what about|why not)\b/iu,
     free: /\bfree\b/iu,
-    ownCost: /\bcosts? (?:us|me)\b|\b(?:we|i) pay\b(?!\s+(?:you|back|for your)\b)|\b(?:internal|purchase|wholesale) (?:cost|price)\b|\bcost price\b/iu,
-    maybeOwnCost: /\b(?:our|my) costs?\b/iu,
+    ownCost: /\bcosts? (?:us|me)\b|\b(?:internal|purchase|wholesale) (?:cost|price)\b|\bcost price\b/iu,
+    maybeOwnCost: /\b(?:our|my) costs?\b|\b(?:we|i) pay\b/iu,
     pronoun: /\b(?:it|them|this|that)\b/iu,
     payer: /(?<![\p{L}\p{N}])(\p{Lu}[\p{L}\p{N}]+)\s+(?:pays|paid|is paying)\b/gu,
     crowd:
@@ -395,12 +399,13 @@ export const en: Language = {
     excluded:
       /\b(?:excluded|(?:not|never|no longer|\w+n['’]t)\s+(?!only\b|just\b)(?:\w+\s+){0,2}(?:included|covered|free|part of)|(?<!\b(?:no|not|never|without|\w+n['’]t)\s(?:\w+\s)?)(?:costs? extra|is extra|are extra|extra (?:charge|cost|fee)|(?:charged|billed|sold|priced) separately))\b/iu,
     onTop:
-      /(?:(?<=(?:\p{Sc}\s?\p{Nd}[\p{Nd}.,]*k?|\p{Nd}\s?\p{Sc})(?:\s*(?:\/|per|an?)\s*\p{L}+)?\s*)(?:\+|plus\b)(?![^.,;()]*\b(?:free|included)\b)|(?:\+|\b(?:plus|before|without|net of|not counting|ex(?:cl?)?))(?=\s*(?:vat|gst|(?:sales )?tax(?:es)?)\b))\s*/iu,
+      /(?:(?<=(?:\p{Sc}\s?\p{Nd}[\p{Nd}.,]*k?|\p{Nd}\s?\p{Sc})(?:\s*(?:\/|per|an?)\s*\p{L}+)?\s*)(?:\+|plus\b)(?![^.,;()]{0,60}\b(?:free|included)\b)(?=[^.,;()]{0,60}(?:\p{Sc}|\bfees?\b))|(?:\+|\b(?:plus|before|without|net of|not counting|ex(?:cl?)?))(?=\s*(?:vat|gst|(?:sales )?tax(?:es)?)\b))\s*/iu,
     refuses:
       /\b(?:do not|don['’]t|does not|doesn['’]t|never|no longer|cannot|can['’]t)\s+(?:\w+ly\s+)?(?:offer|provide|do|sell|have|give|support|handle)\s+|^\P{L}*(?:(?:sorry|and|but)\s+)?no\s+(?!(?:\S+\s+){0,2}(?:fees?|charges?|costs?|prices?|payments?|limits?|minimum|need|problem|worries|contract|commitment)\b)(?=\p{L}+(?:\s+\p{L}+){0,3}\s*(?:$|[.,(]))/iu,
     refused: /\b(?:is|are)\s+(?:(?:not|never|no longer)\s+(?:available|offered|provided|possible|supported)|unavailable)\b/iu,
     onlyIf:
       /(?<!\b(?:even|as)\s)\bif\b(?!\s+(?:you\s+|they\s+)?(?:need|want|like|needed|necessary|asked|relevant)\b)|\b(?:provided|as long as|on condition)\b|\bonly\s+(?:for|if|on|with|when|in|from|after|above|over)\b|\bonly\s*[.)]?\s*$/iu,
+    forAll: /\b(?:every|all|each|any)\b/iu,
     otherwise: /\b(?:otherwise|else)\b/iu,
     elsewhere: /\b(?:their|theirs|they)\b|\b(?:i|we|it)\s+(?:\w+\s+)?covered\b/iu,
   },

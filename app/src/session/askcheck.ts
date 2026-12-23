@@ -8,7 +8,7 @@
 //   3. "currency"  the call said $50, the answer says €50
 //   4. "subject"   the price of another thing: the call said "the renewal is $40, the setup is $50", the answer says "the renewal is $50"
 // `known` numbers and `said` statements come from the material (call, notes, files); `claims` are the statements of the answer.
-import { shareWord, statementsOf } from "../grounding.ts";
+import { isPast, mayBeSameDate, shareWord, statementsOf } from "../grounding.ts";
 import { numbersIn, signed, ungroup } from "../guards.ts";
 
 /** Statements of a text, with currency words as signs and without separators of thousands, so all three texts are compared in one form. */
@@ -74,7 +74,13 @@ export function recallProblem(reply: string, material: string, question: string,
   const other = (c: { n: string; noun: string }) =>
     counts.some((x) => shareWord([x.noun], [c.noun])) && !counts.some((x) => x.n === c.n && shareWord([x.noun], [c.noun]));
   if (!general && countsOf(claims).some((c) => !known.has(c.n) && !inQuestion.has(c.n) && other(c))) return "number";
+  /** The call replaced this figure ("moved to April 9 from April 2"): it may only be told as the old one, or with the new one ("Jan 4 to Jan 15"). */
+  const onlyReplaced = (list: Said[], claim: Said) => {
+    const withNew = (s: Said) => !!s.by && (claim.dates.some((d) => mayBeSameDate(s.by!, d)) || claim.money.some((m) => numberOf(m) === numberOf(s.by!)));
+    return list.length > 0 && list.every((s) => s.replaced && !withNew(s));
+  };
   for (const claim of claims) {
+    const tellsPast = !!claim.replaced || isPast(claim.text) || isPast(question);
     const about = [...new Set([...claim.words, ...askedWords])];
     // how many words of the answer and its question the statement has
     const closeness = (s: Said) => about.filter((w) => shareWord([w], s.words)).length;
@@ -82,11 +88,13 @@ export function recallProblem(reply: string, material: string, question: string,
     const denied = (n: string) => claim.withdrawn && inQuestion.has(n); // "$40, not $999"
     for (const day of datesOf(claim)) {
       if (!general && !denied(bare(numbersIn(day)[0] ?? "")) && !dayWasSaid(day)) return "number";
-      const same = said.filter((s) => datesOf(s).includes(day));
-      const others = said.filter((s) => s.dates.length && !datesOf(s).includes(day));
+      const gives = (s: Said) => datesOf(s).some((d) => mayBeSameDate(d, day));
+      const same = said.filter(gives);
+      const others = said.filter((s) => s.dates.length && !gives(s));
       // The day of another thing. One word more is not enough to say so, unless this day was only said about things that the answer does not name:
       // "The launch is on March 3" where the call said "we launch on March 10, the design is due on March 3".
       const elsewhere = closest(same) === 0 && same.every((s) => s.words.length);
+      if (!general && !tellsPast && onlyReplaced(same, claim)) return "subject";
       if (!general && same.length && closest(others) > (elsewhere ? 0 : closest(same) + 1)) return "subject";
     }
 
@@ -104,8 +112,9 @@ export function recallProblem(reply: string, material: string, question: string,
       // a number the speech service wrote without its currency is no contradiction
       const same = holders.filter((s) => s.money.some((m) => numberOf(m) === n && signOf(m) === signOf(figure)) || plain(s).some((f) => numberOf(f) === n));
       if (!same.length) return "currency";
-      // "$40 a year" where the call only said "$40 a month"
-      if (claim.unit && same.every((s) => s.unit && s.unit !== claim.unit)) return "subject";
+      if (!tellsPast && onlyReplaced(same, claim)) return "subject";
+      // "$40 a year" where the call only said "$40 a month". Of two amounts ("€2,400 one time plus €95 a month") nobody can say whose unit it is.
+      if (claim.unit && same.every((s) => s.unit && s.money.length === 1 && s.unit !== claim.unit)) return "subject";
       // "The renewal is $50" where the call said: renewal $40, setup $50. A price said alone ("How about $45?") may be the new one for anything.
       if (closest(others) > closest(same) && same.every((s) => s.words.length)) return "subject";
     }
