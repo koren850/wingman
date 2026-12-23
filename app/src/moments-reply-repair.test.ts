@@ -2,7 +2,7 @@
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerInsteadOfCard, parseMomentStream, parseMoment, splitInlineFields } from "./moments/parse.ts";
+import { answerInsteadOfCard, parseMomentStream, parseMoment, replyBelowRemark, splitInlineFields } from "./moments/parse.ts";
 
 // the strict parser dropped useful replies (fields on one line, no VALUE) and the model reasoned aloud on line 1.
 
@@ -77,4 +77,22 @@ test("a made-up card id with the answer written out is that answer; with no text
   assert.equal(m?.value, 3);
   assert.match(m?.say ?? "", /כלול/);
   assert.equal(answerInsteadOfCard(parseMomentStream("BANK 2\nVALUE: 3\nAIM: me", true).fields), undefined);
+});
+
+test("a whole reply under a remark is used for a direct question; a half one, or a mention of a verdict, is not", () => {
+  // what the model really wrote in two test calls
+  const en = replyBelowRemark(
+    "SAY is not in the background for weekend phone support, so I cannot state it.\n\nREPLY\nVALUE: 2\nAIM: me\nCONF: low\nSAY: Let me confirm weekend phone support before I answer.\n",
+  );
+  assert.equal(en?.tag, "REPLY");
+  assert.equal(en?.say, "Let me confirm weekend phone support before I answer.");
+  const he = replyBelowRemark("BANK\nNot a bank id, so answer with it.\n\nANS\nVALUE: 3\nAIM: me\nCONF: high\nSAY: החבילה העסקית עולה 640 שקלים לחודש.\n");
+  assert.equal(he?.tag, "ANS");
+  const back =
+    "BANK 1\nHmm, no. Wait, there is no bank list.\n\nANS\nVALUE: 3\nAIM: me\nCONF: high\nSAY: The business plan is $180 per month.\nLABEL: Plan price\nMORE:\n- Includes da";
+  assert.equal(replyBelowRemark(back, true)?.say, "The business plan is $180 per month.", "cut off after the line to say");
+  assert.equal(replyBelowRemark("Hmm.\nANS\nVALUE: 3\nAIM: me\nSAY: The business pl", true), undefined, "cut off inside it");
+  assert.equal(replyBelowRemark("I can't tell from the notes.\nANS\nVALUE: 3\n"), undefined, "no line to say");
+  assert.equal(replyBelowRemark("I would write ANS here, but the notes do not say.\nVALUE: 3\nAIM: me\nSAY: Yes.\n"), undefined, "no verdict line");
+  assert.equal(replyBelowRemark("ANS\nVALUE: 3\nAIM: me\nSAY: Yes, we do.\n"), undefined, "nothing above it: the normal path reads it");
 });

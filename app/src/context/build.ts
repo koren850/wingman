@@ -51,6 +51,8 @@ export type ContextInput = {
   rawLines: RawLine[];
   /** the sentence or question that caused this call */
   trigger: string;
+  /** One fixed instruction of our own after the trigger, the last thing the model reads (the language to answer in). Never text from the call. */
+  ending?: string;
   budgets?: Budgets;
   shared?: SharedContext;
   /** Cache markers for this call. Defaults to CACHE_POLICY[role]. */
@@ -219,9 +221,9 @@ function renderRetrieved(hits: { chunk: Chunk }[], allowance: number): { text: s
   return body ? { text: `<background_files>\n${body}</background_files>\n`, ids, sources } : { text: "", ids: [], sources: [] };
 }
 
-const renderTrigger = (t: string, allowance: number): string => {
+const renderTrigger = (t: string, allowance: number, ending = ""): string => {
   const body = esc(t).replace(/\s+/g, " ").trim();
-  const wrap = (b: string) => `\n<trigger>${b}</trigger>`;
+  const wrap = (b: string) => `\n<trigger>${b}</trigger>${ending ? `\n${ending}` : ""}`;
   if (estimateTokens(wrap("")) > allowance) return "";
   return wrap(truncateToTokens(body, allowance - estimateTokens(wrap(""))));
 };
@@ -262,7 +264,7 @@ export function buildContext(inp: ContextInput): ContextOutput {
       ? (({ text, stable, rest }) => ({ tail: text, stable, rest }))(renderTailParts(inp.rawLines, al.rawTail, pol.tailChunk))
       : { tail: "", stable: [], rest: "" }),
     role: truncateToTokens(inp.roleInstructions.trim(), al.roleInstructions),
-    trig: renderTrigger(inp.trigger, al.trigger),
+    trig: renderTrigger(inp.trigger, al.trigger, inp.ending),
   });
   // Block sizes below are counted per part, exactly as the record counts them, so "over budget" and "record.tokens" agree.
   const partsOf = (m: Made): Record<string, number> => ({

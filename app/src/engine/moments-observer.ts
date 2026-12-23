@@ -214,8 +214,8 @@ async function runObserver(w: ObserverWindow): Promise<void> {
     .map((l) => l.text)
     .join(" / ")
     .slice(-400);
-  const ctx = momentContext("observer", trigger, lines);
   const question = (last?.text ?? "").slice(0, 200);
+  const ctx = momentContext("observer", trigger, lines, [], question);
   lat.reqAt = Date.now();
   noteModel(turnId, models[0]);
   let shown = false,

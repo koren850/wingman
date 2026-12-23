@@ -417,6 +417,21 @@ export function answerInsteadOfCard(f: ParsedMoment["fields"]): Moment | undefin
   return momentFromParsed({ tag: "ANS" }, { ...f, say, ...(fit ? {} : { fit: false }) });
 }
 
+/**
+ * The model wrote a remark first and the real reply under it ("SAY is not in the notes, so ... REPLY VALUE: 2 ..."). For a direct question the complete
+ * reply is used: without it the user gets nothing. Only a whole one counts, with its own verdict line, a value, an aim and a line to say.
+ */
+export function replyBelowRemark(reply: string, truncated = false): Moment | undefined {
+  const rows = reply.split("\n");
+  if (truncated) rows.pop(); // the last line was cut; the lines before it are whole
+  for (let i = 1; i < rows.length; i++) {
+    if (!/^(?:ANS|REPLY|STALL \w+)$/.test(rows[i]!.trim())) continue;
+    const p = parseMomentStream(rows.slice(i).join("\n"), true);
+    if (!p.errors.length && p.moment && p.moment.tag !== "SKIP" && p.fields.say && p.fields.value !== undefined && p.fields.aim) return p.moment;
+  }
+  return undefined;
+}
+
 /** Convenience for a complete reply: always a valid moment. */
 export function parseMoment(reply: string): { moment: Moment; errors: SurvivedRow[] } {
   const p = parseMomentStream(reply, true);

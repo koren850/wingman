@@ -112,8 +112,20 @@ export function rawTail(n = 40): RawLine[] {
 export const toCandidates = (cands: readonly { card: BankCard }[] = []): BankCandidate[] =>
   cands.slice(0, 3).map((c) => ({ id: c.card.id, title: c.card.title, say: c.card.say }));
 
-/** The input of one moment or observer call. `trigger` is the sentence that caused it. */
-export function momentContext(role: MomentRole, trigger: string, lines: RawLine[], cands: readonly BankCandidate[] = []): ContextOutput {
+/** Says which language to write in: the rules ask for the language of the question, and the small model sometimes misses it. sayAllowed then drops the
+ *  card, and the user gets no answer. The same reference as sayAllowed, and nothing for a language that langOf cannot tell apart. */
+export function languageLine(question: string, callLang: "he" | "en" | undefined = st.m.lang): string | undefined {
+  const lang = noGuardFor(question) ? undefined : (langOf(question) ?? callLang);
+  return lang && `Write SAY, LABEL, ABOUT, WHY and MORE in ${lang === "he" ? "Hebrew" : "English"} only.`;
+}
+/** The input of one moment or observer call. `trigger` is the text that caused it, `question` its newest line. */
+export function momentContext(
+  role: MomentRole,
+  trigger: string,
+  lines: RawLine[],
+  cands: readonly BankCandidate[] = [],
+  question: string = trigger,
+): ContextOutput {
   ensureSeeded();
   const m = st.m.mem;
   const frame = frameText(tracker.current);
@@ -131,6 +143,14 @@ export function momentContext(role: MomentRole, trigger: string, lines: RawLine[
     memory: m,
     rawLines: lines,
     trigger,
+    // The last thing the model reads. Without a card list it still tried BANK, took it back in words, and the answer under those words was lost.
+    ending: [
+      cands.length ? "" : "There are no bank cards for this: do not write BANK.",
+      "Begin with the verdict word, no remark before it.",
+      languageLine(question) ?? "",
+    ]
+      .filter(Boolean)
+      .join(" "),
     budgets,
     shared: sharedCtx,
   });

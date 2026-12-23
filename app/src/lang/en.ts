@@ -279,7 +279,7 @@ export const en: Language = {
     joins: /\s+(?:and|but|while)\s+|\s+(?=(?:instead of|rather than)\s)/iu,
     link: new Set("the a an of for to with our your my their this that".split(" ")),
     generic: new Set(
-      "plan plans package packages service services product products option options website websites site sites client clients customer customers company business team project thing deal offer price quote monthly yearly annual annually weekly daily standing current starts start starting goes comes begins set full".split(
+      "plan plans package packages service services product products option options website websites site sites client clients customer customers company project thing deal offer price quote monthly yearly annual annually weekly daily standing current starts start starting goes comes begins set full".split(
         " ",
       ),
     ),

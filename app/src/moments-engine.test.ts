@@ -577,3 +577,42 @@ test("over-promise: the switch in Settings (selfCheck.careful) turns the Check c
     e.boot.S.selfCheck.careful = true;
   }
 });
+
+test("each request ends with the language to answer in: the question's, not another line's", async () => {
+  await e.reset();
+  e.pm.reply({ role: "moment", user: /<trigger>[^<]*discount/ }, reply("SKIP", ""));
+  e.pm.reply({ role: "moment", user: /<trigger>[^<]*החבילה/ }, reply("SKIP", ""));
+  const last = async (line: string) => {
+    e.say("them", line);
+    await e.vc.advance(2500);
+    return e.pm.callsFor("moment").at(-1)!.view.user.trimEnd().split("\n").at(-1);
+  };
+  const start = "There are no bank cards for this: do not write BANK. Begin with the verdict word, no remark before it. ";
+  assert.equal(await last("Can you give us a twenty percent discount?"), start + "Write SAY, LABEL, ABOUT, WHY and MORE in English only.");
+  assert.equal(await last("כמה עולה החבילה העסקית לחודש?"), start + "Write SAY, LABEL, ABOUT, WHY and MORE in Hebrew only.");
+});
+
+test("a question of one word goes out with the line before it; a remark above a whole reply does not hide the reply", async () => {
+  await e.reset();
+  e.pm.reply({ role: "observer" }, "SKIP");
+  e.pm.reply(
+    { role: "moment", user: /<trigger>And you keep the backups for sixty days\. Correct\?<\/trigger>/ },
+    "The notes say it.\n\nANS\nVALUE: 3\nAIM: me\nCONF: high\nSAY: We check the backup terms and tell you.\n",
+  );
+  e.say("them", "And you keep the backups for sixty days.");
+  await e.vc.advance(300);
+  e.say("them", "Correct?");
+  await e.vc.advance(3000);
+  const texts = e.screen().map((c) => c.say);
+  assert.ok(texts.includes("We check the backup terms and tell you."), JSON.stringify(texts));
+});
+
+test("the line before a short question: only of the same side, and only for one or two words", async () => {
+  const { askedWith } = await import("./engine/question-moment.ts"); // after setupEngine
+  const them = (text: string) => ({ side: "them" as const, text });
+  assert.equal(askedWith("Is that right?", [them("It is $180."), them("Is that right?")]), "Is that right?");
+  assert.equal(askedWith("Correct?", [them("It is $180."), them("Correct?")]), "It is $180. Correct?");
+  assert.equal(askedWith("Correct?", [them("It is $180. Correct?")]), "It is $180. Correct?");
+  assert.equal(askedWith("Correct?", [{ side: "me", text: "I said so." }, them("Correct?")]), "Correct?");
+  assert.equal(askedWith("נכון?", [them("זה עולה 640 שקלים."), them("נכון?")]), "זה עולה 640 שקלים. נכון?");
+});

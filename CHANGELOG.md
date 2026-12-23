@@ -33,6 +33,7 @@ The first public version with files to download. 0.0.2 was built and checked, bu
 - "AI paused" shows only when the AI is paused, and says why. The Focus layout keeps one important warning readable.
 - **A call that stopped early shows what was saved.** It said "Nothing was saved" and offered only Delete.
 - The Privacy page says what is sent: the sound of both sides goes to Deepgram during a call. The choice to keep it out of Deepgram's training is on that page.
+- **Fewer questions without an answer.** The AI is told which language to write in, so an answer is no longer lost because it came in the other one. "You keep them 60 days." and "Correct?" are read as one question. A good answer under a stray remark is used.
 - An answer that the AI labelled in an unexpected way is shown, not dropped. The summary lists a question or a task once.
 - The Summary tab opens with the summary and what was agreed. The key bar names the right key for More. When the AI is paused, the answer window says why.
 - The first screen says what Wingman does and how long the setup takes. The setup and review texts no longer say things that are not so, and a call that waits for you no longer says it is listening.
@@ -56,7 +57,7 @@ The first public version with files to download. 0.0.2 was built and checked, bu
 - "Catch me up" from the menu opens in the answer window and no longer stays on "loading".
 - Phone mode no longer swaps the two voices after a reconnect.
 - A badly formed web page or mail cannot freeze the app. The installed app ignores settings that are only for tests.
-- **A price of another customer.** "Acme hosting is $500" is no longer accepted when your notes only give the price for Globex, for another plan, or for another service. The same for dates: a planning call by Friday is not the delivery.
+- **A price of another customer.** "Acme hosting is $500" is no longer accepted when your notes only give the price for Globex, for another plan (also when it is called "business" or "team"), or for another service. The same for dates: a planning call by Friday is not the delivery.
 - A count that your notes contradict is held back, also when it is below 10, written as a word, or came from the question ("does it include 60?").
 - A lowest price ("from $50") is not said as the price, and an expired offer does not count.
 - The "latest answer" on Home no longer jumps back to a warning that was already resolved.

@@ -69,6 +69,8 @@ export interface Turn {
   cands?: BankCandidate[];
   mid?: number;
   ctxRec?: ContextOutput["record"];
+  /** What was asked, with the line before it when the question is only a word or two (question-moment.ts askedWith). */
+  asked?: string;
   mshown?: Moment;
   mcard?: Card;
   mskip?: boolean;

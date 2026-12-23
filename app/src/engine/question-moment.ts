@@ -24,7 +24,8 @@ import {
   type Admission,
 } from "./moments.ts";
 import { runMoment, type MomentDone } from "../moments/run.ts";
-import { answerInsteadOfCard, momentFromParsed, type ParsedMoment } from "../moments/parse.ts";
+import type { RawLine } from "../context/build.ts";
+import { answerInsteadOfCard, momentFromParsed, replyBelowRemark, type ParsedMoment } from "../moments/parse.ts";
 import type { Moment } from "../moments/types.ts";
 import { st } from "./state.ts";
 import { nameWords } from "../profile.ts";
@@ -49,12 +50,27 @@ export function askMoment(t: Turn, usable: string[]): Promise<void> {
     throw e;
   }
 }
+/**
+ * What was asked. The speech service often sends "You keep them for sixty days." and "Correct?" as two lines: the last word alone says nothing, and the
+ * model then answered an older question. So a question of one or two words takes the line of the same side before it along.
+ */
+export function askedWith(question: string, tail: readonly RawLine[]): string {
+  if (question.trim().split(/\s+/).length > 2) return question;
+  const at = tail.findLastIndex((l) => l.side === "them" && l.text.trim().endsWith(question.trim()));
+  if (at < 0) return question;
+  const line = tail[at]!.text.trim();
+  if (line !== question.trim()) return line.slice(-300); // one line held both
+  const before = tail[at - 1];
+  return before?.side === "them" ? `${before.text.trim().slice(-300)} ${line}` : question;
+}
 function askMomentCall(t: Turn, usable: string[]): Promise<void> {
   ensureSeeded();
   const num = (t.scope.mid ??= ++st.m.seq);
   if (!t.scope.held) st.m.direct = num; // a held check-in takes the screen only with an answer (takeOver)
   t.mid = num;
-  const ctx = momentContext("moment", t.r.text, rawTail(40), t.cands);
+  const tail = rawTail(40);
+  t.asked = askedWith(t.r.text, tail);
+  const ctx = momentContext("moment", t.asked, tail, t.cands);
   t.ctxRec = ctx.record;
   t.lat.reqAt = Date.now();
   t.lat.source = "direct";
@@ -214,7 +230,7 @@ function presentMoment(t: Turn, m0: Moment) {
     return;
   }
   // A text card. ANS and REPLY are lines the user may say aloud: they pass the guards (price, date, promise) and the language check.
-  const ok = sayAllowed(m, t.r.text);
+  const ok = sayAllowed(m, t.asked ?? t.r.text);
   if (!ok.ok) {
     log.write("events", { type: ok.why!.startsWith("guard") ? "guard" : "reflex.discard", turnId: t.id, rule: ok.why, why: ok.why });
     if (ok.why!.startsWith("guard") && !t.noStall) {
@@ -245,8 +261,10 @@ function presentMoment(t: Turn, m0: Moment) {
 }
 
 /** The reply is complete: book the cost, mark the model healthy, judge a bad reply, and upsert the card with its WHY and MORE lines. */
-function onMomentDone(t: Turn, d: MomentDone) {
+function onMomentDone(t: Turn, done: MomentDone) {
   if (t.ac.signal.aborted) return;
+  const below = done.errors.length && done.moment.tag === "SKIP" ? replyBelowRemark(done.text, done.truncated) : undefined;
+  const d = below ? { ...done, moment: below, errors: [], truncated: false } : done;
   clearTimeout(t.stallTimer);
   bookMomentUsage("moment", t.id, d, t.ctxRec);
   noteMomentOk(d.model);
