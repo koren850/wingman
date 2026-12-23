@@ -1429,8 +1429,7 @@
     "recap.undo": "Undo",
 
     "wiz.title": "Welcome to Wingman",
-    "wiz.lead":
-      "Wingman listens to your call and shows short answers on your screen. Setting it up takes about 10 minutes if you need new accounts.",
+    "wiz.lead": "Wingman listens to your call and shows short answers on your screen. Setting it up takes about 10 minutes if you need new accounts.",
     "wiz.progress": "Step {n} of 3",
     "wiz.step.keys": "Your two keys",
     "wiz.step.allow": "Let Wingman hear",
