@@ -196,14 +196,12 @@ test("numbersGrounded: a recalled number must be in the call", () => {
   assert.equal(numbersGrounded("No numbers here", "x"), true);
 });
 
-test("ask: answers from the memory, streams, and the prompt holds the question and the memory", async () => {
+test("ask: answers from the memory, and the prompt holds the question and the memory", async () => {
   const pm = policyModel();
   pm.reply({ role: "ask" }, "SRC: call\nANSWER: About 1,200 products, Noa said.", { chunks: 4, chunkMs: 5 });
-  const partial: string[] = [];
-  const r = await runAsk(env(pm), "how many products does the shop have?", (t) => partial.push(t));
+  const r = await runAsk(env(pm), "how many products does the shop have?");
   assert.equal(r.source, "call");
   assert.equal(r.text, "About 1,200 products, Noa said.");
-  assert.ok(partial.length >= 1);
   pm.assertPrompt({ role: "ask" }, { contains: ["how many products", "about 1,200 products", "Hosting migration"] });
 });
 

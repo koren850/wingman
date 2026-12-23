@@ -69,13 +69,12 @@ function rig(pm: PolicyModel, o: { models?: string[]; memory?: typeof mem; timeo
     seq: () => ++n,
     labels,
     recapLabel: (k) => k,
-    throttleMs: 0,
   };
   return { d, cards, rows, costs };
 }
 
 // ---------- ask: always a card ----------
-test("ask flow: a streamed answer, a done card, one cost row under role ask, an ask.done event", async () => {
+test("ask flow: one done card once the answer is checked, one cost row under role ask, an ask.done event", async () => {
   const pm = policyModel({ usage: { input: 1500, output: 25 } });
   pm.reply({ role: "ask" }, "SRC: call\nANSWER: About 1,200 products.", { chunks: 3, chunkMs: 5 });
   const r = rig(pm);
@@ -85,13 +84,30 @@ test("ask flow: a streamed answer, a done card, one cost row under role ask, an 
   assert.equal(last.done, true);
   assert.equal(last.badge, "me");
   assert.equal(last.forMe, true);
-  assert.ok(r.cards.length >= 2 && r.cards[0].done === false, "streamed updates came first");
-  assert.equal(new Set(r.cards.map((c) => c.id)).size, 1, "one card, updated");
+  assert.equal(r.cards.length, 1, "nothing of the answer shows before the check");
   assert.deepEqual(r.costs, ["ask"]);
   assert.equal(r.rows.find((x) => x.stream === "events" && x.row.type === "ask.done")?.row.ai, true);
   const u = r.rows.find((x) => x.stream === "usage")!.row;
   assert.equal(u.role, "ask");
   assert.ok((u.ctx as { role: string }).role === "ask", "the context record is logged");
+});
+
+test("ask flow: a wrong price never leaves, not even while the answer is written, wherever the chunks are cut", async () => {
+  for (const [reply, chunks] of [
+    ["SRC: call\nANSWER: The price is $999. That is for renewal of the contract next year.", 5],
+    ["SRC: call\nANSWER: The price is $999. That is for renewal of the contract next year.", 40],
+    ["SRC: call\nANSWER: מחיר החידוש הוא 999 ₪ לשנה.", 12],
+  ] as const) {
+    const pm = policyModel();
+    pm.reply({ role: "ask" }, reply, { chunks, chunkMs: 5 });
+    const r = rig(pm);
+    await answerAsk(r.d, "What is the renewal price?");
+    assert.deepEqual(
+      r.cards.map((c) => c.say),
+      ["Not in the call."],
+    );
+    assert.doesNotMatch(JSON.stringify(r.rows.filter((x) => x.stream === "cards")), /99/);
+  }
 });
 
 test("ask flow: a 529, a hang, no models and garbage each end in a card", async () => {

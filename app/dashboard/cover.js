@@ -58,13 +58,14 @@
                       onclick: () => act(() => api.stop(), T("live.stop")),
                     })
                   : null,
+                text === "hide.failed" ? btn(T("hide.again"), { id: "cover-again", icon: "eye", onclick: hide }) : null,
                 btn(T("hide.show"), { id: "cover-show", icon: "eye", onclick: show }),
               ),
             ),
           ]
         : []),
     );
-    const keep = on && wasOn && (focused === "cover-stop" || focused === "cover-show") ? focused : "";
+    const keep = on && wasOn && (focused === "cover-stop" || focused === "cover-show" || focused === "cover-again") ? focused : "";
     if (on !== wasOn || keep) {
       const f = $(keep || (on ? (running ? "cover-stop" : "cover-show") : "hide-all"));
       if (f) f.focus();
@@ -74,7 +75,7 @@
   /** Covers this window at once; the controller then tells the answer window. If that fails the page stays covered and says so. */
   function hide() {
     asked = true;
-    draw(last);
+    draw(last && last.hideAll ? { ...last, hideState: "pending" } : last); // again after a failure: a new wait
     return Promise.resolve(api.hideAll(true)).catch(() => draw({ ...last, hideAll: true, hideState: "failed" }));
   }
   function show() {

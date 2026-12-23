@@ -243,9 +243,11 @@ section("Budget and data hygiene");
   old
     ? warn(
         `${old} saved call(s) older than ${S.privacy.retentionDays} days`,
-        IS_APP ? "delete the old calls in the Wingman window (Calls tab)" : `pnpm purge --older-than ${S.privacy.retentionDays}`,
+        IS_APP
+          ? "nothing is deleted by itself: delete old calls in the Wingman window (Calls tab)"
+          : `nothing is deleted by itself: pnpm purge --older-than ${S.privacy.retentionDays}`,
       )
-    : ok("no calls past retention");
+    : ok(`no saved calls older than ${S.privacy.retentionDays} days`);
   // Soft hourly AI cap (moment engine). Estimates: typical about 0.09 USD an hour, a busy hour about 0.20 USD.
   {
     const cap = S.budget.maxLlmUsdPerHour,
