@@ -278,6 +278,11 @@ export const en: Language = {
     current: /\b(?:correction|corrected|updated?|actually|changed to|now|new price)\b/iu,
     joins: /\s+(?:and|but|while)\s+|\s+(?=(?:instead of|rather than)\s)/iu,
     link: new Set("the a an of for to with our your my their this that".split(" ")),
+    covered:
+      /\b(?:included|covered|part of (?:the|our|your) \w+)\b|\bfree\b(?!\s+(?:to|on|from|until|trial)\b)|\b(?:plan|package|price|subscription|service|fee)\s+(?:also\s+)?(?:includes?|covers?|comes with)\b/iu,
+    asksCovered: /\b(?:free|includ\w*|cover(?:s|ed)?|charge[ds]?|extra|costs?|pay)\b/iu,
+    unsure: /\b(?:confirm|check|verify|ask|whether|if|unsure|not|no|\w+n['’]?t)\b/iu,
+    notSubject: new Set("free part included covered cover covers come comes them everything something extra subscription".split(" ")),
     generic: new Set(
       "plan plans package packages service services product products option options website websites site sites client clients customer customers company project thing deal offer price quote monthly yearly annual annually weekly daily standing current starts start starting goes comes begins set full".split(
         " ",

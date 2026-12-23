@@ -614,6 +614,35 @@ test("the line before a short question: only of the same side, and only for one 
   assert.equal(askedWith("Correct?", [them("It is $180."), them("Correct?")]), "It is $180. Correct?");
   assert.equal(askedWith("Correct?", [them("It is $180. Correct?")]), "It is $180. Correct?");
   assert.equal(askedWith("Correct?", [{ side: "me", text: "I said so." }, them("Correct?")]), "Correct?");
+  const cut = [
+    { ...them("We want to move 12 sites"), at: 1000 },
+    { ...them("how much does the plan cost?"), at: 4400 },
+  ];
+  assert.equal(askedWith("how much does the plan cost?", cut), "We want to move 12 sites how much does the plan cost?");
+  assert.equal(
+    askedWith("how much does the plan cost?", [
+      { ...cut[0]!, at: 1000 },
+      { ...cut[1]!, at: 9000 },
+    ]),
+    "how much does the plan cost?",
+    "too long ago",
+  );
+  assert.equal(
+    askedWith("how much does the plan cost?", [
+      { ...cut[0]!, spk: 1 },
+      { ...cut[1]!, spk: 2 },
+    ]),
+    "how much does the plan cost?",
+    "another voice",
+  );
+  assert.equal(
+    askedWith("Correct?", [
+      { ...them("It is $180."), at: 0 },
+      { ...them("Correct?"), at: 60_000 },
+    ]),
+    "Correct?",
+    "a minute later",
+  );
   assert.equal(askedWith("נכון?", [them("זה עולה 640 שקלים."), them("נכון?")]), "זה עולה 640 שקלים. נכון?");
 });
 
@@ -640,4 +669,40 @@ test("the line before a short question never vouches for a price of something el
       `${before} ${asked} ${JSON.stringify(e.screen().map((c) => c.say))}`,
     );
   }
+});
+
+test("AIM other: with one other voice a sure answer still shows; with two voices, or a name in front, it does not", async () => {
+  const run = async (spks: number[], line: string) => {
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "SKIP");
+    e.pm.reply({ role: "moment" }, "ANS\nVALUE: 3\nAIM: other\nCONF: high\nSAY: Yes, we work that way.\n");
+    for (const spk of spks) {
+      e.say("them", "We talked about the plan before.", spk);
+      await e.vc.advance(4000);
+    }
+    e.say("them", line, spks[0]!);
+    await e.vc.advance(3000);
+    return e.screen().some((c) => c.say === "Yes, we work that way.");
+  };
+  assert.equal(await run([0], "Do you work in sprints?"), true);
+  assert.equal(await run([0, 1], "Do you work in sprints?"), false);
+  assert.equal(await run([0], "Mike, do you work in sprints?"), false);
+});
+
+test("a whole answer under a taken-back card number is used when the reply was cut off after it", async () => {
+  await e.reset();
+  e.pm.reply({ role: "observer" }, "SKIP");
+  e.pm.on(
+    { role: "moment" },
+    truncate(
+      400,
+      "BANK 1\nHmm, no. There is no bank list.\n\nANS\nVALUE: 3\nAIM: me\nCONF: high\nSAY: We check the terms and tell you.\nLABEL: Terms\nMORE:\n- Incl",
+    ),
+  );
+  e.say("them", "What are the terms of the invoice process?");
+  await e.vc.advance(3000);
+  assert.ok(
+    e.screen().some((c) => c.say === "We check the terms and tell you."),
+    JSON.stringify(e.screen().map((c) => c.say)),
+  );
 });

@@ -28,7 +28,7 @@ import { addCounts, charCounts } from "./calibration.ts";
 import { buildIndex, search, type Bm25Index, type Chunk } from "./retrieve.ts";
 
 /** `spk`: the number of an other-side voice, shown while it has no name. */
-export type RawLine = { side: "me" | "them"; text: string; name?: string; spk?: number };
+export type RawLine = { side: "me" | "them"; text: string; name?: string; spk?: number; /** Wall ms. */ at?: number };
 export type SharedContext = {
   rules?: string;
   profile?: string;

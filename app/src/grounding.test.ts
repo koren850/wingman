@@ -2,7 +2,7 @@
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evidence } from "./grounding.ts";
+import { evidence, uncovered } from "./grounding.ts";
 import { guardGrounded } from "./guards.ts";
 
 type Case = [name: string, own: string, say: string, ok: boolean, asked?: string];
@@ -161,4 +161,42 @@ test("every way to write a number is read, and none stops the check", () => {
     ["comma, other", "We get 7,200 visits.", "We get 9,500 visits.", false],
     ["he comma, other", "יש לנו 7,200 כניסות.", "יש לנו 9,500 כניסות.", false],
   ]);
+});
+
+test("included, covered or free: only when the notes know the subject, and a free thing does not make another thing free", () => {
+  const EN = "The business plan costs $180 per month and covers up to 15 sites.\nThe plan includes daily backups. We keep backups for 30 days.";
+  const HE = "החבילה העסקית עולה 640 שקלים לחודש.\nהחבילה כוללת גיבוי יומי.";
+  const ask = "And if something breaks, is the restore free?";
+  assert.equal(uncovered("Restore is included with the plan; confirm the details.", EN, ask), "restore");
+  assert.ok(uncovered("Restores are covered by the plan; I'll confirm any extra cost.", EN, ask));
+  assert.ok(uncovered("כן, השחזור כלול בחבילה.", HE, "השחזור בחינם?"));
+  for (const [line, own, asked] of [
+    ["Yes, daily backups are included.", EN, "Is backup included?"],
+    ["כן, גיבוי יומי כלול.", HE, "האם החבילה כוללת גיבוי יומי?"],
+    ["I'll ask if restores are included.", EN, ask],
+    ["What does their offer include?", EN, "The other company offered us 150."],
+    ["Yes, restores are included.", "", ask],
+  ] as const)
+    assert.equal(uncovered(line, own, asked), undefined, line);
+
+  const free = (note: string, line: string) => guardGrounded(line, note, "Is the restore free?").ok;
+  assert.equal(free("SSL certificates are free of charge.", "Yes, restores are free of charge."), false);
+  assert.equal(free("Restores are not free of charge.", "Yes, restores are free of charge."), false);
+  assert.equal(free("Restores, migrations and SSL are free of charge.", "Yes, restores are free of charge."), true);
+  assert.equal(free("Free of charge:\n- SSL\n- restores", "Yes, restores are free of charge."), true);
+});
+
+test("Hebrew: a price before 'a month' is a price, not a day of the month; real dates stay blocked", () => {
+  const own = "החבילה העסקית עולה 640 שקלים לחודש, עד 15 אתרים.";
+  const ok = (line: string, notes = own) => guardGrounded(line, notes, "כמה עולה החבילה העסקית לחודש?").ok;
+  assert.equal(ok("החבילה העסקית עולה 640 לחודש."), true);
+  for (const line of [
+    "החבילה העסקית עולה 650 לחודש.",
+    "החבילה העסקית עולה 1640 לחודש.",
+    "החבילה העסקית עולה 640 לשנה.",
+    "נתחיל ב-25 לחודש.",
+    "נתחיל ב 1.15 לחודש.",
+  ])
+    assert.equal(ok(line), false, line);
+  assert.equal(ok("נתחיל ב-25 לחודש.", "החבילה עולה 25 שקלים."), false);
 });

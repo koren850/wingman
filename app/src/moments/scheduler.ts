@@ -211,7 +211,7 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
     .find(
       (r) =>
         state.now - r.at < cfg.noveltyMs &&
-        ((m.ref && r.ref === m.ref) ||
+        ((m.ref && r.ref === m.ref && !otherQuestion(r)) ||
           (m.tag === "BANK" && r.tag === "BANK" && r.bankId === m.bankId) ||
           (topic && r.topic === topic && r.tag === m.tag && !otherQuestion(r))),
     );

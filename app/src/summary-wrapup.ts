@@ -10,6 +10,7 @@ import { DEFAULT_BUDGETS, type Budgets } from "./context/budget.ts";
 import { renderMemory } from "./session/render.ts";
 import { CAPS } from "./session/caps.ts";
 import { sameName } from "./session/people.ts";
+import { voiceNumber } from "./speakers.ts";
 import { isEmptyMemory, withArchive, type SessionMemory } from "./session/types.ts";
 import { eventError } from "./errtext.ts";
 import { callLanguage, type CallLang } from "./calllang.ts";
@@ -89,7 +90,7 @@ function sameTask(model: NextStep, mine: NextStep): boolean {
 const isMe = (who: string) => /^(me|i|אני|אני\.)$/i.test(who.trim()) || isMeLabel(who);
 
 /** "The other side", unnamed: parseSummary writes "לקוח" for it, and the updater writes "them". */
-const unnamed = (who: string) => who === "לקוח" || who.trim().toLowerCase() === "them";
+const unnamed = (who: string) => who === "לקוח" || voiceNumber(who) !== undefined || who.trim().toLowerCase() === "them";
 const sameOwner = (a: string, b: string): boolean => {
   if (isMe(a) || isMe(b)) return isMe(a) && isMe(b);
   return unnamed(a) || unnamed(b) || sameName(a, b);
@@ -153,18 +154,25 @@ export function mergeWrapFields(model: Fields | undefined, mem: SessionMemory, l
   // step that names no one ("the client") cannot swallow the tasks of two people.
   const nextSteps = [...base.nextSteps];
   const free = new Set(base.nextSteps);
-  const reworded: NextStep[] = [];
-  for (const n of loops.nextSteps) {
-    const what = norm(n.what);
-    const found = [...free].filter((x) => sameOwner(x.who, n.who) && contains(norm(x.what), what));
-    const hit = found.find((x) => norm(x.what) === what) ?? found[0];
-    if (hit) free.delete(hit);
-    else reworded.push(n);
-  }
-  for (const n of reworded) {
-    const hit = [...free].find((x) => sameOwner(x.who, n.who) && sameTask(x, n));
-    if (hit) free.delete(hit);
-    else if (nextSteps.length < CAPS.summaryItems) nextSteps.push(n);
+  const taken = (hit: NextStep, n: NextStep) => {
+    free.delete(hit);
+    if (!hit.when && n.when) nextSteps[nextSteps.indexOf(hit)] = { ...hit, when: n.when };
+  };
+  // Named owners first: a voice without a name may only take a step that no named person of the memory has.
+  for (const group of [loops.nextSteps.filter((n) => !unnamed(n.who)), loops.nextSteps.filter((n) => unnamed(n.who))]) {
+    const reworded: NextStep[] = [];
+    for (const n of group) {
+      const what = norm(n.what);
+      const found = [...free].filter((x) => sameOwner(x.who, n.who) && contains(norm(x.what), what));
+      const hit = found.find((x) => norm(x.what) === what) ?? found[0];
+      if (hit) taken(hit, n);
+      else reworded.push(n);
+    }
+    for (const n of reworded) {
+      const hit = [...free].find((x) => sameOwner(x.who, n.who) && sameTask(x, n));
+      if (hit) taken(hit, n);
+      else if (nextSteps.length < CAPS.summaryItems) nextSteps.push(n);
+    }
   }
   return { ...base, decisions, nextSteps, openQuestions };
 }
@@ -176,6 +184,9 @@ export type WrapupOpts = Omit<RunOpts, "data"> & {
   contextNotes?: string[];
   gaps?: Gap[];
 };
+/** The lines of this request carry other labels than the transcript summary explains. Without this the other side's "I will send it" became the user's task. */
+const WHO_SPEAKS =
+  '\n\nLABELS: in <call_transcript> a line that starts with "me:" was said by the user, and "them:" or "them (name):" by the other side. "I" or "אני" inside a "them" line is the other person, never the user: their "I will send" is THEIR next step, and in the email the user is the one who receives it. <call_memory> names the owner of each promise.';
 const wrapBudgets: Budgets = { ...DEFAULT_BUDGETS, wrapup: { ...DEFAULT_BUDGETS.wrapup, roleInstructions: 1800 } };
 
 /** Why the wrap-up from memory cannot run (the caller then uses the transcript summary): undefined = go. */
@@ -210,7 +221,7 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
       const kind = o.mem.kind === "interview" ? "other" : o.mem.kind;
       const ctx = buildContext({
         role: "wrapup",
-        roleInstructions: summarySystem(lang) + kindGuidance(kind),
+        roleInstructions: summarySystem(lang) + kindGuidance(kind) + WHO_SPEAKS,
         memory: o.mem,
         rawLines: tail.map((l) => ({ side: l.ch, text: l.text, ...(l.who ? { name: l.who } : {}) })),
         trigger: `${gapNote(o.gaps)}The call is over. Write the JSON object now.`,

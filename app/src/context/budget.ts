@@ -63,7 +63,7 @@ export const DEFAULT_BUDGETS: Budgets = {
   moment: { total: 6500, shared: 3000, memory: 1800, roleInstructions: 2400, rawTail: 600, trigger: 200, retrieved: 600 },
   observer: { total: 6500, shared: 3000, memory: 1800, roleInstructions: 2400, rawTail: 800, trigger: 200, retrieved: 0 },
   // updater: the new lines since the last cursor
-  memory: { total: 7000, shared: 3000, memory: 1800, roleInstructions: 900, rawTail: 1200, trigger: 100, retrieved: 0 },
+  memory: { total: 7000, shared: 3000, memory: 1800, roleInstructions: 900, rawTail: 1200, trigger: 220, retrieved: 0 },
   compact: { total: 8000, shared: 3000, memory: 1800, roleInstructions: 900, rawTail: 2400, trigger: 100, retrieved: 0 },
   ask: { total: 12000, shared: 3000, memory: 1800, roleInstructions: 900, rawTail: 4500, trigger: 400, retrieved: 600 },
   // digest: the pre-meeting text itself goes in `trigger`

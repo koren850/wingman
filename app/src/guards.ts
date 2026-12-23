@@ -13,7 +13,7 @@
 //   SALARY / SALARY_FIGURE / CLAIMABLE   practice-mode only: no salary figure ("25k", "שלושים אלף") and no tool the user's own profile does not name
 
 import { escapeRe } from "./text-util.ts";
-import { contradicted, unbacked } from "./grounding.ts";
+import { contradicted, sameSubject, unbacked } from "./grounding.ts";
 import { LANGUAGES, ISO_CODES, CURRENCY_NAMES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
 
 // The patterns live in src/lang/ (he.ts, en.ts, shared.ts). Order inside a family does not matter: only the family name is reported.
@@ -158,10 +158,21 @@ function widen(text: string, start: number, end: number): string {
   return text.slice(a, b);
 }
 const FIGURE_TOKEN = /(?:\p{Sc}\s?)?\p{Nd}[\p{Nd}.,]*(?:\s?[\p{Sc}%％٪])?/gu;
+/** "640 a month" for a note with "640 ₪": the price without its sign gets the sign of the notes, so it is checked as a price. Only when the notes know one sign for it. */
+function withOwnSign(text: string, own: string): string {
+  const signs = new Map<string, Set<string>>();
+  for (const m of signFirst(squash(own)).matchAll(/(\p{Sc})(\d+(?:\.\d+)?)/gu)) signs.set(m[2]!, (signs.get(m[2]!) ?? new Set()).add(m[1]!));
+  if (!signs.size) return text;
+  const prices = PRICE.flatMap((r) => [...text.matchAll(new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"))]);
+  return text.replace(/(?<![\p{Sc}\p{Nd}.,]\s?)\p{Nd}[\p{Nd}.,]*\p{Nd}(?!\s?[\p{Sc}%％٪])/gu, (n, at: number) => {
+    const sign = signs.get(squash(n));
+    return sign?.size === 1 && prices.some((m) => m.index < at + n.length && m.index + m[0].length > at) ? `${n} ${[...sign][0]}` : n;
+  });
+}
 /** Like `guard`, but a hit passes when the user's own text holds the matched text. A hit with digits: the same text, or (with a currency or percent sign) every figure of it with its sign. A hit with words only: two words or more, or a part of a hit that passed (so "tomorrow" alone never passes). Every number in `text` must also be in `own`. A near miss ($45 for a note with $49) still fails. */
 export function guardGrounded(said: string, mine: string, asked = ""): GuardResult {
-  const text = signed(ungroup(said)),
-    own = signed(ungroup(mine));
+  const own = signed(ungroup(mine));
+  const text = withOwnSign(signed(ungroup(said)), own);
   const first = guard(ungroup(said));
   if (first.ok) return contradicted(text, own, asked) ? { ok: false, rule: "number" } : first;
   const ownSq = squash(own);
@@ -190,7 +201,7 @@ export function guardGrounded(said: string, mine: string, asked = ""): GuardResu
       const tokens = [...signFirst(h.sq).matchAll(FIGURE_TOKEN)].map((t) => t[0]);
       return tokens.length > 0 && tokens.every((t) => /[\p{Sc}%]/u.test(t) && holds(signFirst(ownSq), t));
     }
-    return h.sq.split(" ").filter(Boolean).length >= 2 && holds(ownSq, h.sq);
+    return h.sq.split(" ").filter(Boolean).length >= 2 && holds(ownSq, h.sq) && (h.rule !== "price" || sameSubject(h.sq, text, own, squash));
   };
   const ok = hits.map(grounded);
   for (const [i, h] of hits.entries()) {

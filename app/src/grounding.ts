@@ -337,3 +337,56 @@ export function contradicted(text: string, own: string, asked = ""): string | un
   }
   return undefined;
 }
+
+/** Where the first match of a pattern ends, in any language; -1 without a match. */
+const endOf = (pick: (c: ClaimWords) => RegExp, s: string): number => {
+  for (const c of CLAIMS) {
+    const m = pick(c).exec(s);
+    if (m) return m.index + m[0].length;
+  }
+  return -1;
+};
+const NOT_SUBJECT = new Set(CLAIMS.flatMap((c) => [...c.notSubject]));
+const subjectOf = (s: string) => tokens(s).filter((w) => !NOT_SUBJECT.has(w) && !forms(w).some((f) => GENERIC.has(f)) && !/^\p{Nd}/u.test(w));
+
+/**
+ * "Yes, restores are included" when the notes never mention a restore: there is no figure for the other checks to look at. Returns the subject that the notes
+ * do not know. Only for a question that asks whether something is free, included or covered, and only for notes in the language of the line.
+ */
+export function uncovered(text: string, own: string, asked = ""): string | undefined {
+  if (endOf((c) => c.asksCovered, asked) < 0) return undefined;
+  const mine = parsedOwn(own);
+  const hebrew = /[א-ת]/;
+  const same = (s: string) => hebrew.test(s) === hebrew.test(text);
+  if (!mine.some((s) => same(s.text)) || mine.some((s) => !same(s.text) && endOf((c) => c.covered, s.text) >= 0)) return undefined;
+  const known = mine.flatMap((s) => s.words);
+  const q = subjectOf(asked);
+  for (const c of statementsOf(text)) {
+    const end = endOf((w) => w.covered, c.text);
+    if (end < 0 || c.money.length + c.numbers.length || endOf((w) => w.unsure, c.text.slice(0, end)) >= 0) continue; // a hedge counts only before the claim
+    const w = subjectOf(c.text);
+    const both = w.filter((x) => shareWord([x], q));
+    const subject = both.length ? both : w;
+    if (subject.length && !shareWord(subject, known)) return subject.join(" ");
+  }
+  return undefined;
+}
+
+/** A price in words ("free of charge") that stands in the notes: is it said there about the same thing, and not with a "not" before it? */
+export function sameSubject(phrase: string, text: string, own: string, squash: (s: string) => string): boolean {
+  const cut = (s: string) => squash(s).replaceAll(phrase, " ");
+  const negated = (s: string) => {
+    const t = squash(s);
+    return isWithdrawnBefore(t.slice(0, t.indexOf(phrase)).trim().split(" ").slice(-2).join(" "));
+  };
+  return statementsOf(text)
+    .filter((c) => squash(c.text).includes(phrase))
+    .every((c) => {
+      const w = subjectOf(cut(c.text));
+      return own.split("\n").some((l) => {
+        if (!squash(l).includes(phrase) || negated(l) !== negated(c.text)) return false;
+        const rest = subjectOf(cut(l));
+        return !w.length || !rest.length || /:\s*$/.test(l) || shareWord(w, rest); // no subject to compare, or a heading
+      });
+    });
+}

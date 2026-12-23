@@ -17,6 +17,8 @@
 import { buildContext, modelMessages, oldestThatFit, type ContextOutput, type RawLine, type SharedContext } from "../context/build.ts";
 import { withSettings, type Budgets } from "../context/budget.ts";
 import { voiceNumber } from "../speakers.ts";
+import { callLanguage } from "../calllang.ts";
+import { sameName } from "../session/people.ts";
 import { applyPatch } from "../session/patch.ts";
 import { lostOnCompact, restoreLost } from "../session/safety.ts";
 import { matchRoster } from "../context/names.ts";
@@ -96,6 +98,9 @@ export type TriggerKind = "number" | "name" | "question" | "topic" | "pause" | "
 /** Said to the updater only when a voice has no name yet, so a call with named voices reads as before. */
 const UNNAMED_VOICES =
   'A voice with no name yet is labelled "them (Speaker N)". For what that voice said or promised, set who to "Speaker N", never "them". Do not add it to the roster.';
+/** Said only in a Hebrew call: the updater wrote its items in English, and the Hebrew summary then listed each decision and task twice. */
+const HEBREW_VALUES =
+  'The people on this call speak Hebrew: write the text, what, value, due and topic values in Hebrew. Keep who, asker, to and roster names as told above ("me", "Speaker N" or the name). Keep a word you do not understand exactly as it was said.';
 const rawLine = ({ side, text, name, spk }: MemLine): RawLine => ({ side, text, ...(name ? { name } : {}), ...(spk ? { spk } : {}) });
 export type MemLine = { side: "me" | "them"; text: string; name?: string; spk?: number; at: number };
 /** One transcript line for the loop. `final`: the STT marked the end of the speaker's turn (Deepgram speech_final), when the source knows it. */
@@ -452,11 +457,36 @@ export class MemoryLoop {
     });
   }
 
+  /** A question is not answered while nobody but the person who asked it has spoken since. */
+  private withoutSelfAnswers(v: unknown): unknown {
+    if (!v || typeof v !== "object") return v;
+    const label = (l: MemLine) => (l.side === "me" ? "me" : (l.name ?? (l.spk ? `Speaker ${l.spk}` : "")));
+    const isAsker = (who: string, asker: string) => who !== "" && (who === asker || (voiceNumber(who) === undefined && sameName(who, asker)));
+    const first = this.tail[0]?.at ?? Infinity;
+    const alone = new Set(
+      this.mem.openQuestions
+        .filter((q) => {
+          const from = q.at - 60_000; // q.at is when it was written down, the question itself is older
+          if (this.tail.length >= MAX_TAIL && first > from) return false;
+          const heard = this.tail.filter((l) => l.at >= from);
+          return heard.length > 0 && heard.every((l) => isAsker(label(l), q.asker));
+        })
+        .map((q) => q.id),
+    );
+    if (!alone.size) return v;
+    const p = v as { resolve?: unknown; update?: unknown };
+    return {
+      ...p,
+      ...(Array.isArray(p.resolve) ? { resolve: p.resolve.filter((id) => !alone.has(id)) } : {}),
+      ...(Array.isArray(p.update) ? { update: p.update.filter((u) => !(alone.has(u?.id) && u?.fields?.status === "answered")) } : {}),
+    };
+  }
+
   /** Reads the model reply as a patch. Never throws. */
   private take(text: string, role: string, now: number): "applied" | "empty" | "dropped" {
     const raw = parseJsonObject(text);
     if (!raw.ok) return this.drop(role, raw.reason, text);
-    const r = this.apply(raw.value, now, role);
+    const r = this.apply(this.withoutSelfAnswers(raw.value), now, role);
     if (r.applied) return "applied";
     if (r.reason === "nothing to change" || /nothing to change/i.test(r.reason ?? "")) return "empty";
     return this.drop(role, r.reason ?? "invalid", text);
@@ -498,7 +528,9 @@ export class MemoryLoop {
         ? `Update the memory with the new lines. New name heard: ${names.join(", ")}. If it is a garbled form of a name on the roster (${this.mem.roster.map((p) => p.name).join(", ") || "empty"}), use the roster name. If it is a new person, add them to the roster.`
         : "Update the memory with the new lines.";
       const unnamed = batch.some((l) => l.spk && !l.name);
-      const ctx = this.ctxFor("memory", batch, unnamed ? `${trigger} ${UNNAMED_VOICES}` : trigger);
+      const said = this.tail.map((l) => l.text).join("\n");
+      const hebrew = /[\u05d0-\u05ea]/.test(said) && callLanguage(said) === "he";
+      const ctx = this.ctxFor("memory", batch, [trigger, unnamed ? UNNAMED_VOICES : "", hebrew ? HEBREW_VALUES : ""].filter(Boolean).join(" "));
       const long = this.cutOff;
       const reply = await this.deps.run({ role: "memory", ctx, signal: this.abort.signal, timeoutMs: this.cfg.timeoutMs, ...(long ? { long } : {}) });
       if (this.stopped && this.abort.signal.aborted) throw new Error("stopped");

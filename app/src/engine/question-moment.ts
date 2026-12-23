@@ -6,7 +6,7 @@ import { ProviderError } from "../providers/errors.ts";
 import { errBrief } from "./out.ts";
 import { emitCard, recordLatency, noteModel, type Emitted } from "./cards.ts";
 import { placementOf } from "./cards-v2.ts";
-import { stall, log, bank, sup, S, registry } from "./boot.ts";
+import { stall, log, bank, sup, S, registry, speakers } from "./boot.ts";
 import {
   momentContext,
   rawTail,
@@ -29,7 +29,7 @@ import { answerInsteadOfCard, momentFromParsed, replyBelowRemark, type ParsedMom
 import type { Moment } from "../moments/types.ts";
 import { st } from "./state.ts";
 import { nameWords } from "../profile.ts";
-import { addressedElsewhere } from "../moments/floor.ts";
+import { addressedElsewhere, vocativeOf } from "../moments/floor.ts";
 
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
@@ -50,18 +50,29 @@ export function askMoment(t: Turn, usable: string[]): Promise<void> {
     throw e;
   }
 }
+const SHORT_GAP_MS = 10_000;
+const CUT_GAP_MS = 5000;
 /**
- * What was asked. The speech service often sends "You keep them for sixty days." and "Correct?" as two lines: the last word alone says nothing, and the
- * model then answered an older question. So a question of one or two words takes the line of the same side before it along.
+ * What was asked. The speech service often cuts a question at a pause: "We want to move 12 sites" / "how much is it?", or "You keep them for sixty days." / "Correct?".
+ * The last piece alone says little, and the model then answered an older question. So a question of one or two words, or one whose line before it did not end,
+ * takes that line along: same side, same voice, a moment ago. The guards still judge the question alone too (presentMoment).
  */
 export function askedWith(question: string, tail: readonly RawLine[]): string {
-  if (question.trim().split(/\s+/).length > 2) return question;
-  const at = tail.findLastIndex((l) => l.side === "them" && l.text.trim().endsWith(question.trim()));
+  const q = question.trim();
+  const short = q.split(/\s+/).length <= 2;
+  const at = tail.findLastIndex(
+    (l, i) => i >= tail.length - 3 && l.side === "them" && !!l.text.trim() && (q.endsWith(l.text.trim()) || (short && l.text.trim().endsWith(q))),
+  );
   if (at < 0) return question;
-  const line = tail[at]!.text.trim();
-  if (line !== question.trim()) return line.slice(-300); // one line held both
+  const last = tail[at]!;
+  const line = last.text.trim();
+  if (short && line !== q && line.endsWith(q)) return line.slice(-300); // one line held both
   const before = tail[at - 1];
-  return before?.side === "them" ? `${before.text.trim().slice(-300)} ${line}` : question;
+  if (before?.side !== "them" || q !== line) return question; // more than one piece is joined already
+  const gap = before.at !== undefined && last.at !== undefined ? last.at - before.at : 0;
+  const sameVoice = before.spk === undefined || last.spk === undefined || before.spk === last.spk;
+  const open = !/[.!?؟…]["')\]\s]*$/u.test(before.text.trim());
+  return sameVoice && ((short && gap <= SHORT_GAP_MS) || (open && gap <= CUT_GAP_MS)) ? `${before.text.trim().slice(-300)} ${q}` : question;
 }
 function askMomentCall(t: Turn, usable: string[]): Promise<void> {
   ensureSeeded();
@@ -180,13 +191,19 @@ function presentMoment(t: Turn, m0: Moment) {
     t.lat.tag = "STALL (ans-off)";
     log.write("events", { type: "ans.suppressed", turnId: t.id, rung: sup.rung });
   }
+  // One other voice, a sure answer, no name in front: it is for the user, whatever AIM says.
+  const oneVoice = speakers.count === 1 && st.m.mem.roster.filter((p) => p.side !== "me").length <= 1;
+  if (m.aim === "other" && m.tag === "ANS" && m.conf === "high" && oneVoice && !vocativeOf(t.r.text)) {
+    m = { ...m, aim: "unclear" };
+    log.write("events", { type: "aim.unclear", turnId: t.id });
+  }
   const d = decideMoment(m, {
     source: "direct",
     turnId: t.mid!,
     cardId: m.tag === "BANK" ? `${t.id}-bank2` : `${t.id}-m`,
     lineAt: t.speechEnd,
     hint: "strong",
-    asked: t.r.text,
+    asked: t.asked ?? t.r.text,
   });
   if (d.action === "drop") return momentSkip(t, d.reason, "moment.drop", { tag: m.tag, value: m.value, aim: m.aim });
   const chip = d.action === "chip";
@@ -266,7 +283,8 @@ function presentMoment(t: Turn, m0: Moment) {
 /** The reply is complete: book the cost, mark the model healthy, judge a bad reply, and upsert the card with its WHY and MORE lines. */
 function onMomentDone(t: Turn, done: MomentDone) {
   if (t.ac.signal.aborted) return;
-  const below = done.errors.length && done.moment.tag === "SKIP" ? replyBelowRemark(done.text, done.truncated) : undefined;
+  const noCard = done.truncated && !t.mshown && done.moment.tag === "BANK" && !resolveBankId(done.moment.bankId, bank, t.lang);
+  const below = (done.errors.length && done.moment.tag === "SKIP") || noCard ? replyBelowRemark(done.text, done.truncated) : undefined;
   const d = below ? { ...done, moment: below, errors: [], truncated: false } : done;
   clearTimeout(t.stallTimer);
   bookMomentUsage("moment", t.id, d, t.ctxRec);

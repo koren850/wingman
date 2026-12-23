@@ -47,7 +47,7 @@ import { CALLS, USER_DATA } from "../env.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isEmptyMemory } from "../session/types.ts";
-import { evidence } from "../grounding.ts";
+import { evidence, uncovered } from "../grounding.ts";
 import { guardGrounded } from "../guards.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
@@ -106,7 +106,7 @@ export function ensureSeeded(): void {
 export function rawTail(n = 40): RawLine[] {
   return transcript.slice(-n).map((l) => {
     const who = l.ch === "them" ? speakers.current(l.who) : undefined;
-    return { side: l.ch, text: l.text, ...(who?.name ? { name: who.name } : {}), ...(who ? { spk: who.spk } : {}) };
+    return { side: l.ch, text: l.text, at: l.at, ...(who?.name ? { name: who.name } : {}), ...(who ? { spk: who.spk } : {}) };
   });
 }
 export const toCandidates = (cands: readonly { card: BankCard }[] = []): BankCandidate[] =>
@@ -330,6 +330,7 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
   if (m.tag !== "ANS" && m.say && ref && wrongTextLanguage(ref, m.say)) return { ok: false, why: "language" };
   if (!spoken) return { ok: true };
   // A figure, date or promise may stay only when the user's own material states it about the same thing (grounding.ts). Anything else is still a stall.
+  if (m.tag === "ANS" && m.conf === "low" && uncovered(m.say, ownMaterial(), question)) return { ok: false, why: "guard:uncovered" };
   const own = guardGrounded(m.say, ownMaterial(), question);
   return own.ok ? { ok: true } : { ok: false, why: `guard:${own.rule}` };
 }

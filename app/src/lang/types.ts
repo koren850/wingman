@@ -43,6 +43,14 @@ export type ClaimWords = {
   atMost: RegExp;
   /** Right before a number that is only taken as given ("for 60 people"). */
   given: RegExp;
+  /** Says that something is included, covered or free. */
+  covered: RegExp;
+  /** The question asks for that ("is it free?", "is it included?"). */
+  asksCovered: RegExp;
+  /** Before such a claim: the line asks or checks, it does not claim. */
+  unsure: RegExp;
+  /** Words of such a claim that do not name its subject. */
+  notSubject: ReadonlySet<string>;
   /** Units of time: "2 minutes" says nothing about another number of minutes. */
   time: RegExp;
   /** Number words, two to ten. */
