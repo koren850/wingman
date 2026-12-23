@@ -22,6 +22,7 @@ import type { Conf, MomentTag } from "../moments/types.ts";
 import { cleanLabel, fitSay } from "../moments/parse.ts";
 import { learnedOffsets } from "../moments/learn.ts";
 import type { CtxRecord } from "../context/record.ts";
+import { langOf, wrongTextLanguage } from "../reflex.ts";
 import { guard, guardDigits, sanitize, type GuardResult } from "../guards.ts";
 
 export type Placement = "hero" | "chip";
@@ -154,11 +155,13 @@ export const placementOf = (d: Pick<Decision, "action" | "reason">): Pick<CardV2
 
 const clip = (s: string | undefined, n: number) => sanitize(String(s ?? "")).slice(0, n);
 
-/** The label of a card: what the model wrote, else the title of the bank card, else the topic of the call memory, else none. The first words of the line are never a label. */
-export function pickLabel(o: { label?: string; bankTitle?: string; topic?: string }): string | undefined {
+/** The label of a card: what the model wrote, else the title of the bank card, else the topic of the call memory, else none. The first words of the line are never a label.
+ *  A title or topic in another language than the line (`say`) is passed over: the prepared cards of a mixed pack have one title for both languages. */
+export function pickLabel(o: { label?: string; bankTitle?: string; topic?: string; say?: string }): string | undefined {
+  const lang = langOf(o.say ?? "");
   for (const c of [o.label, o.bankTitle, o.topic]) {
     const l = c ? cleanLabel(c) : "";
-    if (l) return l;
+    if (l && (c === o.label || !lang || !wrongTextLanguage(lang, l))) return l;
   }
   return undefined;
 }
@@ -238,7 +241,7 @@ export class CardScheduler {
     }
     if (!say) return { action: "drop", decision, why: "empty" };
     const id = `m${++this.seq}`;
-    const label = pickLabel({ label: m.label, bankTitle: meta.bankTitle, topic: meta.topic });
+    const label = pickLabel({ label: m.label, bankTitle: meta.bankTitle, topic: meta.topic, say });
     const prepared = m.tag === "BANK" || m.tag === "STALL";
     const row: CardRow = {
       id,
