@@ -270,7 +270,7 @@ export function pool4(ss: Score4[]): M2[] {
     ),
     rate(
       "never",
-      "  not answered",
+      "  not answered within twice the time limit of the moment",
       count((d) => d.right === undefined),
       all.length,
     ),
