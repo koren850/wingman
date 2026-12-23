@@ -10,7 +10,6 @@
 <p align="center"><b>Early version (v0.0.3).</b> It works end to end, but the cards are still hit and miss. See <a href="#how-good-is-it">How good is it?</a></p>
 
 <p align="center">
-  <a href="https://github.com/koren850/wingman/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/koren850/wingman/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Version 0.0.3, early" src="https://img.shields.io/badge/version-0.0.3%20early-orange.svg">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Platforms: macOS 14.2+ (Apple Silicon) and Windows 10/11 (beta)" src="https://img.shields.io/badge/platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20beta-lightgrey.svg">

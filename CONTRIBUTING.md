@@ -97,7 +97,7 @@ The short version. The full list is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md
 - Say what changed and why, in a few sentences.
 - Say how you checked it (which tests, anything you tried by hand).
 - Docs change with the code. If you change a setting, a command or a path, update the docs in the same pull request.
-- CI runs the type check, the unit tests, the end-to-end tests and `pnpm eval` on macOS and Linux; both must be green. Windows CI runs the type check, the unit tests and a packaging check. Tests that need macOS, bash or POSIX file modes skip themselves with a reason through `app/src/test-platform.ts`.
+- CI runs the type check, lint, the format check, the unit tests, the end-to-end tests and `pnpm eval` on Linux for every pull request; it must be green. A release runs them on macOS too (without lint), and the type check and the unit tests on Windows. Run the tests on your own Mac before a pull request that touches macOS code. Tests that need macOS, bash or POSIX file modes skip themselves with a reason through `app/src/test-platform.ts`.
 
 ## Security problems
 

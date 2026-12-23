@@ -1,8 +1,11 @@
 name: CI
 
+# Few runs on purpose: every failed or cancelled run sends a mail, and GitHub often has no free Mac.
+# - A pull request runs the tests on Linux.
+# - main runs nothing: a pull request was tested just before.
+# - A release (release.yml) runs macOS, Linux and Windows, and nothing is built until they pass.
+# - "Run workflow" runs all, or the system you pick.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_call: # release.yml: the tagged commit passes the tests before anything is built
     inputs:
@@ -16,11 +19,6 @@ on:
         type: choice
         options: [all, macos, linux, windows]
         default: all
-
-# A new push to a pull request cancels the run in progress for it; runs on main always finish.
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -36,9 +34,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # While the repo is private, a push runs Linux only (macOS minutes cost 10x, Windows 2x). "Run workflow" by hand runs all three, or the one
-        # picked in the "os" input; a public repo always runs all three.
-        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.os != 'all') && format('["{0}"]', fromJSON('{"macos":"macos-latest","linux":"ubuntu-latest","windows":"windows-latest"}')[inputs.os]) || ((github.event.repository.private && github.event_name != 'workflow_dispatch') && '["ubuntu-latest"]' || '["macos-latest", "ubuntu-latest", "windows-latest"]')) }}
+        # Linux only for a pull request, all three for a release or by hand ("Run workflow" can also pick one).
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.os != 'all') && format('["{0}"]', fromJSON('{"macos":"macos-latest","linux":"ubuntu-latest","windows":"windows-latest"}')[inputs.os]) || ((inputs.release || github.event_name == 'workflow_dispatch') && '["macos-latest", "ubuntu-latest", "windows-latest"]' || '["ubuntu-latest"]')) }}
     env:
       # Skip the Electron download and the .app build: CI only needs the engine and the tests.
       WINGMAN_SKIP_APP: "1"
@@ -80,13 +77,13 @@ jobs:
       - name: Type check
         run: pnpm typecheck
 
-      # Lint and formatting run once, on the supported platform.
+      # Lint and formatting run once, on the system that every run has.
       - name: Lint
-        if: matrix.os == 'macos-latest'
+        if: matrix.os == 'ubuntu-latest'
         run: pnpm lint
 
       - name: Check formatting
-        if: matrix.os == 'macos-latest'
+        if: matrix.os == 'ubuntu-latest'
         run: pnpm format:check
 
       # CI has no private word list, so the "repo guard" test skips itself. That is expected.
@@ -107,7 +104,7 @@ jobs:
   # The installer is a bash script for macOS: check that it still parses its flags and plans every step, without changing anything.
   install-script:
     name: install.sh smoke (macOS)
-    if: ${{ !inputs.release && (!github.event.repository.private || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.os == 'all' || inputs.os == 'macos') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.os == 'all' || inputs.os == 'macos') }}
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
@@ -133,11 +130,11 @@ jobs:
         run: ./install.sh --dry-run
 
   # Builds the Windows installer and checks it the way a user meets it: fuses, `Wingman.exe --wingman-smoke` (files, key store, a bundled tool),
-  # silent per-user install, Start menu shortcut, tray start, silent uninstall (.github/scripts/windows-smoke.ps1). Costs Windows minutes, so it
-  # runs only when started by hand (any "os" choice except macos and linux) or in a public repository.
+  # silent per-user install, Start menu shortcut, tray start, silent uninstall (.github/scripts/windows-smoke.ps1). It runs
+  # only when started by hand (any "os" choice except macos and linux).
   windows-package:
     name: Windows packaging smoke
-    if: ${{ !inputs.release && (!github.event.repository.private || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.os == 'all' || inputs.os == 'windows') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.os == 'all' || inputs.os == 'windows') }}
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:

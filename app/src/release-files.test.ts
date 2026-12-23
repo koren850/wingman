@@ -44,5 +44,13 @@ test("release workflow: the write token is only in the job that installs and bui
   for (const s of writers[0]![1].steps!) assert.doesNotMatch(String(s.run), /^\s*(pnpm|npm|npx|corepack)\b/m);
   assert.equal(wf.jobs.ci.uses, "./.github/workflows/ci.yml");
   for (const build of ["dmg", "exe"]) assert.ok([wf.jobs[build].needs].flat().includes("ci"), build);
-  assert.ok(YAML.parse(readFileSync(join(ROOT, "..", ".github", "workflows", "ci.yml"), "utf8")).on.workflow_call, "ci.yml can be called");
+  assert.equal(wf.jobs.ci.with.release, true);
+  const ci = YAML.parse(readFileSync(join(ROOT, "..", ".github", "workflows", "ci.yml"), "utf8"));
+  assert.ok(ci.on.workflow_call, "ci.yml can be called");
+  // a pull request runs on Linux only; a release must still run on all three systems
+  assert.ok(
+    String(ci.jobs.test.strategy.matrix.os).includes(
+      `(inputs.release || github.event_name == 'workflow_dispatch') && '["macos-latest", "ubuntu-latest", "windows-latest"]'`,
+    ),
+  );
 });
