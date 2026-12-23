@@ -24,6 +24,10 @@ test("isPhoneCall: plan note or env", () => {
   assert.equal(isPhoneCall(["The call may be in English"], {}), false);
   assert.equal(isPhoneCall(undefined, { WINGMAN_PHONE: "1" }), true);
   assert.equal(isPhoneCall(["Phone call on speaker"], { WINGMAN_PHONE: "0" }), false);
+  // in the meeting's own text: a line that says only this
+  assert.equal(isPhoneCall([], {}, ["Dana Levi, about the move\nPhone call on speaker\nPrice: $50"]), true);
+  assert.equal(isPhoneCall([], {}, ["שיחה עם דנה\nשיחת טלפון ברמקול."]), true);
+  assert.equal(isPhoneCall([], {}, ["Our office has a speakerphone. A phone call on speaker is loud."]), false, "a document that only mentions it");
 });
 
 test("first voice is me until two voices are known; then the louder voice is me", () => {

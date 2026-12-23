@@ -337,12 +337,13 @@ To turn it off, write `flow: {enabled: false}` in the settings file.
 
 Wingman can also help when the call is on your phone: the phone is on speaker next to the computer, and one microphone hears both of you.
 
-**The window has no switch for this yet.** Text in the meeting box does not turn it on. You need the `wingman` command, which only a [copy built from source](#command-line) has:
+To turn it on, write this line in the meeting's text before the call, on a line of its own:
 
-```bash
-wingman plan set --id <id> --add-note "phone call on speaker"
-wingman start --plan <id>
+```text
+Phone call on speaker
 ```
+
+In Hebrew, write `שיחת טלפון ברמקול`. Then start the call from that meeting. There is no switch for it in the window yet.
 
 Limits:
 

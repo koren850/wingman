@@ -18,7 +18,7 @@
     "state.starting.sub": "מתחבר לשמע ולתמלול. עוד כמה שניות.",
     "state.waiting": "ממתין לאישור",
     "state.waiting.title": "מחכה שתאשר התחלת האזנה",
-    "state.waiting.sub": "עוד לא מקשיב. לחץ {key} או Start listening בתפריט.",
+    "state.waiting.sub": "עוד לא מקשיב. לחץ {key} או בחר ״התחל להאזין״ בתפריט.",
     "state.listening": "מקשיב",
     "state.listening.title": "מקשיב…",
     "state.listening.sub": "מקשיב. כרטיסים יופיעו כשמשהו דורש את תשומת לבך.",

@@ -93,10 +93,6 @@ export const brief: Brief | undefined = noBrief ? undefined : loadBrief(briefArg
 // Interview plan (kind "interview"): Wingman coaches the candidate. The plan's own prepared cards replace the agency bank, no "buy time"
 // lines, no focus cap, and the AI answers technical and personal questions from the prep files (reflex.ts INTERVIEW_BLOCK).
 export const interview = isInterview(brief);
-// Phone mode: a phone call on speaker next to the Mac (plan note "Phone call on speaker" or WINGMAN_PHONE=1). Both voices come in on the
-// microphone; diarization + loudness (phone.ts) decide which voice is the user. No system audio, no echo gate/filter.
-export const PHONE = isPhoneCall(brief?.notes);
-export const phone = PHONE ? new PhoneRouter() : undefined;
 export const cardsFile = interview ? briefCardsFile(brief) : undefined;
 export let bank: BankCard[];
 try {
@@ -111,6 +107,14 @@ export const houseStyle = readPack("house-style.md");
 export const keyterms = effectiveKeyterms(S, brief);
 // Background files from the plan: read, not deleted (a plan can start the next call too). A replay / --no-brief never uses them.
 export const attachFiles = noAi || noBrief ? [] : loadAttachments(S.attachments.maxChars);
+// Phone mode: a phone call on speaker next to the Mac (the line "Phone call on speaker" in the meeting's text or notes, or WINGMAN_PHONE=1). Both voices come in on the
+// microphone; diarization + loudness (phone.ts) decide which voice is the user. No system audio, no echo gate/filter.
+export const PHONE = isPhoneCall(
+  brief?.notes,
+  process.env,
+  attachFiles.filter((f) => !f.theirs).map((f) => f.text),
+);
+export const phone = PHONE ? new PhoneRouter() : undefined;
 /** Call is live and its first memory write worked: the single-Plan brief and files that were loaded are retired. A replay (--file) retires nothing. */
 export function confirmContext(): void {
   if (fileArg) return;

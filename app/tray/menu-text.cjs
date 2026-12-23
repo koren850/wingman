@@ -117,21 +117,21 @@ const T = {
   qDelete: ["Stop and delete", "עצור ומחק"],
   qDeleteAsk: ["Stop this call and delete it?", "לעצור את השיחה ולמחוק אותה?"],
   qDeleteDetail: [
-    "The recording, transcript, cards and summary of this call are erased for good. This cannot be undone.",
-    "ההקלטה, התמלול, הכרטיסים והסיכום של השיחה יימחקו לתמיד. אי אפשר לבטל את זה.",
+    "The transcript, cards and summary of this call are erased for good. This cannot be undone.",
+    "התמלול, הכרטיסים והסיכום של השיחה יימחקו לתמיד. אי אפשר לבטל את זה.",
   ],
   qStart: ["Start the call", "התחל שיחה"],
-  qStartAsk: ["A program on this Mac wants to start a Wingman call.", "תוכנה במחשב הזה רוצה להתחיל שיחת Wingman."],
+  qStartAsk: ["A program on this computer wants to start a Wingman call.", "תוכנה במחשב הזה רוצה להתחיל שיחת Wingman."],
   qStartDetail: [
     "It used the wingman command. Starting means Wingman listens to the microphone and sends the audio for transcription. Only start if you asked for this.",
     "היא השתמשה בפקודה wingman. אם תתחיל, Wingman יאזין למיקרופון וישלח את השמע לתמלול. התחל רק אם ביקשת את זה.",
   ],
-  qListenAsk: ["A program on this Mac wants Wingman to start listening.", "תוכנה במחשב הזה רוצה ש-Wingman יתחיל להאזין."],
+  qListenAsk: ["A program on this computer wants Wingman to start listening.", "תוכנה במחשב הזה רוצה ש-Wingman יתחיל להאזין."],
   qListenDetail: [
     "You asked Wingman to wait for your go-ahead. Starting means it listens to the microphone and sends the audio for transcription. Only continue if you asked for this.",
     "ביקשת ש-Wingman יחכה לאישור שלך. אם תאשר, הוא יאזין למיקרופון וישלח את השמע לתמלול. המשך רק אם ביקשת את זה.",
   ],
-  qCliDeleteAsk: ["A program on this Mac wants to stop this call and delete it.", "תוכנה במחשב הזה רוצה לעצור את השיחה ולמחוק אותה."],
+  qCliDeleteAsk: ["A program on this computer wants to stop this call and delete it.", "תוכנה במחשב הזה רוצה לעצור את השיחה ולמחוק אותה."],
   qCliDeleteDetail: [
     "It used the wingman command. The recording, transcript, cards and summary are erased for good. Only continue if you asked for this.",
     "היא השתמשה בפקודה wingman. ההקלטה, התמלול, הכרטיסים והסיכום יימחקו לתמיד. המשך רק אם ביקשת את זה.",

@@ -90,7 +90,7 @@ Signs: a red bar says that transcription has no connection, was disconnected or 
 
 ## A phone call on speaker
 
-Signs: the call is on your phone, and Wingman says it hears only you, or it shows no cards for what the other person says. The Mac or PC cannot capture a phone, so both voices arrive on the microphone. There is a phone mode for this, but the window has no switch for it yet: it needs the `wingman` command, which the downloaded app does not have. See [A phone call on speaker](USER-GUIDE.md#a-phone-call-on-speaker). Without it, take the call on the computer if you can.
+Signs: the call is on your phone, and Wingman says it hears only you, or it shows no cards for what the other person says. The Mac or PC cannot capture a phone, so both voices arrive on the microphone. There is a phone mode for this: write `Phone call on speaker` on a line of its own in the meeting's text, then start the call from that meeting. See [A phone call on speaker](USER-GUIDE.md#a-phone-call-on-speaker).
 
 ## System Audio Recording permission
 
@@ -178,7 +178,7 @@ The answer shows only after it is finished and checked. If it holds a number, a 
 
 ## Settings says the settings file has a problem
 
-A wrong line in `settings.yaml` stops calls from starting. Open **Settings**: it names the problem. Fix the file (**Show the file in Finder**), or press **Back up and use defaults**. That renames your file to a `.bak` copy next to it and starts with the defaults. Nothing is deleted.
+A wrong line in `settings.yaml` stops calls from starting. Open **Settings**: it names the problem. Fix the file (**Show the file in its folder**), or press **Back up and use defaults**. That renames your file to a `.bak` copy next to it and starts with the defaults. Nothing is deleted.
 
 ## Hide all says "Cannot confirm"
 
