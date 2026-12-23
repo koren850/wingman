@@ -9,22 +9,67 @@ type Said = ReturnType<typeof read>[number];
 const signOf = (figure: string) => figure.match(/[\p{Sc}%％٪]/u)?.[0] ?? "";
 const isRate = (figure: string) => /[%％٪]/u.test(figure);
 const numberOf = (figure: string) => (numbersIn(figure)[0] ?? "").replace(/\.0+$/, "");
-/** The figures of a statement: prices and rates with their sign, then the plain numbers. */
+/** The dates, each with its day: a Hebrew date is read as the month alone, with the day as a number before it. */
+const datesOf = (s: Said) =>
+  s.dates.map((d) => {
+    const at = s.text.toLowerCase().indexOf(d);
+    const day = /\p{Nd}/u.test(d) ? "" : (/(?<!\p{Nd})\p{Nd}{1,2}(?=\s+$)/u.exec(s.text.slice(0, Math.max(0, at)))?.[0] ?? "");
+    return day ? `${day} ${d}` : d;
+  });
 const plain = (s: Said) => [...s.numbers, ...s.small];
+const lettersOf = (s: string) => s.match(/\p{L}{3,}/gu) ?? [];
+const bare = (n: string) => n.replace(/\.0+$/, "");
+/** "$9k" is $9,000, and the Hebrew "on-12 March" is read as a date like "12 March". */
+const plainly = (s: string) => s.replace(/(?<![\p{L}\p{Nd}.,])(\p{Nd}{1,3})k(?!\p{L})/giu, "$1000").replace(/(?<=(?<!\p{L})\p{L})[-־](?=\p{Nd})/gu, " ");
+/** A number that only orders or announces a list says nothing about the call: "1. Dana sends it", "Two points are open: ..." */
+const withoutListNumbers = (s: string) =>
+  s.replace(/(^|\n)\s*\p{Nd}{1,2}[.)]\s+/gu, "$1").replace(/(?<![\p{Sc}\p{Nd}.,:/-])\p{Nd}(?=\s\p{L}[^\n.!?;:]*:\s)/gu, " ");
+/** The one-digit counts with the word after them ("3 users"). statementsOf has turned number words into digits. */
+const countsOf = (list: Said[]) =>
+  list.flatMap((s) => [...s.text.matchAll(/(?<![\p{Sc}\p{Nd}.,:/-])(\p{Nd}+)\s+(\p{L}+)/gu)].map((m) => ({ n: m[1]!, noun: m[2]!.toLowerCase() })));
 
 /** Why the answer may not show, or undefined. `general`: the model says it is common knowledge, so it only must not speak against a price of the call. */
-export function recallProblem(answer: string, source: string, question: string, general = false): "number" | "currency" | "subject" | undefined {
+export function recallProblem(reply: string, material: string, question: string, general = false): "number" | "currency" | "subject" | undefined {
+  const answer = withoutListNumbers(plainly(reply));
+  const source = plainly(material);
   const said = read(source);
   const asked = read(question);
   const askedWords = asked.flatMap((s) => s.words);
-  const known = new Set(said.flatMap((s) => [...s.money, ...plain(s)].map(numberOf)));
+  const known = new Set([...numbersIn(source).map(bare), ...said.flatMap(plain).map(numberOf)]);
   const inQuestion = new Set(asked.flatMap((s) => [...s.money, ...plain(s)].map(numberOf)));
-  for (const claim of read(answer)) {
+  const claims = read(answer);
+  const refused = new Set(claims.filter((c) => c.withdrawn).flatMap((c) => [...c.money, ...plain(c)].map(numberOf))); // "$40, not $999"
+  // Every number, also inside a date, a time or a year. A number word only when the call counts the same thing: "five users" where it said 3 users.
+  if (!general && numbersIn(answer).some((n) => !known.has(bare(n)) && !(refused.has(bare(n)) && inQuestion.has(bare(n))))) return "number";
+  const days = said.flatMap(datesOf);
+  // "17:00" in the call does not make "March 17" true, nor does "12 users" make it March 12. A weekday that nobody named is a guess.
+  const inDays = new Set(numbersIn(source.replace(/\p{Nd}{1,2}:\p{Nd}{2}/gu, " ")).map(bare));
+  const dayWasSaid = (day: string) => {
+    const figures = numbersIn(day).map(bare);
+    const names = lettersOf(day);
+    if (!figures.length) return names.some((w) => shareWord([w], lettersOf(source.toLowerCase())));
+    if (day.includes(":")) return true; // a time: its numbers are checked above
+    const has = (d: string) => figures.every((n) => numbersIn(d).map(bare).includes(n));
+    const named = days.filter((d) => /\p{Nd}/u.test(d) && names.length > 0 && lettersOf(d).length > 0);
+    const sameMonth = named.filter((d) => shareWord(names, lettersOf(d)));
+    if (sameMonth.length) return sameMonth.some(has);
+    return !named.some(has) && figures.every((n) => inDays.has(n)); // "April 10" where the call said March 10
+  };
+  const counts = countsOf(said);
+  const other = (c: { n: string; noun: string }) =>
+    counts.some((x) => shareWord([x.noun], [c.noun])) && !counts.some((x) => x.n === c.n && shareWord([x.noun], [c.noun]));
+  if (!general && countsOf(claims).some((c) => !known.has(c.n) && !inQuestion.has(c.n) && other(c))) return "number";
+  for (const claim of claims) {
     const about = [...new Set([...claim.words, ...askedWords])];
     const closeness = (s: Said) => about.filter((w) => shareWord([w], s.words)).length;
     const closest = (list: Said[]) => Math.max(0, ...list.map(closeness));
     const denied = (n: string) => claim.withdrawn && inQuestion.has(n); // "$40, not $999"
-    if (!general && plain(claim).some((f) => !known.has(numberOf(f)) && !denied(numberOf(f)))) return "number";
+    for (const day of datesOf(claim)) {
+      if (!general && !denied(bare(numbersIn(day)[0] ?? "")) && !dayWasSaid(day)) return "number";
+      const same = said.filter((s) => datesOf(s).includes(day));
+      const others = said.filter((s) => s.dates.length && !datesOf(s).includes(day));
+      if (!general && same.length && closest(others) > closest(same) + 1) return "subject"; // the day of another thing; one word more is not enough to say so
+    }
     for (const figure of claim.money) {
       const n = numberOf(figure);
       if (denied(n)) continue;
@@ -38,7 +83,8 @@ export function recallProblem(answer: string, source: string, question: string, 
       // a number the speech service wrote without its currency is no contradiction
       const same = holders.filter((s) => s.money.some((m) => numberOf(m) === n && signOf(m) === signOf(figure)) || plain(s).some((f) => numberOf(f) === n));
       if (!same.length) return "currency";
-      if (closest(others) > closest(same)) return "subject"; // "The renewal is $50" where the call said: renewal $40, setup $50
+      // "The renewal is $50" where the call said: renewal $40, setup $50. A price said alone ("How about $45?") may be the new one for anything.
+      if (closest(others) > closest(same) && same.every((s) => s.words.length)) return "subject";
     }
   }
   return undefined;
