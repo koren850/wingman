@@ -84,7 +84,10 @@ export function recallProblem(reply: string, material: string, question: string,
       if (!general && !denied(bare(numbersIn(day)[0] ?? "")) && !dayWasSaid(day)) return "number";
       const same = said.filter((s) => datesOf(s).includes(day));
       const others = said.filter((s) => s.dates.length && !datesOf(s).includes(day));
-      if (!general && same.length && closest(others) > closest(same) + 1) return "subject"; // the day of another thing; one word more is not enough to say so
+      // The day of another thing. One word more is not enough to say so, unless this day was only said about things that the answer does not name:
+      // "The launch is on March 3" where the call said "we launch on March 10, the design is due on March 3".
+      const elsewhere = closest(same) === 0 && same.every((s) => s.words.length);
+      if (!general && same.length && closest(others) > (elsewhere ? 0 : closest(same) + 1)) return "subject";
     }
 
     // ---------- 3 and 4. prices and percentages
@@ -101,6 +104,8 @@ export function recallProblem(reply: string, material: string, question: string,
       // a number the speech service wrote without its currency is no contradiction
       const same = holders.filter((s) => s.money.some((m) => numberOf(m) === n && signOf(m) === signOf(figure)) || plain(s).some((f) => numberOf(f) === n));
       if (!same.length) return "currency";
+      // "$40 a year" where the call only said "$40 a month"
+      if (claim.unit && same.every((s) => s.unit && s.unit !== claim.unit)) return "subject";
       // "The renewal is $50" where the call said: renewal $40, setup $50. A price said alone ("How about $45?") may be the new one for anything.
       if (closest(others) > closest(same) && same.every((s) => s.words.length)) return "subject";
     }

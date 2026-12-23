@@ -92,3 +92,21 @@ test("the number of a list is no claim about the call; a wrong count of somethin
   ] as const)
     assert.equal(recallProblem(answer, source, question) === undefined, ok, `${question} ${answer}`);
 });
+
+test("the day of another thing with a one-word name, and a price for another length of time", () => {
+  const call = "We launch on March 10. Design is due on March 3. The renewal is $40 a month.";
+  const he = "ההשקה ב-10 במרץ. העיצוב מוכן ב-3 במרץ. החידוש עולה 40 ₪ לחודש.";
+  for (const [source, question, answer, ok] of [
+    [call, "When is the launch?", "The launch is on March 10.", true],
+    [call, "When is the launch?", "The launch is on March 3.", false],
+    [call, "When is the design due?", "The design is due on March 3.", true],
+    [call, "How much is the renewal?", "The renewal is $40 a month.", true],
+    [call, "How much is the renewal?", "The renewal is $40.", true],
+    [call, "How much is the renewal?", "The renewal is $40 a year.", false],
+    ["How about launching? March 10.", "When is the launch?", "The launch is on March 10.", true],
+    [he, "מתי ההשקה?", "ההשקה ב-10 במרץ.", true],
+    [he, "מתי ההשקה?", "ההשקה ב-3 במרץ.", false],
+    [he, "כמה עולה החידוש?", "החידוש עולה 40 ₪ לשנה.", false],
+  ] as const)
+    assert.equal(recallProblem(answer, source, question) === undefined, ok, `${question} ${answer}`);
+});
