@@ -113,18 +113,20 @@ function setPause(on, callId) {
 }
 // "Hide all meeting content": the window is off the screen until the person shows it again. Every way to show it goes through reveal().
 let hideAll = process.env.WINGMAN_HIDE_ALL === "1",
+  hideReq = Number(process.env.WINGMAN_HIDE_REQ) || 0, // the press this window has carried out; the menu-bar app takes only an answer to its last one
   replaying = false,
   replayedHide;
 function reveal() {
   if (!hideAll) win.showInactive();
 }
-function setHideAll(on) {
+function setHideAll(on, req) {
   if (replaying) {
-    replayedHide = on; // only the last one counts: a replay must not flash the window
+    replayedHide = { on, req }; // only the last one counts: a replay must not flash the window
     return;
   }
   const same = on === hideAll;
   hideAll = on;
+  hideReq = req;
   if (SNAP || !win || win.isDestroyed()) return;
   if (on) win.hide();
   else if (!same && !(follow && follow.hidden)) reveal();
@@ -133,7 +135,7 @@ function setHideAll(on) {
 /** Tells the menu-bar app what is really on the screen ("@@wingman" line, read by tray/controller.cjs). "Hide all" counts as done only after this says "hidden". */
 function tellVisible() {
   if (SNAP || process.env.WINGMAN_CONTROL !== "1" || !win || win.isDestroyed()) return;
-  process.stdout.write(`\n@@wingman ${JSON.stringify({ ev: "window", state: hideAll && !win.isVisible() ? "hidden" : "shown" })}\n`);
+  process.stdout.write(`\n@@wingman ${JSON.stringify({ ev: "window", state: hideAll && !win.isVisible() ? "hidden" : "shown", req: hideReq })}\n`);
 }
 let keyNote = ""; // the note about hotkeys that did not register; shown again when the page reloads
 let win,
@@ -452,7 +454,7 @@ function replay() {
   replayedHide = undefined;
   for (const c of mergeRows(disk, backlog.all())) showRow(c);
   replaying = false;
-  if (replayedHide !== undefined) setHideAll(replayedHide);
+  if (replayedHide !== undefined) setHideAll(replayedHide.on, replayedHide.req);
 }
 /** Sends one cards.jsonl row to the page. */
 function handleCardRow(c) {
@@ -460,7 +462,7 @@ function handleCardRow(c) {
     lastCapture = c.value;
     capList = pushCapture(capList, c.value);
     win.webContents.send("capture", c);
-  } else if (c.type === "hide") setHideAll(c.on === true);
+  } else if (c.type === "hide") setHideAll(c.on === true, Number(c.req) || 0);
   else if (c.type === "ask") win.webContents.send("ask", { on: !!c.on, looking: c.looking === true, until: Number(c.until) || 0 });
   else if (c.type === "speaker") {
     if (Number.isInteger(c.spk)) win.webContents.send("speaker", { spk: c.spk, name: typeof c.name === "string" ? c.name.slice(0, 40) : "" });

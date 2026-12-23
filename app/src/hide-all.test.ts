@@ -57,13 +57,14 @@ test("the running call is told, and a call that starts later starts hidden", () 
   ctl.start({});
   assert.equal(envs[0]!.WINGMAN_HIDE_ALL, "1");
   ctl.setHideAll(false);
-  assert.deepEqual(written, ["hide off\n"]);
+  assert.deepEqual(written, ["hide off 3\n"]);
 });
 
 /** A controller with a pretend call. `say` is a status line from the call or its answer window; `fire` runs the timers that wait. */
 function call(writable = true) {
   const timers = new Map<number, () => void>();
   let n = 0;
+  let started = 0;
   const notes: string[] = [];
   const written: string[] = [];
   const child = Object.assign(new EventEmitter(), {
@@ -83,10 +84,12 @@ function call(writable = true) {
     kill: () => {},
     setTimeout: (fn: () => void) => (timers.set(++n, fn), n),
     clearTimeout: (id: number) => void timers.delete(id),
-    spawn: () => child,
+    spawn: (_c: string, _a: string[], o: { env: Record<string, string> }) => ((started = Number(o.env.WINGMAN_HIDE_REQ)), child),
   });
   ctl.start({});
-  const say = (m: object) => child.stdout.emit("data", `@@wingman ${JSON.stringify(m)}\n`);
+  // like the real window: a report carries the number of the last press it has carried out
+  const req = () => Number(/^hide \w+ (\d+)/.exec(written.filter((w) => w.startsWith("hide")).at(-1) ?? "")?.[1] ?? started);
+  const say = (m: object) => child.stdout.emit("data", `@@wingman ${JSON.stringify("state" in m ? { req: req(), ...m } : m)}\n`);
   const fire = () => {
     const all = [...timers.values()];
     timers.clear();
@@ -100,7 +103,7 @@ test("hidden is confirmed only by the answer window itself", () => {
   c.say({ ev: "consented", id: "x" });
   c.say({ ev: "window", state: "shown" });
   assert.equal(c.ctl.setHideAll(true), true);
-  assert.deepEqual(c.written, ["hide on\n"]);
+  assert.deepEqual(c.written, ["hide on 2\n"]);
   assert.equal(c.hide(), "pending", "a written command is not a hidden window");
   c.say({ ev: "window", state: "hidden" });
   assert.equal(c.hide(), "hidden");
@@ -121,6 +124,50 @@ test("a dead pipe is reported at once, a silent window after the wait; a late an
   assert.deepEqual([slow.hide(), slow.notes.length], ["failed", 1]);
   slow.say({ ev: "window", state: "hidden" });
   assert.equal(slow.hide(), "hidden");
+});
+
+test("an older 'hidden' never confirms a newer press: Show is on its way, then Hide cannot be sent", () => {
+  const c = call();
+  c.say({ ev: "consented", id: "x" });
+  c.say({ ev: "window", state: "shown" });
+  c.ctl.setHideAll(true);
+  c.say({ ev: "window", state: "hidden" });
+  assert.equal(c.hide(), "hidden");
+  c.ctl.setHideAll(false); // the window has not answered this yet
+  c.child.stdin.writable = false;
+  assert.equal(c.ctl.setHideAll(true), false);
+  assert.deepEqual([c.hide(), c.notes.length], ["failed", 1], "warned at once");
+  c.say({ ev: "window", state: "shown", req: 3 }); // the late answer to Show
+  assert.equal(c.hide(), "failed");
+  c.child.stdin.writable = true; // "Try to hide again"
+  c.ctl.setHideAll(true);
+  assert.equal(c.hide(), "pending");
+  c.say({ ev: "window", state: "hidden" });
+  assert.equal(c.hide(), "hidden");
+});
+
+test("fast presses and answers out of order: only the answer to the last press counts", () => {
+  const c = call();
+  c.say({ ev: "consented", id: "x" });
+  c.say({ ev: "window", state: "shown" });
+  for (const on of [true, false, true]) c.ctl.setHideAll(on);
+  const [first, second, last] = c.written.map((w) => Number(w.split(" ")[2]));
+  c.say({ ev: "window", state: "hidden", req: first });
+  assert.equal(c.hide(), "pending", "that was the first press");
+  c.say({ ev: "window", state: "shown", req: second });
+  assert.equal(c.hide(), "pending");
+  c.say({ ev: "window", state: "hidden", req: last });
+  assert.equal(c.hide(), "hidden");
+  c.say({ ev: "window", state: "hidden", req: 0 }); // no number: not an answer
+  assert.equal(c.hide(), "pending");
+});
+
+test("the window of the last call cannot confirm for the next one", () => {
+  let s = { ...lib.initialState(), hideAll: true, hideReq: 4 };
+  s = lib.reduce(s, { ev: "starting" });
+  s = lib.reduce(s, { ev: "window", state: "hidden", req: 4 });
+  assert.equal(lib.hideState(s), "pending");
+  assert.equal(lib.hideState(lib.reduce(s, { ev: "window", state: "hidden", req: 5 })), "hidden");
 });
 
 test("pressed while the call starts: not confirmed until a window reports; no window at all is hidden", () => {
@@ -154,6 +201,8 @@ test("a window that reopens while the switch is on starts hidden", () => {
   assert.equal(r.hidden, true);
   r.feed('{"type":"hide","on":false,"t":2}\n');
   assert.equal(r.hidden, false);
+  r.feed('{"type":"hide","on":true,"req":7,"t":3}\n');
+  assert.deepEqual([r.hidden, r.hideReq], [true, 7], "and it answers for the last press");
 });
 
 type El = {
@@ -243,6 +292,8 @@ test("repeated state updates do not rebuild Stop, and a failed confirmation is a
     assert.equal(byId("cover-stop"), stop, "the same button: the focus stays");
     draw({ phase: "live", hideAll: true, hideState: "failed" });
     assert.deepEqual([text(), byId("cover-text")!.attrs.role], ["hide.failed", "alert"]);
+    click(byId("cover-again"));
+    assert.deepEqual([text(), byId("cover-again")], ["hide.pending", undefined], "trying again waits for a new confirmation");
   }));
 
 test("an unknown state stays covered, and a late first answer does not beat a newer event", async () => {

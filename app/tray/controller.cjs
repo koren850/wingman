@@ -10,20 +10,7 @@ const { createSlot } = require("./slot.cjs");
 const { tt } = require("./menu-text.cjs");
 
 /** The complete list of things that can ever be written to a call's stdin. Notes are cleaned and capped before they get here. */
-const COMMANDS = Object.freeze([
-  "consent",
-  "quiet on",
-  "quiet off",
-  "hide on",
-  "hide off",
-  "client",
-  "ask",
-  "recap",
-  "stop",
-  "stop-delete",
-  "stop-no-summary",
-  "skip-summary",
-]);
+const COMMANDS = Object.freeze(["consent", "quiet on", "quiet off", "client", "ask", "recap", "stop", "stop-delete", "stop-no-summary", "skip-summary"]);
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
@@ -99,12 +86,18 @@ function createController(o) {
       if (hideTimer && hideTimer.unref) hideTimer.unref();
     }
   }
+  const warnHide = () => notify(tt(lang(), "nHideFailed"), tt(lang(), "nHideFailedBody"));
+  /** The call cannot be told: no waiting, and no older "hidden" may stand. */
+  function hideNotSent() {
+    set({ ev: "hide.unsent" });
+    warnHide();
+  }
   function hideTimedOut() {
     ct(hideTimer);
     hideTimer = undefined;
     const before = set({ ev: "hide.timeout" });
     if (state === before) return;
-    notify(tt(lang(), "nHideFailed"), tt(lang(), "nHideFailedBody"));
+    warnHide();
     change();
   }
 
@@ -172,7 +165,15 @@ function createController(o) {
     if (!mayStart()) return false;
     dropLingering();
     set({ ev: "starting", practice: !!extraEnv.WINGMAN_STT_SCRIPT, noAi: extraArgs.includes("--no-ai"), planId });
-    const env = { ...(o.env || process.env), WINGMAN_CONTROL: "1", FORCE_COLOR: "0", WINGMAN_HIDE_ALL: state.hideAll ? "1" : "", ...appEnv(), ...extraEnv };
+    const env = {
+      ...(o.env || process.env),
+      WINGMAN_CONTROL: "1",
+      FORCE_COLOR: "0",
+      WINGMAN_HIDE_ALL: state.hideAll ? "1" : "",
+      WINGMAN_HIDE_REQ: String(state.hideReq),
+      ...appEnv(),
+      ...extraEnv,
+    };
     if (logPath)
       try {
         // The two calls before this one stay (tray.1.log, tray.2.log): the log asked for in a bug report must outlive a retry.
@@ -378,6 +379,7 @@ function createController(o) {
     if (!slot.child) return false;
     // The call mode: a kind name or a custom mode id, nothing else on the line. The engine checks the name against the kinds and the pack.
     if (/^mode [a-z0-9][a-z0-9-]{0,23}$/.test(cmd)) return write(cmd);
+    if (/^hide (on|off) \d{1,9}$/.test(cmd)) return write(cmd); // the number comes back with the answer window's report
     if (!COMMANDS.includes(cmd) && !/^(note|ask) [^\n\r]{1,300}$/.test(cmd) && !/^speaker (?:[1-9]|1[0-9]|20)(?: [^\n\r]{1,40})?$/.test(cmd)) return false;
     return write(cmd);
   }
@@ -482,9 +484,9 @@ function createController(o) {
     setHideAll: (on) => {
       set({ ev: "hideAll", on: !!on });
       let ok = true;
-      if (slot.child) ok = send(on ? "hide on" : "hide off");
+      if (slot.child) ok = send(`hide ${on ? "on" : "off"} ${state.hideReq}`);
       else if (on) dropLingering(); // the last call is over and only its answer window is still up: close it
-      if (on && !ok) hideTimedOut(); // the engine cannot be told
+      if (on && !ok) hideNotSent();
       change();
       return ok;
     },
