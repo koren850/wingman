@@ -53,7 +53,7 @@ You can open all of this again from **Settings, Setup guide**.
 
 ## Tour of the windows
 
-All pictures use invented data. Some were taken with an earlier version: a word or a button can be different in your window.
+All pictures use invented data.
 
 ### The answer window
 
@@ -123,7 +123,7 @@ If Wingman is not ready, **Start a call** is off, and the line under it says why
 
 ### Home, during a call
 
-<img src="ux/home-window.png" alt="The Home page during a call, with the timer, a client suggestion, quiet mode and a note box" width="640">
+<img src="ux/home-live.png" alt="The Home page during a call, with the timer, a client suggestion, quiet mode and a note box" width="640">
 
 1. **Timer and state.** How long the call has run, and whether Wingman is listening.
 2. **Looks like ... Confirm client.** Wingman guesses who the call is with. Press **Confirm client** if it is right.

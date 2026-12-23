@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/ux/answer-window-live.png" alt="The Wingman answer window during a call (invented example): a Check card warns that the user made a promise, with chips for waiting cards, a Context button and a Catch me up button" width="560">
+  <img src="docs/ux/answer-window-live.png" alt="The Wingman answer window during a call (invented example): an answer to the other side's question in large text, marked AI · unverified, with an older answer as a small chip under it" width="560">
 </p>
 
 <p align="center">
@@ -45,7 +45,8 @@ After the call you get a summary, the open promises and a draft of the follow-up
 ## Before you start
 
 - **A Mac** with Apple Silicon and macOS 14.2 or newer, or **Windows 10 or 11** (64-bit, beta: not yet tried on a real PC).
-- **A second screen** is best. With one screen, the answer window stays closed until you allow it.
+- **A second screen** is best. With one screen, the answer window stays closed in a real call until you allow it.
+- **The call on this computer** (Zoom, Teams, Meet or any other app). For a call on your phone, see [phone on speaker](docs/USER-GUIDE.md#a-phone-call-on-speaker).
 - **Two keys of your own** for real calls, from Deepgram and Anthropic. A call costs about $1.50 an hour, paid to them. Wingman itself is free.
 - **Tell the people on the call** that you use an assistant, and follow the recording laws that apply to you.
 
@@ -125,8 +126,9 @@ Treat every card as a hint. All numbers, how they were measured and what is stil
 
 ## Privacy
 
-- **During a call**, the sound of both sides goes to Deepgram to become text, and text goes to Anthropic for the cards and the summary. That includes files you mark **Theirs**.
-- **Everything else stays on your computer**: notes, calls, summaries and keys. Audio is never saved. There is no account and no tracking.
+- **During a call**, the sound of both sides goes to Deepgram to become text. The text, your meeting notes and the files you attach go to Anthropic for the cards and the summary; notes and files already go when you press **Prepare**.
+- **Deepgram may use the audio to improve its models** unless you turn that off under Settings, Privacy.
+- **Saved only on your computer**: calls, summaries, notes and keys. Audio is never saved. There is no Wingman account and no tracking.
 - **When the app opens** it asks GitHub for the newest version. You can turn that off.
 - **Only if you use them**, three features contact other addresses: a web page as context, a calendar link, and web lookup.
 

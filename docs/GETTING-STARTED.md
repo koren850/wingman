@@ -92,8 +92,6 @@ If the other side is still not heard in that call, quit Wingman and open it agai
 
 **Step 3.** Press **Start a practice call**.
 
-The pictures here were taken with an earlier version. A word or a button can be different in your window.
-
 ## Part 2: Try a practice call
 
 Press **Start a practice call** in the first window, or **Practice call (offline, free)** on Home. An invented client, Dana, asks about a slow site, backups and a price. It is free, needs no keys, and nothing leaves your computer. The speech and the AI answers are written in advance. So it shows how the windows work, not how good the AI is.

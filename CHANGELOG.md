@@ -15,6 +15,7 @@ The first public version with files to download. 0.0.3 was built and checked, bu
 - **Whose price it is.** A heading such as "Client: Globex" stays with the lines below it, so its price is not given for another client. An ordinary heading ("Design", "Frequently asked questions") does not get in the way.
 - **What the note really says.** "We cannot", "maybe", a question and "excluded" are no longer read as a yes. Two months are not two years, and "five" is checked like 5. "It is included" is checked also when the AI is sure.
 - Notes written as "Q: How much is hosting?" and "A: $50" back that price. So does "Hourly rate: $95" for "$95 an hour".
+- **A phone call on speaker** can be turned on in the downloaded app: write "Phone call on speaker" on a line of its own in the meeting's text. Before, this needed the command line.
 - The chips of an English call no longer take the Hebrew title of a prepared card. A title that mixes both languages can still show.
 
 ### Changed
@@ -22,6 +23,7 @@ The first public version with files to download. 0.0.3 was built and checked, bu
 - The 30 days in the settings only make the Readiness check list old calls. The texts now say that nothing is deleted by itself.
 - The preparation screen says that files marked "Theirs" are still sent to your AI service.
 - The evaluation has a new method: an answer must be seen in time, belong to the question and say what was expected. Every miss is listed. On these scripted meetings 0.0.4 scores the same as 0.0.3: this version is safer, not better at answering.
+- The README and the guides are rewritten for people who are not developers, with new pictures. The code has comments that explain the hard parts.
 
 ## 0.0.3 - 2026-12-23
 
