@@ -34,7 +34,7 @@ import { HealthSupervisor, CircuitBreaker } from "../health.ts";
 import { FrameTracker } from "../frame.ts";
 import { TipGate, type TimedLine } from "../tips.ts";
 import { SelfCheckGate } from "../selfcheck.ts";
-import { loadAttachments, confirmAttachments, backgroundBlock, backgroundChunks } from "../attachments.ts";
+import { loadAttachments, meetingText, confirmAttachments, backgroundBlock, backgroundChunks } from "../attachments.ts";
 import { factsActive } from "./rules.ts";
 import { Intake } from "../moments/intake.ts";
 import { MOMENT_RULES } from "../moments/prompt.ts";
@@ -122,13 +122,10 @@ export const houseStyle = readPack("house-style.md");
 export const keyterms = effectiveKeyterms(S, brief);
 // Background files from the plan: read, not deleted (a plan can start the next call too). A replay / --no-brief never uses them.
 export const attachFiles = noAi || noBrief ? [] : loadAttachments(S.attachments.maxChars);
-// Phone mode: a phone call on speaker next to the Mac (the line "Phone call on speaker" in the meeting's text or notes, or WINGMAN_PHONE=1). Both voices come in on the
-// microphone; diarization + loudness (phone.ts) decide which voice is the user. No system audio, no echo gate/filter.
-export const PHONE = isPhoneCall(
-  brief?.notes,
-  process.env,
-  attachFiles.filter((f) => !f.theirs).map((f) => f.text),
-);
+// Phone mode: a phone call on speaker next to the Mac (the line "Phone call on speaker" in the meeting's own text or notes, or WINGMAN_PHONE=1). An attached file never
+// turns it on: a list of call kinds can hold the same line. Both voices come in on the microphone; diarization + loudness (phone.ts) decide which voice is the user.
+// No system audio, no echo gate/filter.
+export const PHONE = isPhoneCall(brief?.notes, process.env, noBrief ? [] : [meetingText()]);
 /** Set only for a phone call on speaker: tells the two voices on the one microphone apart. */
 export const phone = PHONE ? new PhoneRouter() : undefined;
 /** Call is live and its first memory write worked: the single-Plan brief and files that were loaded are retired. A replay (--file) retires nothing. */

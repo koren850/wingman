@@ -7,13 +7,17 @@
 import type { SttResult, Word } from "./providers/stt/types.ts";
 
 /** The line the user writes in the meeting's text. It must stand alone: a long document that only mentions a speakerphone must not switch off the computer's sound. */
-const OWN_LINE = /^[^\S\n]*(?:phone call on speaker|שיחת טלפון ברמקול)[^\S\n]*\.?[^\S\n]*$/imu;
+const OWN_LINE = /^(?:phone call on (?:the )?speaker|שיחת טלפון (?:ברמקול|על רמקול))$/iu;
+/** What may stand around it: a bullet or a number, quote marks, and the marks nobody sees that Hebrew apps put next to a line (right-to-left). */
+const BEFORE_LINE = /^[\s\p{Cf}]*(?:(?:[-*•–—·]|\p{Nd}{1,2}[.)])[\s\p{Cf}]+)?["'“”„«»׳״`*_\s\p{Cf}]*/u;
+const AFTER_LINE = /["'“”„«»׳״`*_\s\p{Cf}.,;!]+$/u;
+const isOwnLine = (line: string) => line.length < 100 && OWN_LINE.test(line.replace(BEFORE_LINE, "").replace(AFTER_LINE, "").replace(/\s+/g, " "));
 
-/** True when a prepared meeting's notes, a line of its own in the user's text (`texts`) or WINGMAN_PHONE=1 say the call is a phone call on speaker. */
+/** True when a prepared meeting's notes, a line of its own in the meeting's own text (`texts`) or WINGMAN_PHONE=1 say the call is a phone call on speaker. */
 export function isPhoneCall(notes: string[] | undefined, env = process.env, texts: readonly string[] = []): boolean {
   if (env.WINGMAN_PHONE === "1") return true;
   if (env.WINGMAN_PHONE === "0") return false;
-  if (texts.some((t) => OWN_LINE.test(t))) return true;
+  if (texts.some((t) => t.split(/\r?\n/).some(isOwnLine))) return true;
   return (notes ?? []).some((n) => /phone call on speaker|speakerphone|phone on speaker|phone mode|שיחת טלפון ברמקול|טלפון על רמקול|טלפון ברמקול/i.test(n));
 }
 

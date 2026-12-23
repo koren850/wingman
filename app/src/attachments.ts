@@ -36,6 +36,15 @@ export function loadAttachments(maxChars: number, o: { dir?: string } = {}): Att
   }
 }
 
+/** The text pasted as the Meeting context, "" when there is none. An attached file is never a part of it. */
+export function meetingText(): string {
+  try {
+    return store.createStore({ dir: process.env.WINGMAN_ATTACH_DIR || ATTACH_DIR, pdftotext: "" }).getContext();
+  } catch {
+    return "";
+  }
+}
+
 /** The call is live and saved its first memory: retire the single-Plan files that loadAttachments read (a plan's own files are never touched). */
 export function confirmAttachments(): number {
   const l = loadedFlat;
