@@ -2,7 +2,8 @@
 // The running-call.json file in the data folder: how a reopened app finds a call that outlived the app before it (that app crashed or was killed).
 //   the app       writes it when it starts a call (tray/controller.cjs) and removes it when the call's process has ended
 //   src/call.ts   touches it every BEAT_MS while the call runs, and adds the id of the call when the engine has told it
-//   a new app     reads it once at start. A file that nobody touched lately is old (the computer was restarted), and its process number may belong to
+//   a new app     asks for the stop through it (askStop). Not with a signal: Electron ends a packaged process on SIGINT before the call is saved.
+//                 It reads the file once at start. A file that nobody touched lately is old (the computer was restarted), and its process number may belong to
 //                 another program by now: it counts for nothing.
 // It holds process and call ids only, nothing of what was said.
 const fs = require("node:fs");
@@ -38,6 +39,7 @@ function parse(file) {
       startedAt: Number(r.startedAt) || 0,
       id: typeof r.id === "string" && /^[0-9A-Za-z]{10,40}$/.test(r.id) ? r.id : "",
       practice: r.practice === true,
+      ...(r.stop === true ? { stop: true } : {}),
     };
   } catch {
     return null;
@@ -69,16 +71,24 @@ function find(file, now = Date.now(), kill = process.kill) {
   return alive(r.leader, kill) ? r : null;
 }
 
-/** One beat of the running call. `mine`: the process ids under which the app may have started it. A missing file is left alone: no app asked for it. */
+/** Asks the call to stop and save. The call sees it at its next beat. Throws when the file cannot be written. */
+function askStop(file, leader) {
+  const r = parse(file);
+  if (!r || r.leader !== leader) throw new Error("no record of this call");
+  write(file, { ...r, stop: true });
+}
+
+/** One beat of the running call, true when a reopened app asked it to stop. `mine`: the process ids under which the app may have started it. A missing file is left alone: no app asked for it. */
 function beat(file, mine, id = "") {
   try {
     const r = parse(file);
-    if (!r || !mine.includes(r.leader)) return;
+    if (!r || !mine.includes(r.leader)) return false;
     if (id && r.id !== id) write(file, { ...r, id });
     else fs.utimesSync(file, new Date(), new Date());
+    return !!r.stop;
   } catch {
-    /* the disk may be full: the call goes on */
+    return false; // the disk may be full: the call goes on
   }
 }
 
-module.exports = { FILE, BEAT_MS, FRESH_MS, fileIn, alive, write, clear, find, beat };
+module.exports = { FILE, BEAT_MS, FRESH_MS, fileIn, alive, write, clear, find, askStop, beat };

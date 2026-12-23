@@ -306,7 +306,7 @@ function createController(o) {
 
   /**
    * At the start of the app: a call that outlived the app before this one (it crashed or was killed) takes the slot, so no second call starts beside it.
-   * Its pipes ended with that app. All that is left is to stop it with a signal and to see that it is gone; nothing it shows or hears can be asked, so
+   * Its pipes ended with that app. All that is left is to ask it to stop (askLeftToStop) and to see that it is gone; nothing it shows or hears can be asked, so
    * "Hide all" says that it cannot confirm (hideNotSent), until the call and its answer window have ended. Returns true when there was such a call.
    */
   function adopt() {
@@ -348,6 +348,15 @@ function createController(o) {
     };
     later(look, 1000);
     return true;
+  }
+  /** Stop for a call that this app did not start. The signal is only for a disk that cannot be written: in the packaged app it ends the call unsaved. */
+  function askLeftToStop(c) {
+    try {
+      running.askStop(o.runningFile, c.pid);
+    } catch (e) {
+      logLine("ERR running-call.json " + e.message);
+      killGroup(c, "SIGINT");
+    }
   }
   /** A timer that does not keep the app alive. */
   function later(fn, ms) {
@@ -481,7 +490,7 @@ function createController(o) {
     }
     const c = slot.child;
     if (c.left) {
-      killGroup(c, "SIGINT"); // no pipe to write to. The signal stops and saves the call like Stop does, with its summary
+      askLeftToStop(c); // no pipe to write to. It stops and is saved like with Stop, with its summary
       noSummary = false;
     } else send(del ? "stop-delete" : noSummary ? "stop-no-summary" : "stop");
     stopSentAt = clock();
@@ -490,7 +499,7 @@ function createController(o) {
     set({ ev: "stopping" });
     change();
     if (platform !== "win32" && !c.left)
-      // (a second signal would cut the saving short)
+      // (a signal would cut the saving short)
       st(() => {
         if (slot.child === c || slot.lingering === c) killGroup(c, "SIGINT"); // (after "ended" the call lingers about 5 s: a hung one is still ended)
       }, 12000); // call.ts: graceful stop
@@ -695,7 +704,7 @@ function createController(o) {
         return;
       }
       if (!c.left) send("stop");
-      else if (!stopSentAt) killGroup(c, "SIGINT");
+      else if (!stopSentAt) askLeftToStop(c);
       if (!stopSentAt) stopSentAt = clock();
       st(() => killGroup(c, "SIGKILL"), 8000);
     },

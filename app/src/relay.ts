@@ -119,8 +119,11 @@ export function nextRestartCount(restarts: number, upMs: number, stableMs = 10 *
   return upMs >= stableMs ? 0 : restarts;
 }
 
-/** call.ts side: listens on a private socket and feeds everything received into `relay`. close() removes the socket folder. */
-export function listenForRows(relay: RowRelay, platform: string = process.platform): { path: string; server: Server; close: () => void } | undefined {
+/** call.ts side: listens on a private socket and feeds everything received into `relay`. tell() sends a line back to the engine. close() removes the socket folder. */
+export function listenForRows(
+  relay: RowRelay,
+  platform: string = process.platform,
+): { path: string; server: Server; tell: (line: string) => void; close: () => void } | undefined {
   try {
     // Windows: a per-process named pipe (\\.\pipe\wingman-<user>-rows-<pid>-<random>), no folder. POSIX: a private folder with a Unix socket.
     const onPipe = pipe.usesPipes(platform);
@@ -132,7 +135,10 @@ export function listenForRows(relay: RowRelay, platform: string = process.platfo
         /* mkdtemp is already 0700 */
       }
     const path = onPipe ? pipe.pipeName(`rows-${process.pid}-${Math.random().toString(36).slice(2, 10)}`) : join(dir, "c.sock");
+    const open = new Set<Socket>();
     const server = createServer((c) => {
+      open.add(c);
+      c.on("close", () => open.delete(c));
       c.on("data", (b) => {
         try {
           relay.feed(b);
@@ -147,6 +153,9 @@ export function listenForRows(relay: RowRelay, platform: string = process.platfo
     return {
       path,
       server,
+      tell: (line) => {
+        for (const c of open) c.write(line + "\n", () => {});
+      },
       close: () => {
         try {
           server.close();
