@@ -14,7 +14,7 @@
 
 import { escapeRe } from "./text-util.ts";
 import { contradicted, sameSubject, unbacked } from "./grounding.ts";
-import { LANGUAGES, ISO_CODES, CURRENCY_NAMES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
+import { LANGUAGES, ISO_CODES, CURRENCY_NAMES, PERCENT_NAMES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
 
 // The patterns live in src/lang/ (he.ts, en.ts, shared.ts). Order inside a family does not matter: only the family name is reported.
 const PRICE = [...SHARED_PRICE, ...LANGUAGES.flatMap((l) => l.guards.price)];
@@ -158,22 +158,38 @@ function widen(text: string, start: number, end: number): string {
   return text.slice(a, b);
 }
 const FIGURE_TOKEN = /(?:\p{Sc}\s?)?\p{Nd}[\p{Nd}.,]*(?:\s?[\p{Sc}%％٪])?/gu;
-/** "640 a month" for a note with "640 ₪": the price without its sign gets the sign of the notes, so it is checked as a price. Only when the notes know one sign for it. */
-function withOwnSign(text: string, own: string): string {
-  const signs = new Map<string, Set<string>>();
-  for (const m of signFirst(squash(own)).matchAll(/(\p{Sc})(\d+(?:\.\d+)?)/gu)) signs.set(m[2]!, (signs.get(m[2]!) ?? new Set()).add(m[1]!));
-  if (!signs.size) return text;
+const PERCENT = /\p{Nd}\s?[%％٪]/u;
+const PERCENT_WORD = new RegExp(`(\\p{Nd})\\s?(?:${PERCENT_NAMES})(?!\\p{L})`, "giu");
+const percentSigns = (s: string): string => s.replace(PERCENT_WORD, "$1%");
+const UNITS = LANGUAGES.flatMap((l) => Object.values(l.claims.units));
+/**
+ * "The basic plan is 640 a month" for a note with "640 ₪": a price without its sign gets the sign, so its subject and unit are checked as well. Only for exactly
+ * an amount that the notes or the question write with a sign. In price words ("costs 640") the sign of the notes always counts. A number that only ends the
+ * line or stands before a unit ("about 40 a month") can be a count: it stays bare when the notes also use it as a plain number.
+ */
+function withSign(text: string, own: string, asked: string): string {
+  const [mine, theirs] = [own, asked].map((s) => signFirst(squash(s))) as [string, string];
+  const signOf = (n: string, s: string) => [...s.matchAll(/(\p{Sc})(\d+(?:\.\d+)?)/gu)].find((m) => m[2] === n)?.[1];
+  const plain = new Set([...mine.matchAll(/(?<![\d.\p{Sc}])\d+(?:\.\d+)?(?![\d%])/gu)].map((m) => m[0]));
   const prices = PRICE.flatMap((r) => [...text.matchAll(new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"))]);
-  return text.replace(/(?<![\p{Sc}\p{Nd}.,]\s?)\p{Nd}[\p{Nd}.,]*\p{Nd}(?!\s?[\p{Sc}%％٪])/gu, (n, at: number) => {
-    const sign = signs.get(squash(n));
-    return sign?.size === 1 && prices.some((m) => m.index < at + n.length && m.index + m[0].length > at) ? `${n} ${[...sign][0]}` : n;
+  return text.replace(/(?<![\p{Nd}.,]|\p{Sc}\s?)\p{Nd}[\p{Nd}.,]*\p{Nd}(?!\p{Nd}|\s?[\p{Sc}%％٪])/gu, (n, at: number) => {
+    const key = squash(n);
+    const end = at + n.length;
+    const rest = text.slice(end);
+    const inPrice = prices.some((m) => m.index < end && m.index + m[0].length > at);
+    const alone = !/[\p{L}:/-]$/u.test(text.slice(0, at)) && (/^\s*(?:[.,;!?\n]|$)/u.test(rest) || UNITS.some((re) => (rest.match(re)?.index ?? 9) <= 1));
+    const sign = (inPrice || (alone && !plain.has(key)) ? signOf(key, mine) : undefined) ?? (alone && !plain.has(key) ? signOf(key, theirs) : undefined);
+    return sign ? sign + n : n;
   });
 }
 /** Like `guard`, but a hit passes when the user's own text holds the matched text. A hit with digits: the same text, or (with a currency or percent sign) every figure of it with its sign. A hit with words only: two words or more, or a part of a hit that passed (so "tomorrow" alone never passes). Every number in `text` must also be in `own`. A near miss ($45 for a note with $49) still fails. */
 export function guardGrounded(said: string, mine: string, asked = ""): GuardResult {
   const own = signed(ungroup(mine));
-  const text = withOwnSign(signed(ungroup(said)), own);
-  const first = guard(ungroup(said));
+  const text = withSign(signed(ungroup(said)), own, signed(ungroup(asked)));
+  const first = guard(text);
+  // "Yes, we can do 20%" to a question about a price or a discount: the line itself has no price word
+  if (first.ok && PERCENT.test(percentSigns(text)) && PRICE.some((r) => r.test(asked)) && unbacked(percentSigns(text), percentSigns(own), asked))
+    return { ok: false, rule: "price" };
   if (first.ok) return contradicted(text, own, asked) ? { ok: false, rule: "number" } : first;
   const ownSq = squash(own);
   const families: [string, RegExp[]][] = [

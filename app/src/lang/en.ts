@@ -39,6 +39,9 @@ const DATE = [
   /\b(?:at|by|before|after)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|\b\d{1,2}:\d{2}\b/i,
   // English month names and abbreviations, with or without a day ("Nov 12", "March 5th", "in November"). "may" only with a day or a preposition.
   /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch(?!\s+(?:of|on|to|into|through|forward)\b))?|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?!-)/i,
+  // the month with its day and year is one date, so it can be compared with the notes. "10 may" is not read: "all 10 may need an update"
+  /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+\d{1,2}(?:st|nd|rd|th)?\b(?:,?\s+20\d\d\b)?/i,
+  /\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:,?\s+20\d\d\b)?/i,
   /\bmay\s+\d{1,2}\b|\b(?:in|of|by|until|till|since|from|early|late|mid|end of|beginning of)\s+may\b/i,
   /\b\d{1,2}(?:st|nd|rd|th)\b/i,
   // weekdays, any use ("this Thursday", "see you Thursday"), quarters, vague deadlines

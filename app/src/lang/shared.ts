@@ -27,6 +27,9 @@ export const CURRENCY_NAMES: [sign: string, names: string][] = [
   ["£", "gbp"],
 ];
 
+/** The percent sign in words. */
+export const PERCENT_NAMES = "אחוזים|אחוז|percent|per cent";
+
 /** Price patterns with no language of their own (currency symbols, amounts with a currency word). */
 export const SHARED_PRICE: RegExp[] = [
   /\p{Sc}\s?\p{Nd}/u,

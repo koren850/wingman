@@ -23,11 +23,12 @@ const isAtLeast = any((c) => c.atLeast);
 const isAtMost = any((c) => c.atMost);
 const isGiven = any((c) => c.given);
 const isTime = any((c) => c.time);
-const JOIN = new RegExp(`,\\s+|\\s+[–—]\\s+|${CLAIMS.map((c) => c.joins.source).join("|")}`, "iu");
+const JOIN = new RegExp(`,\\s+(?!20\\d\\d\\b)|\\s+[–—]\\s+|${CLAIMS.map((c) => c.joins.source).join("|")}`, "iu");
 const UNITS = CLAIMS.flatMap((c) => Object.entries(c.units));
 
 const NUMBER = /(?:\p{Sc}\s?)?\p{Nd}[\p{Nd}.,]*(?:\s?[\p{Sc}%％٪])?/gu;
 const MONEY = /[\p{Sc}%％٪]/u;
+const isPercent = (f: string) => /[%％٪]/u.test(f);
 const trimFig = (s: string) => s.replace(/[.,]+$/, "").replace(/\s+/g, "");
 
 type Statement = {
@@ -36,6 +37,10 @@ type Statement = {
   words: string[];
   /** The names in it, word by word ("premium hosting", "hosting for Acme" = hosting acme). */
   names: string[][];
+  /** The words of the parts right before it that have no figure ("Daily backups, kept for 30 days"). */
+  lead: string[];
+  /** All statements of its sentence. */
+  group: Statement[];
   money: string[];
   /** "from $50" is a lowest price, "up to $50" a highest one. */
   bound?: "least" | "most";
@@ -49,7 +54,10 @@ type Statement = {
   current: boolean;
 };
 
-const unitOf = (s: string): string | undefined => UNITS.find(([, re]) => re.test(s))?.[0];
+/** The unit that `s` starts with: " per month with daily backups" is a month. */
+const unitAt = (s: string): string | undefined => UNITS.find(([, re]) => s.trimStart().search(re) === 0)?.[0];
+/** The unit right after the price wins: "$180 per month with daily backups" is a price per month. */
+const unitOf = (s: string, afterPrice = ""): string | undefined => unitAt(afterPrice) ?? UNITS.find(([, re]) => re.test(s))?.[0];
 const wordsOf = (s: string) =>
   s
     .toLowerCase()
@@ -98,6 +106,7 @@ function parsePiece(text: string): Statement {
   const numbers: string[] = [];
   const small: string[] = [];
   let bound: Statement["bound"];
+  let paid = 0;
   let first = text.length;
   let last = 0;
   for (const m of text.matchAll(NUMBER)) {
@@ -106,6 +115,7 @@ function parsePiece(text: string): Statement {
     if (!sign && spans.some(([x, y]) => x <= m.index && y >= m.index + fig.length)) continue; // a part of a date
     if (sign) {
       money.push(fig);
+      paid = m.index + m[0].length;
       const before = text.slice(0, m.index);
       bound = isAtLeast(before) ? "least" : isAtMost(before) ? "most" : bound;
     } else if (fig.length >= 2) numbers.push(fig);
@@ -128,18 +138,34 @@ function parsePiece(text: string): Statement {
     text,
     words: [...new Set(tokens(bare))],
     names: namesOf(bare),
+    lead: [],
+    group: [],
     money,
     ...(bound ? { bound } : {}),
     numbers,
     small,
     dates,
-    unit: unitOf(text),
+    unit: unitOf(text, money.length === 1 ? text.slice(paid) : ""),
     withdrawn: isWithdrawnBefore(text.slice(0, first)) || (last > 0 && isWithdrawnAfter(text.slice(last))),
     open: isOpen(text),
     current: isCurrent(text),
   };
 }
 const hasFigure = (s: Statement) => s.money.length + s.numbers.length + s.dates.length > 0;
+/** The counts in a text with the word after them: "15 sites". */
+const countsOf = (text: string) =>
+  [...text.matchAll(/(?<![\p{Sc}\p{Nd}.,])(\p{Nd}[\p{Nd}.,]*)(?!\s?[\p{Sc}%％٪])\s+(\p{L}+)/gu)].map((m) => ({ n: figKey(m[1]!), noun: m[2]!.toLowerCase() }));
+/** A count that names nothing but the thing counted: "10 seats", "up to 15 sites". */
+const isBareCount = (s: Statement) =>
+  !s.money.length && !s.dates.length && s.words.length === 1 && s.numbers.length + s.small.length === 1 && tokens(s.text.replace(/^\P{Nd}*/u, "")).length === 1;
+/** "Tuesday, 5/1": a day in words and right after it the same day in figures. "Monday, or Tuesday" and "Monday, until 5/2" are two dates. */
+const isSameDay = (s: Statement, before: Statement) =>
+  before.dates.length === 1 &&
+  s.dates.length === 1 &&
+  !s.money.length &&
+  !s.numbers.length &&
+  !/\p{L}/u.test(s.text.toLowerCase().replace(s.dates[0]!, "")) &&
+  /\p{Nd}/u.test(s.text) !== /\p{Nd}/u.test(before.dates[0]!);
 
 /** Splits a text into statements: one figure (or one set of figures about one thing) each. A part with a figure and no subject takes the subject of the parts before it. */
 export function statementsOf(text: string): Statement[] {
@@ -148,9 +174,26 @@ export function statementsOf(text: string): Statement[] {
     if (!sentence.trim()) continue;
     let lead: Statement[] = [];
     let prev: Statement | undefined;
+    const group: Statement[] = [];
     for (const piece of sentence.split(JOIN)) {
       if (!piece?.trim()) continue;
       const s = parsePiece(piece.trim());
+      const before = group.at(-1);
+      group.push(s);
+      s.group = group;
+      s.lead = lead.flatMap((x) => x.words);
+      const from = lead.length ? lead : prev ? [prev] : [];
+      // "Pro plan: $50 per month, 10 seats": the seats are those of the Pro plan
+      if (from.length && isBareCount(s)) {
+        const counted = from.flatMap((x) => countsOf(x.text));
+        s.words = [...new Set([...s.words, ...from.flatMap((x) => x.words).filter((w) => !counted.some((c) => sameWord(c.noun, w)))])];
+        s.names = [...s.names, ...from.flatMap((x) => x.names)];
+        if (from.some((x) => x.withdrawn)) s.withdrawn = true;
+        out.push(s);
+        prev = s;
+        lead = [];
+        continue;
+      }
       if (!hasFigure(s)) {
         if (prev && s.open) prev.open = true; // "by Friday, not confirmed yet"
         if (prev && !s.words.length) {
@@ -161,8 +204,11 @@ export function statementsOf(text: string): Statement[] {
         out.push(s);
         continue;
       }
+      if (prev && before === prev && isSameDay(s, prev)) {
+        prev.dates.push(...s.dates);
+        continue;
+      }
       if (!s.words.length) {
-        const from = lead.length ? lead : prev ? [prev] : [];
         s.words = [...new Set(from.flatMap((x) => x.words))];
         s.names = from.flatMap((x) => x.names);
         if (lead.some((x) => x.withdrawn || isWithdrawnBefore(x.text))) s.withdrawn = true;
@@ -209,7 +255,10 @@ const holds = (s: Statement, family: Family, fig: string) =>
 const sameDate = (a: string, b: string) => {
   const x = figKey(a);
   const y = figKey(b);
-  return x === y || x.includes(y) || y.includes(x);
+  // "march 1" is not in "march 15", and "2 june" is not in "12 june"
+  const inside = (long: string, short: string) =>
+    long.split(short).some((after, i, parts) => i > 0 && !/^\p{Nd}/u.test(after) && !/\p{Nd}$/u.test(parts[i - 1]!));
+  return x === y || inside(x, y) || inside(y, x);
 };
 
 /** The words next to `w` in the names that hold it, without those that `known` also has. */
@@ -246,6 +295,25 @@ function backed(claim: Statement, family: Family, fig: string, own: readonly Sta
   if (!fits.length) return undefined;
   const rivals = valid.filter((s) => figures(s, family).length && !holds(s, family, fig) && !(unit && s.unit && s.unit !== unit));
   if (!subject.length) return rivals.length ? undefined : fits[0];
+  const best = pick(subject, all, family, fits, rivals, own);
+  if (best || family !== "money") return best;
+  // "It's $180 per month for up to 15 sites" names only a count. The question then names the plan, or it is the only price; the same sentence of the notes must state the count.
+  const counts = countsOf(claim.text);
+  const naming = (words: readonly string[]) => words.filter((w) => !GENERIC.has(w) && !counts.some((c) => sameWord(c.noun, w)));
+  if (!counts.length || naming(claim.words).length || asked.some((a) => a.unit && a.unit !== claim.unit)) return undefined;
+  const same = fits.filter((s) => counts.every((c) => s.group.some((o) => countsOf(o.text).some((x) => x.n === c.n && sameWord(x.noun, c.noun)))));
+  const topic = naming(askedWords);
+  return topic.length ? pick(topic, all, family, same, rivals, own) : rivals.length ? undefined : same[0];
+}
+/** The statement of `fits` that is clearly about the subject: no rival is as close, and nothing about it is still open. */
+function pick(
+  subject: readonly string[],
+  all: readonly string[],
+  family: Family,
+  fits: readonly Statement[],
+  rivals: readonly Statement[],
+  own: readonly Statement[],
+): Statement | undefined {
   const cover = (s: Statement) => shared(all, s) / Math.max(1, s.words.length);
   return fits.find((s) => {
     if (!shared(subject, s)) return false;
@@ -304,33 +372,72 @@ export function evidence(text: string, own: string, asked = ""): { figure: strin
   );
 }
 
+/** "VAT is 10%" where the notes say 18%: another percentage of the same thing (all words of one side are in the other), whatever the time unit. */
+function otherPercent(claim: Statement, mine: readonly Statement[], q: Statement[]): string | undefined {
+  const about = claim.words.length ? claim.words : q.flatMap((s) => s.words);
+  const noUnit = (s: Statement): Statement => ({ ...s, unit: undefined });
+  return claim.money.filter(isPercent).find((figure) => {
+    const other = mine.some((s) => {
+      if (s.withdrawn || !s.money.some(isPercent) || holds(s, "money", figure)) return false;
+      const n = shared(about, s);
+      return n > 0 && (n === about.length || s.words.every((w) => about.some((x) => sameWord(w, x))));
+    });
+    return other && !backed(noUnit(claim), "money", figure, mine, q.map(noUnit));
+  });
+}
+
+/** The unit right after a number of the statement: "90 a month" is a price per month, also without a currency. */
+const rateUnit = (s: Statement, n: string) => unitAt(s.text.slice(s.text.indexOf(n) + n.length));
+/** "It's 90 a month for 20 sites" without a currency, where the price line of the notes with 20 sites says 180: the count is right, the price is not. */
+function otherRate(claim: Statement, mine: readonly Statement[]): string | undefined {
+  const counts = claim.group.flatMap((s) => countsOf(s.text)).filter((c) => isContent(c.noun) && !isTime(c.noun));
+  if (!counts.length) return undefined;
+  const pricesIn = (s: Statement) => [...s.money.map((m) => m.replace(MONEY, "")), ...s.numbers.filter((n) => rateUnit(s, n))].map(figKey);
+  const priceLines = mine.filter(
+    (s) => !s.withdrawn && pricesIn(s).length && counts.some((c) => s.group.some((o) => countsOf(o.text).some((x) => x.n === c.n && sameWord(x.noun, c.noun)))),
+  );
+  if (!priceLines.length) return undefined;
+  return claim.numbers.find((n) => {
+    const unit = rateUnit(claim, n);
+    return unit && !priceLines.some((s) => pricesIn(s).includes(figKey(n)) && (!s.unit || s.unit === unit));
+  });
+}
+
 /**
- * A count that contradicts the user's own material: it states another number of the same thing. A count the material says nothing about is not judged here.
+ * A count or a percentage that contradicts the user's own material: it states another number of the same thing. A count the material says nothing about is not judged here.
  * A number the other side said is no support ("does it include 60?"), but a number only taken as given ("for 60 people") is not a claim.
  */
 export function contradicted(text: string, own: string, asked = ""): string | undefined {
   const mine = parsedOwn(own);
   const q = asked ? statementsOf(asked) : [];
   const said = new Set(q.flatMap((s) => figures(s, "numbers").map(amount)));
+  const withLead = (s: Statement): Statement => ({ ...s, words: [...s.words, ...s.lead] });
   const counted = (s: Statement, figure: string) => {
     const at = s.text.search(new RegExp(`(?<![\\p{Nd}.,])${figure.replaceAll(".", "\\.")}(?![\\p{Nd}])`, "u"));
     return at < 0 ? undefined : { before: s.text.slice(0, at), noun: tokens(s.text.slice(at + figure.length))[0] };
   };
   for (const claim of statementsOf(text)) {
     if (claim.withdrawn) continue; // "40, not 60" does not state 60
+    const other = otherPercent(claim, mine, q) ?? otherRate(claim, mine);
+    if (other) return other;
     for (const figure of figures(claim, "numbers")) {
       const c = counted(claim, figure);
-      if (!c || (said.has(amount(figure)) && isGiven(c.before))) continue;
+      if (!c) continue;
+      // "for 20 sites" is only taken as given, unless the words before it just repeat the question about something the notes know ("Yes, the plan works for 20 sites")
+      const lead = tokens(c.before);
+      const echo = lead.length > 0 && lead.every((w) => q.some((s) => shared([w], s))) && mine.some((s) => !s.withdrawn && shared(lead, withLead(s)) > 0);
+      if (said.has(amount(figure)) && isGiven(c.before) && !echo) continue;
       // "Yes, it includes 60": the question says 60 of what
       const noun = c.noun ?? (said.has(amount(figure)) ? q.map((s) => counted(s, figure)?.noun).find(Boolean) : undefined);
       if (!noun) continue;
-      const rest = claim.words.filter((w) => !sameWord(w, noun));
+      const about = (words: readonly string[]) => words.filter((w) => !sameWord(w, noun));
+      const rest = about(claim.words).length ? about(claim.words) : about(q.flatMap((s) => s.words)); // "Yes, 60 days": the question says of what
       const other = mine.some(
         (s) =>
           !s.withdrawn &&
           figures(s, "numbers").some((f) => shared([noun], { ...s, words: [counted(s, f)?.noun ?? ""] }) > 0) &&
           !holds(s, "numbers", figure) &&
-          (!isTime(noun) || shared(rest, s) > 0),
+          (!isTime(noun) || shared(rest, withLead(s)) > 0),
       );
       if (other && !backed(claim, "numbers", figure, mine, q)) return figure;
     }
