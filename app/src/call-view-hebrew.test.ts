@@ -89,6 +89,7 @@ const detail = () => ({
 
 function page() {
   const copied: string[] = [];
+  const main = node();
   i18n.setLang("he");
   const dash = loadDash(["app.js", "after.js"], {
     WingmanI18n: i18n,
@@ -101,7 +102,7 @@ function page() {
       createTextNode: (s: string) => node(3, s),
       querySelector: () => null,
       querySelectorAll: () => [],
-      getElementById: () => node(),
+      getElementById: (id: string) => (id === "main" ? main : node()),
       addEventListener() {},
       body: node(),
       documentElement: node(),
@@ -114,7 +115,7 @@ function page() {
     setTimeout: () => 0,
     clearTimeout() {},
   });
-  return { dash, copied };
+  return { dash, copied, main };
 }
 
 test("Hebrew call view: summary, rate, transcript, missed, speed and cost tabs show no English labels", () => {
@@ -170,9 +171,7 @@ test("every reason a moment did not become a card has words in both languages", 
 
 test("a call that stopped early shows what was saved; only one with nothing in it says there is nothing to show", () => {
   const draw = (d: ReturnType<typeof detail>) => {
-    const { dash } = page();
-    const main = node();
-    dash.g.$ = (id: string) => (id === "main" ? main : node());
+    const { dash, main } = page();
     dash.g.detail = { ...d, summary: { ...d.summary, startedAt: d.meta.startedAt, crashed: true } };
     dash.run('state.id = "01ARZ3NDEKTSV4RRFFQ69G5FAV"; state.detail = detail; state.call = null; renderCall("followup")');
     return shown(main).join(" ");
