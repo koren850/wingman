@@ -162,7 +162,7 @@ The Meeting context box takes any of these, in any mix:
 - A calendar link: the private `.ics` address from your calendar settings, set under Settings, "My calendar address".
 - Your next calendar event ("Use my next calendar event"). Wingman shows it and uses it only after you say yes.
 
-**Whose words.** A price, date or link can be suggested as yours only when your own text holds it. Mail (`.eml`), invites, calendar events and web pages are marked **Theirs**: Wingman reads them, but never gives you their prices or dates as your own words. Tick or untick **Theirs** next to a file to change it. Text you paste counts as yours, and so do files attached before version 0.0.3.
+**Whose words.** A price, date or link can be suggested as yours only when your own text holds it. Mail (`.eml`), invites, calendar events and web pages are marked **Theirs**: Wingman reads them (their text goes to your AI service too), but never gives you their prices or dates as your own words. Tick or untick **Theirs** next to a file to change it. Text you paste counts as yours, and so do files attached before version 0.0.3.
 
 If you change a meeting or its files after **Prepare**, press **Prepare** again (the meeting is marked **changed: prepare again**). Very long material is read only in part, and Wingman says so.
 

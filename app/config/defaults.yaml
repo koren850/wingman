@@ -242,7 +242,7 @@ privacy:
   requireConsentAck: false # personal use: listening starts with the call. true = the call waits until you press Start listening (Ctrl+Opt+Return) first. In the app: "Ask me before listening starts"
   askBeforeCliStart: true # a call started from the command line (wingman start) first asks you in a window in the app; --practice never asks. In the app: "Ask before a call started from the command line starts listening"
   consentText: "" # the line to say at the start when requireConsentAck is on. Empty = the built-in one, in the call language (Hebrew or English); your own text is used as written
-  retentionDays: 30 # the readiness check lists saved calls older than this
+  retentionDays: 30 # the readiness check lists saved calls older than this many days. It only reminds you: nothing is deleted
 
 # ---- Updates ----
 updates:
