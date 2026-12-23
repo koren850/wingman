@@ -387,7 +387,7 @@ function editorCard() {
   const calBtn = btn(T("ctx.cal.use"), { id: "ctx-cal-use", icon: "plan" });
   const calSay = (...kids) => {
     calBox.textContent = "";
-    calBox.append(...kids);
+    calBox.append(...kids.filter(Boolean)); // append would write the word "null"
   };
   const lookCalendar = async () => {
     msg.textContent = "";
@@ -433,6 +433,7 @@ function editorCard() {
     calSay(
       h("p", { class: "sub", dir: "auto" }, T("ctx.cal.found", { title: r.title, when }), r.who ? " " + T("ctx.cal.who", { who: r.who }) : ""),
       r.about ? h("p", { class: "sub ctx-cal-about", dir: "auto" }, r.about) : null,
+      r.cut ? h("p", { class: "sub", id: "ctx-cal-cut" }, T("ctx.cal.cut")) : null,
       h("p", { class: "sub" }, T("ctx.cal.ask")),
       h(
         "div",

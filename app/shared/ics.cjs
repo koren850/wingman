@@ -5,7 +5,7 @@
 // The typed entry point is src/brief-ics.ts. This file is CommonJS because the tray (Electron main) cannot load TypeScript.
 // Calendar text is untrusted: everything is returned as plain strings with control and bidi-override characters removed.
 
-const MAX_EVENTS = 200;
+const MAX_EVENTS = 20_000; // years of a busy calendar. The order in the file says nothing about the dates, so a small limit would drop the next meeting
 const MAX_ATTENDEES = 200;
 
 /** Windows time zone names that Intl does not know, mapped to IANA names (the few that matter most). */
@@ -74,11 +74,12 @@ function parseLine(line) {
   return { name, params, value };
 }
 
-/** Milliseconds for a wall-clock time in an IANA zone, or NaN when the zone is unknown. */
-function zonedToMs(y, mo, d, h, mi, s, tz) {
-  const zone = WIN_TZ[tz] || tz;
-  try {
-    const fmt = new Intl.DateTimeFormat("en-US", {
+/** One formatter per zone: making one is slow, and a calendar names the same few zones thousands of times. */
+const zoneFormats = new Map();
+function zoneFormat(zone) {
+  let f = zoneFormats.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
       timeZone: zone,
       hourCycle: "h23",
       year: "numeric",
@@ -88,6 +89,16 @@ function zonedToMs(y, mo, d, h, mi, s, tz) {
       minute: "numeric",
       second: "numeric",
     });
+    if (zoneFormats.size < 100) zoneFormats.set(zone, f);
+  }
+  return f;
+}
+
+/** Milliseconds for a wall-clock time in an IANA zone, or NaN when the zone is unknown. */
+function zonedToMs(y, mo, d, h, mi, s, tz) {
+  const zone = WIN_TZ[tz] || tz;
+  try {
+    const fmt = zoneFormat(zone);
     const wall = Date.UTC(y, mo - 1, d, h, mi, s);
     const offsetAt = (t) => {
       const p = Object.fromEntries(fmt.formatToParts(new Date(t)).map((x) => [x.type, Number(x.value)]));
@@ -143,14 +154,16 @@ function cleanDescription(t) {
 }
 
 /**
- * Reads a calendar text. Returns { events } with at most 200 events. Never throws.
- * event: { title, startMs, endMs, allDay, attendees[], organizer|null, location, description, recurring, cancelled }.
+ * Reads a calendar text. Returns { events, truncated }; `truncated` says that there were more than MAX_EVENTS. Never throws.
+ * event: { title, startMs, endMs, allDay, attendees[], organizer|null, location, description, recurring, cancelled, uid?, replaces? }.
+ * `replaces` (RECURRENCE-ID) is the start of the one date of a repeating event, with the same uid, that this event moves, changes or cancels.
  */
 function parseIcs(text) {
   /** @type {any[]} */
   const events = [];
   /** @type {any} */
   let cur = null;
+  let truncated = false;
   let depth = 0; // nested components (VALARM) inside a VEVENT are skipped
   for (const raw of unfold(text)) {
     const p = parseLine(raw);
@@ -179,7 +192,11 @@ function parseIcs(text) {
       else if (cur && what === "VEVENT") {
         events.push(cur);
         cur = null;
-        if (events.length >= MAX_EVENTS) break;
+        if (events.length > MAX_EVENTS) {
+          events.pop();
+          truncated = true;
+          break;
+        }
       }
       continue;
     }
@@ -221,6 +238,12 @@ function parseIcs(text) {
             .map((v) => parseDate({ value: v, params: p.params }).ms),
         );
         break;
+      case "UID":
+        cur.uid = oneLine(p.value, 300);
+        break;
+      case "RECURRENCE-ID":
+        cur.replaces = parseDate(p).ms;
+        break;
       case "RDATE":
         cur.recurring = true;
         break;
@@ -230,7 +253,7 @@ function parseIcs(text) {
       default:
     }
   }
-  return { events };
+  return { events, truncated };
 }
 
 /** The event to use from a calendar with several: the soonest one that is not over, else the first one. Cancelled events come last. */

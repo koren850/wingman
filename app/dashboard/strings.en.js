@@ -1190,6 +1190,7 @@
     "ctx.cal.looking": "Looking at your calendar…",
     "ctx.cal.found": "Next meeting: {title}, {when}.",
     "ctx.cal.who": "With {who}.",
+    "ctx.cal.cut": "Your calendar is too long to read to the end, so check that this really is the next meeting.",
     "ctx.cal.ask": "Use this meeting as context?",
     "ctx.cal.yes": "Use this meeting",
     "ctx.cal.no": "Not this one",

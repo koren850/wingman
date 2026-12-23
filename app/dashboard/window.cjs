@@ -799,7 +799,7 @@ function create(ctx) {
     try {
       const r = await inputs.readCalendarUrl(url, {});
       calCache = { text: r.text, label: r.label, fields: r.fields, when: r.when, at: Date.now() };
-      return { ok: true, title: r.label, when: r.when, who: r.fields.who, about: r.about, events: r.events };
+      return { ok: true, title: r.label, when: r.when, who: r.fields.who, about: r.about, events: r.events, cut: r.truncated };
     } catch (e) {
       calCache = null;
       return { ok: false, error: plain(e) };

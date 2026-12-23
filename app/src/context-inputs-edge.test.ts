@@ -101,3 +101,49 @@ test("settings: webcal:// becomes https:// for the calendar address; other schem
   assert.throws(() => catalog.toStored(item, "ftp://x/a.ics"), /https/);
   assert.equal(catalog.toStored(item, ""), "");
 });
+
+// ---- the next calendar event in ordinary calendars. Now = Tuesday 9 March 2027, 08:30 local time.
+const NOW = new Date(2027, 2, 9, 8, 30).getTime();
+const vcal = (...events: string[][]) => ["BEGIN:VCALENDAR", ...events.flatMap((e) => ["BEGIN:VEVENT", ...e, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
+const MEETING = ["SUMMARY:Lumen pricing", "DTSTART:20270309T110000", "DTEND:20270309T120000"];
+const WEEKLY = ["UID:w1", "SUMMARY:Weekly Orbit", "DTSTART:20270202T100000", "DTEND:20270202T110000", "RRULE:FREQ=WEEKLY"];
+const old = (n: number) => Array.from({ length: n }, (_, i) => [`SUMMARY:Past ${i}`, `DTSTART:2026${String(1 + (i % 12)).padStart(2, "0")}10T100000`]);
+const next = (body: string, o: object = {}) =>
+  (require_("../shared/inputs.cjs") as typeof import("../shared/inputs.d.cts")).readCalendarUrl("https://calendar.example.com/x.ics", {
+    fetch: (async () => new Response(body, { headers: { "content-type": "text/calendar" } })) as unknown as typeof fetch,
+    lookup: (async () => [{ address: "93.184.216.34", family: 4 }]) as never,
+    now: NOW,
+    ...o,
+  });
+const at = (day: number, hour: number) => new Date(2027, 2, day, hour).getTime();
+
+test("calendar link: the next meeting is found behind thousands of old events, and behind more than 1 MB of them", async () => {
+  const many = await next(vcal(...old(3000), MEETING));
+  assert.deepEqual([many.label, many.when, many.truncated], ["Lumen pricing", at(9, 11), false]);
+  const big = await next(vcal(["SUMMARY:Long notes", "DTSTART:20260110T100000", "DESCRIPTION:" + "a ".repeat(700_000)], MEETING));
+  assert.deepEqual([big.label, big.truncated], ["Lumen pricing", false]);
+});
+
+test("calendar link: a calendar that is cut says so, with a meeting and without one", async () => {
+  const cut = await next(vcal(MEETING, ...old(200)), { maxBytes: 3000 });
+  assert.deepEqual([cut.label, cut.truncated], ["Lumen pricing", true]);
+  await assert.rejects(next(vcal(["SUMMARY:Long", "DESCRIPTION:" + "a".repeat(5000)], MEETING), { maxBytes: 3000 }), /too long/);
+});
+
+test("calendar link: an all-day event does not take the place of a meeting with a time; alone, it is still offered", async () => {
+  const holiday = ["SUMMARY:Office closed", "DTSTART;VALUE=DATE:20270309", "DTEND;VALUE=DATE:20270310"];
+  assert.equal((await next(vcal(holiday, MEETING))).label, "Lumen pricing");
+  assert.equal((await next(vcal(holiday))).label, "Office closed");
+});
+
+test("calendar link: one date of a repeating meeting that was moved or cancelled does not count at its old time", async () => {
+  const change = (...x: string[]) => ["UID:w1", "RECURRENCE-ID:20270309T100000", ...x];
+  assert.equal((await next(vcal(WEEKLY))).when, at(9, 10));
+  const moved = change("SUMMARY:Weekly Orbit (moved)", "DTSTART:20270311T140000", "DTEND:20270311T150000");
+  for (const c of [vcal(WEEKLY, moved), vcal(moved, WEEKLY)]) assert.equal((await next(c)).when, at(11, 14));
+  const off = change("SUMMARY:Weekly Orbit", "STATUS:CANCELLED", "DTSTART:20270309T100000", "DTEND:20270309T110000");
+  assert.equal((await next(vcal(WEEKLY, off, MEETING))).label, "Lumen pricing");
+  assert.equal((await next(vcal(WEEKLY, off))).when, at(16, 10), "its next date");
+  const other = ["UID:w2", ...off.slice(1)];
+  assert.equal((await next(vcal(WEEKLY, other))).when, at(9, 10), "a change of another meeting changes nothing here");
+});
