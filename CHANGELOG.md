@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.0.5 - 2026-12-24
+
+Two fixes in the answer window, both seen in the first day of use. How Wingman finds and checks its answers did not change.
+
+### Fixed
+
+- **The logo in the answer window is back.** The installed app of 0.0.4 left the picture out and showed a broken image. The start check of every build now looks for it.
+- **The live text is large enough to read.** It was drawn at 60 percent of the size in Settings (13 pixels instead of 22). It now has the size that you set. A long sentence takes two lines, so its end stays in view. If you made this text larger in 0.0.4, set it back.
+
 ## 0.0.4 - 2026-12-23
 
 The first public version with files to download. 0.0.3 was built and checked, but an audit found the problems below before it went out; what is new in 0.0.3 is new here too. It is still an early version: card quality with the real AI is not proven. Check a price, a date or a limit against your own notes before you say it.
