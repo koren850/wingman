@@ -208,7 +208,7 @@ body.ended #dot {
   padding: 3px 10px;
   border-radius: var(--r-card);
   background: var(--card2);
-  font-size: max(12px, calc(var(--live-pt) * 0.6 * var(--ui, 1))); /* about 60 percent: the card is the largest thing on screen */
+  font-size: max(14px, calc(var(--live-pt) * var(--ui, 1))); /* the size that the setting names; the answer (overlay.fontPt) is still larger */
   line-height: 1.3;
   color: var(--text);
   gap: 8px;
@@ -222,7 +222,7 @@ body.ended #dot {
 }
 #last .who {
   flex: 0 0 auto;
-  font-size: max(12px, calc(var(--live-pt) * 0.5));
+  font-size: max(12px, calc(var(--live-pt) * 0.65));
   font-weight: 700;
   color: var(--muted);
   border-radius: var(--r-pill);
@@ -236,7 +236,7 @@ body.ended #dot {
   flex: 1 1 auto;
   min-width: 0;
   display: -webkit-box;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2; /* two lines: in live speech the end of a sentence matters most */
   -webkit-box-orient: vertical;
   overflow: hidden;
   unicode-bidi: plaintext;
@@ -1773,7 +1773,7 @@ body.paused #watch {
   padding: 3px 12px;
   border-radius: var(--r-card);
   background: var(--card2);
-  font-size: max(12px, calc(var(--live-pt) * 0.6 * var(--ui)));
+  font-size: max(13px, calc(var(--live-pt) * 0.8 * var(--ui)));
   line-height: 1.3;
   color: var(--soft);
   gap: 10px;
@@ -1783,7 +1783,7 @@ body.paused #watch {
 }
 #lastme .who {
   flex: 0 0 auto;
-  font-size: max(12px, calc(var(--live-pt) * 0.55));
+  font-size: max(12px, calc(var(--live-pt) * 0.6));
   font-weight: 700;
   color: var(--t-me);
   border-radius: var(--r-pill);
@@ -1937,7 +1937,7 @@ body.fit.bar #wrap {
 }
 
 /* ======== Answer window v3 ========
-   Hierarchy: the card is the largest element; the transcript is one line at about 60 percent. Stale cards fade; controls show on hover or focus.
+   Hierarchy: the card is the largest element; the transcript is smaller than the card, two lines at most. Stale cards fade; controls show on hover or focus.
    Every colour pair here keeps 4.5:1 (the snapshot checks run in both themes). */
 :root {
   --stale-fg: #ffffff; /* text of a faded card: full strength, so the 60 percent fade still reads at 4.5:1 */

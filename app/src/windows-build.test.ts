@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path, { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -148,9 +148,8 @@ test("stage for Windows: complete, no audiotee, the smoke check finds nothing mi
   // Lay the resources folder out like electron-builder does (brand next to the app) and run the file check the way the packaged app does.
   const res = mkdtempSync(join(tmpdir(), "wm-res-"));
   try {
-    mkdirSync(join(res, "brand", "png"), { recursive: true });
-    writeFileSync(join(res, "brand", "wingman.ico"), "ico");
-    writeFileSync(join(res, "brand", "png", "icon-512.png"), "png");
+    // The real packing list and the real files: a picture that is not packed is missing here too.
+    for (const { from, to, filter } of require("../electron-builder.cjs").extraResources) for (const f of filter) cpSync(join(APP, from, f), join(res, to, f));
     assert.deepEqual(smoke.missingFiles({ root: stage, resources: res, platform: "win32", path }), []);
     rmSync(join(res, "brand", "wingman.ico"));
     assert.equal(smoke.missingFiles({ root: stage, resources: res, platform: "win32", path }).length, 1);

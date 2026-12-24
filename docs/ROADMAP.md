@@ -1,6 +1,6 @@
 # Early release status
 
-Wingman is an early release (v0.0.4). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
+Wingman is an early release (v0.0.5). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
 
 Every number is labelled **scripted** (the model replies are fixtures) or **recorded** (the real AI answered). A scripted number checks the plumbing and the grader, not the AI's judgement.
 
@@ -24,7 +24,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 
 ## Evidence so far
 
-The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again since, and the later changes to the call memory and the guards mean they may not describe it. 0.0.4 ran only in short test calls with the real services and an invented customer (a computer voice): in five calls on 23 December 2026, 25 of 28 questions got a useful answer in time and none got a wrong price, date or promise; two answers came too late, and one began with "Yes" although the customer had named a plan that does not exist. The last two calls ran on the final code (10 of 11). In the round before the 0.0.4 fixes it was 12 of 17, with one wrong "included". It has not been used in a call with real people.
+The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again since, and the later changes to the call memory and the guards mean they may not describe it. 0.0.4 (0.0.5 finds its answers in the same way) ran only in short test calls with the real services and an invented customer (a computer voice): in five calls on 23 December 2026, 25 of 28 questions got a useful answer in time and none got a wrong price, date or promise; two answers came too late, and one began with "Yes" although the customer had named a plan that does not exist. The last two calls ran on the final code (10 of 11). In the round before the 0.0.4 fixes it was 12 of 17, with one wrong "included". How well it does in calls with real people has not been measured.
 
 ### A recorded run (November 2026)
 

@@ -78,3 +78,12 @@ test("packaged Mac app ships the Dock icon; Windows does not need it", () => {
   assert.ok(smoke.expectedFiles("darwin").inResources.includes("brand/png/mac/icon-512.png"));
   assert.ok(!smoke.expectedFiles("win32").inResources.includes("brand/png/mac/icon-512.png"));
 });
+
+test("the packaged app ships the logo of the answer window, and every brand picture that the start check looks for", () => {
+  const packed = createRequire(import.meta.url)("../electron-builder.cjs").extraResources.flatMap((r: any) => r.filter.map((x: string) => `${r.to}/${x}`));
+  for (const os of ["darwin", "win32"]) {
+    const want = smoke.expectedFiles(os).inResources;
+    assert.ok(want.includes("brand/png/mark-night-512.png"), os); // missing in 0.0.4: the answer window showed a broken picture
+    for (const f of want) assert.ok(packed.includes(f), `${os}: ${f} is not packed`);
+  }
+});
