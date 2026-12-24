@@ -49,10 +49,10 @@ module.exports = {
   npmRebuild: false,
   buildDependenciesFromSource: false,
   afterPack: path.join(__dirname, "scripts", "after-pack.cjs"),
-  // The window and the tray read their icons from ../brand/png (next to the app folder).
+  // The window, the tray and the answer window (its logo) read their pictures from ../brand/png (next to the app folder).
   // Windows uses the multi-size wingman.ico for the tray (shared/platform.cjs trayIcon).
   extraResources: [
-    { from: "../brand/png", to: "brand/png", filter: ["icon-512.png", "mac/icon-512.png", "trayTemplate.png", "trayTemplate@2x.png"] },
+    { from: "../brand/png", to: "brand/png", filter: ["icon-512.png", "mark-night-512.png", "mac/icon-512.png", "trayTemplate.png", "trayTemplate@2x.png"] },
     { from: "../brand", to: "brand", filter: ["wingman.ico"] },
   ],
   mac: {

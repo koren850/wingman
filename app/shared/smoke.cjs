@@ -30,7 +30,8 @@ function expectedFiles(platform = process.platform) {
   ];
   if (platform === "darwin") inRoot.push("bin/audiotee");
   const icon = trayIcon("brand", platform).file;
-  const pngs = platform === "darwin" ? ["brand/png/icon-512.png", "brand/png/mac/icon-512.png"] : ["brand/png/icon-512.png"];
+  const pngs = ["brand/png/icon-512.png", "brand/png/mark-night-512.png"]; // the second one is the logo in the answer window
+  if (platform === "darwin") pngs.push("brand/png/mac/icon-512.png");
   return { inRoot, inResources: [icon, ...pngs].map((f) => f.split(p.sep).join("/")) };
 }
 

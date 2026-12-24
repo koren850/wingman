@@ -629,14 +629,18 @@ for (const lang of ["en", "he"] as const) {
     assert.equal(r.probe.flash, true, "but the amber frame is still there");
   });
 
-  test(`snapshots (${lang}): the transcript is one line at about 60 percent and the hero is the largest text`, SNAP, () => {
-    const rs = snap(lang, ["v2-answer", "v2-answer:l", "v2-answer:s"]);
-    clean(rs);
-    for (const r of rs) {
-      assert.ok(r.probe.lastLines <= 1, r.spec + " lines " + r.probe.lastLines);
-      assert.ok(r.probe.lastFont <= r.probe.heroFont * 0.65 && r.probe.lastFont >= 12, `${r.spec}: strip ${r.probe.lastFont}px, hero ${r.probe.heroFont}px`);
-    }
-  });
+  test(
+    `snapshots (${lang}): the transcript is easy to read (13px was too small in a real call), two lines at most, and the hero is the largest text`,
+    SNAP,
+    () => {
+      const rs = snap(lang, ["v2-answer", "v2-answer:l", "v2-answer:s"]);
+      clean(rs);
+      for (const r of rs) {
+        assert.ok(r.probe.lastLines <= 2, r.spec + " lines " + r.probe.lastLines);
+        assert.ok(r.probe.lastFont <= r.probe.heroFont * 0.85 && r.probe.lastFont >= 18, `${r.spec}: strip ${r.probe.lastFont}px, hero ${r.probe.heroFont}px`);
+      }
+    },
+  );
 
   test(`snapshots (${lang}): controls show on hover or focus or when the card is a minute old; the key hints hide after 3 cards`, SNAP, () => {
     const rs = snap(lang, ["v2-answer", "v2-stale3", "v2-focus", "v2-busy", "v2-menu"]);
