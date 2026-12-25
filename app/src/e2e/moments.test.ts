@@ -45,6 +45,20 @@ test("a Hebrew question with no question mark and no full stop is read as fast: 
   assert.ok(events().some((x) => x.type === "detect" && x.via === "speed-hint"));
 });
 
+test("a question with a remark behind it takes the direct path: the card is up inside the latency budget", async () => {
+  await e.reset();
+  e.pm.reply({ role: "moment", lastLine: "weekend" }, reply("ANS", "Priya is on call, the rota says so"), { ms: 850 });
+  const at = e.say("them", "Who is on call this weekend? Nobody wrote it down.");
+  await e.vc.advance(3500);
+  assert.ok(
+    e.screen().some((c) => c.kind === "answer"),
+    JSON.stringify(e.screen()),
+  );
+  assert.ok(e.firstCardMs(at)! <= 1500, `first card after ${e.firstCardMs(at)} ms`);
+  assert.equal(calls("moment").length, 1);
+  assert.equal(calls("observer").length, 0, "no second look at the same question");
+});
+
 test("the same question ending in a full stop (a Hebrew question the speech-to-text did not mark) reaches the model through the observer within 2.5 s", async () => {
   await e.reset();
   e.pm.reply({ role: "observer", lastLine: "חודשיים" }, reply("ANS", "המנהלת של צוות הנתונים אחראית עליהם"), { ms: 850 });

@@ -28,9 +28,9 @@
         "usdPerHour": 0.00773
       },
       "moment": {
-        "calls": 163,
+        "calls": 187,
         "usdPerCall": 0.000086,
-        "usdPerHour": 0.003694
+        "usdPerHour": 0.004671
       },
       "observer": {
         "calls": 467,
