@@ -134,13 +134,19 @@ Wingman · call 01M6XVVVQJKPT2E9TM9XWQGD9R · file .../silence.wav · 41 prepare
 [🗂 fact] אקמה סטורז בע"מ
    • acmestores.co.il · wordpress 6.9 · PHP 8.3
 
+[📗 prepared] אתר איטי בדרך כלל נובע מתמונות כבדות, חוסר ב-cache, תוספים כבדים או שרת חלש. נבדוק מה הגורם ואז נטפל.
+
+[📗 prepared] כן, אפשר לעבוד עם גיבויים אוטומטיים של האתר ושל מסד הנתונים, ואפשר לשחזר מהם אם משהו משתבש.
+
 [📋 domain] acmestores.co.il
+
+[📗 prepared] המחיר תלוי בהיקף ובדרישות. אצטרך לבדוק את הפרטים ואחזור עם מחיר מסודר.
 
 [📋 phone] 054-1234567
 
 [📋 email] dana@acmestores.co.il
 
-Speed: 7 questions · first card p50 - / p95 - · Prepared cards 0 (p50 -) · AI first words p50 -
+Speed: 10 questions · first card p50 0.3s / p95 0.3s · Prepared cards 3 (p50 0.3s) · AI first words p50 -
 Cost: AI $0.000 of $2 · STT $0.00 (estimate from settings budget.prices)
 
 📋 סיכום השיחה
@@ -155,8 +161,6 @@ Cost: AI $0.000 of $2 · STT $0.00 (estimate from settings budget.prices)
 
 Demo done. It ran in a temporary folder, now deleted.
 ```
-
-The Hebrew demo shows no Prepared card today (`Prepared cards 0`). The English call is the one that shows the answer bank at work.
 
 How to read it:
 

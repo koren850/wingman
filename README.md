@@ -16,11 +16,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/ux/answer-window-live.png" alt="The Wingman answer window during a call (invented example): an answer to the other side's question in large text, marked AI · unverified, with an older answer as a small chip under it" width="560">
+  <a href="docs/ux/demo-en.mp4"><img src="docs/ux/demo-en.gif" alt="The practice call in English (invented client): she asks about a slow site, backups and the price, and a prepared answer appears in the answer window after each question" width="560"></a>
 </p>
 
+<p align="center"><sub>The free practice call, with an invented client and prepared answers. Cut to three questions, with the pauses shortened. Video: <a href="docs/ux/demo-en.mp4">English</a> · <a href="docs/ux/demo-he.mp4">Hebrew</a></sub></p>
+
 <p align="center">
-  <img src="docs/ux/answer-window-he.png" alt="The answer window on a Hebrew call (invented example), right to left" width="340">
+  <a href="docs/ux/demo-he.mp4"><img src="docs/ux/demo-he.gif" alt="The same practice call in Hebrew (invented client), right to left" width="340"></a>
   <img src="docs/ux/home-live.png" alt="The Wingman window, Home page, during a live call (invented example)" width="340">
 </p>
 
