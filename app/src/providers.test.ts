@@ -60,8 +60,8 @@ test("error classification: AI SDK / Anthropic shapes", () => {
   assert.equal(classifyLlmError("anthropic", Object.assign(new Error("t"), { name: "TimeoutError" })).kind, "timeout");
   assert.equal(classifyLlmError("anthropic", Object.assign(new Error("a"), { name: "AbortError" })).kind, "timeout");
   assert.equal(classifyLlmError("anthropic", Object.assign(new Error("fetch failed"), { cause: { code: "ECONNRESET" } })).kind, "network");
-  assert.equal(classifyLlmError("openai", Object.assign(new Error("m"), { name: "LoadAPIKeyError" })).kind, "auth");
-  assert.equal(classifyLlmError("openai", Object.assign(new Error("m"), { name: "NoSuchModelError" })).kind, "unsupported");
+  assert.equal(classifyLlmError("anthropic", Object.assign(new Error("m"), { name: "LoadAPIKeyError" })).kind, "auth");
+  assert.equal(classifyLlmError("anthropic", Object.assign(new Error("m"), { name: "NoSuchModelError" })).kind, "unsupported");
   assert.equal(classifyLlmError("x", new Error("weird")).kind, "unknown");
   const pe = new ProviderError("auth", "p", "m");
   assert.equal(classifyLlmError("p", pe), pe);
@@ -83,33 +83,31 @@ test("STT close and handshake classification", () => {
   assert.equal(classifyWsClose("deepgram", 1008, "")?.kind, "bad_request");
   assert.equal(classifyWsClose("deepgram", 1011, "")?.kind, "timeout");
   assert.equal(classifyWsClose("deepgram", 1006, "")?.kind, "network");
-  assert.equal(classifyWsClose("soniox", 4000, "insufficient credit balance")?.kind, "quota");
+  assert.equal(classifyWsClose("backup", 4000, "insufficient credit balance")?.kind, "quota");
   assert.equal(classifySttError("deepgram", Object.assign(new Error("x"), { statusCode: 401 })).kind, "auth");
 });
 
 test("provider:model parsing", () => {
   assert.deepEqual(parseModelRef("anthropic:claude-haiku-5-5"), { provider: "anthropic", model: "claude-haiku-5-5" });
-  assert.deepEqual(parseModelRef("OpenAI:gpt-4.1:mini"), { provider: "openai", model: "gpt-4.1:mini" });
-  for (const bad of ["claude-haiku", ":x", "anthropic:", "nope:model"]) assert.throws(() => parseModelRef(bad), ConfigError, bad);
+  assert.deepEqual(parseModelRef("Anthropic:claude:mini"), { provider: "anthropic", model: "claude:mini" });
+  for (const bad of ["claude-haiku", ":x", "anthropic:", "nope:model", "openai:gpt-5-mini"]) assert.throws(() => parseModelRef(bad), ConfigError, bad);
 });
 
 test("registry: missing package gives the pnpm add error; missing key gives the keys.env error; resolves with a fake package", async () => {
-  const real = new ModelRegistry({ openai: "k" });
-  await assert.rejects(real.resolve("openai:gpt-5-mini"), (e: any) => e instanceof ConfigError && /pnpm add @ai-sdk\/openai/.test(e.message)); // @ai-sdk/openai is not installed
-  const fakeMissing = new ModelRegistry({ google: "k" }, async () => {
-    throw Object.assign(new Error("Cannot find package '@ai-sdk/google'"), { code: "ERR_MODULE_NOT_FOUND" });
+  const fakeMissing = new ModelRegistry({ anthropic: "k" }, async () => {
+    throw Object.assign(new Error("Cannot find package '@ai-sdk/anthropic'"), { code: "ERR_MODULE_NOT_FOUND" });
   });
-  await assert.rejects(fakeMissing.resolve("google:gemini-x"), /Run: pnpm add @ai-sdk\/google/);
+  await assert.rejects(fakeMissing.resolve("anthropic:x"), (e: any) => e instanceof ConfigError && /Run: pnpm add @ai-sdk\/anthropic/.test(e.message));
   const importer = async () => ({
-    createOpenAI:
+    createAnthropic:
       ({ apiKey }: any) =>
       (id: string) => ({ id, apiKey }),
   });
-  await assert.rejects(new ModelRegistry({}, importer).resolve("openai:m"), /OPENAI_API_KEY is missing/);
-  assert.deepEqual((await new ModelRegistry({ openai: "k" }, importer).resolve("openai:m")) as any, { id: "m", apiKey: "k" });
+  await assert.rejects(new ModelRegistry({}, importer).resolve("anthropic:m"), /ANTHROPIC_API_KEY is missing/);
+  assert.deepEqual((await new ModelRegistry({ anthropic: "k" }, importer).resolve("anthropic:m")) as any, { id: "m", apiKey: "k" });
   const installed = (await new ModelRegistry({ anthropic: "k" }).resolve("anthropic:claude-haiku-5-5")) as any; // real package, no network call
   assert.ok(installed);
-  assert.deepEqual(new ModelRegistry({}).capabilities("openai:x"), { cache: false, thinking: false, effort: false, streaming: true });
+  assert.deepEqual(new ModelRegistry({}).capabilities("scripted:x"), { cache: false, thinking: false, effort: false, streaming: true });
 });
 
 test("an ANTHROPIC_BASE_URL in the environment does not redirect the model calls", async () => {
@@ -135,10 +133,10 @@ test("an ANTHROPIC_BASE_URL in the environment does not redirect the model calls
 test("Anthropic-only provider options", () => {
   assert.deepEqual(providerOptionsFor("anthropic:m", { effort: "low", thinking: false }), { anthropic: { thinking: { type: "disabled" }, effort: "low" } });
   assert.deepEqual(providerOptionsFor("anthropic:m", { effort: "high", thinking: true }), { anthropic: { thinking: { type: "adaptive" }, effort: "high" } });
-  assert.equal(providerOptionsFor("openai:gpt", { effort: "low", thinking: false }), undefined);
+  assert.equal(providerOptionsFor("scripted:x", { effort: "low", thinking: false }), undefined);
   assert.deepEqual(cacheOptionsFor("anthropic:m", "1h"), { anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } } });
   assert.equal(cacheOptionsFor("anthropic:m", "off"), undefined);
-  assert.equal(cacheOptionsFor("google:g", "1h"), undefined);
+  assert.equal(cacheOptionsFor("scripted:x", "1h"), undefined);
 });
 
 // ---- fallback switching with mocks ----
@@ -177,19 +175,19 @@ test("fallback: auth failure on the primary moves to the next model", async () =
   const { log, h } = handlers();
   const switched: string[] = [],
     failed: string[] = [];
-  const stream = fakeStream({ "anthropic:a": { error: { type: "authentication_error", message: "bad" } }, "openai:b": { chunks: ["ANS\nשלום\n"] } });
+  const stream = fakeStream({ "anthropic:a": { error: { type: "authentication_error", message: "bad" } }, "anthropic:b": { chunks: ["ANS\nשלום\n"] } });
   const used = await runReflex({
     ...base,
-    models: ["anthropic:a", "openai:b"],
+    models: ["anthropic:a", "anthropic:b"],
     h,
     stream,
     onSwitch: (f, t, e) => switched.push(`${f}>${t}:${e.kind}`),
     onFail: (m, e) => failed.push(`${m}:${e.kind}`),
   });
-  assert.equal(used, "openai:b");
-  assert.deepEqual(switched, ["anthropic:a>openai:b:auth"]);
+  assert.equal(used, "anthropic:b");
+  assert.deepEqual(switched, ["anthropic:a>anthropic:b:auth"]);
   assert.deepEqual(failed, ["anthropic:a:auth"]);
-  assert.deepEqual(log, ["tag:ANS", "say:שלום", "done:openai:b"]);
+  assert.deepEqual(log, ["tag:ANS", "say:שלום", "done:anthropic:b"]);
 });
 test("fallback: 529 and spend cap switch; refusal and bad_request do not", async () => {
   for (const [err, shouldSwitch] of [
@@ -198,27 +196,27 @@ test("fallback: 529 and spend cap switch; refusal and bad_request do not", async
     [{ statusCode: 400, responseBody: "bad" }, false],
   ] as const) {
     const { h } = handlers();
-    const stream = fakeStream({ "anthropic:a": { error: err }, "openai:b": { chunks: ["STALL\n"] } });
-    const p = runReflex({ ...base, models: ["anthropic:a", "openai:b"], h, stream });
-    if (shouldSwitch) assert.equal(await p, "openai:b");
+    const stream = fakeStream({ "anthropic:a": { error: err }, "anthropic:b": { chunks: ["STALL\n"] } });
+    const p = runReflex({ ...base, models: ["anthropic:a", "anthropic:b"], h, stream });
+    if (shouldSwitch) assert.equal(await p, "anthropic:b");
     else await assert.rejects(p, (e: any) => e.kind === "bad_request");
   }
   const { h } = handlers();
   await assert.rejects(
     runReflex({
       ...base,
-      models: ["anthropic:a", "openai:b"],
+      models: ["anthropic:a", "anthropic:b"],
       h,
-      stream: fakeStream({ "anthropic:a": { chunks: ["ANS\nx\n"], finish: "content-filter" }, "openai:b": { chunks: ["STALL\n"] } }),
+      stream: fakeStream({ "anthropic:a": { chunks: ["ANS\nx\n"], finish: "content-filter" }, "anthropic:b": { chunks: ["STALL\n"] } }),
     }),
     (e: any) => e.kind === "refusal",
   );
 });
 test("fallback: never after the answer started, never on a timeout", async () => {
   const { log, h } = handlers();
-  const stream = fakeStream({ "anthropic:a": { chunks: ["ANS\nחצי"], error: { type: "overloaded_error" } }, "openai:b": { chunks: ["ANS\nשני\n"] } });
-  await assert.rejects(runReflex({ ...base, models: ["anthropic:a", "openai:b"], h, stream }), (e: any) => e.kind === "overload");
-  assert.ok(!log.some((l) => l.includes("openai:b"))); // the second model never answered after the first had started
+  const stream = fakeStream({ "anthropic:a": { chunks: ["ANS\nחצי"], error: { type: "overloaded_error" } }, "anthropic:b": { chunks: ["ANS\nשני\n"] } });
+  await assert.rejects(runReflex({ ...base, models: ["anthropic:a", "anthropic:b"], h, stream }), (e: any) => e.kind === "overload");
+  assert.ok(!log.some((l) => l.includes("anthropic:b"))); // the second model never answered after the first had started
   await assert.rejects(
     withFallbacks(["a:x", "b:y"], async (r) => {
       if (r === "a:x") throw Object.assign(new Error("t"), { name: "TimeoutError" });
@@ -295,23 +293,23 @@ test("aborted turn: a rejected or never-resolving usage promise books nothing an
 });
 
 test("warmUp: one request of one token in live mode; skipped offline and on a cassette; a failure never throws", async () => {
-  const importer = async () => ({ createOpenAI: (o: { apiKey: string }) => (id: string) => ({ id, apiKey: o.apiKey }) });
-  const reg = new ModelRegistry({ openai: "k" }, importer);
+  const importer = async () => ({ createAnthropic: (o: { apiKey: string }) => (id: string) => ({ id, apiKey: o.apiKey }) });
+  const reg = new ModelRegistry({ anthropic: "k" }, importer);
   const calls: Record<string, unknown>[] = [];
   const generate = (async (opts: Record<string, unknown>) => {
     calls.push(opts);
     return { text: "o" };
   }) as never;
-  const r = await warmUp(reg, "openai:m", { generate, mode: "live" });
+  const r = await warmUp(reg, "anthropic:m", { generate, mode: "live" });
   assert.ok("ms" in r);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].maxOutputTokens, 1);
   assert.equal(calls[0].maxRetries, 0);
-  assert.deepEqual(await warmUp(reg, "openai:m", { generate, mode: "replay" }), { skipped: "not live" });
+  assert.deepEqual(await warmUp(reg, "anthropic:m", { generate, mode: "replay" }), { skipped: "not live" });
   assert.deepEqual(await warmUp(reg, "scripted:x", { generate, mode: "live" }), { skipped: "offline model" });
   assert.equal(calls.length, 1, "no request when skipped");
   const failing = (async () => {
     throw new Error("network down");
   }) as never;
-  assert.deepEqual(await warmUp(reg, "openai:m", { generate: failing, mode: "live" }), { error: "network down" });
+  assert.deepEqual(await warmUp(reg, "anthropic:m", { generate: failing, mode: "live" }), { error: "network down" });
 });

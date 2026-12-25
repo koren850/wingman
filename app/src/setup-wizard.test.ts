@@ -1,5 +1,5 @@
 // The first-run window: the pure decisions (dashboard/setuplib.js), the platform pieces of setup-ipc.cjs, keys:recheck, the catalogs and the wiring of setupwizard.js.
-// The window itself is checked with the hidden snapshots (dashboard/snapshot.sh, focus setup-<name>) and the driver dashboard/setupdrive.js.
+// The window itself is checked with the hidden snapshots (dashboard/snapshot.sh, focus setup-<name>).
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";

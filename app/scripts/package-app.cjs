@@ -66,7 +66,6 @@ const DEV_ONLY = [
   "dashboard/docshots.sh",
   "dashboard/focuscheck.js",
   "dashboard/livefixture.cjs",
-  "dashboard/setupdrive.js",
   "dashboard/snapcheck.cjs",
   "dashboard/snapshot-fixtures.cjs",
   "dashboard/snapshot.sh",

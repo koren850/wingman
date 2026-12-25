@@ -20,15 +20,9 @@ test("catalog: LLM registry covers the catalog, and keyed providers point at the
 test("catalog: KEY_VARS is exactly the keyed providers, in the same order as before", () => {
   assert.deepEqual(KEY_VARS, {
     anthropic: "ANTHROPIC_API_KEY",
-    openai: "OPENAI_API_KEY",
-    google: "GOOGLE_GENERATIVE_AI_API_KEY",
-    mistral: "MISTRAL_API_KEY",
-    groq: "GROQ_API_KEY",
     deepgram: "DEEPGRAM_API_KEY",
-    soniox: "SONIOX_API_KEY",
-    gladia: "GLADIA_API_KEY",
   });
-  assert.deepEqual(Object.keys(KEY_VARS), ["anthropic", "openai", "google", "mistral", "groq", "deepgram", "soniox", "gladia"]);
+  assert.deepEqual(Object.keys(KEY_VARS), ["anthropic", "deepgram"]);
 });
 
 test("catalog: the settings schema accepts exactly the STT ids", () => {

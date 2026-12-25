@@ -123,9 +123,6 @@ kbd {
 .bad {
   color: var(--bad);
 }
-.warnc {
-  color: var(--warn);
-}
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -202,11 +199,6 @@ button {
 .btn.danger:hover {
   background: var(--bad-soft);
   border-color: var(--bad);
-}
-.btn.solid-danger {
-  background: var(--bad);
-  border-color: var(--bad);
-  color: #fff;
 }
 .btn:focus-visible {
   outline-offset: 2px;
@@ -928,9 +920,6 @@ code,
   color: var(--warn);
   font-weight: 600;
 }
-.tabs .kbdhint {
-  display: none;
-}
 #pane {
   outline: none;
   min-height: 240px;
@@ -1632,20 +1621,6 @@ ul.bul li[lang="he"] {
   align-items: center;
   gap: 8px;
 }
-.doctor .issues {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.doctor .issues li {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  font-size: 13px;
-}
 .doctor details {
   margin-top: 12px;
 }
@@ -1788,15 +1763,6 @@ tfoot td:first-child {
 .cfg tr.ov td {
   background: var(--accent-soft);
 }
-.rawfold {
-  margin-top: 8px;
-}
-.rawfold summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 13px;
-  height: 24px;
-}
 pre {
   background: var(--s1);
   border: 1px solid var(--line);
@@ -1874,9 +1840,6 @@ pre {
   }
   .result .when {
     grid-column: 1 / -1;
-  }
-  .hide-sm {
-    display: none;
   }
 }
 @media (max-width: 560px) {
@@ -2184,38 +2147,9 @@ tbody tr.go .rowlink.q {
   border-start-end-radius: 3px;
   border-end-end-radius: 3px;
 }
-.starthead {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.starthead .capy {
-  width: 64px;
-  height: 64px;
-  background: var(--mark-big) center/contain no-repeat;
-  flex: none;
-}
-.starthead h2 {
-  font-size: 20px;
-  line-height: 28px;
-  letter-spacing: -0.01em;
-}
 .startcard > .btn.lg {
   align-self: flex-start;
   min-width: 220px;
-}
-.consent-line {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
-  max-width: 62ch;
-}
-.consent-line .ico {
-  margin-top: 2px;
-  color: var(--good);
 }
 .briefnote {
   font-size: 13px;
@@ -2552,25 +2486,6 @@ select {
 .ready h2,
 .waiting h2 {
   margin-bottom: 12px;
-}
-.briefready {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 10px 14px;
-  border-radius: var(--r-md);
-  background: var(--good-soft);
-  color: var(--text);
-  margin-bottom: 12px;
-}
-.briefready .ico {
-  color: var(--good);
-  margin-top: 3px;
-}
-.plsum {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 .pl {
   display: grid;
@@ -3273,17 +3188,6 @@ select:active {
   font-size: 12px;
   white-space: nowrap;
 }
-.attach .att-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: flex-start;
-  margin-top: 6px;
-}
-.attach .att-actions textarea {
-  flex: 1 1 220px;
-  min-width: 0;
-}
 
 /* Settings -> Keys (write-only input) */
 .keyrow2 {
@@ -3406,10 +3310,6 @@ select:active {
 .startgate .issues2 {
   margin-top: 8px;
 }
-.fixlink {
-  font-size: 12px;
-  margin-top: 2px;
-}
 .setup {
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
 }
@@ -3452,24 +3352,6 @@ select:active {
 }
 
 /* plan form: grouped, controls the same height, Save always in view */
-.fgroup {
-  border: 0;
-  padding: 0;
-  margin: 0 0 16px;
-  min-width: 0;
-}
-.fgroup legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-.fgroup .field {
-  margin-bottom: 10px;
-}
 .frow {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3479,9 +3361,6 @@ select:active {
   .frow {
     grid-template-columns: 1fr;
   }
-}
-.attach .att-actions .btn {
-  height: 32px;
 }
 .actions.stick {
   position: sticky;
@@ -3496,17 +3375,6 @@ select:active {
 /* ---------- live call: stop, delete, progress, problems ---------- */
 .stoprow {
   align-items: center;
-}
-.linkbtn.danger-link {
-  color: var(--bad);
-  font-size: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.linkbtn.danger-link .ico {
-  width: 14px;
-  height: 14px;
 }
 .stopsteps ul {
   list-style: none;
@@ -3799,9 +3667,6 @@ select:active {
 .sheet .field {
   margin-bottom: 14px;
 }
-.sheet-actions {
-  margin-top: 8px;
-}
 @media (max-width: 560px) {
   .frow {
     grid-template-columns: 1fr;
@@ -3941,19 +3806,6 @@ select:active {
 }
 .path.prepared .rhead {
   margin-bottom: 4px;
-}
-.nextbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: var(--r-md);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent);
-}
-.nextbar .ico {
-  color: var(--accent);
-  flex: none;
 }
 .pmlist {
   list-style: none;
@@ -4380,7 +4232,6 @@ button.chip.spk-btn:focus-visible,
 }
 /* Right-to-left window: a few things that are drawn by position, not by flow. */
 [dir="rtl"] .chip.go .ico:last-child,
-[dir="rtl"] .navbtn .ico.chev,
 [dir="rtl"] .btn .ico[data-flip] {
   transform: scaleX(-1);
 }
@@ -4560,16 +4411,6 @@ button.chip.spk-btn:focus-visible,
 }
 .fixrow .nofix {
   margin: 0;
-}
-.knowsfold > summary {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  list-style: none;
-}
-.knowsfold > summary::-webkit-details-marker {
-  display: none;
 }
 .livehead {
   display: flex;

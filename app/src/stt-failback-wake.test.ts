@@ -69,7 +69,7 @@ test("failback: after a 2 s primary outage the channel returns to the primary af
         },
         a,
       ),
-      provider("soniox", () => {}, b),
+      provider("backup", () => {}, b),
     ],
     keyOf: () => "k",
     base: {},
@@ -82,13 +82,13 @@ test("failback: after a 2 s primary outage the channel returns to the primary af
   const sw = new Promise((r) => ch.once("switched", r));
   a[0].emit("disconnected", { channel: "them", error: new ProviderError("network", "deepgram", "net") });
   await sw;
-  assert.equal(ch.provider, "soniox");
+  assert.equal(ch.provider, "backup");
   await sleep(150); // primary still down: stays on the fallback and tries again later
-  assert.equal(ch.provider, "soniox");
+  assert.equal(ch.provider, "backup");
   primaryDown = false;
   const fb = new Promise<{ from: string; to: string }>((r) => ch.once("failback", r));
   const d = await fb;
-  assert.deepEqual(d, { from: "soniox", to: "deepgram" });
+  assert.deepEqual(d, { from: "backup", to: "deepgram" });
   assert.equal(ch.provider, "deepgram");
   assert.equal(ch.isOpen, true);
   assert.equal(b[0].closed, true, "the fallback socket is closed");
@@ -100,7 +100,7 @@ test("failback: a refused key (non-retryable) does not go back to the primary", 
     b: Fake[] = [];
   const ch = new SttChannel({
     channel: "them",
-    chain: [provider("deepgram", () => {}, a), provider("soniox", () => {}, b)],
+    chain: [provider("deepgram", () => {}, a), provider("backup", () => {}, b)],
     keyOf: () => "k",
     base: {},
     circuit: { failures: 3, windowMs: 10_000 },
@@ -111,7 +111,7 @@ test("failback: a refused key (non-retryable) does not go back to the primary", 
   a[0].emit("error", auth("deepgram"), {});
   await sw;
   await sleep(150);
-  assert.equal(ch.provider, "soniox");
+  assert.equal(ch.provider, "backup");
   assert.equal(a.length, 1, "the primary was not opened again");
   await ch.close();
 });
@@ -132,7 +132,7 @@ test("open race: an error event during the first open() does not start a second 
         },
         a,
       ),
-      provider("soniox", async () => void (await sleep(10)), b),
+      provider("backup", async () => void (await sleep(10)), b),
     ],
     keyOf: () => "k",
     base: {},
@@ -142,7 +142,7 @@ test("open race: an error event during the first open() does not start a second 
   await sleep(80);
   assert.equal(b.length, 1, "exactly one fallback socket was created");
   assert.equal(b.filter((s) => !s.closed).length, 1);
-  assert.equal(ch.provider, "soniox");
+  assert.equal(ch.provider, "backup");
   await ch.close();
 });
 
@@ -268,7 +268,7 @@ test("failback: close() while waiting for the stable period opens no new socket"
     b: Fake[] = [];
   const ch = new SttChannel({
     channel: "them",
-    chain: [provider("deepgram", () => {}, a), provider("soniox", () => {}, b)],
+    chain: [provider("deepgram", () => {}, a), provider("backup", () => {}, b)],
     keyOf: () => "k",
     base: {},
     circuit: { failures: 1, windowMs: 10_000 },
@@ -289,7 +289,7 @@ const twoProviders = (a: Fake[], b: Fake[], slow: { b: number; a: number }, extr
     channel: "them",
     chain: [
       provider("deepgram", async (_s, n) => void (n > 0 && (await sleep(slow.a))), a),
-      provider("soniox", async (_s, n) => void (n > 0 && (await sleep(slow.b))), b),
+      provider("backup", async (_s, n) => void (n > 0 && (await sleep(slow.b))), b),
     ],
     keyOf: () => "k",
     base: {},
@@ -307,7 +307,7 @@ test("channel ops: a failback timer that fires during a reopen does not open a s
   const sw = new Promise((r) => ch.once("switched", r));
   a[0].emit("error", auth("deepgram"), { terminal: true }); // permanent: no failback armed from the switch
   await sw;
-  assert.equal(ch.provider, "soniox");
+  assert.equal(ch.provider, "backup");
   await sleep(5); // the switch has ended
   (ch as unknown as { armFailback(): void }).armFailback(); // as if the switch had been transient
   slow.b = 200; // the reopen of the fallback is slow
@@ -361,10 +361,10 @@ test("channel ops: close() while every fallback fails to open closes the old str
     chain: [
       provider("deepgram", () => {}, a),
       provider(
-        "soniox",
+        "backup",
         async () => {
           await sleep(60);
-          throw new ProviderError("network", "soniox", "down");
+          throw new ProviderError("network", "backup", "down");
         },
         b,
       ),

@@ -143,12 +143,6 @@
   const ENV_NAMES = {
     DEEPGRAM_API_KEY: "the Deepgram key",
     ANTHROPIC_API_KEY: "the Anthropic key",
-    OPENAI_API_KEY: "the OpenAI key",
-    GOOGLE_GENERATIVE_AI_API_KEY: "the Google key",
-    MISTRAL_API_KEY: "the Mistral key",
-    GROQ_API_KEY: "the Groq key",
-    SONIOX_API_KEY: "the Soniox key",
-    GLADIA_API_KEY: "the Gladia key",
   };
   const ENV_LIKE = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g;
   function plainText(t) {
@@ -175,12 +169,6 @@
   const PROVIDER_HE = {
     DEEPGRAM_API_KEY: "Deepgram",
     ANTHROPIC_API_KEY: "Anthropic",
-    OPENAI_API_KEY: "OpenAI",
-    GOOGLE_GENERATIVE_AI_API_KEY: "Google",
-    MISTRAL_API_KEY: "Mistral",
-    GROQ_API_KEY: "Groq",
-    SONIOX_API_KEY: "Soniox",
-    GLADIA_API_KEY: "Gladia",
   };
   const HE_LINES = [
     [

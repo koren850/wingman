@@ -46,7 +46,7 @@ const mk = (chain: SttProvider[], failbackAfterMs = 0) =>
 
 test("channel: a retry of open() starts at the primary again after every provider failed", async () => {
   const a = flaky("deepgram", 1),
-    b = flaky("soniox", 1);
+    b = flaky("backup", 1);
   const ch = mk([a, b]);
   await assert.rejects(ch.open());
   await ch.open();
@@ -56,11 +56,11 @@ test("channel: a retry of open() starts at the primary again after every provide
 
 test("channel: a fallback taken at open (network failure) fails back to the primary later", async () => {
   const a = flaky("deepgram", 1),
-    b = flaky("soniox", 0);
+    b = flaky("backup", 0);
   const ch = mk([a, b], 30);
   const back = new Promise<void>((res) => ch.on("failback", () => res()));
   await ch.open();
-  assert.equal(ch.provider, "soniox");
+  assert.equal(ch.provider, "backup");
   await Promise.race([back, new Promise((_, rej) => setTimeout(() => rej(new Error("no failback")), 1500))]);
   assert.equal(ch.provider, "deepgram");
   await ch.close();

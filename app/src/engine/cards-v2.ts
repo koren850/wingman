@@ -64,7 +64,6 @@ export type CardV2Extra = {
 };
 /** Where the content comes from: the prepared meeting, this call, the user, the notes, or a past call. */
 export type CardSrc = "brief" | "call" | "you" | "notes" | "past";
-export const CARD_SRCS: readonly CardSrc[] = ["brief", "call", "you", "notes", "past"];
 
 /** The model's tag as a card kind. SKIP makes no card. */
 export const KIND_OF_TAG: Record<MomentTag, CardKind | undefined> = {

@@ -1,5 +1,5 @@
-// LLM side of the providers layer: ModelRegistry resolves "provider:model" strings to AI SDK language models. Only @ai-sdk/anthropic is installed;
-// other providers are imported on demand and give a clear "pnpm add" error when the package is missing.
+// LLM side of the providers layer: ModelRegistry resolves "provider:model" strings to AI SDK language models. Anthropic is the only real provider;
+// its package is imported on demand and gives a clear "pnpm add" error when it is missing.
 import { generateText, wrapLanguageModel, type LanguageModel } from "ai";
 import { KEY_VARS, type Keys, type KeyName } from "../env.ts";
 import { LLM_CATALOG } from "./catalog.ts";

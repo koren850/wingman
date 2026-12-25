@@ -120,7 +120,7 @@ test(
         failbackAfterMs: 60_000,
         ringMs: 2000,
       });
-    const them = mk("them", [fakeProvider("deepgram", made.dg), fakeProvider("soniox", made.sx)]);
+    const them = mk("them", [fakeProvider("deepgram", made.dg), fakeProvider("backup", made.sx)]);
     chans.them = them;
     chans.me = mk("me", [fakeProvider("deepgram", made.me)]);
     stt.wireChannels((await import("../engine/ingest.ts")).onResult, (await import("../engine/degrade.ts")).tickHealth);
@@ -259,7 +259,7 @@ test(
     const rebases = (marks.rebasesAfter as number) - (marks.rebasesBefore as number);
     assert.ok(rebases >= 1 && rebases <= 120, `the storm moved the speaker epoch ${rebases} times (a voice was heard between reconnects)`);
     assert.ok(e.boot.speakers.count < 600, `${e.boot.speakers.count} people counted: epochs must not make an unbounded list`);
-    assert.ok(switched.includes("soniox"), "the dead socket moved the channel to the fallback");
+    assert.ok(switched.includes("backup"), "the dead socket moved the channel to the fallback");
     assert.ok(
       ev.some((x) => x.type === "health" && /^ai/.test(String(x.id))),
       "529 raised an AI bar",

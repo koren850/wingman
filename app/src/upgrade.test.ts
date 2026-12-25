@@ -33,12 +33,17 @@ function copy(t: { after: (f: () => void) => void }) {
   return dir;
 }
 
-test("0.0.2 settings: a file with every setting loads, keeps every value and is not rewritten", (t) => {
+/** Values of the fixture that no longer exist, and what counts instead: Soniox was removed, and its model with it. */
+const REPLACED: Record<string, unknown> = { "stt.provider": "deepgram", "stt.model": "nova-3" };
+
+test("0.0.2 settings: a file with every setting loads, keeps every value that still exists and is not rewritten", (t) => {
   const file = join(copy(t), "settings.yaml");
   const before = readFileSync(file, "utf8");
   const now = flatten(loadSettings({ userFile: file, env: {} }).settings);
+  for (const [k, v] of Object.entries(REPLACED)) assert.equal(now[k], v, k);
   for (const [k, v] of Object.entries(flatten(YAML.parse(before))))
-    if (!RETIRED_KEYS.has(k)) assert.deepEqual(/^(budget\.prices|moments\.minValue)/.test(k) ? { ...Object(now[k]), ...Object(v) } : v, now[k], k); // tables merge over the defaults
+    if (!RETIRED_KEYS.has(k) && !(k in REPLACED))
+      assert.deepEqual(/^(budget\.prices|moments\.minValue)/.test(k) ? { ...Object(now[k]), ...Object(v) } : v, now[k], k); // tables merge over the defaults
   assert.equal(readFileSync(file, "utf8"), before);
 });
 

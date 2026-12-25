@@ -101,7 +101,7 @@ test("ring: ringMs 0 or unset keeps the old behaviour (everything dropped while 
 test("ring: audio buffered during a provider switch is flushed to the fallback first", async () => {
   const a: Fake[] = [],
     b: Fake[] = [];
-  const ch = mk([fake("deepgram", a), fake("soniox", b)], 2000);
+  const ch = mk([fake("deepgram", a), fake("backup", b)], 2000);
   await ch.open();
   a[0].isOpen = false;
   ch.send(chunk(1));
@@ -109,7 +109,7 @@ test("ring: audio buffered during a provider switch is flushed to the fallback f
   const sw = new Promise((r) => ch.once("switched", r));
   a[0].emit("error", new ProviderError("quota", "deepgram", "credit finished"));
   await sw;
-  assert.equal(ch.provider, "soniox");
+  assert.equal(ch.provider, "backup");
   assert.deepEqual(tags(b[0]), [1, 2]);
   assert.equal(ch.flushedMs, 200);
   ch.send(chunk(3));
@@ -147,7 +147,7 @@ test("circuit: an error followed by the close of the same socket counts as one f
   let t = 0;
   const ch = new SttChannel({
     channel: "them",
-    chain: [fake("deepgram", a), fake("soniox", b)],
+    chain: [fake("deepgram", a), fake("backup", b)],
     keyOf: () => "k",
     base: {},
     circuit: { failures: 2, windowMs: 10_000 },
@@ -162,7 +162,7 @@ test("circuit: an error followed by the close of the same socket counts as one f
   t = 1000;
   a[0].emit("error", err);
   await new Promise((r) => setImmediate(r));
-  assert.equal(ch.provider, "soniox", "a second, separate failure does");
+  assert.equal(ch.provider, "backup", "a second, separate failure does");
 });
 
 test("close() during a provider switch closes the stream that was being opened", async () => {
@@ -170,7 +170,7 @@ test("close() during a provider switch closes the stream that was being opened",
     b: Fake[] = [];
   let release!: () => void;
   const slow: SttProvider = {
-    ...fake("soniox", b),
+    ...fake("backup", b),
     create: () => {
       const s = new Fake();
       s.open = () => new Promise<void>((r) => (release = r));

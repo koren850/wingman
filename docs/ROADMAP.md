@@ -125,7 +125,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - The Readiness check (doctor) still has macOS-only checks.
 - Two chips can still show for one line when the direct path and the observer both chip it (found by the fuzz test, not fixed).
 - Live reading shows more cards than the ship line allows (82 an hour scripted; the line is 40).
-- Soniox, Gladia and non-Anthropic AI models are tested only with mocks.
+- Deepgram is the only speech service and Anthropic the only AI provider. When one is down there is no other to switch to.
 - Fact cards need a snapshot file you build yourself; the builder is not part of this repo.
 - The Haiku prompt-cache minimum may need a longer prefix (the Readiness check reports it).
 - Deepgram keyterm effect for Hebrew is unmeasured (the gate has a `--no-keyterms` A/B).
