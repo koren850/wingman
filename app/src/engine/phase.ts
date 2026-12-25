@@ -38,8 +38,3 @@ function writeCall(row: Record<string, unknown>) {
     /* best effort: the log itself may be what failed */
   }
 }
-
-/** Tests only: back to "starting". */
-export function resetPhaseForTest() {
-  phase = "starting";
-}
