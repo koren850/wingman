@@ -72,8 +72,8 @@ test("every shipped Claude price is there, and a model without one counts agains
   for (const m of ["haiku-5-5", "haiku-4-5", "sonnet-5-5", "sonnet-5-6", "opus-5-5", "opus-5-6", "fable-5-2"])
     assert.ok(budget.prices.llm[`anthropic:claude-${m}`], m);
   const cost = new CostMeter(budget.prices, { ...budget, maxUsdPerCall: 1 });
-  cost.addLlm("moment", "openai:gpt-5-mini", { inputTokens: 200_000, outputTokens: 1000 });
-  assert.deepEqual([...cost.unpriced], ["openai:gpt-5-mini"]);
+  cost.addLlm("moment", "anthropic:claude-unpriced-9", { inputTokens: 200_000, outputTokens: 1000 });
+  assert.deepEqual([...cost.unpriced], ["anthropic:claude-unpriced-9"]);
   assert.equal(cost.llmState(), "capped");
   assert.equal(cost.addLlm("moment", "scripted:x", { inputTokens: 1000, outputTokens: 10 }).usd, 0);
 });

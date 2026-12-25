@@ -29,7 +29,7 @@ In short: during a call, audio goes to Deepgram and text goes to Anthropic. Outs
 | **A calendar link** (opt-in): `context.calendarUrl`, a private .ics address | The host of that link, usually your calendar provider | When you press "Use my next calendar event" | Wingman reads the next event. The link is a secret address: keep it out of screenshots. |
 | **Web lookup** (opt-in, off by default): `lookup.enabled` | The public web page for the term | One request each time you use the lookup button or `wingman lookup` | Shows the page address and one sentence. No AI is used. Never started by itself during a call. |
 
-By default nothing else is sent about you or your calls. Three opt-in features contact the hosts you give them: a web address as context, a calendar .ics link, and web lookup (off by default). There is no telemetry, no analytics and no cloud account. (`wingman update` runs only when you start it, and talks to your git remote.) The window and the answer window load no web content (strict Content-Security-Policy, navigation blocked). If you configure a fallback provider (Soniox, Gladia, or another model vendor), the same data goes to that vendor when it is used.
+By default nothing else is sent about you or your calls. Three opt-in features contact the hosts you give them: a web address as context, a calendar .ics link, and web lookup (off by default). There is no telemetry, no analytics and no cloud account. (`wingman update` runs only when you start it, and talks to your git remote.) The window and the answer window load no web content (strict Content-Security-Policy, navigation blocked).
 
 **Deepgram model improvement.** By default Deepgram may use audio sent to it for its Model Improvement Program, under its own terms. **Settings, Privacy, Keep my audio out of Deepgram's model training** (`stt.deepgram.mipOptOut: true`) makes Wingman send `mip_opt_out=true` with every connection, which is Deepgram's documented opt-out ([docs](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program)). The default here is **off**: Deepgram's documentation states no price for opting out, and community reports say that opting out can raise the rate, so Wingman does not change your bill without you choosing it. If call audio is sensitive, turn it on (and check the price with Deepgram).
 
@@ -134,7 +134,6 @@ The answer window has content protection on, which asks macOS to hide it from sc
 - Call files are not encrypted at rest.
 - Nobody has checked what another person really sees while you share your screen. Share one window, not the whole screen.
 - Content protection is untested with real screen-sharing tools.
-- Soniox, Gladia and non-Anthropic AI providers are tested with mocks only.
 - No code signing or notarisation: the app runs the repo's code. It is only ad hoc signed.
 
 ## Reporting a problem

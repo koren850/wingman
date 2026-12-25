@@ -17,12 +17,14 @@ import { scriptedPackgen } from "./providers/scripted.ts";
 import { FAKE_BIN } from "./test-platform.ts";
 
 const home = () => mkdtempSync(join(tmpdir(), "wm-packgen-"));
+const NO_KEYS = { get: () => null, set: () => {}, remove: () => {} }; // an empty key store: the real one is never read in a test
 async function run(h: string, ...argv: string[]) {
   let out = "",
     err = "";
   const code = await main(argv, {
-    env: { ...process.env, HOME: h },
+    env: { ...process.env, HOME: h, ANTHROPIC_API_KEY: "" },
     home: h,
+    keychain: NO_KEYS,
     out: (s) => (out += s),
     err: (s) => (err += s),
   });
@@ -181,7 +183,7 @@ test("pack from-notes: usage errors, a missing file, a missing key", async () =>
   assert.equal((await run(h, "pack", "from-notes", "a.txt", "--lang", "fr")).code, 2);
   assert.equal((await run(h, "pack", "from-notes", join(h, "none.txt"), "--model", "scripted:packgen")).code, 5);
   writeFileSync(join(h, "faq.txt"), NOTES_EN);
-  const r = await run(h, "pack", "from-notes", join(h, "faq.txt"), "--out", join(h, "o"), "--model", "openai:gpt-test", "--json");
+  const r = await run(h, "pack", "from-notes", join(h, "faq.txt"), "--out", join(h, "o"), "--model", "anthropic:claude-test", "--json");
   assert.equal(r.code, 7);
   assert.equal(existsSync(join(h, "o")), false);
 });

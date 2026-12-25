@@ -188,7 +188,7 @@ test("circuit breaker: open after N failures in the window, half-open probe afte
 });
 
 test("CostMeter math from the price table and actual usage", () => {
-  const m = new CostMeter(S.budget.prices, S.budget); // haiku: in 0.1, out 0.5, cache read 0.01, cache write 0.2 USD per M
+  const m = new CostMeter({ ...S.budget.prices, stt: { ...S.budget.prices.stt, backup: 0.12 } }, S.budget); // haiku: in 0.1, out 0.5, cache read 0.01, cache write 0.2 USD per M
   const a = m.addLlm("reflex", "anthropic:claude-haiku-5-5", {
     inputTokens: 10_000,
     outputTokens: 100,
@@ -204,7 +204,7 @@ test("CostMeter math from the price table and actual usage", () => {
   assert.ok(Math.abs(m.roles.summarizer.usd - unknown) < 1e-12 && unknown > 0);
   assert.ok(m.unpriced.has("mystery:model"));
   assert.ok(Math.abs(m.llmUsd - (a.usd + b.usd + unknown)) < 1e-12);
-  m.setSttSeconds({ deepgram: 3600, soniox: 1800 }); // 1 h deepgram 0.55 + 0.5 h soniox 0.12
+  m.setSttSeconds({ deepgram: 3600, backup: 1800 }); // 1 h deepgram 0.55 + 0.5 h of a second service at 0.12
   assert.ok(Math.abs(m.sttUsd - (0.55 + 0.06)) < 1e-9);
   assert.ok(Math.abs(m.totalUsd - (m.llmUsd + m.sttUsd)) < 1e-12);
 });

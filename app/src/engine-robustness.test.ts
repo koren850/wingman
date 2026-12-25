@@ -220,7 +220,7 @@ test("controller: doctor has a timeout (kills it) and is killed on quit", async 
 test("stt: initial open survives a server that refuses the first 2 connects (mock), via the run.ts retry policy", async () => {
   const { createServer } = await import("node:http");
   const { WebSocketServer } = await import("ws");
-  const { SonioxStream } = await import("./providers/stt/soniox.ts");
+  const { DeepgramStream } = await import("./providers/stt/deepgram.ts");
   let attempts = 0;
   const http = createServer();
   const wss = new WebSocketServer({ noServer: true });
@@ -235,10 +235,10 @@ test("stt: initial open survives a server that refuses the first 2 connects (moc
   await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
   const port = (http.address() as any).port;
   const p: SttProvider = {
-    id: "soniox" as any,
+    id: "deepgram",
     experimental: false,
     capabilities: { keyterms: false, diarize: false, interim: true, maxKeyterms: 0 },
-    create: (o: any) => new SonioxStream({ ...o, baseUrl: `ws://127.0.0.1:${port}` }),
+    create: (o: any) => new DeepgramStream({ ...o, baseUrl: `ws://127.0.0.1:${port}` }),
     probe: async () => ({ ok: true }),
   };
   const ch = new SttChannel({ channel: "them", chain: [p], keyOf: () => "k", base: {}, circuit: { failures: 3, windowMs: 10_000 } });

@@ -142,10 +142,10 @@ test("format checks: length, charset, sk-ant- prefix, provider allow-list; messa
 test("load order: Keychain, then process env, then keys.env (same as Settings); sources reported, keys not written anywhere", () => {
   const m = mockSecurity(),
     kc = createKeychain(m.run),
-    file = fileWith(`DEEPGRAM_API_KEY=${DG}\nANTHROPIC_API_KEY=file-${KEY}\nGROQ_API_KEY=groq-from-file\n`);
+    file = fileWith(`DEEPGRAM_API_KEY=${DG}\nANTHROPIC_API_KEY=file-${KEY}\n`);
   kc.set("anthropic", KEY);
   let r = loadKeysWithSources(file, {}, kc);
-  assert.deepEqual(r.sources, { deepgram: "file", anthropic: "keychain", groq: "file" });
+  assert.deepEqual(r.sources, { deepgram: "file", anthropic: "keychain" });
   assert.equal(r.keys.anthropic, KEY);
   r = loadKeysWithSources(file, { ANTHROPIC_API_KEY: "env-" + KEY }, kc);
   assert.equal(r.sources.anthropic, "keychain", "a saved Keychain key wins over an exported variable");

@@ -282,7 +282,7 @@ test("cache minimum per model (Anthropic docs, 2026-11-08) and the role text spl
   assert.equal(min("claude-haiku-4-5-20251001"), 4096);
   assert.equal(min("claude-opus-4-6"), 4096);
   assert.equal(min("claude-something-new"), 1024, "unknown: the safe middle");
-  assert.equal(cacheMinTokens("openai:gpt-x"), Infinity);
+  assert.equal(cacheMinTokens("scripted:x"), Infinity);
   assert.deepEqual(splitRoleText("Rules.\n\n<call_facts>\nUser: Sam\n</call_facts>\n\nCall frame (x): y"), {
     rules: "Rules.",
     data: "<call_facts>\nUser: Sam\n</call_facts>\n\nCall frame (x): y",

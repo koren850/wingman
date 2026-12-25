@@ -147,6 +147,8 @@ Date: 2026-11-03
 
 **Alternatives.** Soniox (about $0.12 an hour, much cheaper, claims good Hebrew and English switching) and Gladia. Both have adapters, tested only against a local mock server, so they are marked experimental. The AI SDK's own transcription helper was not used because its streaming support was not confirmed.
 
+**Update (2026-12-25).** Deepgram is now the only speech service and Anthropic the only AI provider. The Soniox and Gladia adapters had run only against a mock server, and OpenAI, Google, Mistral and Groq had an entry but no installed package, so the downloaded app could not use them ([issue 13](https://github.com/koren850/wingman/issues/13)). The provider interface, the catalog and the fallback logic of the speech channel stay, so a second proven service can be added. A settings file that names a removed provider still loads: the value is ignored (with `stt.model`, when it belonged to a removed speech service) and the default counts. On the command line or in an environment variable it is an error. The cost: with Deepgram down there is no other speech service to switch to.
+
 **Consequences.** Speech costs about $0.55 an hour per channel. Needs a Deepgram key. Real-call Hebrew quality is still the biggest unknown; the gate is the way to measure it.
 
 ## ADR 5: Two audio channels: me and them

@@ -99,7 +99,7 @@ test("buildPrefix: background files are tagged as untrusted data, raw or already
 
 test("temperatureFor: 0 where the provider accepts it, omitted for Anthropic (current Claude models reject sampling parameters)", () => {
   assert.equal(temperatureFor("anthropic:claude-haiku-5-5"), undefined);
-  assert.equal(temperatureFor("openai:gpt-x"), 0);
+  assert.equal(temperatureFor("scripted:x"), 0);
   assert.equal(temperatureFor("scripted:e2e"), 0);
 });
 

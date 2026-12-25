@@ -9,7 +9,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { z } from "zod";
-import { STT_IDS } from "./providers/catalog.ts";
+import { REMOVED_LLM, REMOVED_STT, STT_IDS } from "./providers/catalog.ts";
 import uilang from "../shared/uilang.cjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -300,6 +300,20 @@ export const RETIRED_KEYS: ReadonlySet<string> = new Set([
   "privacy.storeAudio",
 ]);
 
+const MODEL_KEYS = ["llm.reflex.model", "memory.model", "digest.model", "assist.model", "notes.model", "summary.model", "flow.model", "tips.model"];
+const removedModel = (ref: unknown) => typeof ref === "string" && REMOVED_LLM.has(ref.split(":")[0].toLowerCase());
+/** A settings file may still name a speech or AI provider that is gone. The value is ignored, so the default below it counts, and the file still loads.
+ *  stt.model goes with its provider: another service does not know that model. */
+function dropRemovedProviders(flat: Flat): void {
+  if (REMOVED_STT.has(String(flat["stt.provider"]))) {
+    delete flat["stt.provider"];
+    delete flat["stt.model"];
+  }
+  if (Array.isArray(flat["stt.fallback"])) flat["stt.fallback"] = flat["stt.fallback"].filter((p) => !REMOVED_STT.has(String(p)));
+  for (const k of MODEL_KEYS) if (removedModel(flat[k])) delete flat[k];
+  if (Array.isArray(flat["llm.reflex.fallbacks"])) flat["llm.reflex.fallbacks"] = flat["llm.reflex.fallbacks"].filter((m) => !removedModel(m));
+}
+
 /** Reads a settings YAML into flat keys. An empty file is fine; invalid YAML or a non-mapping top level throws SettingsError. */
 function readYaml(file: string, label: string, defaults?: Flat): Flat {
   let doc: unknown;
@@ -312,7 +326,10 @@ function readYaml(file: string, label: string, defaults?: Flat): Flat {
   if (typeof doc !== "object" || Array.isArray(doc))
     throw new SettingsError([{ file, key: "(file)", layer: "user", message: "top level must be a mapping of keys" }]);
   const flat = flatten(doc);
-  if (label !== "defaults") for (const k of RETIRED_KEYS) delete flat[k];
+  if (label !== "defaults") {
+    for (const k of RETIRED_KEYS) delete flat[k];
+    dropRemovedProviders(flat);
+  }
   // A section header with every child commented out ("stt:") parses to null: it means "no overrides", not "set stt to null".
   if (defaults)
     for (const k of Object.keys(flat)) if (flat[k] === null && !(k in defaults) && Object.keys(defaults).some((d) => d.startsWith(`${k}.`))) delete flat[k];
@@ -519,12 +536,10 @@ export const STARTER = `# Wingman personal settings (layer 2). Everything here i
 # API keys do NOT go here: they live in ~/.config/wingman/keys.env.
 
 # stt:
-#   provider: deepgram          # deepgram | soniox | gladia (experimental)
-#   fallback: []                # e.g. [soniox]
 #   endpointMs: 200             # 700-1000 if questions get split at pauses
 # llm:
 #   reflex:
-#     model: "anthropic:claude-haiku-5-5"    # or "openai:gpt-5-mini" after: pnpm add @ai-sdk/openai
+#     model: "anthropic:claude-haiku-5-5"
 #     fallbacks: []
 # reflex:
 #   allowAns: true              # false = bank + stall only (good for a first client call)
