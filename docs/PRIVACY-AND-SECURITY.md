@@ -47,7 +47,6 @@ Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPD
 | What Wingman remembers about the people you met (the other side's names, the last topic, open promises, a few search words) | `<data folder>/people.json` | Until you delete it. Deleting a call removes that call's entries; **Settings, Privacy** lists the rest and lets you forget a person or a call. | Mode 600 |
 | Which kinds of card you rated down (counts only: no card text, no names) | `<data folder>/learn.json` | Until you reset it: open a finished call, **Details**, **What Wingman learned from your ratings** | Mode 600 |
 | Recently used meeting plans (who, goal, notes) | `<data folder>/briefs/recent.json` | Deleting a prepared meeting removes its text from this list | Mode 600 |
-| Client snapshot (optional) | `<data folder>/entities.json` | Until you delete it | Owner-only |
 | Your settings | `~/.config/wingman/settings.yaml` | Until you delete it | Mode 600; never contains keys |
 | Your profile (name, "about", business, time zone) | `~/.config/wingman/profile.yaml` | Until you delete it | Never in the repo |
 | Your pack (answer cards, house style, word lists) | `~/.config/wingman/pack/` | Until you delete it | Never in the repo |

@@ -83,11 +83,6 @@ You see the cards as they would appear in the answer window. This is a trimmed c
 ```text
 Wingman · call 01M6XVRRTAQZD198466JH82638 · file .../silence.wav · 41 prepared cards
 
-[🗂 fact] Acme Stores Ltd
-   • acmestores.com · wordpress 6.9 · PHP 8.3
-
-Looks like a call with Acme Stores Ltd. Press y to confirm (adds it to the AI notes).
-
 [📗 prepared] A slow site is usually heavy images, missing cache, heavy plugins or a weak server. We check the cause first and then fix it.
    • Common causes: images, plugins, server
    • Measure before and after
@@ -131,9 +126,6 @@ The Hebrew call (`pnpm demo --he`) prints the same kinds of lines in Hebrew. Tri
 ```text
 Wingman · call 01M6XVVVQJKPT2E9TM9XWQGD9R · file .../silence.wav · 41 prepared cards
 
-[🗂 fact] אקמה סטורז בע"מ
-   • acmestores.co.il · wordpress 6.9 · PHP 8.3
-
 [📗 prepared] אתר איטי בדרך כלל נובע מתמונות כבדות, חוסר ב-cache, תוספים כבדים או שרת חלש. נבדוק מה הגורם ואז נטפל.
 
 [📗 prepared] כן, אפשר לעבוד עם גיבויים אוטומטיים של האתר ושל מסד הנתונים, ואפשר לשחזר מהם אם משהו משתבש.
@@ -167,7 +159,6 @@ How to read it:
 | Label | Meaning |
 |---|---|
 | `📗 prepared` | A card from your answer pack, picked by keywords. Local, instant. |
-| `🗂 fact` | A fact about a known client, from a local snapshot. |
 | `📋 phone`, `📋 email`, `📋 domain` | Captured from what the other side said. In the app you copy them with a hotkey. |
 | `Speed` | How long after the question the first card appeared. The demo timing is scripted, so it is not a speed test. |
 | `Cost` | The demo uses no real AI, so it costs next to nothing. The `$2` is the default cap for one call (`budget.maxUsdPerCall`). |
@@ -241,7 +232,6 @@ What `pnpm install` does in `app/`:
 | `pnpm gate` | Hebrew STT gate on recordings in `data/gold/recordings/` (`--count`, `--ids`, `--no-keyterms`, `--language he\|multi\|en`). |
 | `pnpm diagnose` | Writes a file for a bug report, with no transcript or card text. |
 | `pnpm synth` | Rebuilds the synthetic test audio with the macOS Hebrew voice. |
-| `pnpm factscheck` | Counts false fact-card hits on ordinary lines. |
 | `pnpm qa` | Synthetic QA harness (below). |
 | `pnpm make-app` | Builds `.app/Wingman.app` (below). `scripts/make-app.sh --check` only reports. |
 | `pnpm dist` | Builds the self-contained `dist/Wingman-<version>-arm64.dmg` (below: Building the app). |

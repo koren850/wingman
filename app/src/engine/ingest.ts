@@ -12,7 +12,6 @@ import { joinSplit, isBareQuestionTail, type PrevUtterance } from "../split.ts";
 import { splitMergedQuestions } from "../multiq.ts";
 import { splitAtQuestionMarks } from "../moments/split.ts";
 import { isFollowUp } from "../lang/followup.ts";
-import { noteTopicLine } from "./vertical.ts";
 import { floorQuestion, addressedElsewhere } from "../moments/floor.ts";
 import { features as lineFeatures } from "../moments/intake.ts";
 import { nameWords } from "../profile.ts";
@@ -20,13 +19,13 @@ import { normalize } from "../normalize.ts";
 import { S, log, flow, flowOn, transcript, lineOf, notesOn, speakers, attendees, echo, ECHO, sup, bank, interview, UI_LANG } from "./boot.ts";
 import { voiceName, flowEvents } from "./flowmode.ts";
 import { st, mono } from "./state.ts";
-import { queueNoteLine, nameSpeaker, spotFacts, capture, checkOwnLine } from "./side.ts";
+import { queueNoteLine, nameSpeaker, capture, checkOwnLine } from "./side.ts";
 import { addWords } from "./coach.ts";
 import { wordCount } from "../text-util.ts";
 import { survived, health, healthClear } from "./out.ts";
 import { LangWatch } from "../langwatch.ts";
 import { ht } from "../htext.ts";
-import { onQuestion, openScope } from "./question.ts";
+import { noteTopicLine, onQuestion, openScope } from "./question.ts";
 import { MAX_PARTS } from "./turn.ts";
 import { handleMe, askHeard } from "./me.ts";
 import { v2Active, currentPause } from "./degrade.ts";
@@ -72,7 +71,7 @@ function flushCore(ch: Channel) {
   }
   if (ch !== "them") return;
   const now = Date.now();
-  noteTopicLine(joined.text, now); // the vertical hook (engine/vertical.ts): a line on the vertical's topic keeps short follow-ups on topic
+  noteTopicLine(joined.text, now); // a line on the user's own topics keeps short follow-ups on topic
   const endWall = joined.speechEndWall ?? now;
   // Live reading (the default): the model decides what a line means. No question detector runs; the speed hint reads the shape of the line only.
   // Below: the legacy engine uses the old detector. While the AI is paused (no model can read the line) the floor decides: the shape of the line and the bank
@@ -423,16 +422,11 @@ function acceptResultCore(r: SttResult, checkEcho: boolean) {
       st.voice.lastThemSpeech = Date.now();
       st.voice.themHeard();
     }
-    // Side features must never take the call down: a bad snapshot row or odd text only loses its own card.
+    // Side features must never take the call down: odd text only loses its own card.
     try {
       capture(r.channel, r.text);
     } catch (e) {
       log.write("events", { type: "capture.error", error: eventError(e) });
-    }
-    try {
-      spotFacts(r.text);
-    } catch (e) {
-      log.write("events", { type: "facts.error", error: eventError(e) });
     }
     let who = r.channel === "them" && S.stt.speakers ? speakers.of(r.words) : undefined;
     // "היי, אני רות מצוות ה-IT" / "I'm Dana": the voice that introduces itself gets that name (the meeting's attendees first).

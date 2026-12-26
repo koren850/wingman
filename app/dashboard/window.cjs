@@ -51,7 +51,6 @@ function fakeCall(kind, now = Date.now()) {
     return { ...s, running: false };
   }
   s = ev(s, { ev: "consented" });
-  s = ev(s, { ev: "propose", title: "Dana Levi · Levi Studio" });
   s = ev(s, { ev: "note", count: 2 });
   if (kind === "live-warn") {
     s = ev(s, { ev: "health", id: "stt", level: "red", text: "Speech service is not answering" });
@@ -470,8 +469,6 @@ function create(ctx) {
           throw new Error("bad argument");
         return { ok: controller.speaker(arg.spk, arg.name) };
       }
-      case "client":
-        return { ok: controller.confirmClient() };
       case "note":
         if (typeof arg !== "string" || arg.length > 2000) throw new Error("bad argument");
         return { ok: controller.note(arg) };

@@ -1,7 +1,7 @@
 "use strict";
 // Home: start or plan a call, run the live call, and see what is waiting. Shares helpers with app.js (classic scripts: $, h, state, api).
 // Main sends call state through api.onCallState (boot.js -> onCallState below); this file never keeps its own copy of the call, only state.call.
-// The page only asks the main process for fixed commands (start, start listening, quiet, client, note, stop). All call text goes in via textContent.
+// The page only asks the main process for fixed commands (start, start listening, quiet, note, stop). All call text goes in via textContent.
 
 //
 // Two columns and one state:
@@ -914,7 +914,6 @@ function livePanel(s) {
       ),
     );
   }
-  if (ph === "live" || ph === "waiting") wrap.append(h("div", { id: "client-box" }));
   if (ph === "live") {
     wrap.append(
       h(
@@ -1144,29 +1143,6 @@ function patchLive(s) {
     if (sv.dataset.k !== k) {
       sv.dataset.k = k;
       fillStopSteps(sv, s);
-    }
-  }
-  // client proposal
-  const cb = $("client-box");
-  if (cb) {
-    const k = s.client ? "c:" + s.client : s.proposed ? "p:" + s.proposed : "";
-    if (cb.dataset.k !== k) {
-      cb.dataset.k = k;
-      cb.textContent = "";
-      if (s.client)
-        cb.append(
-          h("div", { class: "clientrow" }, chip(T("live.who"), "info"), h("b", {}, s.client), h("span", { class: "faint" }, T("live.clientConfirmed"))),
-        );
-      else if (s.proposed)
-        cb.append(
-          h(
-            "div",
-            { class: "clientrow ask" },
-            ico("help"),
-            h("div", { class: "grow" }, T("live.looksLike"), h("b", { dir: dirOf(s.proposed), lang: langOf(s.proposed) }, s.proposed), T("live.isThisWho")),
-            btn(T("live.confirmClient"), { cls: "primary", id: "confirm-client", onclick: () => act(api.confirmClient, T("live.confirmClient")) }),
-          ),
-        );
     }
   }
   // Problems ranked by impact. "Blind" faults (not hearing, mic dead, speech down, Wingman off) are one unmistakable banner; advisories stay small.

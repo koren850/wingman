@@ -39,7 +39,8 @@ function walk(dir, skipTop = () => false, rel = "", out = []) {
   return out;
 }
 
-/** Does the data folder already hold user data? Only the entries Wingman itself keeps count (`names`: calls, briefs, entities.json...):
+/** `entities.json` is the client list of older versions. Nothing reads it any more, but it is still the user's file.
+ *  Does the data folder already hold user data? Only the entries Wingman itself keeps count (`names`: calls, briefs, entities.json...):
  *  the folder is also Electron's own userData folder (Cache, Local Storage, ...), and our markers and the tray log are not data. */
 function hasUserData(root, names = ["calls", "briefs", "entities.json"]) {
   return (

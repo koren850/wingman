@@ -64,7 +64,7 @@ Naming: the **profile** is `profile.yaml` (you). A **settings preset** is a file
 - `data/gold/SCRIPT.md` the 40 sentences to record for the STT gate
 
 ## Each call is saved to `<data folder>/calls/<id>/`
-The data folder is `~/Library/Application Support/Wingman` on a Mac and `%APPDATA%\Wingman` on Windows (override: `WINGMAN_DATA_DIR`; only the calls folder: `WINGMAN_CALLS_DIR`; only the prepared meetings: `WINGMAN_BRIEFS_DIR`). Inside: `calls/`, `briefs/` (each prepared meeting is in `briefs/plans/<id>/`) and `entities.json`. Settings, keys, profile and pack stay in `~/.config/wingman`. The data folder is also where Electron keeps its own files (cache, local storage), so extra entries there are normal. Older versions kept calls in `app/calls` and meetings in `app/data/private`: the first start copies them over (never moves, never overwrites). Delete the old folders yourself once the new ones look right.
+The data folder is `~/Library/Application Support/Wingman` on a Mac and `%APPDATA%\Wingman` on Windows (override: `WINGMAN_DATA_DIR`; only the calls folder: `WINGMAN_CALLS_DIR`; only the prepared meetings: `WINGMAN_BRIEFS_DIR`). Inside: `calls/` and `briefs/` (each prepared meeting is in `briefs/plans/<id>/`). Settings, keys, profile and pack stay in `~/.config/wingman`. The data folder is also where Electron keeps its own files (cache, local storage), so extra entries there are normal. Older versions kept calls in `app/calls` and meetings in `app/data/private`: the first start copies them over (never moves, never overwrites). Delete the old folders yourself once the new ones look right.
 
 `events.jsonl`, `transcript.jsonl`, `cards.jsonl`, `latency.jsonl` (speech end → bank card / tag / first words), `usage.jsonl` (tokens, STT seconds).
 Files are user-only (umask 077). Delete calls you don't need with `pnpm purge`; no encryption yet (interim privacy policy). Env (still work, mapped onto settings): `WINGMAN_ENDPOINT_MS` (= `stt.endpointMs`, default 200; try 700-1000 if questions get split at pauses), `WINGMAN_SHOW_IN_CAPTURE=1` (= `overlay.contentProtection: false`, for the Zoom share test), `WINGMAN_MIC`, `WINGMAN_ALLOW_PRIMARY=1`.
@@ -99,7 +99,7 @@ What changes (`src/brief.ts`, `src/run.ts`, `src/guards.ts`):
 - **No "Buy time" lines.** A stall never replaces an answer.
 - **A narrower guard.** In this mode the guards block a salary figure (a number with a salary word) and a tool or technology that your notes and cards never mention. Dates, rates, token costs and your own numbers are content and pass. A salary answer must come from your own prepared card.
 - **Your own cards.** The note `Prepared cards: <file.yaml>` points to a file in the answer bank format. For that call it replaces the normal bank. Each meeting can have its own file. If the note is missing, the call has no prepared cards and the AI answers from your notes. See [PACK-FORMAT](../docs/PACK-FORMAT.md#cards-for-a-practice-meeting).
-- **No fact cards** about the user's own clients and servers, and **no self-check cards** (a misheard name must not become a red card mid-answer).
+- **No self-check cards** (a misheard name must not become a red card mid-answer).
 - Live tips follow the normal `tips.*` settings. Turn them off in Settings if you want a quieter screen.
 
 ## Settings and providers

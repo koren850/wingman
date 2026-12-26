@@ -80,10 +80,6 @@ export function questionSkip(o: {
   return undefined;
 }
 
-// ---- boot.ts: what the call loads ----
-/** The client snapshot (domains, servers) feeds fact cards about the user's own clients. An interview is not a client call: no snapshot, so no such facts. */
-export const factsActive = (o: { factsEnabled: boolean; interview: boolean }) => o.factsEnabled && !o.interview;
-
 // ---- moments.ts: where a finished line goes in the moment engine, and when the AI counts as paused ----
 export type MomentRoute = "legacy" | "direct" | "observer" | "local" | "drop";
 /** Where a kept line from the other side goes. `direct`: ask the model now (strong hint). `observer`: the line waits in the observer window. `local`: no model call,

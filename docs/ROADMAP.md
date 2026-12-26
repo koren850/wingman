@@ -14,7 +14,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 - Practice and mock-interview mode (kind `interview`, a practice coach) and group call mode (several people on the other side).
 - Reliability: audio sources restart by themselves, the call survives sleep, a stray error and a full disk, and a dead speech channel steps down to transcript-only instead of ending the call.
 - Security: confirmation in the app before a CLI start or delete, safe file attach, strict Content-Security-Policy, Electron fuses set at build time, short error text, profile validation.
-- Answers for you, local math, call frame and checklist, tips, fact cards (with your own snapshot), capture chips, summary and follow-up draft.
+- Answers for you, local math, call frame and checklist, tips, capture chips, summary and follow-up draft.
 - Health ladder, reconnect buffer, cost caps, idle stop, sleep recovery, disk-space warning.
 - The `wingman` CLI over an owner-only socket.
 - A self-contained app and .dmg build (unsigned), `wingman diagnose`, bilingual starter packs and `wingman pack from-notes`, a Focus layout for the answer window, language modules for the detector and guards.
@@ -126,7 +126,6 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - Two chips can still show for one line when the direct path and the observer both chip it (found by the fuzz test, not fixed).
 - Live reading shows more cards than the ship line allows (82 an hour scripted; the line is 40).
 - Deepgram is the only speech service and Anthropic the only AI provider. When one is down there is no other to switch to.
-- Fact cards need a snapshot file you build yourself; the builder is not part of this repo.
 - The Haiku prompt-cache minimum may need a longer prefix (the Readiness check reports it).
 - Deepgram keyterm effect for Hebrew is unmeasured (the gate has a `--no-keyterms` A/B).
 - Endpointing is 200 ms. Raise it (350 to 700) if real speech gets questions split at pauses.

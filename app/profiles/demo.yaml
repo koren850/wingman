@@ -11,8 +11,6 @@ notes:
   model: "scripted:notes"
   everyMs: 15000
   minNewWords: 5
-facts:
-  file: data/test/entities-fixture.json
 privacy:
   requireConsentAck: false
 system:

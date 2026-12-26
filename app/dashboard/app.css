@@ -2248,21 +2248,6 @@ tbody tr.go .rowlink.q {
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: var(--r-card);
 }
-.clientrow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background: var(--s2);
-  border-radius: var(--r-card);
-}
-.clientrow.ask {
-  background: var(--info-soft);
-  border: 1px solid color-mix(in srgb, var(--info) 35%, transparent);
-}
-.clientrow.ask > .ico:first-child {
-  color: var(--info);
-}
 .liverow {
   display: flex;
   align-items: center;

@@ -1,4 +1,4 @@
-// The language-neutral floor (moments/floor.ts), the lists moved out of the engine core (lang/followup.ts, engine/vertical.ts),
+// The language-neutral floor (moments/floor.ts), the lists moved out of the engine core (lang/followup.ts),
 // the word + 3-gram scorer, the cue, long finals and the file rename. No model, no network. The golden replay with numbers is src/e2e/floor.test.ts.
 import "./test-setup.ts";
 import { test } from "node:test";
@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { floorQuestion, addressedElsewhere, vocativeOf } from "./moments/floor.ts";
 import { features } from "./moments/intake.ts";
 import { isFollowUp } from "./lang/followup.ts";
-import { setVerticalGate, noteTopicLine } from "./engine/vertical.ts";
+import { noteTopicLine } from "./engine/question.ts";
 import { st } from "./engine/state.ts";
 import { capFinal, MAX_FINAL_CHARS } from "./engine/ingest.ts";
 import { loadBank, topCandidates, matchBankSmart } from "./bank.ts";
@@ -87,19 +87,17 @@ test("isFollowUp: the interview follow-up openers, per language", () => {
   assert.equal(isFollowUp(""), false);
 });
 
-test("ingest.ts holds no follow-up list and no vertical words; the vertical topic gate is a hook", () => {
+test("ingest.ts holds no follow-up list and no words of a business; the topic words come from the pack", () => {
   const src = readFileSync(new URL("./engine/ingest.ts", import.meta.url), "utf8");
   assert.doesNotMatch(src, /FOLLOW_UP/);
   assert.doesNotMatch(src, /agency|hosting|isAgencyTopic/i);
-  setVerticalGate((t) => t.includes("zebra"));
   try {
     st.turn.lastAgencyTopicAt = 0;
-    noteTopicLine("a plain line", 111);
+    noteTopicLine("see you tomorrow", 111);
     assert.equal(st.turn.lastAgencyTopicAt, 0);
-    noteTopicLine("the zebra project", 222);
+    noteTopicLine("we need new hosting for the website", 222);
     assert.equal(st.turn.lastAgencyTopicAt, 222);
   } finally {
-    setVerticalGate(undefined);
     st.turn.lastAgencyTopicAt = 0;
   }
 });

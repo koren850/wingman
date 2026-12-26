@@ -56,8 +56,6 @@ export async function status(ctx: Ctx, args: string[]): Promise<Result> {
     phase,
     practice: !!st?.practice,
     callId: st?.callId || "",
-    client: st?.client || "",
-    proposedClient: st?.proposed || "",
     quiet: !!st?.quiet,
     stopPhase: st?.stopPhase || "",
     listeningForQuestion: !!st?.askArmed,
@@ -105,9 +103,8 @@ export async function status(ctx: Ctx, args: string[]): Promise<Result> {
   L.push(a ? `App: running (pid ${a.pid})` : `App: NOT running${proc ? " (process found, but no control socket)" : ""}`);
   if (a) {
     L.push(
-      `Call: ${phase === "idle" ? "none" : `${phase}${st.practice ? " (practice)" : ""}${call_.callId ? ` · ${call_.callId}` : ""}${call_.client ? ` · client ${call_.client}` : ""}${phase === "live" ? ` · ${trayLib.mmss(now - st.liveAt)}` : ""}${call_.quiet ? " · quiet" : ""}${call_.listeningForQuestion ? ` · listening for your question${call_.questionSecondsLeft ? ` (${call_.questionSecondsLeft} s left)` : ""}` : ""}${phase === "stopping" ? ` · ${STOP_TEXT[call_.stopPhase] || "stopping"}` : ""}`}`,
+      `Call: ${phase === "idle" ? "none" : `${phase}${st.practice ? " (practice)" : ""}${call_.callId ? ` · ${call_.callId}` : ""}${phase === "live" ? ` · ${trayLib.mmss(now - st.liveAt)}` : ""}${call_.quiet ? " · quiet" : ""}${call_.listeningForQuestion ? ` · listening for your question${call_.questionSecondsLeft ? ` (${call_.questionSecondsLeft} s left)` : ""}` : ""}${phase === "stopping" ? ` · ${STOP_TEXT[call_.stopPhase] || "stopping"}` : ""}`}`,
     );
-    if (call_.proposedClient && !call_.client) L.push(`  Client proposed: ${call_.proposedClient} (wingman client to confirm)`);
     for (const h of health) L.push(`  ${h.level === "red" ? "RED" : "amber"}: ${h.text}`);
     if (data.overlayDown) L.push(`  Answer window: ${data.overlayDown === "one-screen" ? "closed (only one screen)" : "closed"}`);
     if (data.offReason) L.push(`  Wingman turned itself off: ${data.offReason}`);

@@ -273,7 +273,6 @@ function refresh() {
     items.push({ label: t("practice"), enabled: idle, click: () => ctl.practice() });
   } else {
     if (s.phase === "waiting") items.push({ label: t("startListening"), accelerator: KEYS.consent, registerAccelerator: false, click: () => ctl.consent() });
-    if (s.proposed && !s.client && !s.hideAll) items.push({ label: t("confirmClient", { name: s.proposed }), click: () => ctl.confirmClient() });
     const askLeft = s.askArmed ? askClock(s.askUntil, Date.now()) : null;
     items.push({
       label: s.askArmed ? t("askArmed") + (askLeft ? ` \u00b7 ${t("askLeft", { left: askLeft })}` : "\u2026") : t("ask"),

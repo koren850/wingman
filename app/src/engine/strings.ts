@@ -12,9 +12,6 @@ export const consentStart = (control: boolean) => ht(UI_LANG, control ? "consent
 export const consentStarted = () => ht(UI_LANG, "consent.started");
 /** Shown when an answer of the user passes 90 seconds. */
 export const longAnswerTip = () => ht(UI_LANG, "tip.long");
-/** "This looks like a call with ...": asks the user to confirm the client before the AI gets the details. */
-export const proposeClient = (title: string) => ht(UI_LANG, "side.propose", { name: title });
-export const proposeClientHow = (control: boolean) => ht(UI_LANG, control ? "side.propose.ctl" : "side.propose.tty");
 export const reminderTitle = () => ht(UI_LANG, "side.reminder");
 export const reminderMore = (n: number) => ht(UI_LANG, "side.more", { n });
 export const speakerName = (n: number | string) => ht(UI_LANG, "flow.speaker", { n });

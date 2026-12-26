@@ -22,6 +22,11 @@ import { wordCount } from "../text-util.ts";
 import { askMoment } from "./question-moment.ts";
 import { askModel } from "./question-classic.ts";
 
+/** A line from the other side: remember when the user's own topics (the pack's topics.txt) were last on. */
+export function noteTopicLine(text: string, now: number): void {
+  if (isAgencyTopic(text)) st.turn.lastAgencyTopicAt = now;
+}
+
 /** A question from the other side. Order of work:
  *  1. calc: pure arithmetic is answered locally, no model.
  *  2. bank: a keyword match shows a prepared card at once (dimmed when "weak").

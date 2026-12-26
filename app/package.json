@@ -56,7 +56,6 @@
     "test:coverage": "tsx --import ./src/test-setup.ts --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-include=\"shared/**\" --test-coverage-include=\"tray/**\" --test-coverage-exclude=\"**/*.test.ts\" --test-coverage-exclude=\"src/test-*.ts\" src/*.test.ts src/e2e/*.test.ts",
     "call": "tsx src/call.ts",
     "brief": "tsx src/brief.ts",
-    "factscheck": "tsx src/facts-check.ts",
     "tag": "tsx src/tag.ts",
     "summary": "tsx src/summary.ts",
     "dashboard": "scripts/wingman.sh --open-window",

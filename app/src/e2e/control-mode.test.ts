@@ -13,7 +13,7 @@ import { tsx } from "../test-platform.ts";
 
 const lib = createRequire(import.meta.url)("../../tray/lib.cjs");
 
-test("control mode: note, quiet, client confirm and stop work from stdin; statuses reach the menu bar", { timeout: 60_000 }, async () => {
+test("control mode: note, quiet and stop work from stdin; statuses reach the menu bar", { timeout: 60_000 }, async () => {
   const tmp = mkdtempSync(join(tmpdir(), "wingman-ctl-"));
   const wav = join(tmp, "silence.wav");
   await writeWav(wav, Buffer.alloc(16000 * 2 * 2 * 30), 2); // long file: the stop command must end the call, not the file
@@ -35,8 +35,7 @@ test("control mode: note, quiet, client confirm and stop work from stdin; status
         p.stdin.write("quiet on\n");
         p.stdin.write("quiet off\n");
       }
-      if (m.ev === "propose") p.stdin.write("client\n");
-      if (m.ev === "client") setTimeout(() => p.stdin.write("stop\n"), 4500); // let >20 words arrive: the scripted summary (e2e profile, minWords 20) runs before "ended"
+      if (m.ev === "consented") setTimeout(() => p.stdin.write("stop\n"), 4500); // let >20 words arrive: the scripted summary (e2e profile, minWords 20) runs before "ended"
     }
   });
   let err = "";
@@ -46,7 +45,7 @@ test("control mode: note, quiet, client confirm and stop work from stdin; status
   try {
     assert.equal(code, 0, `exit ${code}\n${out.slice(-2000)}\n${err.slice(-2000)}`);
     const evs = statuses.map((s) => s.ev);
-    for (const e of ["consented", "note", "quiet", "propose", "client", "summary", "ended"]) assert.ok(evs.includes(e), `status ${e} in ${evs.join(",")}`);
+    for (const e of ["consented", "note", "quiet", "summary", "ended"]) assert.ok(evs.includes(e), `status ${e} in ${evs.join(",")}`);
     const events = readFileSync(join(dir, "events.jsonl"), "utf8")
       .trim()
       .split("\n")
@@ -54,10 +53,6 @@ test("control mode: note, quiet, client confirm and stop work from stdin; status
     assert.ok(
       events.some((e) => e.type === "context.note" && /מעבר שרת/.test(e.note)),
       "note reached the AI notes",
-    );
-    assert.ok(
-      events.some((e) => e.type === "client.confirmed"),
-      "client confirmed",
     );
     assert.ok(statuses.find((s) => s.ev === "summary")?.ok === true, "summary status ok");
     assert.ok(evs.indexOf("summary") < evs.indexOf("ended"), "summary status comes before ended");

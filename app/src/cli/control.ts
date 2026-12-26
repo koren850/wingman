@@ -1,4 +1,4 @@
-// Commands that drive the RUNNING app through its control socket: start, stop, consent, quiet, client, note, speaker, ask, app.
+// Commands that drive the RUNNING app through its control socket: start, stop, consent, quiet, note, speaker, ask, app.
 // They never spawn an engine themselves. Each sends one command over the owner-only control socket (tray/control-socket.cjs,
 // through client.ts); the tray app owns the engine and applies its own checks and rate limits.
 import { existsSync, readFileSync } from "node:fs";
@@ -151,15 +151,6 @@ export async function quiet(ctx: Ctx, args: string[]): Promise<Result> {
   const on = positionals[0] === "on";
   await call(ctx, "quiet", { on });
   return { data: { quiet: on }, text: `Quiet mode ${on ? "on: cards are saved but not shown" : "off"}.` };
-}
-
-export async function client(ctx: Ctx, args: string[]): Promise<Result> {
-  parse(args, {});
-  const r = await call(ctx, "client");
-  return {
-    data: { confirmed: true, client: r.state?.proposed || "" },
-    text: `Client confirmed${r.state?.proposed ? `: ${r.state.proposed}` : ""}. The AI may now use their details.`,
-  };
 }
 
 async function text(ctx: Ctx, positionals: string[], what: string): Promise<string> {

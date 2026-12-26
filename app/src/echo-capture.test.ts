@@ -1,5 +1,5 @@
 // Echo filter, mic gate (echo.ts), spoken digits/phones/emails (capture.ts),
-// client and domain spotting (entities.ts), call notes and brief coverage. All fixtures are made-up data.
+// call notes and brief coverage. All fixtures are made-up data.
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -67,36 +67,9 @@ test("capture: no false hits on plain talk, prices or short numbers", () => {
   assert.deepEqual(extract("5 0 8 1 2 3 4 5 6 7"), [], "a spaced ID is not a phone");
 });
 
-import { EntitySpotter, daysUntil } from "./entities.ts";
 import { parseNotes, dedupeNotes } from "./notes.ts";
 import { covered, briefNotes } from "./brief.ts";
 
-const soon = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
-const snap = {
-  clients: [
-    { id: 1, name: 'אקמה בע"מ', aliases: ["אקמה", "acme"] },
-    { id: 2, name: "ica", aliases: ["ica"] },
-  ],
-  domains: [
-    { domain: "acme.co.il", clientId: 1, server: "s1", cms: "wordpress", cmsVersion: "6.8", php: "8.2", sslExpires: soon },
-    { domain: "example-b.co.il", clientId: null, server: "s2", cms: null, php: "8.1", sslExpires: "2027-06-01" },
-  ],
-};
-test("facts: client by alias (Hebrew prefix), domain by name or base word, SSL warning", () => {
-  const s = new EntitySpotter(snap as any, { sslWarnDays: 30, minAliasLen: 4 });
-  const f = s.spot("אני מתקשר מאקמה לגבי האתר");
-  assert.equal(f.length, 1);
-  assert.equal(f[0].kind, "client");
-  assert.ok(f[0].warn);
-  assert.match(f[0].lines[0], /acme\.co\.il · wordpress 6\.8 · PHP 8\.2 · ⚠ SSL פג בעוד \d+ ימים/);
-  const d = s.spot("יש בעיה באתר example-b");
-  assert.equal(d[0].key, "d:example-b.co.il");
-  assert.ok(!d[0].warn);
-  assert.equal(s.spot("כן, acme.co.il").length, 1, "domain of a spotted client is folded into the client card");
-  assert.deepEqual(s.spot("ica"), [], "aliases shorter than minAliasLen never match");
-  assert.deepEqual(s.spot("שלום מה שלומך"), []);
-  assert.ok(daysUntil(soon) <= 10);
-});
 test("notes: parse, NONE, dedupe", () => {
   assert.deepEqual(parseNotes("NONE"), []);
   assert.deepEqual(parseNotes("- תקציב בערך 20 אלף\n- רוצים לפני פסח\nסתם שורה"), ["תקציב בערך 20 אלף", "רוצים לפני פסח"]);
@@ -118,11 +91,4 @@ test("brief: notes and must-cover coverage", () => {
   assert.ok(covered("שרתים", "על איזה שרת האתר"));
   assert.ok(!covered("UX", "דיברנו על התקציב"), "short items are not auto-covered");
   assert.ok(covered("UX", "ה UX של האתר"));
-});
-import { domainBase, aliasMatch } from "./entities.ts";
-test("facts: domain base and exact alias matching", () => {
-  assert.equal(domainBase("staging.example-c.com"), "example-c");
-  assert.equal(domainBase("tender.example-b.co.il"), "example-b");
-  assert.ok(aliasMatch("אני מתקשר מברוולד", "ברוולד"));
-  assert.ok(!aliasMatch("CDN שמגן על האתר", "המגן"), "no prefix stripping on the alias side");
 });

@@ -7,7 +7,7 @@ import { realpathSync } from "node:fs";
 import { CliError, EXIT, makeCtx, usage, type Ctx, type Result } from "./common.ts";
 import { HELP } from "./help.ts";
 import { errText } from "../errtext.ts";
-import { start, stop, consent, quiet, client, note, speaker, ask, app } from "./control.ts";
+import { start, stop, consent, quiet, note, speaker, ask, app } from "./control.ts";
 import { status, doctor, keys } from "./status.ts";
 import { plan } from "./plan.ts";
 import { calls } from "./calls.ts";
@@ -32,7 +32,6 @@ const COMMANDS: Record<string, Cmd> = {
   stop,
   consent,
   confirm: consent,
-  client,
   quiet,
   note,
   speaker,

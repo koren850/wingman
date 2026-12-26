@@ -11,7 +11,7 @@ import { ROOT, CALLS } from "../env.ts";
 import { writeWav } from "../audio.ts";
 import { assertMode, tsx } from "../test-platform.ts";
 
-test("e2e: a scripted call produces bank cards, a stall, captures, a fact card, a note, and drops echo", { timeout: 60_000 }, async () => {
+test("e2e: a scripted call produces bank cards, a stall, captures, a note, and drops echo", { timeout: 60_000 }, async () => {
   const tmp = mkdtempSync(join(tmpdir(), "wingman-e2e-"));
   const wav = join(tmp, "silence.wav");
   await writeWav(wav, Buffer.alloc(16000 * 2 * 2 * 14), 2); // 14 s of stereo silence: the file clock ends the call
@@ -60,15 +60,6 @@ test("e2e: a scripted call produces bank cards, a stall, captures, a fact card, 
     const caps = cards.filter((c) => c.type === "capture").map((c) => `${c.kind}:${c.value}`);
     assert.ok(caps.includes("phone:054-1234567"), `phone captured: ${caps}`);
     assert.ok(caps.includes("email:dana@acmestores.co.il"), `email captured: ${caps}`);
-    // Fact card for the fixture client, and the instant-start proposal.
-    assert.ok(
-      shown.some((c) => c.badge === "fact" && /אקמה סטורז/.test(c.say)),
-      "fact card",
-    );
-    assert.ok(
-      cards.some((c) => c.id === "propose-client"),
-      "client proposal",
-    );
     // Live note from the scripted notes model.
     assert.ok(
       shown.some((c) => c.badge === "note"),

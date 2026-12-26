@@ -41,9 +41,6 @@ test("tray: call life cycle drives the menu-bar title", () => {
   assert.match(lib.view(s, 65_000).title, /🔴/);
   s = lib.reduce(s, { ev: "health.clear", id: "mic" });
   assert.doesNotMatch(lib.view(s, 65_000).title, /🔴/);
-  s = lib.reduce(s, { ev: "propose", title: "Acme" });
-  s = lib.reduce(s, { ev: "client", title: "Acme" });
-  assert.match(lib.view(s, 65_000).statusLine, /Acme/);
   s = lib.reduce(s, { ev: "exit", code: 0 });
   assert.equal(s.phase, "idle");
   assert.deepEqual(s.health, {});

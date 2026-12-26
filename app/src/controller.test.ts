@@ -68,8 +68,6 @@ test("start spawns call.ts in control mode and statuses drive the state", () => 
   assert.equal(ctl.getState().running, true);
   c.say("consented");
   assert.equal(ctl.getState().phase, "live");
-  c.say("propose", { title: "Acme" });
-  assert.equal(ctl.getState().proposed, "Acme");
   c.say("health", { id: "stt", level: "red", text: "Speech service down" });
   assert.equal(ctl.getState().health.stt.level, "red");
   c.emit("exit", 0);
@@ -95,15 +93,10 @@ test("only the fixed commands reach stdin, and only in the right phase", () => {
   c.say("consented");
   assert.equal(ctl.setQuiet(true), true);
   assert.equal(ctl.setQuiet(false), true);
-  assert.equal(ctl.confirmClient(), false, "nothing proposed");
-  c.say("propose", { title: "Acme" });
-  assert.equal(ctl.confirmClient(), true);
-  c.say("client", { title: "Acme" });
-  assert.equal(ctl.confirmClient(), false, "already confirmed");
   assert.equal(ctl.note("  שיחה על\nמעבר\u0007 שרת "), true);
   assert.equal(ctl.note("   "), false);
   assert.equal(ctl.note("x".repeat(1000)), true);
-  assert.deepEqual(c.written, ["consent\n", "quiet on\n", "quiet off\n", "client\n", "note שיחה על מעבר שרת\n", "note " + "x".repeat(300) + "\n"]);
+  assert.deepEqual(c.written, ["consent\n", "quiet on\n", "quiet off\n", "note שיחה על מעבר שרת\n", "note " + "x".repeat(300) + "\n"]);
   for (const w of c.written)
     assert.ok(
       COMMANDS.includes(w.trim()) ||
@@ -320,11 +313,11 @@ test("a Hebrew letter split across two stdout chunks is decoded intact", () => {
   const c = spawned[0];
   c.say("waiting", { id: "01ABC" });
   c.say("consented");
-  const bytes = Buffer.from(`@@wingman ${JSON.stringify({ ev: "propose", title: "דנה לוי" })}\n`);
+  const bytes = Buffer.from(`@@wingman ${JSON.stringify({ ev: "health", id: "x", level: "amber", text: "דנה לוי" })}\n`);
   const cut = bytes.indexOf(Buffer.from("דנה")) + 1; // inside the first letter
   c.stdout.emit("data", bytes.subarray(0, cut));
   c.stdout.emit("data", bytes.subarray(cut));
-  assert.equal(ctl.getState().proposed, "דנה לוי");
+  assert.equal(ctl.getState().health.x.text, "דנה לוי");
 });
 
 test("a Hebrew letter split across two stderr chunks is decoded intact", () => {

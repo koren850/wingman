@@ -7,8 +7,7 @@
 // A createEngine(settings) context would be the refactor if the engine ever had to run twice in one process.
 import { createHash } from "node:crypto";
 import { KEY_ENV_VARS } from "../keychain.ts";
-import { requireKeys, CALLS, resolveUserPath, type KeyName } from "../env.ts";
-import { EntitySpotter, loadSnapshot } from "../entities.ts";
+import { requireKeys, CALLS, type KeyName } from "../env.ts";
 import { loadBrief, confirmBrief, briefNotes, isInterview, briefCardsFile, type Brief } from "../brief.ts";
 import { readPack } from "../pack.ts";
 import { getProfile, checkProfile, userName, hebrewAddressRule } from "../profile.ts";
@@ -35,7 +34,6 @@ import { FrameTracker } from "../frame.ts";
 import { TipGate, type TimedLine } from "../tips.ts";
 import { SelfCheckGate } from "../selfcheck.ts";
 import { loadAttachments, meetingText, confirmAttachments, backgroundBlock, backgroundChunks } from "../attachments.ts";
-import { factsActive } from "./rules.ts";
 import { Intake } from "../moments/intake.ts";
 import { MOMENT_RULES } from "../moments/prompt.ts";
 import { modeInstructions } from "../moments/modes.ts";
@@ -201,15 +199,10 @@ export const lineOf = (l: { ch: Channel; text: string; who?: SpeakerInfo }) => `
 /** Several voices on the other side: needs the setting and a speech service that tells voices apart. */
 export const flowOn = S.flow.enabled && S.stt.speakers;
 export const flow = new FlowTracker();
-/** Background lines for the model: the plan's notes, then what the user types or confirms during the call. Grows during the call. */
+/** Background lines for the model: the plan's notes, then what the user types during the call. Grows during the call. */
 export const contextNotes: string[] = [];
 if (brief) contextNotes.push(...briefNotes(brief));
 export const attendees = attendeeNames(brief?.who); // first names from the prepared meeting, for naming voices from their introductions
-/** The local list of clients and domains for fact cards, or undefined when they are off. Never a network lookup. */
-export const snapshot = factsActive({ factsEnabled: S.facts.enabled, interview }) ? loadSnapshot(resolveUserPath(S.facts.file)) : undefined;
-export const spotter = snapshot
-  ? new EntitySpotter(snapshot, { sslWarnDays: S.facts.sslWarnDays, minAliasLen: S.facts.minAliasLen, lang: UI_LANG })
-  : undefined;
 export const notesOn = S.notes.enabled && !noAi;
 export const notesAbort = new AbortController(); // also used by tips; aborted in shutdown(): no notes call outlives the call
 /** Start of the call (epoch ms). Every "minutes into the call" rule counts from here. */

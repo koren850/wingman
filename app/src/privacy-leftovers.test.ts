@@ -66,10 +66,7 @@ test("stop-delete while already stopping aborts the summary; before that it does
   assert.equal(st.call.discardNow, true);
 });
 
-test("the client notification names nobody, and Hide all has its own key", () => {
-  const before = lib.initialState(),
-    after = lib.reduce(before, { ev: "propose", title: "Quartzfield" });
-  for (const lang of ["en", "he"]) assert.doesNotMatch(JSON.stringify(lib.notifications(before, after, { ev: "propose" }, lang)), /Quartzfield/);
+test("Hide all has its own key", () => {
   assert.ok(lib.KEYS.hide && !lib.OVERLAY_KEYS.includes(lib.KEYS.hide));
 });
 

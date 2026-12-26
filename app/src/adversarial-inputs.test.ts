@@ -9,7 +9,6 @@ import { detect } from "./detector.ts";
 import { tokens } from "./normalize.ts";
 import { joinSplit } from "./split.ts";
 import { parseNotes } from "./notes.ts";
-import { EntitySpotter } from "./entities.ts";
 import { loadBank, matchBank } from "./bank.ts";
 import { loadSettings } from "./settings.ts";
 import { CostMeter } from "./cost.ts";
@@ -105,29 +104,6 @@ test("notes: other bullet styles and an over-long promise note", () => {
   const n = parseNotes(`- ${long}`);
   assert.equal(n.length, 1);
   assert.ok(n[0].startsWith("הבטחת:") && n[0].length <= 140);
-});
-
-test("entities: a snapshot client without aliases does not throw; hyphenated domain names match when spoken", () => {
-  const snap: any = {
-    clients: [
-      { id: 1, name: "Acme" },
-      { id: 2, name: "דנה", aliases: ["דנה כהן"] },
-    ],
-    domains: [{ domain: "example-store.com", clientId: null }],
-  };
-  const sp = new EntitySpotter(snap, { sslWarnDays: 30, minAliasLen: 3 });
-  assert.deepEqual(
-    sp.spot("שלום").map((f) => f.key),
-    [],
-  );
-  assert.deepEqual(
-    sp.spot("יש בעיה ב example-store").map((f) => f.key),
-    ["d:example-store.com"],
-  );
-  assert.deepEqual(
-    sp.spot("יש בעיה ב example store").map((f) => f.key),
-    ["d:example-store.com"],
-  );
 });
 
 test("bank: English and spoken price questions get the price stall, not a topical card", () => {

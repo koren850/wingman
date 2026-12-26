@@ -1,10 +1,10 @@
-// The ONE place that decides where Wingman keeps the user's own data (calls, prepared meetings, background files, client snapshot).
+// The ONE place that decides where Wingman keeps the user's own data (calls, prepared meetings, background files).
 // Used by the engine (src/env.ts), the menu-bar app, the window, the answer window, the CLI and the scripts.
 //   default            macOS    ~/Library/Application Support/Wingman/   (folders 700, files 600)
 //                      Windows  %APPDATA%\Wingman      Linux  $XDG_DATA_HOME/wingman or ~/.local/share/wingman
 //   WINGMAN_DATA_DIR   replaces that folder (tests, QA, a second profile)
 //   WINGMAN_CALLS_DIR  replaces only the calls folder;  WINGMAN_BRIEFS_DIR only the prepared-meetings folder
-// Layout inside the data folder:  calls/  briefs/ (briefs/plans/<id>/)  entities.json  (same shape as the old <app>/calls and
+// Layout inside the data folder:  calls/  briefs/ (briefs/plans/<id>/) (same shape as the old <app>/calls and
 // <app>/data/private in the repo folder). Settings, keys, profile and pack stay in ~/.config/wingman. app/data/ is for shipped data only.
 const os = require("node:os");
 const path = require("node:path");
@@ -39,7 +39,6 @@ function briefsDir(env = process.env, home = os.homedir(), platform = process.pl
   return d && d.trim() ? path.resolve(d.trim()) : pathFor(platform).join(dataDir(env, home, platform), "briefs");
 }
 const attachDir = (env = process.env, home = os.homedir()) => path.join(briefsDir(env, home), "attachments");
-const entitiesFile = (env = process.env, home = os.homedir()) => path.join(dataDir(env, home), "entities.json");
 
 /** The old in-repo locations (before the move to the data folder) inside one app folder. Only the one-time migration reads them. */
 function legacyDirs(appDir = APP_DIR) {
@@ -49,17 +48,6 @@ function legacyDirs(appDir = APP_DIR) {
 /** Every folder that may still hold old in-repo data (the app folder itself). */
 function legacyCandidates(appDir = APP_DIR) {
   return [legacyDirs(appDir)];
-}
-
-/** A path from settings (facts.file): the old default "data/private/..." now lives in the data folder; "~/" is the home folder;
- *  other relative paths stay relative to the repo's app folder. */
-function resolveUserPath(p, env = process.env, home = os.homedir(), appDir = APP_DIR) {
-  const s = String(p || "");
-  if (s.startsWith("~/")) return path.join(home, s.slice(2));
-  if (path.isAbsolute(s)) return s;
-  const m = s.replace(/\\/g, "/").match(/^data\/private\/(.+)$/);
-  if (m) return path.join(dataDir(env, home), m[1]);
-  return path.join(appDir, s);
 }
 
 /** True when the environment redirects the user data (tests, QA): then nothing is migrated from the repo folder. */
@@ -72,9 +60,7 @@ module.exports = {
   callsDir,
   briefsDir,
   attachDir,
-  entitiesFile,
   legacyDirs,
   legacyCandidates,
-  resolveUserPath,
   isRedirected,
 };

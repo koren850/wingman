@@ -56,11 +56,11 @@ test("the log of the call before survives a new start and names no client", () =
   };
   const ctl = createController({ spawn, root: ROOT, env: {}, logPath, tmpDir: dir, setTimeout: () => 0 });
   ctl.start({});
-  children[0].stdout.emit("data", Buffer.from('@@wingman {"ev":"waiting","id":"FIRST"}\n@@wingman {"ev":"propose","title":"Quartzfield"}\n'));
+  children[0].stdout.emit("data", Buffer.from('@@wingman {"ev":"waiting","id":"FIRST"}\n@@wingman {"ev":"health","id":"x","text":"Quartzfield"}\n'));
   children[0].emit("exit", 0);
   ctl.start({});
   const before = readFileSync(join(dir, "tray.1.log"), "utf8");
   assert.match(before, /FIRST/);
-  assert.match(before, /propose/);
+  assert.match(before, /health/);
   assert.doesNotMatch(before, /Quartzfield/);
 });

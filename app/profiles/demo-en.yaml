@@ -13,8 +13,6 @@ notes:
   model: "scripted:notes"
   everyMs: 15000
   minNewWords: 5
-facts:
-  file: data/demo/entities.en.json
 privacy:
   requireConsentAck: false
 system:

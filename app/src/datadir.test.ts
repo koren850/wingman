@@ -38,20 +38,11 @@ test("paths: default is ~/Library/Application Support/Wingman, env overrides, la
   assert.equal(paths.briefsDir({}, "/Users/x", mac), "/Users/x/Library/Application Support/Wingman/briefs");
   // An override goes through path.resolve (on Windows "/d" becomes "C:\\d"), so the expectations use resolve/join too.
   assert.equal(paths.attachDir({ WINGMAN_DATA_DIR: "/d" }), join(resolve("/d"), "briefs", "attachments"));
-  assert.equal(paths.entitiesFile({ WINGMAN_DATA_DIR: "/d" }), join(resolve("/d"), "entities.json"));
   assert.equal(paths.callsDir({ WINGMAN_DATA_DIR: "/d", WINGMAN_CALLS_DIR: "/c" }), resolve("/c"));
   assert.equal(paths.briefsDir({ WINGMAN_DATA_DIR: "/d", WINGMAN_BRIEFS_DIR: "/b" }), resolve("/b"));
   assert.equal(paths.dataDir({ WINGMAN_DATA_DIR: "  " }, "/h", mac), "/h/Library/Application Support/Wingman");
   assert.equal(paths.isRedirected({}), false);
   assert.equal(paths.isRedirected({ WINGMAN_DATA_DIR: "/d" }), true);
-});
-
-test("paths: settings paths (facts.file) map the old data/private location to the data folder", () => {
-  const env = { WINGMAN_DATA_DIR: "/d" };
-  assert.equal(paths.resolveUserPath("data/private/entities.json", env, "/h", "/s0"), join(resolve("/d"), "entities.json"));
-  assert.equal(paths.resolveUserPath("~/x.json", env, "/h", "/s0"), join("/h", "x.json"));
-  assert.equal(paths.resolveUserPath("/abs/x.json", env, "/h", "/s0"), "/abs/x.json");
-  assert.equal(paths.resolveUserPath("other/x.json", env, "/h", "/s0"), join("/s0", "other", "x.json"));
 });
 
 test("tests run with a temp data folder, never the real one", () => {

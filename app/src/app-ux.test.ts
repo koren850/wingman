@@ -305,7 +305,6 @@ test("tray menu text: every item is in English and Hebrew with the same placehol
   }
   assert.equal(MT.tt("en", "quick"), "Start quick call");
   assert.equal(MT.tt("he", "quick"), "התחל שיחה מהירה");
-  assert.equal(MT.tt("en", "confirmClient", { name: "Dana" }), "Confirm client: Dana");
   assert.equal(MT.tt("he", "askLeft", { left: "0:08" }), "נשארו 0:08");
   assert.equal(MT.tt("en", "askLeft"), " left", "a missing placeholder becomes empty text, never 'undefined'");
   assert.equal(MT.tt("en", "no-such-key"), "no-such-key");

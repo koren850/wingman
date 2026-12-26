@@ -134,7 +134,6 @@ export const schema = z.strictObject({
     }),
   }),
   capture: z.strictObject({ enabled: z.boolean() }),
-  facts: z.strictObject({ enabled: z.boolean(), file: z.string().min(1), sslWarnDays: int(0, 365), minAliasLen: int(2, 10), proposeClient: z.boolean() }),
   notes: z.strictObject({ enabled: z.boolean(), model: modelRef, everyMs: int(10000, 600000), minNewWords: int(5, 500), timeoutMs: int(2000, 30000) }),
   summary: z.strictObject({ enabled: z.boolean(), model: modelRef, minWords: int(0, 100000), timeoutMs: int(2000, 120000) }),
   reminders: z.strictObject({ enabled: z.boolean(), firstAfterMin: int(1, 120), everyMin: int(1, 120) }),
@@ -292,6 +291,11 @@ export function unflatten(flat: Flat): Record<string, unknown> {
  *  A removed or renamed key MUST be listed here, and a removed option value needs an old-to-new mapping: src/upgrade.test.ts holds 0.0.2 to that. */
 export const RETIRED_KEYS: ReadonlySet<string> = new Set([
   "cards.lockoutMs",
+  "facts.enabled",
+  "facts.file",
+  "facts.minAliasLen",
+  "facts.proposeClient",
+  "facts.sslWarnDays",
   "frame.enabled",
   "frame.model",
   "frame.everyMs",

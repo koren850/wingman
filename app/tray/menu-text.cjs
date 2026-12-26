@@ -13,7 +13,6 @@ const T = {
   prepare: ["Prepare a meeting…", "הכן פגישה…"],
   practice: ["Practice call (free)", "שיחת תרגול (בחינם)"],
   startListening: ["Start listening", "התחל להאזין"],
-  confirmClient: ["Confirm client: {name}", "אשר לקוח: {name}"],
   askArmed: ["Listening for your question", "מאזין לשאלה שלך"],
   askLeft: ["{left} left", "נשארו {left}"],
   ask: ["Ask Wingman: my next sentence is for you", "שאל את Wingman: המשפט הבא שלי הוא אליו"],
@@ -60,8 +59,6 @@ const T = {
     "Waiting for you to start listening. Press Ctrl+Opt+Return or choose Start listening in the menu bar. Nothing is sent before that.",
     "מחכה לאישור שלך להאזין. לחץ Ctrl+Opt+Return או בחר בתפריט ״התחל להאזין״. לפני כן לא נשלח דבר.",
   ],
-  nClient: ["Client spotted", "זוהה לקוח"],
-  nClientBody: ["Confirm it in the Wingman window or the menu bar.", "אשר בחלון Wingman או בתפריט."],
   nOverlay: ["Answer window is not showing", "חלון התשובות לא מוצג"],
   nOverlayOne: [
     "Only one screen, so the answer window stays closed and never shows in a screen share. Still listening; cards are saved. Connect a second screen before the next call.",
