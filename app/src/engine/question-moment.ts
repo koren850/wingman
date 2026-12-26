@@ -206,6 +206,7 @@ function presentMoment(t: Turn, m0: Moment) {
     lineAt: t.speechEnd,
     hint: "strong",
     asked: t.asked ?? t.r.text,
+    answered: !!t.shown && t.shown.id !== t.stallId && t.shownVisible && !(t.weak && t.shown.badge === "bank"),
   });
   if (d.action === "drop") return momentSkip(t, d.reason, "moment.drop", { tag: m.tag, value: m.value, aim: m.aim });
   const chip = d.action === "chip";
