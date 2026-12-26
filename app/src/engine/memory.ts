@@ -47,8 +47,6 @@ export type MemoryConfig = {
   /** Silence after this long, following at least longSpeechWords new words, wakes the updater. */
   pauseSeconds: number;
   longSpeechWords: number;
-  /** An open item with no new line for this long may get a PROMPT card. */
-  silencePromptSeconds: number;
   timeoutMs: number;
   compactTimeoutMs: number;
   /** Updater calls an hour. Beyond this the periodic and event runs wait (compaction has its own, smaller cap). */
@@ -68,7 +66,6 @@ export const DEFAULT_MEMORY_CONFIG: MemoryConfig = {
   questionOpenSeconds: 20,
   pauseSeconds: 4,
   longSpeechWords: 40,
-  silencePromptSeconds: 6,
   timeoutMs: 8000,
   compactTimeoutMs: 15000,
   maxPerHour: 240,
@@ -176,14 +173,9 @@ export class MemoryLoop {
   private readonly askedNames = new Set<string>();
   private pendingNames: string[] = [];
   private localNumbers: { what: string; value: string; who: string }[] = [];
-  private readonly prompted = new Set<string>();
-  /** Words of the open loops already offered, to keep the memory's second wording of the same item from being offered again. */
-  private readonly promptedWords: Set<string>[] = [];
   /** "Last time": the first time a person with a past fact is named, one Fact card may show it. Once per call. */
   private pastPending: string | undefined;
   private pastDone = false;
-  private lastPromptAt = 0;
-  private readonly startedAt: number;
   private abort = new AbortController();
   private stopped = false;
   stats = { runs: 0, compactions: 0, dropped: 0, failures: 0, applied: 0, shed: 0, nameMapped: 0, nameAsked: 0, compactLost: 0 };
@@ -194,7 +186,6 @@ export class MemoryLoop {
     start: SessionMemory,
   ) {
     this.mem = start;
-    this.startedAt = deps.now();
     this.lastCompactAt = deps.now();
     for (const p of start.roster) this.learnName(p.name);
   }
@@ -658,47 +649,6 @@ export class MemoryLoop {
     return true;
   }
 
-  // ------------------------------------------------------------ open loops
-  /** An open question or promise that nobody has picked up. Each item is offered once, at most one per OPEN_LOOP_GAP_MS, and never in the first minutes of a call.
-   *  The caller turns it into a PROMPT card; the text is the model's own wording in the call language, so no language is hard-coded here.
-   *  "Still open" is only true after a while: a question needs OPEN_LOOP_QUESTION_MS of silence from the answerer, a promise OPEN_LOOP_PROMISE_MS (a promise made
-   *  a few seconds ago is not forgotten). In a recorded run the old 6 s rule gave 81 "Promised, not done yet" cards in 32 short calls, most about the last thing said. */
-  openLoopPrompt(): OpenLoopPrompt | undefined {
-    const now = this.deps.now();
-    if (this.stopped || now - this.lastLineAt < this.cfg.silencePromptSeconds * 1000) return undefined;
-    if (now - this.startedAt < OPEN_LOOP_CALL_MS) return undefined;
-    if (now - this.lastPromptAt < OPEN_LOOP_GAP_MS) return undefined;
-    // The updater is reading new lines right now: it may be closing this very item.
-    if (this.busy) return undefined;
-    const c = openLoops(this.mem).find(
-      (x) =>
-        !this.prompted.has(x.id) &&
-        now - x.at >= (x.kind === "promise" ? OPEN_LOOP_PROMISE_MS : OPEN_LOOP_QUESTION_MS) &&
-        now - x.at < 5 * 60_000 &&
-        !this.answeredByUser(x) &&
-        !this.promptedWords.some((w) => sameItem(w, wordsOf(x.text))),
-    );
-    if (!c) return undefined;
-    this.prompted.add(c.id);
-    this.promptedWords.push(wordsOf(c.text));
-    this.lastPromptAt = now;
-    return c;
-  }
-  /** Items another card (the wrap-up reminder) has just listed: the open-loop prompt must not offer them again, nor add its own reminder right after that card. */
-  markShown(items: string[]): void {
-    this.lastPromptAt = this.deps.now();
-    for (const t of items) this.promptedWords.push(wordsOf(t));
-  }
-  /** An open question after which the answering side went on talking for a while was most likely answered: the updater only has not marked it.
-   *  Another person's question is answered by the user; the user's own question only by the other side. Promises are not judged this way. */
-  private answeredByUser(x: OpenLoopPrompt): boolean {
-    if (x.kind !== "question") return false;
-    let words = 0;
-    const answerer = x.who === "me" ? "them" : "me";
-    for (const l of this.tail) if (l.side === answerer && l.at > x.at) words += wordCount(l.text);
-    return words >= ANSWER_WORDS;
-  }
-
   // ------------------------------------------------------------ end of call
   /** Writes the memory now (shutdown and crash). Never throws. */
   flush(): void {
@@ -760,40 +710,6 @@ export function nearCap(mem: SessionMemory): boolean {
     objections: mem.objections,
   };
   return (Object.keys(lists) as (keyof typeof lists)[]).some((k) => lists[k].length >= CAPS[k] - 2);
-}
-
-/** No open-loop prompt in the first minutes of a call: little is open yet and the memory is still learning who is who. */
-export const OPEN_LOOP_CALL_MS = 120_000;
-/** Time between two open-loop prompts. */
-export const OPEN_LOOP_GAP_MS = 120_000;
-/** Age of an open question before it is offered. */
-export const OPEN_LOOP_QUESTION_MS = 30_000;
-/** Age of an open promise before it is offered. */
-export const OPEN_LOOP_PROMISE_MS = 120_000;
-/** The user spoke this many words after a question was asked: the question counts as answered for the open-loop prompt. */
-const ANSWER_WORDS = 6;
-/** Lower-case words of a text (letters and digits, Unicode), for the near-duplicate check. */
-export const wordsOf = (t: string): Set<string> => new Set(t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
-/** Two items say the same thing when most words of the shorter one are in the other (at least 3 words in common). */
-export function sameItem(a: Set<string>, b: Set<string>): boolean {
-  if (!a.size || !b.size) return false;
-  let common = 0;
-  for (const w of a) if (b.has(w)) common++;
-  return common >= 3 && common / Math.min(a.size, b.size) >= 0.7;
-}
-
-export type OpenLoopPrompt = { id: string; kind: "question" | "promise"; text: string; who: string; at: number };
-
-/** Open questions and open promises of a memory, oldest first. Plain data, no clock. */
-export function openLoops(mem: SessionMemory): OpenLoopPrompt[] {
-  const q = mem.openQuestions
-    .filter((x) => x.status === "open")
-    .map((x): OpenLoopPrompt => ({ id: x.id, kind: "question", text: x.text, who: x.asker, at: x.at }));
-  // A promise nobody owns ("who" empty) is not a reminder: the wrap-up still lists it.
-  const c = mem.commitments
-    .filter((x) => x.status === "open" && x.who.trim())
-    .map((x): OpenLoopPrompt => ({ id: x.id, kind: "promise", text: x.what, who: x.who, at: x.at }));
-  return [...q, ...c].sort((a, b) => a.at - b.at || (a.kind === b.kind ? 0 : a.kind === "question" ? -1 : 1) || a.id.localeCompare(b.id));
 }
 
 /** The JSON object in a model reply: bare, in a code fence, or with text around it. */

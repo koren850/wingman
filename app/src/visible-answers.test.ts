@@ -71,3 +71,26 @@ test("an observer card waits as a chip while a direct answer is fresh; a check m
   assert.equal(at(3000, { tag: "CHECK" }).reason !== "hold-direct", true);
   assert.equal(at(DEFAULT_SCHEDULER.holdDirectMs + 1000, { tag: "REPLY" }).replaces, "q1-m");
 });
+
+test("an answer from the observer takes the main card from an older card, as a direct answer does; other cards of the same rank do not", () => {
+  const m = (o: Partial<ScheduledMoment> & { tag: ScheduledMoment["tag"] }): ScheduledMoment => ({
+    value: 3,
+    aim: "me",
+    say: "Say it",
+    why: "w",
+    more: [],
+    source: "observer",
+    ...o,
+  });
+  const first = { ...newSchedulerState(1000) };
+  const reply = m({ tag: "REPLY" }); // ranks above an answer
+  const state = recordShown(first, reply, "o1", decide(reply, first));
+  const at = (ms: number, o: Parameters<typeof m>[0]) => decide(m({ say: "Something else", ...o }), { ...state, now: 1000 + ms });
+  const later = DEFAULT_SCHEDULER.holdDirectMs + 1000;
+  assert.equal(at(3000, { tag: "ANS" }).reason, "hero-holds", "the older card is still being read");
+  assert.equal(at(later, { tag: "ANS" }).action, "show");
+  assert.equal(at(later, { tag: "ANS" }).replaces, undefined, "the older card waits as a chip, it is not closed");
+  assert.equal(at(later, { tag: "ANS", conf: "low" }).action, "chip", "a guess stays a chip");
+  assert.equal(at(later, { tag: "ANS", aim: "unclear" }).reason, "hero-holds");
+  assert.equal(at(later, { tag: "PROMPT" }).reason, "hero-holds");
+});

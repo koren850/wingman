@@ -69,7 +69,7 @@ test("golden dev through the engine (SCRIPTED): planned moments show, silent win
         : t === "tips"
           ? "tip"
           : t === "observer"
-            ? "open-loop"
+            ? "last-time"
             : /^sc/.test(t)
               ? "self-check"
               : /^k/.test(t)
@@ -83,7 +83,7 @@ test("golden dev through the engine (SCRIPTED): planned moments show, silent win
   );
   assert.equal(gs.length, dev.length);
   // Regression floors, set a little under what the scripted run gives today. The targets are recall 85, precision 80, direct 95: `pnpm eval` shows where
-  // we stand. Strict precision counts every card on screen, also the open-loop, tip, self-check and ask cards the labels do not list.
+  // we stand. Strict precision counts every card on screen, also the tip, self-check and ask cards the labels do not list.
   assert.ok(mp.recall >= 0.8, `recall ${mp.recall}`);
   assert.ok(mp.precision >= 0.85, `moment-path precision ${mp.precision}`);
   assert.ok(mp.directRecall >= 0.9, `direct recall ${mp.directRecall}`);

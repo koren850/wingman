@@ -44,7 +44,7 @@ export type BudgetFile = {
 };
 
 export const PATHS = ["direct", "observer", "other"] as const;
-/** Which engine path made a card: a direct question (turn id q...), the observer (o...), or anything else (bank, stall, prepared, open loop). */
+/** Which engine path made a card: a direct question (turn id q...), the observer (o...), or anything else (bank, stall, prepared). */
 export const pathOf = (turnId: unknown): (typeof PATHS)[number] =>
   /^q\d+$/.test(String(turnId)) ? "direct" : /^o\d+$/.test(String(turnId)) ? "observer" : "other";
 

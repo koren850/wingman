@@ -50,6 +50,8 @@ const isTime = any((c) => c.time);
 const isRefusedBefore = any((c) => c.refusedBefore);
 const isRefusedAfter = any((c) => c.refusedAfter);
 const isTentative = any((c) => c.tentative);
+/** "Expected traffic: about 40,000 visits": the user noted an estimate, and its count may be said. Only for a count: "Expected delivery: May 5" stays a maybe. */
+const afterEstimate = (s: string): string => CLAIMS.reduce((t, c) => t.replace(c.estimateLabel, ""), s);
 const isAsking = any((c) => c.asks);
 const isOpenHead = any((c) => c.openHead);
 const isOrdinaryForm = any((c) => c.ordinaryForm);
@@ -244,7 +246,7 @@ function parsePiece(text: string): Statement {
     dates,
     unit: unitOf(text, money.length === 1 ? text.slice(paid) : ""),
     refused: isRefusedBefore(text.slice(0, first)) || (last > 0 && isRefusedAfter(text.slice(last))),
-    tentative: isTentative(text),
+    tentative: isTentative(numbers.length && !money.length && !dates.length ? afterEstimate(text) : text),
     denies: isDenying(text.slice(0, first)) || (last > 0 && isWithdrawnAfter(text.slice(last))),
     asked: false,
     heads: [],

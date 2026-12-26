@@ -90,6 +90,15 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [82](#adr-82-numbered-card-rows-and-a-record-of-what-was-shown) | Numbered card rows, and a record of what was shown |
 | [83](#adr-83-a-second-evaluation-method-beside-the-first) | A second evaluation method beside the first |
 | [84](#adr-84-an-update-button-of-our-own) | An update button of our own |
+| [85](#adr-85-right-answers-refusals-and-interruptions-are-three-numbers) | Right answers, refusals and interruptions are three numbers |
+| [86](#adr-86-one-reading-of-a-card-row) | One reading of a card row |
+| [87](#adr-87-hidden-means-that-the-window-said-so) | Hidden means that the window said so |
+| [88](#adr-88-each-source-is-the-users-or-the-other-sides) | Each source is the user's or the other side's |
+| [89](#adr-89-the-call-memory-loses-nothing-in-silence) | The call memory loses nothing in silence |
+| [90](#adr-90-one-job-may-write-a-release-and-a-person-publishes-it) | One job may write a release, and a person publishes it |
+| [91](#adr-91-what-an-install-does-once-after-an-update) | What an install does once after an update |
+| [92](#adr-92-an-answer-must-be-seen-belong-to-the-question-and-say-what-was-expected) | An answer must be seen, belong to the question and say what was expected |
+| [93](#adr-93-no-reminders-from-the-call-memory-during-a-call) | No reminders from the call memory during a call |
 
 ---
 
@@ -1415,3 +1424,17 @@ Methods 1 to 3, the baseline and both ship policies did not change. No quality l
 **Alternatives.** Correct method 3 (its old numbers would no longer compare). A model as the judge (it needs recorded verdicts; `qa/judge.ts` has one for recorded runs).
 
 **Consequences.** There is a second set of small English and Hebrew word lists to maintain, in `qa/`. The rules are strict: an unusual but correct wording can be a miss, so read the list of misses. Results and limits: [Scoring method 4](SCORING-METHOD-4.md).
+
+## ADR 93: No reminders from the call memory during a call
+
+Date: 2026-12-26
+
+**Context.** The call memory keeps the questions and promises that are still open. Until now it also made cards from them: "Promised, not done yet", "Still unanswered", and a list of up to three when the call was closing. In the recording of 32 invented dev meetings (v0.0.1, real AI) these were 52 of the 131 cards, and 7 of the 52 were judged useful. A later rule allowed them only at the end of a call. On the same recording that removed most of the noise and also those 7. What was left was 5 cards, none useful.
+
+**Decision.** The memory makes no reminder cards during a call. The list at the end of a call holds only what the user planned to cover (**Must cover**) and did not.
+
+**Why.** The model writes the memory from what it hears and can miss that an item was settled. A card that says "not done yet" about a finished thing costs trust. After the call the same items are read calmly, next to the transcript.
+
+**Alternatives.** Go back to reminders at any time in the call (7 useful cards for 45 useless ones). Ask the model again whether an item is still open (one more call for each card, and nobody waits for it).
+
+**Consequences.** Replayed on that recording with the v0.0.1 code, 84 cards become 79, precision goes from 19.0 to 20.3 percent, recall stays 5.5 percent, and no useful card is lost. Open questions and promises are still under **Context**, in the summary and in the follow-up draft. A promise that was really forgotten gets no card in the call.

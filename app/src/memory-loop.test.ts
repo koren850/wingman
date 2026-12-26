@@ -15,12 +15,10 @@ import {
   memoryConfigFrom,
   memoryGate,
   nearCap,
-  openLoops,
   parseJsonObject,
   type MemoryConfig,
   type MemoryDeps,
 } from "./engine/memory.ts";
-import { openLoopSay } from "./tips.ts";
 import { applyPatch } from "./session/patch.ts";
 import { emptyMemory, type MemoryView, type SessionMemory } from "./session/types.ts";
 import { loadMemory, saveMemory } from "./session/store.ts";
@@ -166,7 +164,7 @@ test("resolve by id: a later patch closes the question and the promise", async (
     await talk(r, [{ text: words(30) }], 21);
     assert.equal(r.loop.memory.openQuestions[0].status, "answered");
     assert.equal(r.loop.memory.commitments[0].status, "done");
-    assert.equal(openLoops(r.loop.memory).length, 0);
+    assert.ok(![...r.loop.memory.openQuestions, ...r.loop.memory.commitments].some((x) => x.status === "open"));
     assert.deepEqual(r.views.at(-1)?.open, []);
   });
 });
@@ -456,105 +454,6 @@ test("interview calls: claims.ts numbers go into numbers without a model call (o
   });
 });
 
-test("open loop: an unanswered question gets one prompt after quiet, once, and not in the first two minutes", async () => {
-  await withVClock(async (vc) => {
-    const r = rig(vc);
-    r.pm.reply(
-      { role: "memory" },
-      JSON.stringify({ add: { openQuestions: [{ asker: "Dana", text: "Who owns the DNS records" }], commitments: [{ who: "me", what: "check the logs" }] } }),
-    );
-    await talk(r, [{ text: words(30) }], 21);
-    r.loop.addLine({ side: "them", text: "mm hm" });
-    assert.equal(r.loop.openLoopPrompt(), undefined, "a line came in a moment ago");
-    for (let i = 0; i < 40; i++) await vc.advance(1000);
-    assert.equal(r.loop.openLoopPrompt(), undefined, "quiet, but the call is not two minutes old yet");
-    await vc.advance(90_000);
-    const p = r.loop.openLoopPrompt();
-    assert.equal(p?.id, "q1");
-    assert.equal(p?.text, "Who owns the DNS records");
-    assert.equal(r.loop.openLoopPrompt(), undefined, "at most one every two minutes");
-    await vc.advance(121_000);
-    assert.equal(r.loop.openLoopPrompt()?.id, "c1", "the next item, two minutes later (a promise is offered once it is two minutes old)");
-    await vc.advance(121_000);
-    assert.equal(r.loop.openLoopPrompt(), undefined, "each item once");
-  });
-});
-
-// Found in a recorded run: "Still unanswered" showed for questions the user had answered, and the same promise twice.
-test("open loop: no prompt for a question the user went on to answer, even before the updater has read the answer", async () => {
-  await withVClock(async (vc) => {
-    const r = rig(vc);
-    r.pm.reply({ role: "memory" }, JSON.stringify({ add: { openQuestions: [{ asker: "Dana", text: "Is there an annual discount" }] } }));
-    await talk(r, [{ text: words(30) }], 21);
-    // the user answers in many words; the updater has not marked the question answered (it can miss it)
-    r.loop.addLine({ side: "me", text: "Yes there is a fifteen percent discount if you pay for the whole year in advance" });
-    await vc.advance(125_000); // quiet long enough for a prompt, no tick: the updater has not read the answer
-    assert.equal(r.loop.openLoopPrompt(), undefined, "the user spoke after the question: counted as answered");
-    for (let i = 0; i < 40; i++) {
-      await vc.advance(1000);
-      r.loop.tick();
-    }
-    assert.equal(r.loop.memory.openQuestions[0].status, "open", "the model did not resolve it");
-    assert.equal(r.loop.openLoopPrompt(), undefined, "the user spoke after the question: counted as answered");
-  });
-});
-
-test("open loop: the user's own question is closed by the other side answering, not by the user talking on", async () => {
-  await withVClock(async (vc) => {
-    const r = rig(vc);
-    r.pm.reply({ role: "memory" }, JSON.stringify({ add: { openQuestions: [{ asker: "me", text: "Who owns the DNS records" }] } }));
-    await talk(r, [{ text: words(30) }], 21);
-    r.loop.addLine({ side: "me", text: "I will go on and explain how our setup works today, it has many parts and we want to be clear" });
-    await vc.advance(125_000);
-    assert.equal(r.loop.openLoopPrompt()?.id, "q1", "the user talked on: still unanswered");
-  });
-  await withVClock(async (vc) => {
-    const r = rig(vc);
-    r.pm.reply({ role: "memory" }, JSON.stringify({ add: { openQuestions: [{ asker: "me", text: "Who owns the DNS records" }] } }));
-    await talk(r, [{ text: words(30) }], 21);
-    r.loop.addLine({ side: "them", text: "The infrastructure team owns the DNS records and they are managed in one place" });
-    await vc.advance(125_000);
-    assert.equal(r.loop.openLoopPrompt(), undefined, "the other side answered");
-  });
-});
-
-test("open loop: the memory's second wording of the same promise is not offered again", async () => {
-  await withVClock(async (vc) => {
-    const r = rig(vc);
-    r.pm.reply(
-      { role: "memory" },
-      JSON.stringify({
-        add: {
-          commitments: [
-            { who: "me", what: "ask the manager for ten percent off" },
-            { who: "me", what: "ask the manager for ten percent off the price" },
-          ],
-        },
-      }),
-    );
-    await talk(r, [{ text: words(30) }], 21, 10);
-    await vc.advance(125_000);
-    assert.ok(r.loop.openLoopPrompt());
-    await vc.advance(121_000);
-    assert.equal(r.loop.openLoopPrompt(), undefined);
-  });
-
-  test("open loop: right after the wrap-up card listed items, no prompt adds another reminder", async () => {
-    await withVClock(async (vc) => {
-      const r = rig(vc);
-      r.pm.reply({ role: "memory" }, JSON.stringify({ add: { openQuestions: [{ asker: "Dana", text: "Who owns the DNS records" }] } }));
-      await talk(r, [{ text: words(30) }], 21);
-      r.loop.addLine({ side: "them", text: "mm hm" });
-      await vc.advance(130_000);
-      r.loop.markShown(["Timeline for the launch"]);
-      await vc.advance(8000);
-      assert.equal(r.loop.openLoopPrompt(), undefined, "8 s after the wrap-up card");
-      await vc.advance(115_000);
-      assert.equal(r.loop.openLoopPrompt()?.id, "q1");
-    });
-  });
-});
-
 test("flush writes the memory; finalPass learns the last lines", async () => {
   await withVClock(async (vc) => {
     const r = rig(vc);
@@ -694,29 +593,6 @@ test("review: the shed log is one row a minute, not one a second", async () => {
     assert.ok(r.loop.stats.shed > 50);
     assert.ok(ev(r, "memory.shed").length <= 4, `rows ${ev(r, "memory.shed").length}`);
   });
-});
-
-test("review: openLoopSay labels the card in both languages and cuts long text", () => {
-  const q = { kind: "question" as const, text: "Who owns the DNS records" };
-  assert.equal(openLoopSay(q, "en"), "Still unanswered: Who owns the DNS records");
-  // the label has the language of the item's words (an English item in a "Hebrew" call gets the English label); an item with no clear language follows the call
-  assert.equal(openLoopSay(q, "he"), "Still unanswered: Who owns the DNS records");
-  assert.match(openLoopSay({ kind: "question", text: "מי אחראי על רשומות ה-DNS" }, "en"), /^עדיין בלי תשובה: /);
-  assert.match(openLoopSay({ kind: "promise", text: "x" }, "he"), /^הבטחה/);
-  assert.equal(openLoopSay({ kind: "promise", text: words(30) }, "en").split(" ").length, 4 + 14);
-});
-
-test("openLoops: a promise with no owner is not a reminder, a question and an owned promise are", () => {
-  const m = emptyMemory();
-  m.commitments.push(
-    { id: "c1", who: "", what: "send the plan", at: 1, status: "open" },
-    { id: "c2", who: "Dana", what: "send the plan", at: 2, status: "open" },
-  );
-  m.openQuestions.push({ id: "q1", asker: "Dana", text: "Who owns the DNS records", at: 3, status: "open" } as never);
-  assert.deepEqual(
-    openLoops(m).map((x) => x.id),
-    ["c2", "q1"],
-  );
 });
 
 test("memoryGate: the hourly budget stops the memory calls during the call, never the final pass", () => {

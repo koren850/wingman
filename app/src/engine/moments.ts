@@ -175,7 +175,7 @@ const admission = createAdmission({
 /** Runs the scheduler on a moment. */
 export const decideMoment = (m: Moment, o: DecideInput): Admission => admission.decide(m, o);
 /** The user rated a card (useful, not useful or "fewer like this"). Three "not useful" in a row for one kind raise that kind's minimum VALUE for the rest of the call, for direct,
- *  observer and open-loop cards alike (one scheduler state). A "fewer" rating raises it at once. */
+ *  observer and other cards alike (one scheduler state). A "fewer" rating raises it at once. */
 export function noteFeedback(cardId: string, rating: "useful" | "not-useful" | "fewer"): void {
   applyFeedback([{ id: cardId, rating }]);
 }

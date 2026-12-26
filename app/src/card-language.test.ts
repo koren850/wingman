@@ -1,4 +1,4 @@
-// Card language follows the call: the label of an open-loop card, and the check that drops a card in the wrong language.
+// Card language follows the call: the check that drops a card in the wrong language.
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,17 +9,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT } from "./env.ts";
 import { tsx } from "./test-platform.ts";
-import { openLoopSay } from "./tips.ts";
 import { wrongTextLanguage } from "./reflex.ts";
 
 const url = (f: string) => JSON.stringify(pathToFileURL(join(ROOT, f)).href);
-
-// the open-loop card label follows the language of the item, not a call-wide guess.
-test("open-loop card: the label has the language of the item", () => {
-  assert.equal(openLoopSay({ kind: "promise", text: "send the project plan" }, "he"), "Promised, not done yet: send the project plan");
-  assert.match(openLoopSay({ kind: "promise", text: "לשלוח את תוכנית הפרויקט" }, "en"), /^הבטחה שעוד לא בוצעה: /);
-  assert.match(openLoopSay({ kind: "question", text: "12345" }, "en"), /^Still unanswered/);
-});
 
 // card language follows the call. A Hebrew card in an English call, or an English sentence card in a Hebrew call, is dropped for every text tag.
 test("language: wrongTextLanguage judges a card text against the language it should follow", () => {
