@@ -4,6 +4,8 @@ import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ROOT } from "./env.ts";
 
 const req = createRequire(import.meta.url);
@@ -211,6 +213,7 @@ function loadWindow(o: { platform?: string; mic?: string; missing?: string[]; au
     viewHome: () => void log.viewHome++,
     act: async (fn: () => any) => (log.started.push("practice"), fn()),
     startFlow: () => void log.started.push("start"),
+    screenPanel: () => h("div", { id: "one-screen" }),
     languageRow: () => h("div", { class: "langrow" }),
     isRunning: () => false,
     keysMissing: () => o.missing ?? ["Deepgram", "Anthropic"],
@@ -319,7 +322,10 @@ test("the window is not drawn for a person who already has keys, in a call, or a
   assert.equal(first.stubs.SU.acks.welcomeSkipped, true);
   assert.equal(first.W.welcomeCard(), null);
   first.W.wizReopen();
-  assert.ok(first.W.welcomeCard(), "Settings, Setup guide brings it back while keys are missing");
+  assert.ok(first.W.welcomeCard(), "Settings, Setup guide brings it back");
+  have.W.wizReopen();
+  assert.ok(first.W.welcomeCard(), "also when the keys are saved");
+  assert.equal(have.W.wizStep(), "keys", "it starts from the first step");
 });
 
 test("pasting: the field is read once and cleared; a good key saves; a wrong key shows its message and fix; a network problem keeps the paste for Try again", async () => {
@@ -404,14 +410,35 @@ test("a late key result does not pull the person back from the next step; Contin
   assert.equal(t.W.WZ.pick, "keys");
 });
 
+test("after the restart that macOS asks for, the window goes on where the person was", async () => {
+  const before = loadWindow({ api: { keysConnect: async () => ({ ok: true, result: "ok", saved: true }) } });
+  await before.W.wizConnect("deepgram", "dgTESTONLY-first");
+  assert.equal(before.stubs.SU.acks.welcomeStarted, true);
+  const after = loadWindow({ missing: [], mic: "granted" }); // a new page: the keys are saved, System Audio is not confirmed yet
+  after.stubs.SU.acks.welcomeStarted = true; // read back from this viewer's storage
+  assert.equal(after.W.wizStep(), "allow");
+  assert.ok(after.W.welcomeCard());
+  after.W.wizEnd("done");
+  assert.equal(after.W.welcomeCard(), null);
+});
+
+test("with one screen the last step offers the answer-window choice; with two it does not", () => {
+  const one = loadWindow({ missing: [], audio: true });
+  one.W.wizReopen();
+  one.W.WZ.pick = "ready";
+  assert.equal(find(one.W.welcomeCard(), "one-screen"), null);
+  one.stubs.SU.status.displays = 1;
+  assert.ok(find(one.W.welcomeCard(), "one-screen"));
+});
+
 test("an error button that says 'allow the sound' opens the allow step of the window, once the keys are done (D-6)", () => {
   const first = loadWindow(); // keys missing: the window shows the keys step and stays there
-  assert.equal(first.W.wizGoAllow(), true);
-  assert.equal(first.W.WZ.pick, "");
+  first.W.wizGoAllow();
+  assert.equal(first.W.wizStep(), "keys");
   const have = loadWindow({ missing: [] });
-  assert.equal(have.W.wizGoAllow(), false, "window not on screen: the setup card handles it");
-  have.W.wizReopen();
-  assert.equal(have.W.wizGoAllow(), true);
+  assert.equal(have.W.welcomeCard(), null);
+  have.W.wizGoAllow(); // the window is not on screen: it opens
+  assert.ok(find(have.W.welcomeCard(), "wiz-mic"));
   assert.equal(have.W.WZ.pick, "allow");
   assert.equal(have.W.wizStep(), "allow");
 });
@@ -478,4 +505,10 @@ test("before any key the person can take a practice call, and the window is stil
   assert.deepEqual(asked, [{ quick: true }]);
   assert.ok(find(t.W.welcomeCard(), "wiz-first-practice"), "not finished, not skipped");
   assert.equal(t.log.saved, 0);
+});
+
+test("plain names: the user guide lists the glossary words (the window wording is held by the glossary lint rule in eslint.config.mjs)", () => {
+  const guide = readFileSync(join(ROOT, "../docs/USER-GUIDE.md"), "utf8");
+  assert.match(guide, /## Words used in Wingman/);
+  for (const t of ["Group call mode", "About the call", "Your answers", "Speech to text", "Readiness check"]) assert.ok(guide.includes(t), t);
 });

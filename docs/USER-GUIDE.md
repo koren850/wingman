@@ -35,21 +35,19 @@ You can press **Try a practice call first** before anything else. It is free and
 
 **Set up later** takes you to Home. **Start a call** is then off, with the reason and a **Fix it** button. The practice call still works.
 
-After that, Home shows a small setup card, **Set up Wingman**, until its three steps (Try it, Connect, Allow) are done or skipped:
+With one screen, step 3 also asks if the answer window may open on it.
 
-<img src="ux/setup-step.png" alt="The setup card on the Home page: three steps (Try it, Connect, Allow) with the practice call open, then Make it yours (optional)" width="520">
-
-Under it is **Make it yours (optional)**. Nothing there is needed to start:
+Nothing else is needed to start. When you want more, open **Settings, Basics**:
 
 - **About you.** Your name and how to address you. Wingman listens for your name.
-- **Your privacy.** Two choices: ask before listening starts, and keep your audio out of Deepgram's model training.
-- **Choose your microphone.** Avoid AirPods and other Bluetooth headsets for the first calls.
+- **Microphone.** Avoid AirPods and other Bluetooth headsets for the first calls.
 - **Starter answers.** Ready-made answers to start from: pick one, press **Copy to my folder** and edit the copy. **Web hosting (example)** is the invented example of the practice call. Until you copy a starter or write your own answers, Wingman has no prepared answers. It still helps from what is said in the call.
-- **Run readiness check.** Tests the microphone, the system audio, the keys, the speech service and the AI. It takes about 20 seconds and costs a few cents.
+- **Screens.** With one screen: allow the answer window on it, or keep it closed.
+- **Setup guide.** Opens the first window again.
 
-You can open all of this again from **Settings, Setup guide**.
+Two choices about your audio are in **Settings, Privacy**: ask before listening starts, and keep your audio out of Deepgram's model training. **Run readiness check** on Home tests the microphone, the system audio, the keys, the speech service and the AI. It takes about 20 seconds and costs a few cents.
 
-<img src="ux/setup-starter-packs.png" alt="The Starter answers item open, with a Start from list: Sales, Customer support, Job interview practice, Empty and Web hosting (example), and a Copy to my folder button" width="520">
+<img src="ux/setup-starter-packs.png" alt="Starter answers in Settings, with a Start from list: Sales, Customer support, Job interview practice, Empty and Web hosting (example), and a Copy to my folder button" width="520">
 
 ## Tour of the windows
 
@@ -57,7 +55,7 @@ All pictures use invented data.
 
 ### The answer window
 
-This is the window you read during a call. It opens on the second screen. With one screen it stays closed in a real call, so that it cannot end up in a screen share. You can allow it in **Settings, Setup guide, Allow**; then share one window in your call, never the whole screen.
+This is the window you read during a call. It opens on the second screen. With one screen it stays closed in a real call, so that it cannot end up in a screen share. You can allow it in **Settings, Basics, Screens**; then share one window in your call, never the whole screen.
 
 <img src="ux/answer-window-live.png" alt="The answer window: the last lines of the call, one big card, small chips, a Context button, Catch me up and the key bar" width="560">
 
@@ -258,7 +256,7 @@ Settings has five tabs. **Search settings** finds any of them by name. Most chan
 
 | Tab | What is there |
 |---|---|
-| **Basics** | Window language, the language the call is heard in, microphone, answer window, About you, Setup guide |
+| **Basics** | Window language, the language the call is heard in, microphone, answer window, About you, starter answers, screens, Setup guide |
 | **Keys** | Your two keys: save, test, remove |
 | **AI and cost** | AI on or off, quiet mode, summary, spend cap per call (2 USD), nudges about how you talk |
 | **Privacy** | Deepgram's model training, ask before listening starts, people from earlier calls, web lookup |
@@ -311,7 +309,7 @@ On a Mac, press Cmd+Shift+G in Finder and paste a path to open it. Every file is
 
 **About you** (in Settings) holds your name, other spellings of it, how to address you in Hebrew, a few words about you and your business. It goes into the AI's instructions, so that cards fit you.
 
-**Your own answers** are a folder of plain text files that Wingman calls a pack. An answer from it shows at once, without the AI, with the label **Prepared**. The easy way to begin is **Settings, Setup guide, Starter answers**. How to write answers: [Getting started, Part 4](GETTING-STARTED.md#part-4-make-your-own-pack) and [Pack format](PACK-FORMAT.md).
+**Your own answers** are a folder of plain text files that Wingman calls a pack. An answer from it shows at once, without the AI, with the label **Prepared**. The easy way to begin is **Settings, Basics, Starter answers**. How to write answers: [Getting started, Part 4](GETTING-STARTED.md#part-4-make-your-own-pack) and [Pack format](PACK-FORMAT.md).
 
 ## Practice and prep mode
 

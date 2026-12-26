@@ -59,7 +59,7 @@ test("menu status, notifications and questions follow the interface language", a
   }
 });
 
-test("setup page: every panel is in Hebrew, on a Mac and on Windows", () => {
+test("setup parts in Settings and the keys sheet: every panel is in Hebrew, on a Mac and on Windows", () => {
   const he = require("../dashboard/strings.he.js") as Record<string, string>;
   const i18n = require("../dashboard/i18n.js");
   for (const platform of ["darwin", "win32"])
@@ -78,21 +78,12 @@ test("setup page: every panel is in Hebrew, on a Mac and on Windows", () => {
         ico: () => null,
       });
       d.run(
-        `SU.status = { platform: "${platform}", mic: "${mic}", displays: ${displays}, micDevice: "Desk", requireConsent: true, mipOptOut: false, pack: { using: "none", canCopy: true, userFiles: [], userDir: "/x" } }`,
+        `SU.status = { platform: "${platform}", mic: "${mic}", displays: ${displays}, micDevice: "Desk", pack: { using: "none", canCopy: true, userFiles: [], userDir: "/x" } }`,
       );
       d.run(
         'SU.mics = { devices: [], defaultInput: "" }; SU.profile = { name: "", spellings: [], address: "male", about: "", business: "" }; SU.draft = { ...SU.profile, spellings: "" }',
       );
-      for (const panel of [
-        "tryPanel()",
-        "consentNotice()",
-        "privacyPanel()",
-        "permsPanel()",
-        "micPanel()",
-        "screenPanel()",
-        "packPanel()",
-        'aboutForm("su")',
-      ]) {
+      for (const panel of ["consentNotice()", "screenPanel()", "packPanel()", 'aboutForm("su")']) {
         const from = seen.length;
         d.run(panel);
         assert.ok(seen.length > from, `${panel} shows text`);

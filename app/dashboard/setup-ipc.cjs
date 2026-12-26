@@ -1,8 +1,8 @@
 "use strict";
-// IPC for the guided setup and the "About you" settings. Runs in the Electron MAIN process; every handler is registered through the host's
+// IPC for the first-run window and the setup parts of Settings. Runs in the Electron MAIN process; every handler is registered through the host's
 // sender-checked handle() (window.cjs). The page can only ask for fixed actions: no path, URL or command ever comes from it.
 //   profile:get / profile:set    your name, spellings, how to address you, about, business (the same code as `wingman profile set`)
-//   setup:status                 platform, microphone permission, number of screens, mic, screen and privacy settings, which pack is in use
+//   setup:status                 platform, microphone permission, number of screens, mic and screen settings, which pack is in use
 //   setup:askMic / setup:openPrivacy / setup:openLink   the Microphone prompt, the Privacy panes (macOS, Windows) and the key and billing pages (fixed addresses)
 //   setup:mics / setup:setMic    list microphones, save audio.mic.device
 //   setup:setOneScreen           save overlay.allowPrimary
@@ -151,19 +151,15 @@ function register(o) {
       /* keep 1 */
     }
     let micDevice = ":default",
-      allowPrimary = false,
-      requireConsent = false,
-      mipOptOut = false;
+      allowPrimary = false;
     if (!o.preview) {
       const s = await o.child(["src/settings-edit-cli.ts", "read"]);
       if (s && s.ok && s.values) {
         micDevice = String(s.values["audio.mic.device"] || ":default").split("|")[0]; // the saved name after "|" is for the engine
         allowPrimary = s.values["overlay.allowPrimary"] === true;
-        requireConsent = s.values["privacy.requireConsentAck"] === true;
-        mipOptOut = s.values["stt.deepgram.mipOptOut"] === true;
       }
     }
-    return { ok: true, platform, mic, systemAudio: "unknown", displays, micDevice, allowPrimary, requireConsent, mipOptOut, pack };
+    return { ok: true, platform, mic, systemAudio: "unknown", displays, micDevice, allowPrimary, pack };
   });
   o.handle("setup:askMic", async () => {
     if (o.preview) return preview;

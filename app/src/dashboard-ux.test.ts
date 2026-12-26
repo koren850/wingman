@@ -17,7 +17,6 @@ const he: Record<string, string> = req("../dashboard/strings.he.js");
 const I = req("../dashboard/i18n.js");
 const E = req("../dashboard/errors.js");
 const HL = req("../dashboard/homelib.js");
-const SL = req("../dashboard/setuplib.js");
 const SS = req("../dashboard/settingslib.js");
 const SC = req("../dashboard/snapcheck.cjs");
 const catalog = req("../tray/settings-catalog.cjs");
@@ -38,19 +37,6 @@ test("window language: the picker offers auto, English and Hebrew, and the choic
   assert.equal(I.dirOf("he"), "rtl");
   for (const c of I.CHOICES) assert.ok(en["lang." + c] && he["lang." + c], c);
   assert.ok(en["su.lang"] && he["su.lang"], "the first-run picker label");
-});
-
-test("first run: at most 5 steps to the first card, and a finished step drops off the path", () => {
-  const all = SL.stepsToFirstCard({});
-  assert.ok(all.length >= 1 && all.length <= SL.MAX_FIRST_CARD_STEPS, "steps: " + all.join(","));
-  assert.ok(SL.MAX_FIRST_CARD_STEPS <= 5);
-  assert.deepEqual(
-    SL.stepsToFirstCard({ done: { connect: true } }),
-    all.filter((s: string) => s !== "connect"),
-  );
-  assert.deepEqual(SL.stepsToFirstCard({ done: { connect: true, allow: true, try: true } }), []);
-  // the path only names steps the guided setup really has
-  for (const s of all) assert.ok(SL.REQUIRED.includes(s), s);
 });
 
 test("Fix it: every health message has an action or a stated reason, with texts in both languages", () => {

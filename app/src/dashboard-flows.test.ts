@@ -118,28 +118,6 @@ test("a key saved in Settings is checked at once; a failed check keeps the key a
   assert.deepEqual([refused.r.message, refused.seen], ["bad format", ["set deepgram"]], "a key that was not saved is not tested");
 });
 
-test("the setup card asks for System Audio Recording on macOS only (#12)", () => {
-  const texts = (platform: string) => {
-    const seen: string[] = [];
-    const walk = (x: any) => (Array.isArray(x) ? x.forEach(walk) : typeof x === "string" && seen.push(x));
-    const d = loadDash(["setup.js"], {
-      h: (_t: string, _a: any, ...kids: any[]) => (walk(kids), {}),
-      btn: (l: string) => (seen.push(l), {}),
-      ico: () => null,
-      chip: () => null,
-    });
-    d.run(`SU.status = { platform: "${platform}", mic: "granted", displays: 2 }`);
-    d.run("permsPanel()");
-    return { seen: seen.join("|"), done: d.run('REQUIRED_STEPS.find((s) => s.id === "allow").done({})') };
-  };
-  const mac = texts("darwin"),
-    win = texts("win32");
-  assert.match(mac.seen, /su\.a\.sys\|/);
-  assert.equal(mac.done, false);
-  assert.doesNotMatch(win.seen, /su\.a\.(?:sys|openSys|reopen)|su\.restartHint/);
-  assert.equal(win.done, true, "nothing is left to allow");
-});
-
 test("a failed check leaves the Start flow at the gate, and Start anyway goes on from there (D-3)", async () => {
   const failing = { ok: false, verdict: "NOT READY", warnings: [], failing: [{ text: "Deepgram did not answer", fix: "" }], at: 5 };
   const { d, state, calls } = home();

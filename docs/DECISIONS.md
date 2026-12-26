@@ -685,6 +685,8 @@ Date: 2026-11-08
 
 **Consequences.** A user can reach "You're ready" without choosing a microphone, and the answer pack is the example one until they pick a starter (ADR 42). System Audio Recording has no live status in macOS, so Allow asks the user to confirm and restart.
 
+**Update (2026-12-26).** The setup card on Home is gone. Since ADR 70 the first-run window asked for the same things, so there were two setup flows. The window is now the only one: it offers the practice call before any key, then keys, sound and ready, with the one-screen choice at the end. It comes back after the restart that macOS asks for, and from Settings, Setup guide. The optional items are sections of Settings.
+
 ## ADR 42: Pack drafts from notes pass the guards and never touch the live pack
 
 Date: 2026-11-08

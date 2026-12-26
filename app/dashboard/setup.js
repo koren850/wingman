@@ -1,20 +1,19 @@
 "use strict";
-// Guided setup (Home) and "About you" (Settings). Loaded after settings.js; shares its globals ($, h, btn, chip, ico, api, state, H, KEYS, keyRow...).
-// Short steps, each skippable and re-openable (Settings → Setup guide). Everything the page does goes through the fixed commands in preload.cjs;
-// a typed key is handled by keyRow (settings.js, write-only). Which steps were skipped or confirmed is a per-viewer convenience kept in localStorage (it may be unavailable).
+// The parts of setup that stay in Settings ("About you", starter answers, the one-screen choice, the setup guide button) and the keys sheet.
+// The setup itself is the first-run window (setupwizard.js). Loaded after settings.js; shares its globals ($, h, btn, chip, ico, api, state, H, KEYS, keyRow...).
+// Everything the page does goes through the fixed commands in preload.cjs; a typed key is handled by keyRow (settings.js, write-only).
+// What was confirmed (acks) is a per-viewer convenience kept in localStorage (it may be unavailable).
 
-const SU = { status: null, profile: null, mics: null, draft: null, open: "auto", force: false, busy: new Set(), msg: {}, skipped: {}, acks: {} };
+const SU = { status: null, profile: null, mics: null, draft: null, busy: new Set(), msg: {}, acks: {} };
 const SU_KEY = "wingman.setup.v1";
 try {
-  const s = JSON.parse(localStorage.getItem(SU_KEY) || "{}");
-  SU.skipped = s.skipped || {};
-  SU.acks = s.acks || {};
+  SU.acks = JSON.parse(localStorage.getItem(SU_KEY) || "{}").acks || {};
 } catch {
-  /* storage unavailable: steps just start open again */
+  /* storage unavailable: the first-run window just starts again */
 }
 function suSave() {
   try {
-    localStorage.setItem(SU_KEY, JSON.stringify({ skipped: SU.skipped, acks: SU.acks }));
+    localStorage.setItem(SU_KEY, JSON.stringify({ acks: SU.acks }));
   } catch {
     /* ignore */
   }
@@ -65,7 +64,7 @@ const suMsg = (id) => {
   return m ? h("p", { class: m.ok ? "saved good" : "errline", role: m.ok ? "status" : "alert" }, m.text) : null;
 };
 
-/* ---------- About you (shared by the setup step and Settings) ---------- */
+/* ---------- About you ---------- */
 const ADDRESS_LABELS = [
   ["male", "su.addr.male"],
   ["female", "su.addr.female"],
@@ -184,76 +183,41 @@ function aboutBlock() {
     ),
   );
 }
-/** Settings section "Setup guide": opens the guided setup on Home again. */
-function setupGuideBlock() {
-  return h(
+/** A titled section on the Settings page around one setup panel. */
+const setupSection = (id, title, ...body) =>
+  h(
     "section",
-    { class: "setgroup", "aria-labelledby": "g-setup" },
-    h("h2", { id: "g-setup", class: "label", tabindex: "-1" }, T("set.setupGuide")),
-    h(
-      "div",
-      { class: "setlist" },
-      h(
-        "div",
-        { class: "keyfile" },
-        h("p", { class: "help" }, T("set.setupGuide.body")),
-        h(
-          "div",
-          { class: "actions" },
-          btn(T("set.setupGuide.open"), {
-            id: "open-setup",
-            icon: "play",
-            cls: "sm",
-            onclick: () => {
-              SU.force = true;
-              SU.skipped = {};
-              SU.acks.closed = false;
-              SU.open = "auto";
-              if (keysMissing().length) wizReopen(); // keys still missing: the first-run window comes back too
-              suSave();
-              viewHome();
-            },
-          }),
-        ),
-      ),
-    ),
+    { class: "setgroup", "aria-labelledby": id },
+    h("h2", { id, class: "label", tabindex: "-1" }, title),
+    h("div", { class: "setlist" }, h("div", { class: "keyfile" }, body)),
   );
-}
-
-/* ---------- steps ---------- */
-const fmtMic = (v) => (v === ":default" ? T("set.mic.system") : v);
-function micChip() {
-  const m = SU.status && SU.status.mic;
-  return m === "granted"
-    ? chip(T("su.m.allowed"), "good", { dot: true })
-    : m === "denied" || m === "restricted"
-      ? chip(T("su.m.blocked"), "bad", { dot: true })
-      : m === "not-determined"
-        ? chip(T("su.m.notAsked"), "warn", { dot: true })
-        : chip(T("su.m.unknown"), "", { dot: true });
-}
-const linkBtn = (which, label) => btn(label, { cls: "sm ghost", icon: "jump", onclick: () => api.setupOpenLink(which).catch(() => {}) });
-
-/** Step 1 "Try it": a pretend caller, offline and free. It needs no key. */
-function tryPanel() {
-  return h(
-    "div",
-    { class: "su-body" },
+/** Settings sections "Starter answers", "Screens" and "Setup guide" (opens the first-run window again, also when the keys are saved). */
+const setupBlocks = () => [
+  setupSection("g-pack", T("su.pack"), packPanel()),
+  setupSection("g-screen", T("su.screens"), screenPanel()),
+  setupSection(
+    "g-setup",
+    T("set.setupGuide"),
+    h("p", { class: "help" }, T("set.setupGuide.body")),
     h(
       "div",
-      { class: "su-row", id: "su-practice-first" },
-      h("div", { class: "grow" }, h("div", { class: "st-t" }, T("su.try.title")), h("div", { class: "faint st-w" }, T("su.try.note"))),
-      btn(T("su.try.start"), {
-        id: "su-practice-now",
+      { class: "actions" },
+      btn(T("set.setupGuide.open"), {
+        id: "open-setup",
         icon: "play",
-        cls: "sm primary",
-        onclick: () => act(() => api.practice({ quick: true }), T("home.practice")),
+        cls: "sm",
+        onclick: () => {
+          wizReopen();
+          viewHome();
+        },
       }),
     ),
-  );
-}
+  ),
+];
 
-/** Responsible-use notice (first step). Informational: acknowledging it is remembered like the other setup flags and never blocks listening. */
+const linkBtn = (which, label) => btn(label, { cls: "sm ghost", icon: "jump", onclick: () => api.setupOpenLink(which).catch(() => {}) });
+
+/** Responsible-use notice (in the keys sheet). Informational: acknowledging it is remembered like the other setup flags and never blocks listening. */
 function consentNotice() {
   return h(
     "div",
@@ -274,143 +238,6 @@ function consentNotice() {
         }),
   );
 }
-
-/** The privacy choice: two switches, saved at once to your settings. The defaults stay until the user changes them. */
-function privacyPanel() {
-  const st = SU.status;
-  if (!st) return h("div", { class: "loading" }, T("su.loading"));
-  const sw = (id, key, on, label, text, note) => {
-    const busy = SU.busy.has(id);
-    return h(
-      "div",
-      { class: "su-row", id: "su-row-" + id },
-      h(
-        "div",
-        { class: "grow" },
-        h("div", { class: "st-t" }, label),
-        h("div", { class: "faint st-w" }, text),
-        note ? h("div", { class: "faint st-w" }, note) : null,
-      ),
-      h(
-        "button",
-        {
-          type: "button",
-          id: "su-" + id,
-          class: "switch",
-          role: "switch",
-          "aria-checked": on ? "true" : "false",
-          "aria-label": label,
-          disabled: busy,
-          onclick: () => suAct(id, () => api.setSetting(key, !on), T("su.saved")).then(() => loadSetup().then(suRedraw)),
-        },
-        h("span", { class: "knob", "aria-hidden": "true" }),
-        h("span", { class: "sl" }, on ? T("su.on") : T("su.off")),
-      ),
-    );
-  };
-  return h(
-    "div",
-    { class: "su-body" },
-    h("p", { class: "help" }, T("su.p.intro")),
-    sw("consent", "privacy.requireConsentAck", st.requireConsent, T("su.p.ask"), T("su.p.askText")),
-    suMsg("consent"),
-    sw("mip", "stt.deepgram.mipOptOut", st.mipOptOut, T("su.p.mip"), T("su.p.mipText"), T("su.p.mipNote")),
-    suMsg("mip"),
-    h(
-      "div",
-      { class: "actions" },
-      btn(T("su.p.done"), {
-        id: "su-privacy-ok",
-        cls: "sm primary",
-        icon: "check",
-        onclick: () => {
-          SU.acks.privacy = true;
-          suSave();
-          suRedraw();
-        },
-      }),
-      h("span", { class: "sub" }, T("su.p.later")),
-    ),
-  );
-}
-
-function permsPanel() {
-  const s = SU.status,
-    m = s && s.mic;
-  return h(
-    "div",
-    { class: "su-body" },
-    h(
-      "div",
-      { class: "su-row" },
-      h("div", { class: "grow" }, h("div", { class: "st-t" }, T("su.a.mic")), h("div", { class: "faint st-w" }, T("su.a.micWhy"))),
-      micChip(),
-      m === "granted"
-        ? null
-        : btn(m === "not-determined" ? T("su.a.allowMic") : T("su.a.openMic"), {
-            id: "su-mic",
-            cls: "sm",
-            icon: "mic",
-            disabled: SU.busy.has("mic"),
-            onclick: () =>
-              suAct(
-                "mic",
-                async () => (m === "not-determined" ? api.setupAskMic() : api.setupOpenPrivacy("mic")),
-                (r) => (r && r.granted ? T("su.a.micOk") : T("su.a.opened")),
-              ).then(() => loadSetup().then(suRedraw)),
-          }),
-      btn(T("su.a.again"), { cls: "sm ghost", icon: "refresh", onclick: () => loadSetup().then(suRedraw) }),
-    ),
-    suMsg("mic"),
-    suMac()
-      ? h(
-          "div",
-          { class: "su-row" },
-          h(
-            "div",
-            { class: "grow" },
-            h("div", { class: "st-t" }, T("su.a.sys")),
-            h("div", { class: "faint st-w" }, T("su.a.sysWhy")),
-            h("div", { class: "st-w" }, h("b", {}, T("su.a.reopen")), T("su.a.reopenWhy")),
-          ),
-          SU.acks.audio ? chip(T("su.a.saidOn"), "good", { dot: true }) : null,
-          btn(T("su.a.openSys"), {
-            id: "su-audio",
-            cls: "sm",
-            icon: "jump",
-            onclick: () => api.setupOpenPrivacy("audio").catch(() => {}),
-          }),
-          SU.acks.audio
-            ? null
-            : btn(T("su.a.did"), {
-                id: "su-audio-ok",
-                cls: "sm ghost",
-                icon: "check",
-                onclick: () => {
-                  SU.acks.audio = true;
-                  suSave();
-                  suRedraw();
-                },
-              }),
-        )
-      : null,
-    suMac() ? h("p", { class: "su-note" }, ico("warning"), h("span", {}, T("su.restartHint"))) : null,
-  );
-}
-
-/** Only macOS has the System Audio Recording permission; Windows and Linux need nothing for the other side's sound. */
-const suMac = () => ((SU.status && SU.status.platform) || "darwin") === "darwin";
-/** Step 3 "Allow": the two permissions, then the screen choice. */
-function allowPanel() {
-  const d = permsPanel();
-  d.insertBefore(
-    h("div", { class: "su-sub" }, h("div", { class: "st-t" }, T("su.screens")), h("p", { class: "help" }, T("su.screens.note"))),
-    d.querySelector(".su-note"),
-  );
-  d.insertBefore(screenPanel(), d.querySelector(".su-note"));
-  return d;
-}
-const screensOk = () => !!(SU.status && (SU.status.displays >= 2 || SU.status.allowPrimary || SU.acks.screen));
 
 /* ---------- The keys sheet: "Add keys to get real answers" (short; the cost and the responsible-use note are under Details) ---------- */
 function openKeysSheet() {
@@ -476,97 +303,6 @@ function closeKeysSheet(restore) {
   if (restore && t && document.contains(t)) t.focus();
 }
 
-/** The three required steps. done(ctx): ctx.practiced says a practice call exists. */
-const REQUIRED_STEPS = [
-  {
-    id: "try",
-    get title() {
-      return T("su.try");
-    },
-    why: () => T("su.try.why"),
-    done: (c) => c.practiced,
-    panel: () => tryPanel(),
-  },
-  {
-    id: "connect",
-    get title() {
-      return T("su.connect");
-    },
-    why: () => (keysMissing().length ? T("su.connect.missing", { names: keysMissing().join(T("su.and")) }) : T("su.connect.ok")),
-    done: () => !!H.keys && !keysMissing().length,
-    panel: () =>
-      h(
-        "div",
-        { class: "su-body" },
-        h("p", { class: "help" }, T("su.connect.short")),
-        h("div", { class: "actions" }, btn(T("keys.add"), { id: "su-add-keys", icon: "key", cls: "sm", onclick: () => openKeysSheet() })),
-      ),
-  },
-  {
-    id: "allow",
-    get title() {
-      return T("su.allow");
-    },
-    why: () => T(suMac() ? "su.allow.why" : "su.allow.why.win"),
-    done: (c) => c.hadLive || !!(SU.status && SU.status.mic === "granted" && (SU.acks.audio || !suMac()) && screensOk()),
-    panel: () => allowPanel(),
-  },
-];
-
-/** "Make it yours": optional, each skippable. Built after the page data is known (needs practice and check state). */
-const OPTIONAL_STEPS = [
-  {
-    id: "about",
-    get title() {
-      return T("su.about");
-    },
-    why: () => (SU.profile && SU.profile.name ? T("su.about.hello", { name: SU.profile.name }) : T("su.about.why")),
-    done: () => !!(SU.profile && SU.profile.name),
-    panel: () => (SU.profile ? aboutForm("su") : h("div", { class: "loading" }, T("su.loading"))),
-  },
-  {
-    id: "privacy",
-    get title() {
-      return T("su.privacy");
-    },
-    why: () => (SU.acks.privacy ? T("su.privacy.saved") : T("su.privacy.why")),
-    done: () => !!SU.acks.privacy,
-    panel: () => privacyPanel(),
-  },
-  {
-    id: "mic",
-    get title() {
-      return T("su.mic");
-    },
-    why: () => (SU.status ? T("su.mic.now", { mic: fmtMic(SU.status.micDevice) }) : T("su.mic.why")),
-    done: () => !!(SU.acks.mic || (SU.status && SU.status.micDevice !== ":default")),
-    panel: () => micPanel(),
-  },
-  {
-    id: "pack",
-    get title() {
-      return T("su.pack");
-    },
-    why: () => (SU.status ? (SU.status.pack.using === "user" ? T("su.pack.user") : T("su.pack.example")) : T("su.pack.why")),
-    done: () => !!(SU.status && (SU.status.pack.using === "user" || SU.acks.pack)),
-    panel: () => packPanel(),
-  },
-  {
-    id: "check",
-    get title() {
-      return T("ready.run");
-    },
-    why: () => T("su.check.why"),
-    done: (c) => c.fullOk,
-    panel: () =>
-      h(
-        "div",
-        { class: "su-body" },
-        h("div", { class: "actions" }, btn(T("su.c.run"), { id: "setup-check", cls: "sm", icon: "mic", disabled: checking(), onclick: () => runCheck(false) })),
-      ),
-  },
-];
-
 /** The microphone list (SU.mics), fetched once. Returns it, or null while it loads (then the page redraws). */
 function ensureMics() {
   if (SU.mics) return SU.mics;
@@ -587,59 +323,7 @@ function ensureMics() {
   }
   return null;
 }
-function micPanel() {
-  const s = SU.status;
-  if (!ensureMics()) return h("div", { class: "loading" }, T("set.mic.looking"));
-  const cur = s ? s.micDevice : ":default";
-  const sel = h(
-    "select",
-    { id: "su-micsel", "aria-label": T("set.mic.label") },
-    h("option", { value: ":default", selected: cur === ":default" }, T("set.mic.system") + (SU.mics.defaultInput ? ` (${SU.mics.defaultInput})` : "")),
-    SU.mics.devices.map((d) => h("option", { value: ":" + d.index, selected: cur === ":" + d.index }, d.name)),
-  );
-  const odd = cur !== ":default" && !/^:\d{1,2}$/.test(cur);
-  return h(
-    "div",
-    { class: "su-body" },
-    h("p", { class: "help" }, T("su.mic.help")),
-    odd ? h("p", { class: "help" }, T("su.mic.odd", { cur })) : null,
-    h(
-      "div",
-      { class: "keyedit su-mic" },
-      sel,
-      btn(T("su.save"), {
-        id: "su-micsave",
-        cls: "sm primary",
-        disabled: SU.busy.has("setmic"),
-        onclick: () =>
-          suAct("setmic", () => api.setupSetMic(sel.value), T("su.saved")).then((r) => {
-            if (r && r.ok) {
-              SU.acks.mic = true;
-              suSave();
-              loadSetup().then(suRedraw);
-            }
-          }),
-      }),
-      btn(T("su.mic.keep"), {
-        cls: "sm ghost",
-        onclick: () => {
-          SU.acks.mic = true;
-          suSave();
-          suRedraw();
-        },
-      }),
-      btn(T("su.mic.look"), {
-        cls: "sm ghost",
-        icon: "refresh",
-        onclick: () => {
-          SU.mics = null;
-          suRedraw();
-        },
-      }),
-    ),
-    suMsg("setmic"),
-  );
-}
+/** The answer window with one screen: closed in a real call unless the person allows it here. Used by the first-run window and Settings. */
 function screenPanel() {
   const s = SU.status;
   if (!s) return h("div", { class: "loading" }, T("su.loading"));
@@ -663,19 +347,11 @@ function screenPanel() {
             cls: "sm",
             onclick: () => suAct("onescreen", () => api.setupSetOneScreen(true), T("su.s.onMsg")).then(() => loadSetup().then(suRedraw)),
           }),
-      btn(T("su.s.keep"), {
-        cls: "sm ghost",
-        onclick: () => {
-          SU.acks.screen = true;
-          suSave();
-          suRedraw();
-        },
-      }),
     ),
     suMsg("onescreen"),
   );
 }
-/** Starter packs offered in setup. The first four are English; the web hosting example is Hebrew with English versions. */
+/** Starter packs offered in Settings. The first four are English; the web hosting example is Hebrew with English versions. */
 const STARTER_PACKS = [
   ["sales", "su.k.sales", "su.k.sales.text"],
   ["support", "su.k.support", "su.k.support.text"],
@@ -732,16 +408,6 @@ function packPanel() {
           })
         : null,
       p.using === "user" ? btn(T("su.k.show"), { cls: "sm", icon: "folder", onclick: () => api.setupRevealPack().catch(() => {}) }) : null,
-      p.using === "user"
-        ? null
-        : btn(T("su.k.later"), {
-            cls: "sm ghost",
-            onclick: () => {
-              SU.acks.pack = true;
-              suSave();
-              suRedraw();
-            },
-          }),
     ),
     suMsg("pack"),
   );
@@ -757,124 +423,4 @@ function languageRow() {
   );
   sel.addEventListener("change", () => setWindowLanguage(sel.value));
   return h("div", { class: "langrow" }, h("label", { for: "su-lang" }, T("su.lang")), sel);
-}
-/** The guided setup card for Home: three required steps, then "Make it yours" (optional). Null when nothing is left to do (unless the user opened it from Settings). */
-function setupCard() {
-  if (isRunning()) return null;
-  const d = doc(),
-    ctx = {
-      practiced: state.calls.length > 0, // a practice call, or any call at all
-      hadLive: state.calls.some((c) => c.mode === "live" && !c.crashed),
-      fullOk: !!(d && d.ok && d.at !== H.quickAt),
-    };
-  const SL = WingmanSetup;
-  const doneOf = (s) => !!s.done(ctx),
-    isSkipped = (s) => !!SU.skipped[s.id];
-  const flags = { done: {}, skipped: SU.skipped };
-  for (const s of REQUIRED_STEPS) flags.done[s.id] = doneOf(s);
-  const pl = SL.plan({ ...flags, force: SU.force, closed: SU.acks.closed });
-  if (!pl.visible) return null;
-  const auto = SU.open === "auto" ? pl.next : SU.open;
-  const toggle = (id) => {
-    SU.open = auto === id ? "" : id;
-    suRedraw();
-  };
-  const item = (s, n) => {
-    const isOpen = auto === s.id,
-      dn = doneOf(s),
-      sk = isSkipped(s) && !dn;
-    const row = h(
-      "div",
-      { class: "su-head" },
-      dn ? ico("check") : h("span", { class: "tick" }),
-      h("div", { class: "grow" }, h("div", { class: "st-t" }, n ? `${n}. ${s.title}` : s.title), h("div", { class: "faint st-w" }, s.why())),
-      sk ? chip(T("su.skippedChip"), "") : null,
-      h(
-        "button",
-        {
-          type: "button",
-          class: "btn sm" + (dn || sk ? " ghost" : ""),
-          id: "su-toggle-" + s.id,
-          "aria-expanded": isOpen ? "true" : "false",
-          "aria-controls": "su-panel-" + s.id,
-          onclick: () => toggle(s.id),
-        },
-        h("span", {}, isOpen ? T("su.close") : dn ? T("home.edit") : T("su.open")),
-      ),
-    );
-    const panel = isOpen
-      ? h(
-          "div",
-          { class: "su-panel", id: "su-panel-" + s.id },
-          s.panel(),
-          dn
-            ? null
-            : h(
-                "div",
-                { class: "actions su-skip" },
-                isSkipped(s)
-                  ? btn(T("su.undoSkip"), {
-                      cls: "sm ghost",
-                      onclick: () => {
-                        delete SU.skipped[s.id];
-                        suSave();
-                        suRedraw();
-                      },
-                    })
-                  : btn(T("su.skip"), {
-                      id: "su-skip-" + s.id,
-                      cls: "sm ghost",
-                      onclick: () => {
-                        SU.skipped[s.id] = true;
-                        SU.open = "auto";
-                        suSave();
-                        announce(T("su.skipped", { title: s.title }));
-                        suRedraw();
-                      },
-                    }),
-              ),
-        )
-      : null;
-    return h("li", { class: (dn ? "done " : "") + "has-panel" }, row, panel);
-  };
-  const ready = pl.ready
-    ? h("p", { class: "su-note su-ready", id: "su-ready", role: "status" }, ico("check"), h("span", {}, h("b", {}, T("su.ready1")), T("su.ready2")))
-    : null;
-  return h(
-    "section",
-    { class: "card-big setup", "aria-labelledby": "setup-h" },
-    h(
-      "div",
-      { class: "rhead" },
-      h("h2", { id: "setup-h" }, T("su.title")),
-      chip(SL.progressText(pl.count, pl.total, T("su.progress")), pl.ready ? "good" : "warn"),
-      h("span", { class: "grow" }),
-      pl.settled
-        ? btn(T("su.close"), {
-            id: "su-close",
-            cls: "sm",
-            onclick: () => {
-              SU.force = false;
-              SU.acks.closed = true;
-              suSave();
-              suRedraw();
-            },
-          })
-        : null,
-    ),
-    ready,
-    languageRow(),
-    h(
-      "ul",
-      { class: "setuplist", "aria-label": T("su.required") },
-      REQUIRED_STEPS.map((s, i) => item(s, i + 1)),
-    ),
-    h("h3", { class: "su-opt-h", id: "su-opt-h" }, T("su.opt")),
-    h("p", { class: "faint su-opt-note" }, T("su.opt.note")),
-    h(
-      "ul",
-      { class: "setuplist", "aria-labelledby": "su-opt-h" },
-      OPTIONAL_STEPS.map((s) => item(s, 0)),
-    ),
-  );
 }

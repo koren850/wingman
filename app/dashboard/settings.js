@@ -211,8 +211,15 @@ function drawSettingsBody(body) {
     );
   const panel = h("div", { class: "settab", id: "tabpanel-" + tab, role: "tabpanel", "aria-labelledby": "tab-" + tab, tabindex: "-1" });
   if (tab === "basics") {
-    panel.append(windowLanguageBlock(), group("g-main", T("set.tab.basics"), rowsFor("basics")), aboutBlock(), setupGuideBlock());
-    jump.push(["g-lang", T("lang.title")], ["g-main", T("set.tab.basics")], ["g-about", T("set.about")], ["g-setup", T("set.setupGuide")]);
+    panel.append(windowLanguageBlock(), group("g-main", T("set.tab.basics"), rowsFor("basics")), aboutBlock(), ...setupBlocks());
+    jump.push(
+      ["g-lang", T("lang.title")],
+      ["g-main", T("set.tab.basics")],
+      ["g-about", T("set.about")],
+      ["g-pack", T("su.pack")],
+      ["g-screen", T("su.screens")],
+      ["g-setup", T("set.setupGuide")],
+    );
   } else if (tab === "keys") {
     panel.append(keysBlock(r));
     jump.push(["g-keys", T("set.tab.keys")]);
@@ -310,7 +317,7 @@ function settingRowFor(r, key) {
   const i = r.items.find((x) => x.key === key);
   return i ? settingRow(i) : null;
 }
-/** The microphone choice (audio.mic.device is saved by the setup tool, not the catalog). Same list as the setup step. */
+/** The microphone choice (audio.mic.device is saved by the setup tool, not the catalog). */
 function micRow() {
   const cur = SU.status ? SU.status.micDevice : ":default",
     saving = SET.busy.has("audio.mic.device"),
@@ -551,7 +558,7 @@ async function keyAct(provider, fn, okMsg) {
   if (r && r.state && r.state.ok) KEYS.data = r.state;
   KEYS.msg[provider] = r && r.cancelled ? null : { ok: !!(r && r.ok), text: (r && r.message) || (r && r.ok ? okMsg : T("set.keys.failed")) };
   if (KEYS.msg[provider]) (KEYS.msg[provider].ok ? announce : fail)(KEY_NAMES[provider][0] + ": " + KEYS.msg[provider].text);
-  if (KEYS.data) H.keys = KEYS.data; // the guided setup on Home reads H.keys
+  if (KEYS.data) H.keys = KEYS.data; // the first-run window on Home reads H.keys
   drawSettings();
   redrawKeySheet();
   if (state.view === "home" && typeof suRedraw === "function") suRedraw();

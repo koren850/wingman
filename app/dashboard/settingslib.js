@@ -17,7 +17,7 @@
   const ALWAYS_ADVANCED = ["moments.engine"];
   /**
    * The tabs of the Settings page, in order. `keys` are the catalog entries each tab shows ("@mic" is the microphone row); the page adds its own blocks
-   * (window language, About you and the setup guide in Basics; the keys form in Keys; the privacy note in Privacy; the fold with every other setting in Advanced).
+   * (window language, About you, starter answers, screens and the setup guide in Basics; the keys form in Keys; the privacy note in Privacy; the fold with every other setting in Advanced).
    * The engine switch (Classic or New) is not in any tab but Advanced: isAdvanced() keeps it out of the lists below.
    */
   const TABS = [

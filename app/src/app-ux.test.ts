@@ -17,7 +17,6 @@ const he: Record<string, string> = req("../dashboard/strings.he.js");
 const E = req("../dashboard/errors.js");
 const K = req("../dashboard/knowslib.js");
 const HL = req("../dashboard/homelib.js");
-const SL = req("../dashboard/setuplib.js");
 const SS = req("../dashboard/settingslib.js");
 const MT = req("../tray/menu-text.cjs");
 const PT = req("../tray/prompt-text.js");
@@ -28,24 +27,6 @@ const HEB = /[֐-׿]/;
 const ENV_NAME = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|keys\.env|\.env\b/;
 
 // ---- first run ----
-test("first run: from the first launch to the first practice card is at most 5 steps, and none of them needs a key", () => {
-  const first = SL.stepsToFirstCard({});
-  assert.deepEqual(first, ["connect", "allow", "try"]);
-  assert.ok(first.length + 0 <= SL.MAX_FIRST_CARD_STEPS, "steps on screen");
-  // each step the person does is one click or one choice; the practice call is the last click. Keys can be skipped: the step is settled, not done.
-  const skipKeys = SL.plan({ done: { try: true }, skipped: { connect: true } });
-  assert.equal(skipKeys.next, "allow", "skipping keys moves on to the microphone step");
-  assert.equal(SL.plan({ done: { allow: true }, skipped: { connect: true } }).next, "try", "the practice call is the step that is left");
-  const clicks = [
-    "keys: skip",
-    "microphone: allow",
-    "practice: try a practice call", // the practice call is offline and free: it needs no key
-  ];
-  assert.ok(clicks.length <= SL.MAX_FIRST_CARD_STEPS);
-  assert.equal(SL.stepsToFirstCard({ done: { connect: true, allow: true } }).join(), "try");
-  assert.equal(SL.stepsToFirstCard({ done: { connect: true, allow: true, try: true } }).length, 0);
-});
-
 test("first run: the practice button sits next to Start until the first call is saved (Home source order is checked in the window snapshot)", () => {
   const has = (k: string) => k in en && k in he;
   for (const k of ["home.practice", "home.practiceWith", "home.quickCall", "start.why.keys"]) assert.ok(has(k), k);

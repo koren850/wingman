@@ -154,7 +154,7 @@ test("every setup channel in the preload is registered in setup-ipc.cjs and goes
 });
 
 // Why static: Shell scripts, the setup page and the IPC table are wired by text (no Electron or macOS in a unit test); the check keeps the wiring and the no-sudo rule from drifting.
-test("first setup step shows the responsible-use notice with an acknowledgement that never gates a step", () => {
+test("the keys sheet shows the responsible-use notice with an acknowledgement that never gates a step", () => {
   const src = read("dashboard/setup.js");
   assert.match(src, /T\("su\.use\.text"\)/);
   assert.match(
@@ -162,8 +162,8 @@ test("first setup step shows the responsible-use notice with an acknowledgement 
     /Tell the other people on the call that you use a live assistant, and follow your local recording-consent laws\./,
   );
   assert.match(src, /SU\.acks\.consent = true;\s*suSave\(\)/);
-  assert.match(src, /consentNotice\(\),?\s*\),/); // inside the keys step panel
-  assert.doesNotMatch(src, /done: \(\) => [^\n]*acks\.consent/); // listening and step completion do not depend on it
+  assert.match(src, /consentNotice\(\),?\s*\),/); // inside the keys sheet
+  assert.equal(src.split("acks.consent").length, 3); // read once and set once, both in the notice: nothing else depends on it
 });
 
 // Why static: Shell scripts, the setup page and the IPC table are wired by text (no Electron or macOS in a unit test); the check keeps the wiring and the no-sudo rule from drifting.
