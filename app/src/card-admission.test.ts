@@ -95,6 +95,23 @@ test("the look after 2 s of silence: a prepared buy-time card alone leaves room 
   assert.equal(await looks("Did we agree on eleven offices?", reply("The list says three offices", "CHECK")), 0, "checked");
 });
 
+test("a direct reply that the guards block: the second look starts at once and its answer is up before the 2 s of silence", async () => {
+  await e.reset();
+  const stallLines = e.boot.S.reflex.stall;
+  e.boot.S.reflex.stall = false; // the shipped default: a blocked reply leaves the screen empty
+  const q = "Who will staff the booth on the first day?";
+  e.pm.reply({ role: "moment", lastLine: q }, reply("Dana will, and it costs $777 a day"), { ms: 300 });
+  e.pm.reply({ role: "observer", lastLine: q }, reply("Dana will staff the booth"), { ms: 300 });
+  const t0 = e.say("them", q);
+  await e.vc.advance(5000);
+  e.boot.S.reflex.stall = stallLines;
+  assert.ok(!has(/777/), "the blocked line never shows");
+  const up = e.rows.find((r) => r.type === "card" && /staff the booth/.test(String(r.say)));
+  assert.ok(up, JSON.stringify(e.screen()));
+  assert.ok(up.t - t0 < 1500, `${up.t - t0} ms`);
+  assert.equal(e.st.m.directBusy, 0, "the call that ended later is counted once");
+});
+
 // A prepared answer goes up before the model has spoken. It follows the same rule as every other card.
 const Q_DOMAIN = "אני רוצה להעביר את הדומיין לספק אחר, איך עושים את זה?";
 const BANK_DOMAIN = "BANK domain-transfer\nVALUE: 3\nAIM: me\nWHY: match";
