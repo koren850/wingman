@@ -4,7 +4,16 @@ import { clearHero, decide, recordShown, type Decision, type ScheduledMoment, ty
 import type { HintLevel, Moment, MomentMeta, MomentSource, MomentTag } from "./types.ts";
 
 /** `sibling`: another part of the same final already showed a card; its card is not a hero that holds this one back. */
-export type DecideInput = { source: MomentSource; turnId: number; cardId: string; lineAt: number; hint?: HintLevel; sibling?: boolean; asked?: string; answered?: boolean };
+export type DecideInput = {
+  source: MomentSource;
+  turnId: number;
+  cardId: string;
+  lineAt: number;
+  hint?: HintLevel;
+  sibling?: boolean;
+  asked?: string;
+  answered?: boolean;
+};
 /** The verdict, and the call that makes it history. `commit` runs once, after the card went out, with the id it went out under. Until then nothing counts as shown:
  *  an unknown prepared card, a blocked answer or a hidden card must not hold the main card, block the next card as a repeat, or pass for an answer. */
 export type Admission = Decision & { commit(cardId?: string, as?: Partial<Moment>): void };

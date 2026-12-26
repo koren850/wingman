@@ -234,10 +234,7 @@ export function withoutAskedTimes(text: string, asked: string): string {
     const past = !idle && isPast(s);
     if (!idle && !past) return part;
     const list = idle ? DATE : LANGUAGES.map((l) => l.guards.period);
-    return list.reduce(
-      (t, r) => t.replace(new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"), (hit) => (holds(heard, squash(hit)) ? " " : hit)),
-      part,
-    );
+    return list.reduce((t, r) => t.replace(new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"), (hit) => (holds(heard, squash(hit)) ? " " : hit)), part);
   });
 }
 /** Like `guard`, but a hit passes when the user's own text holds the matched text. A hit with digits: the same text, or (with a currency or percent sign) every figure of it with its sign. A hit with words only: two words or more, or a part of a hit that passed (so "tomorrow" alone never passes). Every number in `text` must also be in `own`. A near miss ($45 for a note with $49) still fails. */
