@@ -161,8 +161,8 @@ function check(raw: unknown): PatchCheck {
           continue;
         }
         if (k === "src") {
-          if (v === "call" || v === "user") f.src = v;
-          else skip(`add.${list}: bad src`);
+          // the caller says where a fact comes from (ApplyCtx.src); a model cannot call its own fact the user's
+          if (v !== "call") skip(`add.${list}: bad src`);
           continue;
         }
         const c = cleanText(v, fieldMax(k));
@@ -368,7 +368,7 @@ export function applyPatch(mem: SessionMemory, patch: unknown, ctx: ApplyCtx): A
     let item: Rec;
     switch (list) {
       case "facts":
-        item = { id, text: f.text, ...(f.who ? { who: f.who } : {}), at: ctx.now, src: f.src ?? src };
+        item = { id, text: f.text, ...(f.who ? { who: f.who } : {}), at: ctx.now, src };
         break;
       case "numbers":
         item = { id, what: f.what, value: f.value, ...(f.who ? { who: f.who } : {}), at: ctx.now };
@@ -418,6 +418,23 @@ export function applyPatch(mem: SessionMemory, patch: unknown, ctx: ApplyCtx): A
     if (!it) {
       notes.push(`update: unknown id ${id}`);
       continue;
+    }
+    // What the user or the plan wrote is theirs. A patch from the call may not rewrite it: what was heard is kept next to it, as a fact of the call.
+    if (src === "call" && id[0] === "f" && it.src !== "call") {
+      const text = String(f.text ?? "");
+      const k = key("facts", { text });
+      const known =
+        !text || mem.vetoed?.includes(`facts:${k}`) || [...archivedOf(next, "facts"), ...next.facts].some((x) => keyOfItem("facts", x as Rec) === k);
+      notes.push(`update ${id}: not from the call, left as it is`);
+      if (!known) {
+        next.facts.push({ id: nextId(next, seq, "f"), text, ...(f.who ? { who: String(f.who) } : {}), at: ctx.now, src });
+        changed = true;
+      }
+      continue;
+    }
+    if (src === "call" && id[0] === "m" && f.text !== undefined) {
+      delete f.text; // a point the user wants to cover: the call can only tick it off
+      notes.push(`update ${id}: the text is the user's, left as it is`);
     }
     const before = JSON.stringify(it);
     for (const [k, v] of Object.entries(f)) {
