@@ -251,6 +251,8 @@ export function momentCard(
     dim?: boolean;
     done?: boolean;
     bankTitle?: string;
+    /** The card is the reply to a direct question. A suggested reply is then an answer: it is no "Ask: ..." line, and it may take the main place as an answer does. */
+    direct?: boolean;
     place?: Pick<Card, "placement" | "placementWhy">;
   },
 ): Card {
@@ -271,7 +273,7 @@ export function momentCard(
     say: m.say,
     facts: more,
     at: Date.now(),
-    kind: KIND[m.tag],
+    kind: o.direct && m.tag === "REPLY" ? "answer" : KIND[m.tag],
     value: m.value,
     ...(why ? { why } : {}),
     ...(more.length ? { more } : {}),

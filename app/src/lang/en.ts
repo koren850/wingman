@@ -260,6 +260,10 @@ export const en: Language = {
     date: DATE,
     promise: PROMISE,
     salaryWords: /(salary|compensation|gross|net pay)/i,
+    unknown: /\b(?:(?:do not|don['’]?t) (?:yet )?know|(?:am|are|['’]m|['’]re) not (?:yet )?sure|not known yet)\b/iu,
+    asksBack: /^(?:which|who|whose|where)\b/iu,
+    period: /\bthis (?:week|month|quarter|year)\b/iu,
+    ahead: /\b(?:will|shall|going to|can|could|would|should|must|by|due|deliver\w*|promis\w*|ready)\b|['’](?:ll|d)\b/iu,
     salaryFigure: SALARY_FIGURE,
   },
   claims: {
