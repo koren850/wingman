@@ -199,7 +199,8 @@ function flushNeutral(joined: SttResult, spk: number | undefined, endWall: numbe
     if (r.route === "observer") noteLine({ text: joined.text, at: endWall, hint: "none", features: f, addressed: sp.ctx.addressed });
     return;
   }
-  const reason = sp.reason === "question-mark" ? "question-mark" : "speed-hint"; // a "?" from the speech-to-text is a clear question; the other shapes are not
+  // A "?" from the speech-to-text is a clear question, also with a remark behind it; the other shapes are not.
+  const reason = sp.reason === "question-mark" || sp.reason === "question-then-remark" ? "question-mark" : "speed-hint";
   log.write("events", { type: "detect", text: joined.text, isQuestion: true, reason, via: "speed-hint", speed: sp.speed });
   // Several marked questions in one final: one question (and one card) per piece, on one cancel scope.
   const parts = splitAtQuestionMarks(joined.text, MAX_PARTS);

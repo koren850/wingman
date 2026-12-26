@@ -27,6 +27,8 @@ export type TurnFeatures = {
   hasDigits: boolean;
   hasCurrency: boolean;
   endsWithQuestion: boolean;
+  /** A question with a short remark behind it in the same line: "Who is on call this weekend? Nobody wrote it down." Punctuation only. */
+  questionThenRemark: boolean;
   /** The line ends with a full stop (the speech-to-text read it as a finished statement). No word lists: punctuation only. */
   endsWithStop: boolean;
   side: Side;
@@ -62,7 +64,18 @@ const LETTER = /\p{L}/u;
 const DIGIT = /\p{Nd}/u;
 const CURRENCY = /\p{Sc}/u; // symbols only ($ € ₪ £): no currency words
 const END_STOP = /[.。…]["')\]\s\u200e\u200f]*$/u;
+/** A longer text after the last question mark is a speaker who went on talking, not a remark to the question. */
+export const REMARK_WORDS = 12;
+/** The text after the last "?" that ends a word (the "?" inside a web address does not). */
+const AFTER_Q = /[?؟]["')\]\u200e\u200f]*\s+([^?؟]+)$/u;
 const END_Q = /[?؟]["')\]\s\u200e\u200f]*$/u;
+
+function hasRemark(text: string): boolean {
+  const m = AFTER_Q.exec(text.trim());
+  if (!m || tokenCount(text.slice(0, m.index)) < 2) return false; // "Right? ..." is a check-in, not a question
+  const n = tokenCount(m[1]!);
+  return n > 0 && n <= REMARK_WORDS;
+}
 
 /** `prevAt`: when the line before was final, for gapMs. */
 export function features(line: IntakeLine, prevAt?: number): TurnFeatures {
@@ -95,6 +108,7 @@ export function features(line: IntakeLine, prevAt?: number): TurnFeatures {
     hasDigits: DIGIT.test(text),
     hasCurrency: CURRENCY.test(text),
     endsWithQuestion: END_Q.test(text.trim()),
+    questionThenRemark: hasRemark(text),
     endsWithStop: END_STOP.test(text.trim()),
     side: line.side,
     ...(line.speaker ? { speaker: line.speaker } : {}),

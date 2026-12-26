@@ -15,14 +15,15 @@ export type SpeedCtx = {
 export const SHORT_LINE_WORDS = 9;
 
 /** Why `speedHint` said fast (for logs and tests). */
-export function speedReason(f: TurnFeatures, ctx: SpeedCtx): "question-mark" | "figure-to-you" | "short-to-you" | undefined {
+export function speedReason(f: TurnFeatures, ctx: SpeedCtx): "question-mark" | "question-then-remark" | "figure-to-you" | "short-to-you" | undefined {
   if (f.side !== "them" || ctx.final === false) return undefined;
   if (f.endsWithQuestion) return "question-mark";
+  if (f.questionThenRemark) return "question-then-remark";
   if (!ctx.addressed || f.words < 1 || f.words > SHORT_LINE_WORDS) return undefined;
   if (f.hasDigits || f.hasCurrency) return "figure-to-you";
   return f.endsWithStop ? undefined : "short-to-you";
 }
-/** fast = a "?" from the speech-to-text; or a short line from the other side that is aimed at the user and has a figure or no full stop (a short request or question).
+/** fast = a "?" from the speech-to-text, at the end or with a short remark behind it; or a short line from the other side that is aimed at the user and has a figure or no full stop (a short request or question).
  *  normal = everything else; the observer window looks at it. */
 export function speedHint(f: TurnFeatures, ctx: SpeedCtx = { addressed: false }): SpeedHint {
   return speedReason(f, ctx) ? "fast" : "normal";

@@ -131,6 +131,22 @@ const TABLE: { text: string; addressed: boolean; fast: boolean; why?: string; no
   { text: "סיימנו את המיגרציה בשבוע שעבר.", addressed: true, fast: false, note: "HE statement with a full stop" },
   { text: "one two three four five six seven eight nine ten", addressed: true, fast: false, note: `longer than ${SHORT_LINE_WORDS} words, no mark` },
   { text: "It costs 40 dollars", addressed: false, fast: false, note: "a figure, not aimed at the user" },
+  {
+    text: "Who is on call this weekend? Nobody wrote it down.",
+    addressed: false,
+    fast: true,
+    why: "question-then-remark",
+    note: "EN, a remark after the question",
+  },
+  { text: "מי בכוננות בסוף השבוע? אף אחד לא רשם.", addressed: false, fast: true, why: "question-then-remark", note: "HE, a remark after the question" },
+  { text: "Right? We finished the migration last week.", addressed: true, fast: false, note: "a check-in of one word, then a statement" },
+  { text: "The page is example.com/list?sort=name and it loads slowly for us.", addressed: true, fast: false, note: "the ? of a web address" },
+  {
+    text: "What did we learn? The first move took far longer than the plan said because nobody had tested the old backups.",
+    addressed: true,
+    fast: false,
+    note: "a speaker who answers their own question at length",
+  },
   { text: "", addressed: true, fast: false, note: "empty" },
 ];
 test("speedHint: table of English and Hebrew lines, no word list", () => {
