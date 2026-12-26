@@ -228,10 +228,14 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
   if (prior && state.memVer <= prior.memVer) return d("drop", "not-novel");
 
   if (m.value < threshold) return d(m.value >= 1 && m.value === threshold - 1 ? "chip" : "drop", "below-min-value");
-  // Precision before recall: a guess (CONF low) and a marginal note (VALUE 1) are a small chip, never the hero. A check keeps its exemption from the per-minute cap, not from this rule.
+  // Precision before recall: a guess (CONF low) and a marginal note (VALUE 1) are a small chip, not the hero. A check keeps its exemption from the per-minute cap, not from this rule.
   // A coaching mode (practice interview) asks for marginal tips on purpose: there VALUE 1 may still show.
   const coaching = (modeProfile(state.kind).monologueWords ?? 0) > 0;
-  if (m.conf === "low") return d("chip", "low-confidence");
+  if (m.conf === "low") {
+    // Somebody waits for the user to answer and nothing else is there for this question: a marked guess helps more than a chip nobody opens (ADR 94).
+    if (m.source === "direct" && (m.tag === "ANS" || m.tag === "REPLY") && m.value > 1 && !m.answered) return d("show", "unsure-answer");
+    return d("chip", "low-confidence");
+  }
   if (m.value <= 1 && !coaching) return d("chip", "value-1");
 
   const exempt = isExempt(m);

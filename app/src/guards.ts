@@ -13,7 +13,7 @@
 //   SALARY / SALARY_FIGURE / CLAIMABLE   practice-mode only: no salary figure ("25k", "שלושים אלף") and no tool the user's own profile does not name
 
 import { escapeRe } from "./text-util.ts";
-import { contradicted, samePromise, sameSubject, statesDay, unbacked } from "./grounding.ts";
+import { contradicted, isPast, samePromise, sameSubject, statesDay, unbacked } from "./grounding.ts";
 import { denied } from "./coverage.ts";
 import { LANGUAGES, ISO_CODES, CURRENCY_NAMES, PERCENT_NAMES, SCALES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
 
@@ -215,12 +215,37 @@ function withSign(text: string, own: string, asked: string): string {
     return sign ? sign + n : n;
   });
 }
+/**
+ * The line without the days and periods that commit to nothing. A time word passes only when the question named it, and only in a part of the line that
+ *   - says the speaker does not know ("I do not know yet who prepares the Wednesday slides"),
+ *   - asks back for a detail ("Which weeks in August?"), or
+ *   - tells about the past in the running period ("Uptime this year was 99.95 percent").
+ * "Yes, Friday works" keeps its day and is checked. Prices, promises and every number are always checked.
+ */
+export function withoutAskedTimes(text: string, asked: string): string {
+  if (!asked) return text;
+  const heard = squash(asked);
+  // parts end at a sentence end, a comma, a colon or a dash: "I am not sure, Friday then" is two parts. A separator between digits belongs to a number.
+  return text.replace(/(?:[^.,;:!?\n–—]|(?<=\p{Nd})[.,:](?=\p{Nd}))+[?]?/gu, (part) => {
+    const s = part.trim();
+    const some = (pick: (g: (typeof LANGUAGES)[number]["guards"]) => RegExp) => LANGUAGES.some((l) => pick(l.guards).test(s));
+    if (some((g) => g.ahead)) return part; // "I do not know a reason Friday would slip" says yes
+    const idle = some((g) => g.unknown) || (s.endsWith("?") && some((g) => g.asksBack));
+    const past = !idle && isPast(s);
+    if (!idle && !past) return part;
+    const list = idle ? DATE : LANGUAGES.map((l) => l.guards.period);
+    return list.reduce((t, r) => t.replace(new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"), (hit) => (holds(heard, squash(hit)) ? " " : hit)), part);
+  });
+}
 /** Like `guard`, but a hit passes when the user's own text holds the matched text. A hit with digits: the same text, or (with a currency or percent sign) every figure of it with its sign. A hit with words only: two words or more, or a part of a hit that passed (so "tomorrow" alone never passes). Every number in `text` must also be in `own`. A near miss ($45 for a note with $49) still fails. */
 export function guardGrounded(said: string, mine: string, asked = ""): GuardResult {
   const read = (s: string) => rangeSigns(inFull(signed(ungroup(s))));
   const own = read(mine);
-  const text = withSign(read(said), own, read(asked));
+  const timeless = withoutAskedTimes(said, asked);
+  const text = withSign(read(timeless), own, read(asked));
   const first = guard(text);
+  // The day that was taken out no longer stops the line, so its figures are looked at here: "Uptime this year was 98.5 percent" for a note with 99.95
+  if (timeless !== said && unsupportedNumbers(text, own).length) return { ok: false, rule: "number" };
   // "Yes, we can do 20%" to a question about a price or a discount: the line itself has no price word
   if (first.ok && PERCENT.test(percentSigns(text)) && PRICE.some((r) => r.test(asked)) && unbacked(percentSigns(text), percentSigns(own), asked))
     return { ok: false, rule: "price" };

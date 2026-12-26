@@ -217,6 +217,7 @@ function presentMoment(t: Turn, m0: Moment) {
     lineAt: t.speechEnd,
     hint: "strong",
     asked: t.asked ?? t.r.text,
+    answered: !!t.shown && t.shown.id !== t.stallId && t.shownVisible && !(t.weak && t.shown.badge === "bank"),
   });
   if (d.action === "drop") return momentSkip(t, d.reason, "moment.drop", { tag: m.tag, value: m.value, aim: m.aim });
   const chip = d.action === "chip";
@@ -292,7 +293,15 @@ function presentMoment(t: Turn, m0: Moment) {
     log.write("events", { type: "withdraw", turnId: t.id, why: "model-card-replaces" });
   }
   if (m.tag === "ANS" || m.tag === "REPLY") logEvidence(t.id, m.say, t.r.text);
-  const card = momentCard(m, { id: `${t.id}-m`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: chip || meSpokeSince(t) || undefined, place });
+  const card = momentCard(m, {
+    direct: true,
+    id: `${t.id}-m`,
+    turnId: t.id,
+    question: t.r.text,
+    ctx: t.ctxRec,
+    dim: chip || meSpokeSince(t) || undefined,
+    place,
+  });
   if (overrides && !beside) t.shown = card;
   t.mcard = card;
   if (!t.lat.firstWordAt) t.lat.firstWordAt = Date.now();
@@ -344,7 +353,7 @@ function onMomentDone(t: Turn, done: MomentDone) {
       ...((t.mshown.conf ?? d.moment.conf) ? { conf: t.mshown.conf ?? d.moment.conf } : {}),
     };
     const up = {
-      ...momentCard(fin, { id: t.mcard.id, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: t.mcard.dim, done: true, place: t.mcard }),
+      ...momentCard(fin, { direct: true, id: t.mcard.id, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: t.mcard.dim, done: true, place: t.mcard }),
       say: t.mcard.say,
       at: t.mcard.at,
     };

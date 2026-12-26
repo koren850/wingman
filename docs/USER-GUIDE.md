@@ -74,7 +74,7 @@ This is the window you read during a call. It opens on the second screen. With o
    | **For you** | The answer to a question that you asked Wingman. |
 
    "Because: ..." says why the card is there, and "about: ..." which question it is about. **More** opens the details.
-4. **Chips.** Small cards that wait, for example because Wingman is not sure about them. Press one to open it. A dot means that you have not seen it yet.
+4. **Chips.** Small cards that wait, for example because Wingman is not sure about them. An unsure answer to a question you were just asked is the big card, marked **Not sure**: check it before you say it. Press one to open it. A dot means that you have not seen it yet.
 5. **Context** opens a list: open questions, promises, topics not covered yet and earlier cards. **Catch me up** writes a short recap.
 6. **Key bar.** The three main keys. Press **?** to see all of them.
 
