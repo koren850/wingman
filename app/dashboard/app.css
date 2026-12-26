@@ -4594,6 +4594,11 @@ body.covered {
 .setlist > .field {
   padding: 14px 16px;
 }
+/* the form has room for the whole text of the first option */
+.field .mode-sel {
+  max-width: 100%;
+  width: auto;
+}
 [dir="rtl"] .mode-sel {
   background-position:
     10px 9px,

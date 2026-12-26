@@ -604,7 +604,7 @@
   {
    "role": "moment",
    "whenLastLine": "l32",
-   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: חנות המתנות באתר מתוכננת לשלב ב, לא עכשיו.\nWHY: שאלה מהקהל; ההיקף בהערות.",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: חנות המתנות באתר מתוכננת לשלב ב.\nWHY: שאלה מהקהל; ההיקף בהערות.",
    "ms": 900
   },
   {
