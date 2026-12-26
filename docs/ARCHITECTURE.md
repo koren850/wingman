@@ -224,6 +224,7 @@ The shared parts (bank, guards, calc, stall line, cards) are used by both paths.
 - `hint.ts` wraps the old detector as `strong | weak | none`. It is frozen. It only sets how fast the model is asked, and it is the offline gate.
 - `observer.ts` decides when to call the model: strong hint at once, weak hint after 0.7 s quiet, 12 new words, topic change, user ask. At most 6 calls a minute; held lines go into the next window.
 - `scheduler.ts` decides `show | chip | drop` from VALUE, AIM, novelty, rank, topic lifetime, a per-minute cap (price and guarantee stalls and checks are exempt), feedback and the turn id.
+- `admission.ts` then holds the card against the last lines of the call and can only take it away: an observer card that gives back what was just said (`said.ts`), or a card for a line aimed at another person ([ADR 97](DECISIONS.md#adr-97-a-card-must-add-something-to-the-call-and-leaves-when-the-user-has-said-it)).
 - `prompt.ts` is the moment instruction text. The call language, roster and top 3 bank candidates are data.
 
 The bank (`bank.ts`, `bank-score.ts`) matches in this order: exact trigger, then a local BM25 over character 3-grams of title, triggers and say line, else the top 3 cards go to the model. The language of a turn is passed as an argument.
