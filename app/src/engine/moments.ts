@@ -31,7 +31,7 @@ import {
   PROMPT_V,
   UI_LANG,
 } from "./boot.ts";
-import { getProfile, userName } from "../profile.ts";
+import { getProfile, nameRegex, userName } from "../profile.ts";
 import { buildContext, type ContextOutput, type RawLine } from "../context/build.ts";
 import { buildMomentPrompt, type BankCandidate } from "../moments/prompt.ts";
 import { createAdmission, type Admission, type DecideInput } from "../moments/admission.ts";
@@ -167,7 +167,15 @@ const admission = createAdmission({
   now: () => Date.now(),
   cfg: schedCfg,
   state: { get: () => st.m.sched, set: (s) => void (st.m.sched = s) },
-  facts: () => ({ topic: st.m.mem.topic.now, memVer: st.m.mem.ver, kind: callKind(), directTurn: st.m.direct, observerTurn: st.m.obs }),
+  facts: () => ({
+    topic: st.m.mem.topic.now,
+    memVer: st.m.mem.ver,
+    kind: callKind(),
+    directTurn: st.m.direct,
+    observerTurn: st.m.obs,
+    lines: transcript.slice(-30).map((l) => ({ side: l.ch, text: l.text, at: l.at })),
+    namesUser: (t) => nameRegex().test(t),
+  }),
   learned: learnedOffsets,
   decided: (m, d, kind) => logDecision(m, d, kind, KIND[m.tag]),
   shown: (id, tag) => cardSched.know(id, tag),
