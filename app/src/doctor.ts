@@ -12,11 +12,11 @@ import { backendFor, type AudioSource } from "./audio-platform.ts";
 import { loadBank } from "./bank.ts";
 import { monthSpend } from "./spend.ts";
 import { readPack, packPath, packMissing, packDirs, EXAMPLE_PACK } from "./pack.ts";
-import { checkProfile, profileFile } from "./profile.ts";
+import { checkProfile, getProfile, profileFile } from "./profile.ts";
 import { buildPrefix, runReflex } from "./reflex.ts";
 import { loadSettings, SettingsError, formatSettingsError, settingsErrorLine, expandHome, USER_SETTINGS_FILE, type Settings } from "./settings.ts";
 import { ModelRegistry, parseModelRef, ConfigError, LLM_PROVIDERS } from "./providers/llm.ts";
-import { getSttProvider, sttChain, loadKeyterms } from "./providers/stt/index.ts";
+import { getSttProvider, sttChain, effectiveKeyterms } from "./providers/stt/index.ts";
 import { describe, classifyLlmError } from "./providers/errors.ts";
 import { realKeychain } from "./keychain.ts";
 import { guard } from "./guards.ts";
@@ -151,7 +151,7 @@ const NO_PACK_FILE: Record<string, string> = {
   "topics.txt": "nothing counts as about your services",
 };
 for (const f of packMissing()) warn(`your pack has no ${f}: ${NO_PACK_FILE[f] ?? "that part is empty"}`, `add ${f} to ${packDirs()[0]} (docs/PACK-FORMAT.md)`);
-const terms = loadKeyterms(S);
+const terms = effectiveKeyterms(S, undefined, { names: [getProfile().name] }); // a meeting adds the names of its people and products
 S.stt.keyterms.enabled === "off"
   ? ok("keyterms off by setting")
   : terms.length

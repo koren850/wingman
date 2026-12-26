@@ -117,8 +117,6 @@ try {
 export const stall = stallCard(bank);
 /** How answers should sound, from the user's pack. */
 export const houseStyle = readPack("house-style.md");
-// Names from the plan go first (the cap cuts the end of the list): "Dana Levi (Acme HR)" -> Dana, Levi, Acme.
-export const keyterms = effectiveKeyterms(S, brief);
 // Background files from the plan: read, not deleted (a plan can start the next call too). A replay / --no-brief never uses them.
 export const attachFiles = noAi || noBrief ? [] : loadAttachments(S.attachments.maxChars);
 // Phone mode: a phone call on speaker next to the Mac (the line "Phone call on speaker" in the meeting's own text or notes, or WINGMAN_PHONE=1). An attached file never
@@ -137,6 +135,20 @@ export function confirmContext(): void {
 export const background = backgroundBlock(attachFiles);
 // from Prepare, read once before the first model call
 export const prepared = readDigestNear(noBrief ? undefined : briefArg);
+/** The words this call starts with as hints for the speech service: people first, then the names in the meeting's notes and in the prepared cards, then the user's list. */
+export const meetingWords = {
+  names: [getProfile().name, ...(prepared?.roster ?? []).map((p) => p.name)],
+  texts: [
+    ...(brief?.notes ?? []),
+    ...(brief?.mustCover ?? []),
+    brief?.goal ?? "",
+    ...(prepared?.agenda ?? []),
+    ...(prepared?.facts ?? []).map((f) => (typeof f === "string" ? f : f.text)),
+    ...(prepared?.likelyQuestions ?? []).map((q) => q.q),
+    ...bank.map((c) => c.title),
+  ],
+};
+export const keyterms = effectiveKeyterms(S, brief, meetingWords);
 /** The system prompt of the Classic answer call. Built once, so the provider's prompt cache keeps hitting. */
 export const prefix = buildPrefix(houseStyle, bank, "", background, interview);
 /** Short id of the system prompt text sent to the model (first 8 hex of its sha256). Logged on model cards and usage rows so a bad card can be reproduced. */

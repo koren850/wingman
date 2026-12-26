@@ -2,12 +2,12 @@
 import { eventError } from "../errtext.ts";
 import type { Channel, SttResult } from "../providers/stt/types.ts";
 import { SttChannel } from "../providers/stt/channel.ts";
-import { getSttProvider, sttChain } from "../providers/stt/index.ts";
+import { effectiveKeyterms, getSttProvider, sttChain } from "../providers/stt/index.ts";
 import { describe, type ProviderError } from "../providers/errors.ts";
 import { isPermanentSttError } from "../health.ts";
 import { SttRetryRegistry } from "./stt-retry.ts";
 import { health, chHe, healthClear, safe, errBrief } from "./out.ts";
-import { log, sup, S, keyterms, PHONE, keys, NO_KEY, phone, UI_LANG, speakers } from "./boot.ts";
+import { log, sup, S, keyterms, meetingWords, brief, PHONE, keys, NO_KEY, phone, UI_LANG, speakers } from "./boot.ts";
 import { ht } from "../htext.ts";
 import { st, chans } from "./state.ts";
 import { TUNING } from "../tuning.ts";
@@ -24,6 +24,22 @@ function rebaseSpeakers(ch: string, why: string) {
   }
 }
 
+let sentTerms = keyterms;
+const typedNotes: string[] = [];
+const namedVoices: string[] = [];
+/** What the user typed during the call, or a voice the user gave a name, becomes a hint for the speech service too. */
+export function addMeetingWords(add: { note?: string; name?: string }) {
+  if (add.note) typedNotes.unshift(add.note); // the newest first: it is about what comes next
+  if (add.name) namedVoices.unshift(add.name);
+  const terms = effectiveKeyterms(S, brief, { names: [...namedVoices, ...meetingWords.names], typed: typedNotes, texts: meetingWords.texts });
+  if (terms.join("\n") === sentTerms.join("\n")) return;
+  sentTerms = terms;
+  for (const c of [chans.me, chans.them]) c?.setKeyterms(terms);
+  log.write("events", { type: "stt.keyterms", n: terms.length });
+}
+/** Are keyterms sent? They are an add-on with a price. */
+export const usesKeyterms = () => sentTerms.length > 0;
+
 /** One STT channel (own socket, provider chain with fallback and circuit breaker). Keys come from memory, not env. */
 function makeChannel(ch: Channel): SttChannel {
   return new SttChannel({
@@ -33,7 +49,7 @@ function makeChannel(ch: Channel): SttChannel {
     base: {
       diarize: (ch === "them" && S.stt.speakers) || (PHONE && ch === "me"),
       language: S.stt.language,
-      keyterms,
+      keyterms: sentTerms,
       endpointingMs: S.stt.endpointMs,
       utteranceEndMs: TUNING.stt.utteranceEndMs,
       keepAliveMs: TUNING.stt.keepAliveMs,
@@ -172,6 +188,14 @@ export function wireChannels(onResult: (r: SttResult) => void, tickHealth: () =>
         console.log("keyterms off for this provider (open was rejected with them)");
         log.write("events", { type: "stt.keyterms_off", ch });
       }),
+    );
+    s.on(
+      "open_reduced",
+      safe("open_reduced", (d: { keyterms: number; hints: number }) => log.write("events", { type: "stt.open_reduced", ch, ...d })),
+    );
+    s.on(
+      "keyterms_refused",
+      safe("keyterms_refused", (d: { code?: string }) => log.write("events", { type: "stt.keyterms_refused", ch, code: d.code })),
     );
     s.on(
       "disconnected",
