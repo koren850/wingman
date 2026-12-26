@@ -10,6 +10,8 @@ const WINDOW_MS = 60_000;
 const OWN_SHARE = 0.5;
 /** Nearly all of the card in the last lines of both sides: it only repeats the call. */
 const CALL_SHARE = 0.8;
+/** This much of a card in one line of the user: the user said it, in the card's words or close to them. Higher than OWN_SHARE, because here a card on the screen goes away. */
+const ALOUD_SHARE = 0.6;
 /** With fewer words than this a match says little ("Yes, on Tuesday"). */
 const MIN_WORDS = 3;
 const MIN_LETTERS = 4;
@@ -75,4 +77,12 @@ export function alreadySaid(say: string, lines: readonly SaidLine[], now: number
   if (/[?؟]["'”’)]*\s*$/u.test(say)) return undefined;
   const heard = spoken ? recent.filter((l) => l.side === "them").flatMap((l) => l.words) : all;
   return point.filter((w) => holds(heard, w)).length >= point.length * CALL_SHARE ? "just-said" : undefined;
+}
+
+/** The user just said this card: its figures are all in the line, and most of its words. */
+export function saidAloud(say: string, line: string): boolean {
+  const point = pointWords(say);
+  const words = pointWords(line);
+  if (point.length < MIN_WORDS || point.some((w) => isFigure(w) && !holds(words, w))) return false;
+  return point.filter((w) => holds(words, w)).length >= point.length * ALOUD_SHARE;
 }

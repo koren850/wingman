@@ -2,7 +2,7 @@
 import "./test-setup.ts";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { alreadySaid, pointWords, sameWord, type SaidLine } from "./moments/said.ts";
+import { alreadySaid, pointWords, saidAloud, sameWord, type SaidLine } from "./moments/said.ts";
 import { createAdmission } from "./moments/admission.ts";
 import { DEFAULT_SCHEDULER, newSchedulerState } from "./moments/scheduler.ts";
 import type { Moment } from "./moments/types.ts";
@@ -80,6 +80,17 @@ test("a request that names the user keeps its answer, although it has no questio
   assert.deepEqual([verdict("And the weather is fine there.").action, verdict("And the weather is fine there.").reason], ["drop", "just-said"]);
 });
 
+test("the user said the card: most of its words and every figure, in English and in Hebrew", () => {
+  const cases: [string, string, boolean][] = [
+    ["We expect 40,000 visits a month at first", "Right now we expect about 40,000 visits every month.", true],
+    ["We expect 40,000 visits a month at first", "We expect about 30,000 visits every month.", false],
+    ["הגיבוי רץ כל לילה ונשמר שלושים יום", "כן, הגיבוי רץ בכל לילה והוא נשמר לשלושים יום.", true],
+    ["The backup runs every night and is kept for a month", "Let me look at the invoice first.", false],
+    ["Tuesday works.", "Tuesday works for me.", false],
+  ];
+  for (const [say, line, want] of cases) assert.equal(saidAloud(say, line), want, line);
+});
+
 let e: Engine;
 before(async () => {
   e = await setupEngine();
@@ -108,4 +119,26 @@ test("a direct question keeps its answer, also when the user said it a moment ag
   e.say("them", q);
   await e.vc.advance(3000);
   assert.ok(e.screen().some((c) => /every night/.test(String(c.say))));
+});
+
+test("the user says the answer: the card closes as answered, once, and the main place is free; another line leaves it", async () => {
+  await e.reset();
+  const q = "How often does the backup of the site run?";
+  e.pm.reply({ role: "moment", lastLine: q }, reply("The backup of the whole site runs every night"), { ms: 200 });
+  e.say("them", q);
+  await e.vc.advance(3000);
+  const card = () => e.screen().find((c) => /every night/.test(String(c.say)))!;
+  e.say("me", "One second, let me open the plan.");
+  await e.vc.advance(1500);
+  assert.equal(card().closes, undefined);
+  assert.equal(e.st.m.sched.hero?.id, card().id);
+  e.say("me", "The backup of the site runs every night.");
+  await e.vc.advance(1500);
+  assert.equal(card().closes, "answered");
+  assert.equal(e.st.m.sched.hero, undefined);
+  assert.ok(e.st.m.sched.shown.length, "it stays in the history, so it does not come again");
+  const n = e.rows.length;
+  e.say("me", "The backup of the site runs every night.");
+  await e.vc.advance(1500);
+  assert.ok(!e.rows.slice(n).some((r) => r.id === card().id), "no second closing row");
 });
