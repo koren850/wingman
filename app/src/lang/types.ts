@@ -12,6 +12,14 @@ export type GuardPatterns = {
   promise: RegExp[];
   /** Practice mode: a word that marks a salary talk (a figure next to it is blocked). */
   salaryWords: RegExp;
+  /** The speaker does not know: "I do not know yet who prepares it". No commitment, so a day of the question may be named in it. */
+  unknown: RegExp;
+  /** A question back that asks for a detail ("Which weeks in August?"). Not "what about Friday?" or "why not Friday?": those offer the day. */
+  asksBack: RegExp;
+  /** The running period, without a day: "this year". In a sentence about the past it is no deadline. */
+  period: RegExp;
+  /** The line also speaks about what will happen ("was late, will be done this week"). */
+  ahead: RegExp;
   /** Practice mode: salary figures that need no salary word ("25k", "thirty thousand"). */
   salaryFigure: RegExp[];
 };

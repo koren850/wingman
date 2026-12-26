@@ -47,6 +47,7 @@ function env(offline = false, onFail?: (e: ProviderError) => void): AskEnv {
       bankIndex: bankIndex(bank),
       digest: sharedCtx.digest,
       filesWhole: true,
+      ...(sharedCtx.docs ? { docs: sharedCtx.docs } : {}),
     },
     labels: { offline: askOffline(), noCall: askNoCall(), nothing: askNothing() },
     onFail: (m, e) => {

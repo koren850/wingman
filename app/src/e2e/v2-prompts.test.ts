@@ -186,7 +186,8 @@ test("size: every role's input stays under its budget in the replayed call, and 
   console.log(
     `PROMPT SIZE static text: moment rules ${est(MOMENT_RULES)} tokens, memory updater ${est(MEMORY_UPDATER_INSTRUCTIONS)}, compactor ${est(COMPACTOR_INSTRUCTIONS)}`,
   );
-  assert.ok(est(MOMENT_RULES) <= 1350, "the moment rules fit in 1350 tokens");
+  // 1350 until the rules got their three steps and the examples; the budget of the whole block is in moments-prompt.test.ts
+  assert.ok(est(MOMENT_RULES) <= 1600, "the moment rules fit in 1600 tokens");
   assert.ok(est(MEMORY_UPDATER_INSTRUCTIONS) <= 700);
 });
 

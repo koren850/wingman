@@ -42,6 +42,14 @@ test("a time unit needs a shared word: delivery in 3 weeks against notes that sa
   assert.equal(check("Delivery will take 2 weeks", ["Delivery takes 2 weeks"]).length, 0);
 });
 
+test("a note that holds the said figure does not contradict it, whatever word follows the figure there", () => {
+  const notes = ["The booking plugin went from version 3.9 to 4.2 on Monday"];
+  assert.equal(check("I will put the plugin back to version 3.9 on a copy of the site", notes).length, 0);
+  assert.equal(check("I will put the plugin back to version 3.7 on a copy of the site", notes).length, 1);
+  assert.equal(check("אחזיר את התוסף לגרסה 3.9 על עותק של האתר", ["התוסף של ההזמנות עבר מגרסה 3.9 לגרסה 4.2 על השרת"]).length, 0);
+  assert.equal(check("I can do it for 4000 ₪", ["Quoted price: 5000 ₪ for 4000 users"]).length, 1, "money has a sure unit");
+});
+
 test("memory numbers are read like notes; with nothing to compare against there is no mismatch", () => {
   const m = check("The monthly fee is 300 ₪", [], [{ what: "monthly fee", value: "250 ₪" }]);
   assert.equal(m.length, 1);

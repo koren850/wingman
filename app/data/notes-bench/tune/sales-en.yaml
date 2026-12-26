@@ -1,0 +1,103 @@
+# Invented. files: what the user attached. questions: [kind, what was said, the text that answers it ("" = the notes do not say), {with: text that must stand in the same passage, prev: lines before}]
+lang: en
+files:
+  - name: price list
+    text: |
+      # Birchline Studio price list, winter
+
+      ## Websites
+      Landing page: $1,400, one round of changes.
+      Small business site, up to 6 pages: $4,200, two rounds of changes.
+      Online shop, up to 80 products: $9,800. Every extra 50 products adds $350.
+      Copywriting is charged apart, $90 a page.
+
+      ## Hosting and care
+      Basic care: $45 a month. Weekly backup, updates once a month, reply within two working days.
+      Plus care: $110 a month. Daily backup, updates every week, reply within four working hours.
+      Shop care: $190 a month. Hourly backup, a monitored checkout, reply within one hour on working days.
+      All care plans can be stopped at the end of any month with 30 days of warning.
+      We do not host email. We help to set up a mailbox at a provider of the client's choice, once, for $120.
+
+      ## Hourly work
+      Design: $95 an hour. Development: $115 an hour. Work on a weekend costs one and a half times the usual rate.
+      Work under an hour is rounded up to half an hour.
+
+      ## Payment
+      40 percent when the contract is signed, 40 percent when the design is approved, 20 percent at launch.
+      Invoices are due in 14 days. A late invoice stops the work after 10 more days.
+      We accept bank transfer and card. A card payment adds 2 percent.
+      A non-profit gets 15 percent off the project price, never off the care plans.
+  - name: how we work
+    text: |
+      How we work
+
+      Kickoff
+      Every project starts with a 90 minute workshop. The client brings brand files, access to the domain and three sites they like.
+      Without the domain access we cannot plan the launch date.
+
+      Design
+      We draw the home page first. The client gets two directions and picks one. After approval a change of direction is a new estimate.
+      We design in Figma and the client owns the file at the end.
+
+      Build
+      We build on WordPress for content sites and on Shopify for shops. We do not work with Wix.
+      A normal site takes 6 weeks from the workshop. A shop takes 10 weeks. In December we do not launch anything after the 15th.
+
+      Testing
+      We test on the last two versions of Chrome, Safari, Edge and Firefox, and on one Android and one iPhone.
+      Pages are built to WCAG 2.2 level AA. A formal accessibility audit by an outside firm costs about $2,000 and is not ours.
+
+      Launch and after
+      Launch happens on a Tuesday or Wednesday morning, so the team is there if something breaks.
+      Faults in our own work are fixed without charge for 60 days after launch. New wishes are hourly work.
+      The client gets a one hour training and a short video of how to edit pages.
+
+      People
+      Mira runs projects and is the daily contact. Oren leads development. Tess does design and is away from the 3rd to the 14th of February.
+      For urgent faults outside working hours there is an on call phone, only for Shop care.
+  - name: clients and past quotes
+    text: |
+      Client: Harbor Bikes
+      Asked for a shop with 140 products. Quoted $10,500 in October, signed at $10,000.
+      Sync with their stock system (Lightspeed) was a separate $2,600.
+      Launched on the 4th of December. Orders from phones went from 31 to 52 percent.
+      Contact: Paula, owner. Prefers phone calls before 10.
+
+      Client: Nettle Clinic
+      Site of 5 pages plus online booking. Quoted $6,900. Booking runs on their own Calendly account.
+      They needed a privacy notice reviewed by a lawyer, which held the launch back by three weeks.
+      Contact: Dr. Amos Pell. Pays late, always calls before paying.
+
+      Client: Westfield Library
+      Non-profit. Site in three languages, 22 pages. Price after the reduction: $11,050.
+      The translation was done by volunteers, and it took longer than the site itself.
+
+      Prospect on this call: Lumen Candles
+      Two founders, Gail and Rob. Sell on Etsy today, about 300 orders a month, 65 products.
+      Want their own shop before Mother's Day. Budget they mentioned by mail: between 8 and 11 thousand dollars.
+      Gail worries about losing the reviews they have on Etsy. Reviews can be imported with an app that costs $15 a month.
+      Rob asked if they can change prices by themselves. Yes: in Shopify, products and prices are edited by the client.
+      Shopify itself is $39 a month, paid by the client straight to Shopify, plus card fees of 2.9 percent and 30 cents an order.
+      They also got an offer from a freelancer for $5,000. He does not include training or care.
+questions:
+  - [direct, "How much would a shop like ours cost with you?", "Online shop, up to 80 products: $9,800"]
+  - [direct, "What happens if we go over eighty products?", "Every extra 50 products adds $350"]
+  - [paraphrase, "Can we cancel the maintenance whenever we want or are we locked in?", "All care plans can be stopped at the end of any month"]
+  - [paraphrase, "If the site goes down at night, is there someone we can ring?", "For urgent faults outside working hours there is an on call phone"]
+  - [paraphrase, "So who actually pays for bugs you find after it goes live?", "Faults in our own work are fixed without charge for 60 days"]
+  - [followup, "And for the monthly fee?", "Shop care: $190 a month", { prev: ["We were thinking about the online shop you described.", "The shop itself sounds fine, you host it and look after it?"] }]
+  - [followup, "What about the reviews?", "Reviews can be imported with an app that costs $15 a month", { prev: ["We sell on Etsy right now.", "Moving away from it scares me a little."] }]
+  - [direct, "How long does it take to build the store from start to finish?", "A shop takes 10 weeks"]
+  - [statement, "I'd want to be able to update the prices on my own without calling you every time.", "products and prices are edited by the client"]
+  - [statement, "The other guy offered us this for five thousand.", "He does not include training or care"]
+  - [statement, "We usually pay by credit card so I hope that is okay.", "A card payment adds 2 percent"]
+  - [asr, "do you guys build on shoppify or word press", "We build on WordPress for content sites and on Shopify for shops"]
+  - [direct, "How did it go for Harbor Bikes after the launch?", "Orders from phones went from 31 to 52 percent", { with: Harbor Bikes }]
+  - [paraphrase, "How do we split the payments over the project?", "40 percent when the contract is signed"]
+  - [direct, "Did Harbor Bikes pay for the stock connection separately?", "was a separate $2,600", { with: Harbor Bikes }]
+  - [paraphrase, "Will people who are blind be able to use it?", "Pages are built to WCAG 2.2 level AA"]
+  - [crosslang, "כמה זמן לוקח לבנות חנות?", "A shop takes 10 weeks"]
+  - [absent, "Do you also run ads on Instagram for clients?", ""]
+  - [absent, "Is your office close to the train station?", ""]
+  - [smalltalk, "Ha, yes, the traffic this morning was awful.", ""]
+  - [smalltalk, "Okay, great, let me just share my screen for a second.", ""]

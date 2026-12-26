@@ -99,6 +99,11 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [91](#adr-91-what-an-install-does-once-after-an-update) | What an install does once after an update |
 | [92](#adr-92-an-answer-must-be-seen-belong-to-the-question-and-say-what-was-expected) | An answer must be seen, belong to the question and say what was expected |
 | [93](#adr-93-no-reminders-from-the-call-memory-during-a-call) | No reminders from the call memory during a call |
+| [94](#adr-94-an-unsure-answer-to-a-direct-question-takes-the-main-place) | An unsure answer to a direct question takes the main place |
+| [95](#adr-95-attached-files-go-whole-into-a-cached-block) | Attached files go whole into a cached block |
+| [96](#adr-96-a-card-quotes-the-users-own-line-behind-it-and-never-says-not-in-your-notes) | A card quotes the user's own line behind it, and never says "not in your notes" |
+| [97](#adr-97-a-card-must-add-something-to-the-call-and-leaves-when-the-user-has-said-it) | A card must add something to the call, and leaves when the user has said it |
+| [98](#adr-98-a-card-must-change-the-next-ten-seconds) | A card must change the next ten seconds |
 
 ---
 
@@ -913,6 +918,8 @@ Date: 2026-11-09
 
 Date: 2026-11-09
 
+Superseded in part by [ADR 94](#adr-94-an-unsure-answer-to-a-direct-question-takes-the-main-place): an unsure answer to a direct question now takes the main place.
+
 **Context.** Even with scripted replies about one card in three was noise: precision 0.68 to 0.70, 7.6 percent duplicates, 93 cards an hour. A tool that must not distract loses trust faster from noise than from a missed card.
 
 **Decision.** (1) The moment reply has two more lines: `CONF: high | low` and `ABOUT` (at most 8 words). A `low` confidence or a VALUE of 1 is shown as a chip and never takes the hero seat. A Check card keeps its exemption from the per-minute cap. (2) `LABEL` is always asked for. If it is missing, the label is the bank card title, then the memory topic, then nothing. The first words of the line are never a label. (3) Fact cards carry the value itself. (4) The same words again inside 20 seconds are a repeat. (5) A "fewer like this" rating raises that kind's bar at once for the rest of the call. (6) `learn.json` keeps counts per kind: only after at least 3 negative ratings on at least 2 different calls does the bar rise by 1 (never more), and it falls back after 5 calls without a negative. It stores counts, no text, with mode 600, and a corrupt file starts empty. It never goes below the mode's own bar.
@@ -1442,3 +1449,85 @@ Date: 2026-12-26
 **Alternatives.** Go back to reminders at any time in the call (7 useful cards for 45 useless ones). Ask the model again whether an item is still open (one more call for each card, and nobody waits for it).
 
 **Consequences.** Replayed on that recording with the v0.0.1 code, 84 cards become 79, precision goes from 19.0 to 20.3 percent, recall stays 5.5 percent, and no useful card is lost. Open questions and promises are still under **Context**, in the summary and in the follow-up draft. A promise that was really forgotten gets no card in the call.
+
+## ADR 94: An unsure answer to a direct question takes the main place
+
+Date: 2026-12-26
+
+**Context.** In the recording of 32 invented dev meetings (26 December 2026, real AI, each meeting with its own notes) the AI replied to all 56 direct questions, and 9 replies became the main answer. 27 were a small chip, mostly because the AI marked them as unsure; 11 were blocked by the guard, some only for a word such as "this year"; 9 stood in the main place as a suggestion ("Ask: ..."). The mark says little about quality: the model judge called 50 percent of the unsure replies to questions useful, and 60 percent of the cards in the main place.
+
+**Decision.**
+- An unsure ANS or REPLY to a direct question takes the main place and is marked **Not sure**. It stays a chip when a card for the same question is already up, and when its VALUE is 1.
+- A REPLY to a direct question is an answer card.
+- The guard lets a day or period pass when the question named it and that part of the line commits to nothing: the speaker does not know, asks back for a detail, or tells about the past in the running period. Prices, promises and numbers are checked as before.
+- The evaluation counts guard breaches as the app checks them: lines to say, against the notes and the user's own words.
+
+**Why.** Somebody waits for the user to answer. A marked guess can be read and refused; a chip is not opened in time.
+
+**Alternatives.** Keep unsure answers as chips (the user sees nothing in the main place for half of the questions). Drop every unsure chip of the observer (most of the suggested replies among them were useful). Drop the small fact cards nobody asked for (tried: about 4 fewer cards an hour, but in the scripted meetings the share of wanted facts that is shown fell from 84 to 28 percent).
+
+**Consequences.** Replayed on that recording, 73 more unsure answers reach the main place: the judge called 35 useful and 38 not. Right answers on the main card within 2.5 seconds go from 7 to 16 of 56 (method 3), and main cards outside the labelled questions from 22 to 34 an hour (the limit is 40). The numbers come from the set the rules were made on, so a new recording and real calls must confirm them. The slowest answers, to questions without a question mark, are as slow as before.
+
+## ADR 95: Attached files go whole into a cached block
+
+Date: 2026-12-26
+
+**Context.** Files over 1,500 tokens were searched with a word search (BM25) and mostly one chunk of 500 tokens reached a direct question. The observer, which reads every question without a question mark, got nothing from them. On invented notes with 125 questions (`qa/notes-bench.ts`) the text that answers was in the prompt for 44 to 58 percent of the direct calls and for none of the observer calls. Also, a note typed during a call reached no card once the call memory had been filled.
+
+**Decision.**
+- Up to 1,500 tokens: whole, next to the question, as before.
+- Up to 12,000 tokens: whole, in a system block of its own with a 1 hour cache marker, before the role's rules. The bytes are the same for every call of the moment and the observer.
+- Larger: searched, for both roles. Passages of about 200 tokens keep the headings above them ("Client: X"). Words count together with three-letter pieces of words, and the question counts for more than the lines before it. At most 900 tokens for a direct question and 600 for the observer.
+- A note that the memory block does not hold goes next to the question: typed during the call, over 300 characters (the memory cuts it), or reworded by the memory. At most 400 tokens.
+
+**Why.** A cached token costs a tenth of a new one, so 12,000 cost about as much as 1,200 found by a search on each call. Whole files also answer a question in another language than the notes, a reworded one and a misheard one. A local search cannot do that: with everything searched, 71 to 77 percent of the answers were found.
+
+**Alternatives.** Embeddings (a dependency and a download, or another service that reads the files). A better search only (measured above). No limit at all (a full set of Hebrew files is about 24,000 tokens, up to $0.10 an hour more in a busy call).
+
+**Consequences.** A call with 11,000 tokens of files costs about $0.02 an hour more, about $0.05 when the observer runs at its cap. The model now sees text that has nothing to do with the question. The bench proves that the answer is in the prompt, not that the model uses it or stays quiet otherwise: that needs a recording with attached files. `RETRIEVE.wholeCachedTokens` in `context/budget.ts` is the one number to change, and 0 brings back the search.
+
+## ADR 96: A card quotes the user's own line behind it, and never says "not in your notes"
+
+Date: 2026-12-26
+
+**Context.** The guards check figures, dates, promises and "included". A plain claim ("card data never touches our servers") passes them, and the user cannot tell a card that comes from their notes from one the model made up. In a recording of 32 invented dev meetings, 258 different lines to say were labelled by hand: 60 say what the user's material says, 19 do so in part, 16 only repeat the other side, 39 have no support or go against the notes, 64 only offer to check or send something, 53 are questions and 7 are general knowledge.
+
+**Decision.** `support.ts` looks for one line of the user's own material (notes, files, prepared cards, profile, their own words in the call) that holds at least 70 percent of the content words of the claim, weighted by how rare they are, with every figure and without a "not" on one side only. The result is backed (with the line), missing, or no claim. A backed card carries the line (`backed` in the row), and the answer window shows it: "From your notes: ...". Missing shows nothing. No card is blocked, hidden or moved by this.
+
+**Why.** Measured on those labels, the limit chosen on half of the meetings: of 19 lines called backed, 16 are, 2 are in part and 1 is not (on the other half: 8 of 9). The line itself is shown because a part can be missing. "Missing" is wrong too often to show: 44 of 214 such lines are in the notes in other words, and about 90 more only offer to check something or ask. At the lowest limit tried (10 percent) it was still 23 of 156.
+
+**Alternatives.** A model call for each card (cost, and an answer that comes after the card was read). A lower limit (at 50 percent 24 backed lines are found instead of 16, but one label in four stands over a line that is only partly backed or not at all).
+
+**Consequences.** On a closed card the quote takes the row of the topic, so the card does not grow. About a quarter of the backed lines get the label. No label means "not found", not "wrong". The labels come from one reader and few meetings, so the numbers are rough.
+
+## ADR 97: A card must add something to the call, and leaves when the user has said it
+
+Date: 2026-12-26
+
+**Context.** One reader judged the 279 cards of a recorded run of 32 invented dev meetings: 134 useful, 36 doubtful, 109 useless. After empty answers ("I will check"), the largest groups of useless cards gave back a line everybody just heard, gave back what the user had just said, or answered a line aimed at another person. The scheduler could not see this: it knows the card, not the lines of the call. No eval metric showed it, because a repeat was only counted against earlier cards.
+
+**Decision.** `moments/admission.ts` holds a card against the last lines after the scheduler has decided, and can only take it away.
+
+1. An observer card goes when one line of the user in the last minute holds half of its words, or the last lines hold nearly all of them (`moments/said.ts`). A figure that nobody said, a question, and a word taken up from the newest line keep the card.
+2. No card but a check goes out for a line whose last named person is somebody else (`lineForAnother` in `moments/floor.ts`).
+3. An answer or prompt that the user says closes as "You answered" (`closeSaid` in `engine/cards.ts`), and the main place is free.
+
+A direct question is not held to rule 1. Words are compared by shape, with no word list, so Hebrew and English follow the same rule.
+
+**Alternatives.** Show only VALUE 3 (75 percent useful in meetings kept aside, but only 57 percent of the useful cards are left). Drop cards that resemble an earlier card (10 cards in the run, most of them already taken by rule 1).
+
+**Consequences.** Replayed on that recording: 279 cards become 241, useless ones 109 to 77, useless main cards 27 to 15, cards in silent windows 0.36 to 0.23 a minute. Five useful cards go; two of them only because the replay asks for a model call that was not recorded. The thresholds were chosen on the same meetings, and nobody has used the rules in a real call yet.
+
+## ADR 98: A card must change the next ten seconds
+
+Date: 2026-12-26
+
+**Context.** All 595 moment and observer replies of a recorded dev run were read next to their input by one reader. Of the 414 replies with a card, 197 were right and useful. The others: 55 empty ("I will check and come back"), 54 that should have been silent, 47 that repeated what was said or answered a question the user had already answered, 28 with a wrong or unsupported fact, 18 that answered for another person, 13 with a tag that lost the point, 2 that missed it. 90 lines had more than 12 words. `CONF: low` did not predict a wrong card: 7 percent of the low cards and 7 percent of the high ones held a wrong fact. The model used low for "the user has not decided yet". The old text also pulled two ways: "silence is the normal answer" and "a direct question left without a card costs too", with an order to write a card when nothing is known.
+
+**Decision.** The rules start with three steps: what is still open, is it for the user, and would the card change what the user says or does in the next 10 seconds. A question whose answer is not stated gets the nearest stated fact or the one question the answer depends on, else SKIP. This replaces the part of ADR 74 that asked for a card in every case. `CONF` says where the fact comes from: high when it is stated or common knowledge or the line only asks, low when a part is a guess. STALL is only for a commitment that nothing stated helps with; an offer that breaks a stated limit is a CHECK. A mode text may widen the steps, so the practice interview still coaches. Nine invented examples, four of them SKIP and three in Hebrew, show the shape.
+
+**Why.** An empty line under a direct question costs a glance and gives nothing: the user can say "I will check" alone. One test in words the model can apply works in every language and needs no word list.
+
+**Alternatives.** Filter empty lines in code (that needs word lists per language). Keep the order to always answer (it made the 55 empty cards).
+
+**Consequences.** The static rules grow by about 190 estimated tokens (cached). The recording no longer matches these prompts, so its numbers say nothing about them. In a trial of 60 recorded situations a small model answered with the old and the new rules in the same setup (15 situations per session, not the app's own calls), and a second model judged the replies without knowing which was which: 40 good with the old rules, 50 with the new. Empty or needless cards went from 19 to 7, wrong ones from 0 to 3. A new recording must confirm it. More direct questions may get no card, which lowers the count of answered questions while the answered ones should get better.

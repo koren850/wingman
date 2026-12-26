@@ -31,7 +31,7 @@ import {
   PROMPT_V,
   UI_LANG,
 } from "./boot.ts";
-import { getProfile, userName } from "../profile.ts";
+import { getProfile, nameRegex, nameWords, userName } from "../profile.ts";
 import { buildContext, type ContextOutput, type RawLine } from "../context/build.ts";
 import { buildMomentPrompt, type BankCandidate } from "../moments/prompt.ts";
 import { createAdmission, type Admission, type DecideInput } from "../moments/admission.ts";
@@ -42,6 +42,7 @@ import { estimateTokens } from "../context/budget.ts";
 import type { TurnFeatures } from "../moments/intake.ts";
 import type { HintLevel, Moment, MomentSource, MomentTag } from "../moments/types.ts";
 import { type MomentRole } from "../moments/run.ts";
+import { lineForAnother } from "../moments/floor.ts";
 import { seedForCall } from "../session/callseed.ts";
 import { PEOPLE_FILE } from "../session/people.ts";
 import { CALLS, USER_DATA } from "../env.ts";
@@ -52,6 +53,7 @@ import { evidence, uncovered, whomOf } from "../grounding.ts";
 import { elsewhere } from "../coverage.ts";
 import { OWN_NAME, SOURCE_BREAK, ownHeadings } from "../headings.ts";
 import { guardGrounded } from "../guards.ts";
+import { backedBy } from "../support.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
 import { frameText } from "../frame.ts";
@@ -148,7 +150,10 @@ export function momentContext(
     trigger,
     // The last thing the model reads. Without a card list it still tried BANK, took it back in words, and the answer under those words was lost.
     ending: [
-      role === "moment" ? "The card is about the text in the trigger; earlier questions are only background." : "",
+      // The observer's trigger holds every line since its last look, often with a question the user has answered by now.
+      role === "moment"
+        ? "The card is about the text in the trigger; earlier questions are only background."
+        : "Take the newest line first; what the user already answered or said is closed.",
       cands.length ? "" : "There are no bank cards for this: do not write BANK.",
       "Begin with the verdict word, no remark before it.",
       languageLine(question) ?? "",
@@ -162,12 +167,30 @@ export function momentContext(
 
 // ---------------------------------------------------------------- scheduler
 export type { Admission, DecideInput } from "../moments/admission.ts";
+/** The names of the other people in the call: from the call memory, and those given to the voices. */
+const othersInCall = (): string[] => [
+  ...st.m.mem.roster.filter((p) => p.side !== "me").map((p) => p.name),
+  ...transcript
+    .slice(-30)
+    .filter((l) => l.ch === "them")
+    .map((l) => speakers.current(l.who)?.name ?? "")
+    .filter(Boolean),
+];
 /** The admission of the running call (moments/admission.ts), on the shared state in st.m.sched. */
 const admission = createAdmission({
   now: () => Date.now(),
   cfg: schedCfg,
   state: { get: () => st.m.sched, set: (s) => void (st.m.sched = s) },
-  facts: () => ({ topic: st.m.mem.topic.now, memVer: st.m.mem.ver, kind: callKind(), directTurn: st.m.direct, observerTurn: st.m.obs }),
+  facts: () => ({
+    topic: st.m.mem.topic.now,
+    memVer: st.m.mem.ver,
+    kind: callKind(),
+    directTurn: st.m.direct,
+    observerTurn: st.m.obs,
+    lines: transcript.slice(-30).map((l) => ({ side: l.ch, text: l.text, at: l.at })),
+    namesUser: (t) => nameRegex().test(t),
+    forAnother: (t) => lineForAnother(t, othersInCall(), [...nameWords(), ...st.m.mem.roster.filter((p) => p.side === "me").map((p) => p.name)]),
+  }),
   learned: learnedOffsets,
   decided: (m, d, kind) => logDecision(m, d, kind, KIND[m.tag]),
   shown: (id, tag) => cardSched.know(id, tag),
@@ -251,6 +274,8 @@ export function momentCard(
     dim?: boolean;
     done?: boolean;
     bankTitle?: string;
+    /** The card is the reply to a direct question. A suggested reply is then an answer: it is no "Ask: ..." line, and it may take the main place as an answer does. */
+    direct?: boolean;
     place?: Pick<Card, "placement" | "placementWhy">;
   },
 ): Card {
@@ -262,6 +287,7 @@ export function momentCard(
   const more = m.more.map(clean).filter((t) => t && same(t) && (!spoken || guardGrounded(t, ownMaterial(), `${o.question}\n${m.say}`).ok));
   const why = m.why && same(m.why) ? clean(m.why) : "";
   const label = pickLabel({ label: m.label, bankTitle: o.bankTitle, topic: st.m.mem.topic.now, say: m.say });
+  const backed = spoken ? backedBy(m.say, [...ownSources(), ...profileSources()], o.question) : undefined;
   const val = KIND[m.tag] === "fact" ? (m.val ?? valOfRef(m.ref)) : undefined;
   return {
     id: o.id,
@@ -271,7 +297,7 @@ export function momentCard(
     say: m.say,
     facts: more,
     at: Date.now(),
-    kind: KIND[m.tag],
+    kind: o.direct && m.tag === "REPLY" ? "answer" : KIND[m.tag],
     value: m.value,
     ...(why ? { why } : {}),
     ...(more.length ? { more } : {}),
@@ -282,6 +308,7 @@ export function momentCard(
     ...(m.conf ? { conf: m.conf } : {}),
     ...(m.fit === false ? { fit: false } : {}),
     ...(srcOfRef(m.ref) ? { src: srcOfRef(m.ref) } : {}),
+    ...(backed ? { backed } : {}),
     ...(o.ctx ? { ctx: { memV: o.ctx.memV, tokens: o.ctx.tokens, parts: o.ctx.parts } } : {}),
     ...(o.place?.placement ? { placement: o.place.placement } : {}),
     ...(o.place?.placementWhy ? { placementWhy: o.place.placementWhy } : {}),
@@ -363,8 +390,10 @@ function ownNames(texts: readonly string[]): string[] {
   const found = texts.filter((t) => t.includes("\n") || t.includes(":")).flatMap((t) => seen.get(t) ?? seen.set(t, ownHeadings(t, names)).get(t)!);
   return [...new Set(found)].map((n) => OWN_NAME + n);
 }
+/** What the profile says about the user and their business. It can back a plain claim ("we do hosting"); the guards of figures do not read it. */
+const profileSources = () => [getProfile().about, getProfile().business].filter(Boolean).map((text) => ({ from: "profile", text }));
 /** The same, with where each part comes from. */
-function ownSources(): { from: string; text: string }[] {
+function ownSources(): { from: string; name?: string; text: string }[] {
   const m = st.m.mem;
   const mine = transcript
     .slice(-80)
@@ -383,10 +412,7 @@ function ownSources(): { from: string; text: string }[] {
       contextNotes.filter((t) => !isCopy(t)),
     ),
     ...as("plan", [brief?.goal ?? "", planNotes, ...(brief?.mustCover ?? [])]),
-    ...as(
-      "background",
-      files.flatMap((f) => [f.name, f.text]),
-    ),
+    ...files.flatMap((f) => as("background", [f.name, f.text]).map((s) => ({ ...s, name: f.name }))),
     ...m.facts.filter((f) => f.src === "user" || (f.src === "brief" && !f.theirs && !isCopy(f.text))).map((f) => ({ from: `memory:${f.id}`, text: f.text })),
     ...as(
       "plan",
@@ -395,7 +421,9 @@ function ownSources(): { from: string; text: string }[] {
     ),
     // the title says what a card is about ("Hosting: from $50 per month")
     ...(bank ?? []).flatMap((c) =>
-      as(`prepared:${c.id}`, [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])]).map((s) => (c.title ? { ...s, text: `${c.title}: ${s.text}` } : s)),
+      as(`prepared:${c.id}`, [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])]).map((s) =>
+        c.title ? { ...s, name: c.title, text: `${c.title}: ${s.text}` } : s,
+      ),
     ),
     ...as("you", mine),
   ];

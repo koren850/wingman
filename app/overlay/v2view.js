@@ -276,6 +276,7 @@ function createV2View(deps) {
     top.append(age);
     if (e.state === "dim") top.append(span("dimwhy", dimLabel(e.reason)));
     else if (e.pinned) top.append(span("pinmark", tr("v2.pin")));
+    if (e.conf === "low" && e.state !== "dim") top.append(span("unsure", tr("v2.unsure")));
     top.append(ctl(e, cd));
     el.append(top);
     const say = div("hsay" + (isExp ? "" : " clamp"), "auto");
@@ -304,7 +305,15 @@ function createV2View(deps) {
       }
       el.append(ul);
     }
-    if (e.about) {
+    if (e.backed) {
+      // a quote of the user's own line, so a glance tells how far it backs the card. No line found shows nothing: the check misses too many to say "not in your notes"
+      const { from, name, line } = e.backed;
+      const b = labelled(div("hback" + (isExp ? " open" : ""), "auto"), tr(name ? `v2.backed.${from}.name` : `v2.backed.${from}`, { name }), line);
+      b.title = line;
+      el.append(b);
+    }
+    if (e.about && (isExp || !e.backed)) {
+      // a closed card keeps its height: the quote takes the row of the topic, or the buttons under them would be cut in a low window
       const ab = div("habout", "auto");
       mixed(ab, tr("v2.about", { t: e.about }));
       el.append(ab);
