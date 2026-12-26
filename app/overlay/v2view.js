@@ -558,7 +558,7 @@ function createV2View(deps) {
   }
 
   // ---- the kind of call (read only; the Wingman window changes it) ----
-  const BUILTIN_KINDS = ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"];
+  const BUILTIN_KINDS = WingmanKinds.KINDS;
   /** The pill text for a kind id: a built-in kind in the window language, a custom mode by its own id. */
   const kindWord = (k) => (BUILTIN_KINDS.includes(k) ? tr("kind." + k) : k);
   function drawKindPill() {
@@ -574,9 +574,7 @@ function createV2View(deps) {
   function drawIdle(active, frame) {
     idleBox.replaceChildren();
     const kindKey = view.kind || (frame && frame.kind) || "";
-    const kind = kindKey
-      ? tr("kind." + (["client", "support", "vendor", "team", "consult", "personal", "interview"].includes(kindKey) ? kindKey : "other"))
-      : "";
+    const kind = kindKey ? tr("kind." + (BUILTIN_KINDS.includes(kindKey) ? kindKey : "other")) : "";
     const must = frame && Array.isArray(frame.checklist) ? frame.checklist.filter((c) => c && c.must && !c.done).map((c) => String(c.item)) : [];
     const cover = view.cover.length ? view.cover : must;
     const known = !!(view.topic || view.open.length || cover.length);

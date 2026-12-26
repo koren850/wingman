@@ -7,9 +7,12 @@ const { createHash } = require("node:crypto");
 
 const FILE_RE = /^a[0-9a-z]{6,12}(__.{1,80}\.txt|\.theirs)$/; // the files, and whose they are
 
+// The kind of call is a choice about the call, not something Prepare read: picking it later must not throw the digest away.
+const KIND_NOTE = /"Call kind: [^"\\\n]*"(?:,\s*)?/;
+
 /** @param {string} briefText @param {string} filesDir */
 function inputsKey(briefText, filesDir) {
-  const h = createHash("sha256").update(briefText);
+  const h = createHash("sha256").update(briefText.replace(KIND_NOTE, ""));
   let names = [];
   try {
     names = fs

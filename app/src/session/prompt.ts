@@ -1,6 +1,7 @@
 // Instruction text for the two memory jobs, and the JSON schema of what they answer.
 // These strings are passed to buildContext as `roleInstructions`. They name no language: the model answers in the language of the call.
 import { CAPS } from "./caps.ts";
+import { KINDS, userOnlyKind } from "./types.ts";
 
 /** The JSON schema of a MemoryPatch (for structured output, and as documentation). Matches patch.ts exactly. */
 export const MEMORY_PATCH_JSON_SCHEMA = {
@@ -70,7 +71,7 @@ export const MEMORY_PATCH_JSON_SCHEMA = {
       },
     },
     topic: { type: "string" },
-    kind: { type: "string", enum: ["client", "support", "vendor", "team", "consult", "personal", "other"] },
+    kind: { type: "string", enum: KINDS.filter((k) => !userOnlyKind(k)) },
     roster: {
       type: "array",
       items: {

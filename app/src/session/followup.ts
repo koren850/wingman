@@ -7,6 +7,7 @@ import { callLanguage, type CallLang } from "../calllang.ts";
 import { ht, type UiLang } from "../htext.ts";
 import { guardEmail, ownText, placeholders } from "../summary-email.ts";
 import { loadCallData } from "../summary.ts";
+import { modeSummaryShape } from "../moments/modes.ts";
 import type { Commitment } from "./types.ts";
 import { openLoops } from "./loops.ts";
 import { loadMemory } from "./store.ts";
@@ -57,5 +58,7 @@ export function followupForCall(dir: string, lang?: CallLang): Followup {
       /* a broken summary file: fall back to the memory */
     }
   }
+  // a private call or an interview: nobody expects a message, so none is made up
+  if (!modeSummaryShape(mem.kind).followUp) return { text: "", lang: lang ?? "en", source: "none", replaced: 0, rules: [] };
   return followupFromMemory(mem, lang, trusted);
 }

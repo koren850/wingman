@@ -687,15 +687,20 @@ function create(ctx) {
     return [];
   });
   // Save: d.id empty = a new meeting (the unsaved draft's background files move in), else an edit of that meeting.
-  handle("plans:save", (d) => {
+  handle("plans:save", async (d) => {
     if (!d || typeof d !== "object") throw new Error("bad plan");
     for (const k of ["title", "who", "goal", "notes", "mustCover", "at"])
       if (d[k] !== undefined && (typeof d[k] !== "string" || d[k].length > 1500)) throw new Error("bad plan field " + k);
     if (d.context !== undefined && (typeof d.context !== "string" || d.context.length > 200000)) throw new Error("bad plan field context");
+    // the kind may stay what it was, also when it names a custom mode that is gone from the pack
+    const same = d.kind === undefined || (d.id && plans.get(d.id)?.kind === d.kind);
+    const kind = same ? undefined : d.kind === "" ? "" : features.modeArg(d.kind, await customModes());
+    if (kind === null) throw new Error("bad plan field kind");
     if (d.id !== "" && !(typeof d.id === "string" && /^m[0-9a-z]{6,12}$/.test(d.id))) throw new Error("bad meeting id");
     if (fake || SNAP) return { ok: false, error: "preview" };
     const f = {};
     for (const k of ["title", "who", "goal", "notes", "mustCover", "at", "context"]) if (d[k] !== undefined) f[k] = d[k];
+    if (kind !== undefined) f.kind = kind === "auto" ? "" : kind;
     const r = d.id ? plans.update(d.id, f) : plans.create(f, { adoptDraft: true });
     if (!r.ok) return { ok: false, error: r.error };
     try {

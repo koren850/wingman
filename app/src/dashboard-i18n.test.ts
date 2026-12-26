@@ -4,6 +4,7 @@
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { KINDS } from "./session/types.ts";
 import { createRequire } from "node:module";
 import { readFileSync, mkdtempSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,7 +86,7 @@ test("catalogs: every key the window helpers and the error table ask for exists 
   const missing = [...used].filter((k) => !(k in en) || !(k in he));
   assert.deepEqual(missing, [], "keys the helpers ask for but the catalogs lack");
   const fam: string[] = [];
-  for (const c of ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"]) fam.push("kind." + c);
+  for (const c of KINDS) fam.push("kind." + c);
   for (const p of ["waiting", "live", "stopping", "starting"]) fam.push("live.phase." + p);
   for (const b of ["bank", "ai", "stall", "tip", "me", "careful", "fix", "calc"]) fam.push(`badge.${b}.label`, `badge.${b}.meaning`);
   for (const s of ["roster", "agenda", "facts", "mustCover", "soFar", "decisions", "open", "promises"]) fam.push("knows.sec." + s);
@@ -311,7 +312,7 @@ test("page scripts: loaded in the order of index.html in a bare context, the lib
   assert.equal(files[files.length - 1], "boot.js", "boot.js starts the page, so it loads last");
   assert.equal(html.match(/<script\b(?![^>]*\bsrc=)/g), null, "no inline script (the page policy allows only files)");
   const libs = files.filter((f) =>
-    /^(?:\.\.\/shared\/(?:ask|plans|memview|cardrow)|i18n|strings\.(?:en|he)|errors|knowslib|modelib|trustlib|reviewlib|bidi|livefeed|homelib|setuplib|settingslib)\.js$/.test(
+    /^(?:\.\.\/shared\/(?:callkinds|ask|plans|memview|cardrow)|i18n|strings\.(?:en|he)|errors|knowslib|modelib|trustlib|reviewlib|bidi|livefeed|homelib|setuplib|settingslib)\.js$/.test(
       f,
     ),
   );

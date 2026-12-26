@@ -5,7 +5,7 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "n
 import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
 import { cleanText } from "./patch.ts";
-import { KINDS } from "./types.ts";
+import { KINDS, userOnlyKind } from "./types.ts";
 import type { Digest } from "./seed.ts";
 
 const { keyNear, isStale } = createRequire(import.meta.url)("../../shared/digestkey.cjs") as typeof import("../../shared/digestkey.cjs");
@@ -57,8 +57,8 @@ export function cleanDigest(raw: unknown): Digest | null {
     const t = str(typeof x === "string" ? x : (x as { text?: unknown } | null)?.text, 4000);
     return t ? [{ text: t }] : [];
   });
-  // the model's guess of the meeting kind; "interview" turns on practice coaching, so only the user's own choice sets it
-  const kind = KINDS.find((k) => k === r.kind && k !== "interview");
+  // the model's guess of the meeting kind; some kinds are only ever the user's own choice
+  const kind = KINDS.find((k) => k === r.kind && !userOnlyKind(k));
   const d: Digest = {
     ...(kind ? { kind } : {}),
     roster: roster.slice(0, 20),

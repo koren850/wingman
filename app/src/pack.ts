@@ -96,6 +96,10 @@ export const MAX_CUSTOM_MODES = 6;
 export const MAX_MODE_TEXT = 600;
 /** Names a custom mode cannot take: the built-in kinds (the list is in session/types.ts) and the control word "auto". */
 const builtinModeId = (id: string): boolean => (KINDS as readonly string[]).includes(id) || id === "auto";
+/** Kinds that came later. A mode the user had already written under one of these names goes on as "my-<name>", so an update never drops it. */
+const LATER_KINDS: readonly string[] = ["project", "present", "one2one", "hiring"];
+/** The id a mode of modes.yaml is known by. */
+export const customModeId = (id: string): string => (LATER_KINDS.includes(id) ? `my-${id}` : id);
 /** Plain text for a prompt: control and direction characters out, angle brackets and ampersands escaped, capped (in characters, not bytes). */
 const modeText = (x: unknown, max: number): string =>
   Array.from(
@@ -127,7 +131,7 @@ export function parseCustomModes(raw: string): CustomMode[] {
     if (out.length >= MAX_CUSTOM_MODES) break;
     if (!e || typeof e !== "object") continue;
     const o = e as Record<string, unknown>;
-    const id = typeof o.id === "string" ? o.id.trim().toLowerCase() : "";
+    const id = customModeId(typeof o.id === "string" ? o.id.trim().toLowerCase() : "");
     if (!/^[a-z0-9][a-z0-9-]{0,23}$/.test(id) || builtinModeId(id) || out.some((m) => m.id === id)) continue;
     const instructions = modeText(o.instructions, MAX_MODE_TEXT);
     if (!instructions) continue;

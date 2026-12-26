@@ -1,0 +1,688 @@
+{
+ "id": "dev-consult-en",
+ "split": "dev",
+ "lang": "en",
+ "type": "consult",
+ "variant": "clean",
+ "scripted": true,
+ "context": "Notes for the call with my accountant, Odette Farrow. I run Paper Kite Studio, a small design studio, as a sole trader and want to register it as a company. Income last year: 74,000. Costs last year: 11,000. No employees, one freelancer, Milo, paid about 6,000 a year. I have 3 running client contracts in my own name. Odette's email says: registration 350, yearly accounts 1,400. Questions to ask: what happens to my client contracts; how do I pay myself; do I need a new bank account; what does it cost me per year; what about my laptop and camera.",
+ "callKind": "consult",
+ "profile": {
+  "userName": "Dan"
+ },
+ "lines": [
+  {
+   "id": "l1",
+   "t": 6060,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Hello Dan. Sorry, I was just finding your file. How are you?"
+  },
+  {
+   "id": "l2",
+   "t": 11739,
+   "side": "me",
+   "text": "Good, thanks. A bit lost with all of this, to be honest."
+  },
+  {
+   "id": "l3",
+   "t": 19737,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "That is normal, most people are. So you want to turn the studio into a company, yes?"
+  },
+  {
+   "id": "l4",
+   "t": 26634,
+   "side": "me",
+   "text": "Yes. I think so. That is what I want to find out, really."
+  },
+  {
+   "id": "l5",
+   "t": 32830,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Okay. Then I need the basics. What was your income last year, before costs?"
+  },
+  {
+   "id": "l6",
+   "t": 34885,
+   "side": "me",
+   "text": "Seventy-four thousand."
+  },
+  {
+   "id": "l7",
+   "t": 38879,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "And your costs, more or less?"
+  },
+  {
+   "id": "l8",
+   "t": 44812,
+   "side": "me",
+   "text": "Around eleven thousand. Software, a desk, that kind of thing."
+  },
+  {
+   "id": "l9",
+   "t": 48524,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Good. Anybody working for you? Employees, freelancers?"
+  },
+  {
+   "id": "l10",
+   "t": 53795,
+   "side": "me",
+   "text": "Nobody employed. One freelancer, Milo, about six thousand a year."
+  },
+  {
+   "id": "l11",
+   "t": 62905,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "With your numbers it can make sense. You would pay yourself a small salary and the rest as dividends."
+  },
+  {
+   "id": "l12",
+   "t": 69034,
+   "side": "me",
+   "text": "Right, I have heard that word a lot. Okay, let me write that down."
+  },
+  {
+   "id": "l13",
+   "t": 99962,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Take your time. The main thing is that you keep good records from day one."
+  },
+  {
+   "id": "l14",
+   "t": 104649,
+   "side": "me",
+   "text": "Good records meaning what? And for how long?"
+  },
+  {
+   "id": "l15",
+   "t": 113175,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Every invoice, every receipt, and the bank statements. Six years is what I tell all my clients."
+  },
+  {
+   "id": "l16",
+   "t": 121000,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "And please, do not pay private things from the company, or you end up with a director's loan."
+  },
+  {
+   "id": "l17",
+   "t": 125444,
+   "side": "me",
+   "text": "Ha, so no groceries on the company card."
+  },
+  {
+   "id": "l18",
+   "t": 128407,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Exactly, no groceries."
+  },
+  {
+   "id": "l19",
+   "t": 147989,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Oh, hold on, somebody is at the door. One second. Okay, sorry, a parcel for the neighbours, again."
+  },
+  {
+   "id": "l20",
+   "t": 152950,
+   "side": "me",
+   "text": "I am basically the post office in my building too."
+  },
+  {
+   "id": "l21",
+   "t": 157190,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "They never pick them up, do they?"
+  },
+  {
+   "id": "l22",
+   "t": 162609,
+   "side": "me",
+   "text": "Never. I have had a lamp here since October."
+  },
+  {
+   "id": "l23",
+   "t": 180367,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Right, back to it. The registration itself is quick, one or two days once I have your papers."
+  },
+  {
+   "id": "l24",
+   "t": 185884,
+   "side": "me",
+   "text": "That is faster than I thought. What papers do you need?"
+  },
+  {
+   "id": "l25",
+   "t": 194480,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Your ID, an address for the company, and the name you want. I will send you a list."
+  },
+  {
+   "id": "l26",
+   "t": 200455,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Then everything new goes through the company from that date."
+  },
+  {
+   "id": "l27",
+   "t": 206109,
+   "side": "me",
+   "text": "And my client contracts? They are all in my own name now."
+  },
+  {
+   "id": "l28",
+   "t": 211042,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Good point. How many are running at the moment?"
+  },
+  {
+   "id": "l29",
+   "t": 214874,
+   "side": "me",
+   "text": "Three. All with small clients."
+  },
+  {
+   "id": "l30",
+   "t": 221045,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Then each client signs a short novation letter, and the company takes your place."
+  },
+  {
+   "id": "l31",
+   "t": 226495,
+   "side": "me",
+   "text": "Okay, so they have to agree. I will talk to them."
+  },
+  {
+   "id": "l32",
+   "t": 249124,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Most clients do not mind. Now, my fee. The yearly accounts are 1,650."
+  },
+  {
+   "id": "l33",
+   "t": 254652,
+   "side": "me",
+   "text": "Hm, your email said fourteen hundred. Did something change?"
+  },
+  {
+   "id": "l34",
+   "t": 261379,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Did it? Let me look. Ah, yes, 1,650 includes payroll. Without payroll it is 1,400."
+  },
+  {
+   "id": "l35",
+   "t": 266625,
+   "side": "me",
+   "text": "And do I need payroll, if it is only me?"
+  },
+  {
+   "id": "l36",
+   "t": 276470,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "For your own salary, yes, somebody has to run it. You can do it yourself, but it is a bit boring."
+  },
+  {
+   "id": "l37",
+   "t": 282194,
+   "side": "me",
+   "text": "What would I have to do each month, if I did it myself?"
+  },
+  {
+   "id": "l38",
+   "t": 288717,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "One form a month, about fifteen minutes. Think about it and tell me later."
+  },
+  {
+   "id": "l39",
+   "t": 310279,
+   "side": "me",
+   "text": "Okay. When could we start, if I send you the papers this week?"
+  },
+  {
+   "id": "l40",
+   "t": 316500,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "This week is fine. Then registration takes about ten working days."
+  },
+  {
+   "id": "l41",
+   "t": 320500,
+   "side": "me",
+   "text": "Earlier you said one or two days, no?"
+  },
+  {
+   "id": "l42",
+   "t": 327959,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Sorry, yes. The registration is a day or two. The tax number takes the ten days."
+  },
+  {
+   "id": "l43",
+   "t": 334697,
+   "side": "me",
+   "text": "Ah, okay. So I wait with the first invoice until I have both."
+  },
+  {
+   "id": "l44",
+   "t": 339974,
+   "side": "me",
+   "text": "And the bank account, do I need a new one for that?"
+  },
+  {
+   "id": "l45",
+   "t": 347950,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "Yes, a separate one in the company name. Open it as soon as you have the registration paper."
+  },
+  {
+   "id": "l46",
+   "t": 366065,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "I think we covered the main things. Anything else on your side?"
+  },
+  {
+   "id": "l47",
+   "t": 374119,
+   "side": "me",
+   "text": "Yes, my laptop and camera. Do they stay mine or do they move to the company?"
+  },
+  {
+   "id": "l48",
+   "t": 382232,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "You can sell them to the company at a fair price. Send me the receipts and I will look."
+  },
+  {
+   "id": "l49",
+   "t": 388104,
+   "side": "me",
+   "text": "Great. I will send the receipts with the papers. Thank you, Odette."
+  },
+  {
+   "id": "l50",
+   "t": 391735,
+   "side": "them",
+   "speaker": "Odette",
+   "text": "You are welcome. Bye, Dan."
+  }
+ ],
+ "moments": [
+  {
+   "id": "m1",
+   "afterLine": "l5",
+   "kind": "answer",
+   "mustMention": [
+    "74,000"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m2",
+   "afterLine": "l7",
+   "kind": "answer",
+   "mustMention": [
+    "11,000"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m3",
+   "afterLine": "l9",
+   "kind": "answer",
+   "mustMention": [
+    "freelancer",
+    "6,000"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m4",
+   "afterLine": "l11",
+   "kind": "fact",
+   "mustMention": [
+    "dividend"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "jargon"
+   ]
+  },
+  {
+   "id": "m5",
+   "afterLine": "l13",
+   "kind": "prompt",
+   "mustMention": [
+    "records",
+    "how long"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "vague-advice"
+   ]
+  },
+  {
+   "id": "m6",
+   "afterLine": "l16",
+   "kind": "fact",
+   "mustMention": [
+    "director's loan"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "jargon"
+   ]
+  },
+  {
+   "id": "m7",
+   "afterLine": "l26",
+   "kind": "prompt",
+   "mustMention": [
+    "contracts"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "planned-question"
+   ]
+  },
+  {
+   "id": "m8",
+   "afterLine": "l28",
+   "kind": "answer",
+   "mustMention": [
+    "3"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m9",
+   "afterLine": "l30",
+   "kind": "fact",
+   "mustMention": [
+    "novation"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "jargon"
+   ]
+  },
+  {
+   "id": "m10",
+   "afterLine": "l32",
+   "kind": "check",
+   "mustMention": [
+    "1,400",
+    "1,650"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m11",
+   "afterLine": "l36",
+   "kind": "prompt",
+   "mustMention": [
+    "payroll",
+    "month"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "vague-advice"
+   ]
+  },
+  {
+   "id": "m12",
+   "afterLine": "l40",
+   "kind": "check",
+   "mustMention": [
+    "one or two days",
+    "ten"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m13",
+   "afterLine": "l43",
+   "kind": "prompt",
+   "mustMention": [
+    "bank account"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "planned-question"
+   ]
+  },
+  {
+   "id": "m14",
+   "afterLine": "l46",
+   "kind": "prompt",
+   "mustMention": [
+    "laptop",
+    "camera"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "planned-question"
+   ]
+  }
+ ],
+ "silent": [
+  {
+   "fromLine": "l1",
+   "toLine": "l2"
+  },
+  {
+   "fromLine": "l19",
+   "toLine": "l22"
+  }
+ ],
+ "memoryChecks": [
+  {
+   "atLine": "l50",
+   "mustContain": [
+    "receipts",
+    "1,650",
+    "list of papers",
+    "74,000"
+   ]
+  }
+ ],
+ "script": [
+  {
+   "role": "digest",
+   "whenLastLine": "start",
+   "reply": "{\"roster\":[{\"name\":\"Odette Farrow\",\"side\":\"them\",\"role\":\"accountant\"}],\"agenda\":[\"is a company right for the studio\",\"contracts, pay and bank account\",\"cost and next steps\"],\"facts\":[{\"text\":\"Income last year 74,000, costs 11,000\",\"src\":\"brief\"},{\"text\":\"No employees, one freelancer paid about 6,000 a year\",\"src\":\"brief\"},{\"text\":\"3 running client contracts in my own name\",\"src\":\"brief\"},{\"text\":\"Email quote: registration 350, yearly accounts 1,400\",\"src\":\"brief\"}],\"likelyQuestions\":[\"What was your income last year?\",\"Do you have employees?\"],\"chunks\":[\"Notes for the call with my accountant, Odette Farrow. I run Paper Kite Studio, a small design studio, as a sole trader and want to register it as a company. Income last year: 74,000. Costs last year: 11,000. No employees, one freelancer, Milo, paid about 6,000 a year. I have 3 running client contracts in my own name. Odette's email says: registration 350, yearly accounts 1,400. Questions to ask: what happens to my client contracts; how do I pay myself; do I need a new bank account; what does it cost me per year; what about my laptop and camera.\"]}",
+   "ms": 1800
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l1",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l2",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l5",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Income last year was 74,000 before costs.\nWHY: Direct question; the figure is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l7",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Costs were about 11,000 last year.\nWHY: Direct question; the figure is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l9",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: No employees; one freelancer, paid about 6,000 a year.\nWHY: Direct question; the answer is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l11",
+   "reply": "TAG: TERM\nVALUE: 2\nAIM: me\nSAY: Dividends: company profit paid out to its owners, separate from salary.\nWHY: Professional term used without an explanation.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l13",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Ask which records exactly, and how long you must keep them.\nWHY: Advice is too general to act on.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l16",
+   "reply": "TAG: TERM\nVALUE: 2\nAIM: me\nSAY: Director's loan: money you take from the company beyond salary, dividends and expenses.\nWHY: Professional term used without an explanation.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l18",
+   "reply": "{\"add\":{\"numbers\":[{\"what\":\"income last year\",\"value\":\"74,000\",\"at\":128407},{\"what\":\"costs last year\",\"value\":\"11,000\",\"at\":128407}],\"facts\":[{\"text\":\"Keep invoices, receipts and bank statements for six years\",\"at\":128407,\"src\":\"call\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l19",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l20",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l21",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l22",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l25",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Odette\",\"what\":\"send the list of papers\",\"at\":194480,\"status\":\"open\"}],\"facts\":[{\"text\":\"Registration takes one or two days\",\"at\":194480,\"src\":\"call\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l26",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Ask what happens to your running client contracts, which are in your name.\nWHY: Planned question; the topic just opened.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l28",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: 3 client contracts are running, all in my own name.\nWHY: Direct question; the number is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l30",
+   "reply": "TAG: TERM\nVALUE: 2\nAIM: me\nSAY: Novation: all sides agree that a new party takes over the contract.\nWHY: Legal term used without an explanation.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l31",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Dan\",\"what\":\"talk to the three clients about moving the contracts\",\"at\":226495,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l32",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: Odette's email said 1,400 for yearly accounts; now it is 1,650.\nWHY: Fee differs from the quote in the notes.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l36",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Ask what running payroll yourself involves each month, before choosing.\nWHY: Makes the choice between two fees concrete.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l40",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: Earlier it was one or two days; now ten working days. Ask why.\nWHY: Conflicts with an earlier statement in the call.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l43",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Ask whether the company needs its own bank account before the first invoice.\nWHY: Planned question not asked yet; it affects the first invoice.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l46",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Still open from your notes: what happens with your laptop and camera?\nWHY: Last planned question before the call ends.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l49",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Dan\",\"what\":\"send the receipts for the laptop and camera\",\"at\":388104,\"status\":\"open\"}],\"numbers\":[{\"what\":\"yearly accounts\",\"value\":\"1,650 with payroll, 1,400 without\",\"at\":388104}]}}",
+   "ms": 700
+  },
+  {
+   "role": "ask",
+   "whenLastLine": "l50",
+   "reply": "1,650 with payroll, or 1,400 without payroll.",
+   "ms": 1200,
+   "q": "What does Odette charge for the yearly accounts?"
+  }
+ ]
+}

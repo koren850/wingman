@@ -4080,6 +4080,12 @@ button.chip.spk-btn:focus-visible,
 .ctx-cal:empty {
   display: none;
 }
+.field .ctx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .ctx-cal .ctx-row {
   display: flex;
   flex-wrap: wrap;
@@ -4587,6 +4593,11 @@ body.covered {
 /* The window language sits alone in its list: the same padding as a setting row. */
 .setlist > .field {
   padding: 14px 16px;
+}
+/* the form has room for the whole text of the first option */
+.field .mode-sel {
+  max-width: 100%;
+  width: auto;
 }
 [dir="rtl"] .mode-sel {
   background-position:

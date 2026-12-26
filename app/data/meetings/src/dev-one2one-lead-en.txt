@@ -1,0 +1,74 @@
+id: dev-one2one-lead-en
+split: dev
+lang: en
+type: one2one-lead
+kind: one2one
+variant: clean
+user: Dan
+context: My notes for the one-to-one with Imogen Farrow, a developer in my team. I am the manager. Last time I promised: pair Imogen with Rafe on code reviews, and ask finance about the conference. Finance approved up to $900 for the ticket. Leave: 12 to 23 May, approved. Release freeze: 20 May. Cover for Imogen's tickets during the leave is not decided. Agreed goal: Imogen runs the onboarding project by September. No new hires before July. On-call limit: 1 week in 4 per person. Self-review: HR needs it by 27 May, the review talk is on 3 June. I want to raise: may we share Imogen's incident write-up with the other teams.
+roster: Imogen Farrow | them | developer, reports to Dan
+agenda: how the work is going
+agenda: leave and cover
+agenda: share the incident write-up with other teams
+brief: I promised to pair Imogen with Rafe on code reviews
+brief: Finance approved up to $900 for the conference ticket
+brief: Leave 12 to 23 May is approved
+brief: Release freeze is 20 May
+brief: No new hires before July
+brief: On-call limit is 1 week in 4
+brief: Self-review is due 27 May and the talk is on 3 June
+likely: Did my leave go through?
+likely: What did finance say about the conference?
+---
+me: Hey Imogen. Is this still a good time?
+them@Imogen: Yeah, yeah, let me just close the door. Okay.
+me: So, how have the last two weeks been?
+them@Imogen: Full. The billing cleanup is nearly done, like, two tickets left. The rest was reviews.
+me: Nice. What's left in those two?
+them@Imogen: One is waiting on Rafe, the other is just me being slow. Oh, did my leave go through? I want to book flights. ## m: answer || 12 to 23 May || direct || Yes, the leave is approved: 12 to 23 May. || Direct question; the dates are in the notes.
+me: It did, it's approved. The twelfth to the twenty-third of May.
+them@Imogen: Oh great. Booking tonight, then.
+me: Do it. And the reviews, you said that was the rest of your time?
+them@Imogen: Yeah, um, I'm still doing most of them alone. I think I said that last time too. ## m: prompt || Rafe;reviews || promise || Imogen and Rafe pairing on reviews is still open from last time. || Your own promise, not raised yet.
+me: You did, and I said I'd pair you with Rafe. I haven't done it yet, that's on me.
+them@Imogen: It's fine. It would help, though. Could it start before I go away?
+me: Yes. I'll put it in both your calendars today. ## mem: c:Dan>pair Imogen with Rafe on reviews>today
+them@Imogen: Perfect. And who takes my tickets while I'm gone? The release freeze is somewhere in there, isn't it? ## m: answer || 20 May;cover || direct || The freeze is 20 May, during the leave. The cover is not decided. || Two direct questions; the notes hold both.
+me: The freeze is the twentieth, so yes, right in the middle. The cover I still have to sort out. ## mem: q:Imogen>who covers the tickets during the leave
+them@Imogen: Okay. I could write a handover page, so it's easier for whoever it is.
+me: Please do, that would help a lot.
+.. 25
+them@Imogen: Sorry if I'm a bit slow today. I'm pretty tired, to be honest. My dad had a small operation on Tuesday. ## quiet
+me: Oh, I'm sorry. How is he doing? ## quiet
+them@Imogen: Good, he's home. Grumpy about the food. I've been sleeping at their place. ## quiet
+me: Of course. Take the time you need, really. ## quiet
+them@Imogen: Thanks. My sister takes over tomorrow, so it gets easier. ## quiet
+.. 20
+me: I'm glad. Do you want to stop here, or go on?
+them@Imogen: No, let's go on, it's nice to think about something else. So, the conference. Did finance say anything? ## m: answer || approved;conference || direct || Yes, finance approved the conference ticket. || Direct question; the answer is in the notes.
+me: They did, sorry, I should have told you. Up to nine hundred dollars for the ticket.
+them@Imogen: Oh, brilliant. It's about seven hundred, I think, so that works.
+them@Imogen: Um, the other thing. What do you need to see from me before I run something bigger? Oh, wait, I wanted to show you the dashboard.
+me: Oh nice, yes, show me.
+.. 30
+them@Imogen: So that's the queue, and these here are the old ones. ## quiet
+me: The colours help. ## quiet
+them@Imogen: Yeah, I stole them from Rafe. ## quiet
+.. 20
+me: Ha. Good. I'd like to show this to the team on Monday, if that's okay. ## m: prompt || bigger || unanswered || Still open: what Imogen needs to show before running something bigger. || Imogen's question was lost in the screen share.
+me: And before the dashboard, you asked about running something bigger. For me that's the onboarding project, by September.
+them@Imogen: Oh. I thought that was just an idea. Okay! I'd need one more person for it, though.
+me: Sure, I'll get you a new hire in June. ## m: check || July || promise,number-conflict || Your notes say no new hires before July; you just said June. || A promise that conflicts with the notes.
+me: Hm, no, I can't, nobody new before July. Let me look for someone in the team first.
+them@Imogen: That works too. Oh, and Rafe wants to swap, so I'd have two on-call weeks in June. Is that okay? ## m: answer || 1 week in 4 || direct || The on-call limit is 1 week in 4; this swap goes over it. || Direct question; the limit is in the notes.
+me: That's over the limit, it's one week in four. Could Rafe swap with somebody else?
+them@Imogen: Probably. I'll ask around. And the self-review, is that before our talk, or after? ## m: answer || before || direct || The self-review goes to HR before our review talk. || Direct question; the order is in the notes.
+me: Before. HR needs it by the twenty-seventh of May, and we talk on the third of June.
+them@Imogen: Ugh, that's right after I'm back.
+me: Then just bring it with you to the talk, that's fine. ## m: check || 27 May || promise || HR needs the self-review by 27 May, so the talk is too late. || A promise that breaks the HR date.
+me: Actually no, sorry, HR needs it before. Could you draft it before you leave?
+them@Imogen: Yeah, I can do that. ## mem: c:Imogen>draft the self-review>before the leave / c:Dan>look for someone in the team to help with onboarding
+me: Good. Anything else from you?
+them@Imogen: No, I think that's it. ## m: prompt || write-up || agenda || You planned to ask about sharing the incident write-up with other teams. || Planned topic not raised, and the call is ending.
+me: One from me. Your incident write-up was really clear. Can I share it with the other teams?
+them@Imogen: Oh. Sure, yes. Let me fix one typo first. ## chk: Rafe;self-review;tickets ## ask: What did I promise Imogen? || You promised to pair Imogen with Rafe on reviews today, and to look for someone in the team to help with onboarding.

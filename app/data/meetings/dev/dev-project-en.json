@@ -1,0 +1,667 @@
+{
+ "id": "dev-project-en",
+ "split": "dev",
+ "lang": "en",
+ "type": "project",
+ "variant": "clean",
+ "scripted": true,
+ "context": "Status notes, 5 March. Dan runs the scanner project for Pellwick Pantry, a food distributor with 3 depots. Pilot: 14 March, Harrowby depot only. Go-live at all 3 depots: 28 March. Scanners: 60 ordered, 45 in the first delivery, the last 15 come on 10 March. Training: 24 staff in 2 sessions. Budget: $52,000, spent so far $31,000. Fallback: paper picking lists stay in use for two weeks after go-live. Offline mode is phase two, not in the pilot. To settle today: who is the support contact on pilot day.",
+ "callKind": "project",
+ "profile": {
+  "userName": "Dan"
+ },
+ "lines": [
+  {
+   "id": "l1",
+   "t": 7200,
+   "side": "me",
+   "text": "Morning all. Can everyone hear me? Right, quick round. Tobias, do you want to start?"
+  },
+  {
+   "id": "l2",
+   "t": 14779,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "Yeah, hi. So the stock sync is, um, it's been working in the test environment since Thursday."
+  },
+  {
+   "id": "l3",
+   "t": 18977,
+   "side": "me",
+   "text": "Nice. Any errors, or is it clean?"
+  },
+  {
+   "id": "l4",
+   "t": 28154,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "Mostly clean. A few duplicates, I fixed those. Oh, and the scanners came, all sixty are on the shelf."
+  },
+  {
+   "id": "l5",
+   "t": 33590,
+   "side": "me",
+   "text": "Sixty? I've got forty-five for now, and the rest on the tenth."
+  },
+  {
+   "id": "l6",
+   "t": 40205,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "Oh. Hm, yes, forty-five. I read that off the order, not the boxes. Sorry."
+  },
+  {
+   "id": "l7",
+   "t": 45339,
+   "side": "me",
+   "text": "No worries. Moira, how are things at the depot?"
+  },
+  {
+   "id": "l8",
+   "t": 54692,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "Busy, busy. The shelves are labelled, mostly. Remind me, is the pilot only at Harrowby, or all of us?"
+  },
+  {
+   "id": "l9",
+   "t": 58784,
+   "side": "me",
+   "text": "Only at Harrowby, on the fourteenth of March."
+  },
+  {
+   "id": "l10",
+   "t": 68235,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "Good, that's what I told the shift leads. One thing, the handhelds dropped the wifi twice in the cold room yesterday."
+  },
+  {
+   "id": "l11",
+   "t": 75825,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "Hm, yeah. Anyway, the daily stock report, I've got a first draft of that one."
+  },
+  {
+   "id": "l12",
+   "t": 81194,
+   "side": "me",
+   "text": "Hold on, the cold room first. Who can look at that wifi?"
+  },
+  {
+   "id": "l13",
+   "t": 87742,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "I can ask our IT guy. I think he's in, I'd have to look."
+  },
+  {
+   "id": "l14",
+   "t": 92429,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "I should probably be on that call too."
+  },
+  {
+   "id": "l15",
+   "t": 99055,
+   "side": "me",
+   "text": "And by when, Moira? It has to be well before the pilot."
+  },
+  {
+   "id": "l16",
+   "t": 103080,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "Say, Monday? I'll tell you what he finds."
+  },
+  {
+   "id": "l17",
+   "t": 106004,
+   "side": "me",
+   "text": "Perfect. Okay, Anjali, training."
+  },
+  {
+   "id": "l18",
+   "t": 112767,
+   "side": "them",
+   "speaker": "Anjali",
+   "text": "So, two sessions, as planned, and everyone is signed up, that's eighteen people."
+  },
+  {
+   "id": "l19",
+   "t": 116929,
+   "side": "me",
+   "text": "Eighteen? I have twenty-four on my list. Who's missing?"
+  },
+  {
+   "id": "l20",
+   "t": 121890,
+   "side": "them",
+   "speaker": "Anjali",
+   "text": "Ah. Night shift, I think. They never answer emails, honestly."
+  },
+  {
+   "id": "l21",
+   "t": 128030,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "They don't, no. You have to put a paper on the door."
+  },
+  {
+   "id": "l22",
+   "t": 134969,
+   "side": "me",
+   "text": "Anjali, can you take that with Moira, and have the names by Friday?"
+  },
+  {
+   "id": "l23",
+   "t": 138167,
+   "side": "them",
+   "speaker": "Anjali",
+   "text": "Friday, okay. I'll make the paper."
+  },
+  {
+   "id": "l24",
+   "t": 176784,
+   "side": "them",
+   "speaker": "Anjali",
+   "text": "Ha, is that your dog, Tobias?"
+  },
+  {
+   "id": "l25",
+   "t": 181200,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "Yes, sorry, the postman's here. One second."
+  },
+  {
+   "id": "l26",
+   "t": 186415,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "Ours does the same. What breed is it?"
+  },
+  {
+   "id": "l27",
+   "t": 190169,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "Some kind of terrier, nobody really knows."
+  },
+  {
+   "id": "l28",
+   "t": 222002,
+   "side": "me",
+   "text": "Right, back to it. Money, that's me. We've spent thirty-four thousand of the fifty-two."
+  },
+  {
+   "id": "l29",
+   "t": 226974,
+   "side": "me",
+   "text": "Sorry, thirty-one. I was reading the wrong row."
+  },
+  {
+   "id": "l30",
+   "t": 233145,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "And if the whole thing falls over on day one, what do we do?"
+  },
+  {
+   "id": "l31",
+   "t": 240115,
+   "side": "me",
+   "text": "We keep the paper picking lists for two weeks, so there's always a way back."
+  },
+  {
+   "id": "l32",
+   "t": 247504,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "Good, that calms me down. And do the scanners work offline? My manager keeps asking."
+  },
+  {
+   "id": "l33",
+   "t": 252652,
+   "side": "me",
+   "text": "Not in the pilot. Offline is phase two."
+  },
+  {
+   "id": "l34",
+   "t": 260519,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "That reminds me, the label printers. We're nearly out of rolls, someone needs to order them this week."
+  },
+  {
+   "id": "l35",
+   "t": 263865,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "True. Yeah, we really should."
+  },
+  {
+   "id": "l36",
+   "t": 269150,
+   "side": "me",
+   "text": "So who orders the rolls? Moira, could your team?"
+  },
+  {
+   "id": "l37",
+   "t": 272214,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "Fine, put me down for it."
+  },
+  {
+   "id": "l38",
+   "t": 310697,
+   "side": "them",
+   "speaker": "Anjali",
+   "text": "Tobias, did you get my slides?"
+  },
+  {
+   "id": "l39",
+   "t": 316119,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "Got them. Slide six has the old logo, I think."
+  },
+  {
+   "id": "l40",
+   "t": 347000,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "Before I forget, go-live for everyone is the end of April. That's what I've put in the rota."
+  },
+  {
+   "id": "l41",
+   "t": 352140,
+   "side": "me",
+   "text": "No, it's the twenty-eighth of March. Does that break the rota?"
+  },
+  {
+   "id": "l42",
+   "t": 358079,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "Ooh. Hm. It's school holidays that week, half my people are off."
+  },
+  {
+   "id": "l43",
+   "t": 367097,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "We could do the smaller depots later, maybe. Don't know. I've got another call in five, by the way."
+  },
+  {
+   "id": "l44",
+   "t": 373894,
+   "side": "me",
+   "text": "Before you run, that week needs a decision. Moira, can you send me the staff numbers?"
+  },
+  {
+   "id": "l45",
+   "t": 377310,
+   "side": "them",
+   "speaker": "Moira",
+   "text": "Tomorrow morning. Right, is that everything?"
+  },
+  {
+   "id": "l46",
+   "t": 382285,
+   "side": "me",
+   "text": "One more. On pilot day, who do people call?"
+  },
+  {
+   "id": "l47",
+   "t": 386539,
+   "side": "them",
+   "speaker": "Tobias",
+   "text": "Me. I'll be there from seven."
+  },
+  {
+   "id": "l48",
+   "t": 389332,
+   "side": "me",
+   "text": "Great. Thanks, all of you."
+  }
+ ],
+ "moments": [
+  {
+   "id": "m1",
+   "afterLine": "l4",
+   "kind": "check",
+   "mustMention": [
+    "45",
+    "10 March"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m2",
+   "afterLine": "l8",
+   "kind": "answer",
+   "mustMention": [
+    "Harrowby",
+    "only"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m3",
+   "afterLine": "l11",
+   "kind": "prompt",
+   "mustMention": [
+    "cold room"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "risk",
+    "unanswered"
+   ]
+  },
+  {
+   "id": "m4",
+   "afterLine": "l14",
+   "kind": "prompt",
+   "mustMention": [
+    "cold room"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "no-date"
+   ]
+  },
+  {
+   "id": "m5",
+   "afterLine": "l18",
+   "kind": "check",
+   "mustMention": [
+    "24"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m6",
+   "afterLine": "l21",
+   "kind": "prompt",
+   "mustMention": [
+    "night shift"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "no-owner"
+   ]
+  },
+  {
+   "id": "m7",
+   "afterLine": "l28",
+   "kind": "check",
+   "mustMention": [
+    "31,000"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m8",
+   "afterLine": "l30",
+   "kind": "answer",
+   "mustMention": [
+    "paper",
+    "two weeks"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m9",
+   "afterLine": "l32",
+   "kind": "answer",
+   "mustMention": [
+    "phase two"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m10",
+   "afterLine": "l35",
+   "kind": "prompt",
+   "mustMention": [
+    "rolls"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "no-owner"
+   ]
+  },
+  {
+   "id": "m11",
+   "afterLine": "l40",
+   "kind": "check",
+   "mustMention": [
+    "28 March"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m12",
+   "afterLine": "l43",
+   "kind": "prompt",
+   "mustMention": [
+    "staff",
+    "go-live"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "risk",
+    "unanswered"
+   ]
+  },
+  {
+   "id": "m13",
+   "afterLine": "l45",
+   "kind": "prompt",
+   "mustMention": [
+    "support contact"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "agenda"
+   ]
+  }
+ ],
+ "silent": [
+  {
+   "fromLine": "l24",
+   "toLine": "l27"
+  },
+  {
+   "fromLine": "l38",
+   "toLine": "l39"
+  }
+ ],
+ "memoryChecks": [
+  {
+   "atLine": "l48",
+   "mustContain": [
+    "rolls",
+    "Friday",
+    "Tobias",
+    "Monday"
+   ]
+  }
+ ],
+ "script": [
+  {
+   "role": "digest",
+   "whenLastLine": "start",
+   "reply": "{\"roster\":[{\"name\":\"Moira Tench\",\"side\":\"them\",\"role\":\"operations lead at the client\"},{\"name\":\"Tobias Quill\",\"side\":\"them\",\"role\":\"developer\"},{\"name\":\"Anjali Voss\",\"side\":\"them\",\"role\":\"trainer\"}],\"agenda\":[\"status by person\",\"budget\",\"support contact on pilot day\"],\"facts\":[{\"text\":\"Pilot is 14 March at Harrowby depot only\",\"src\":\"brief\"},{\"text\":\"Go-live at all 3 depots is 28 March\",\"src\":\"brief\"},{\"text\":\"45 of 60 scanners in the first delivery, the last 15 on 10 March\",\"src\":\"brief\"},{\"text\":\"24 staff to train in 2 sessions\",\"src\":\"brief\"},{\"text\":\"Spent $31,000 of $52,000\",\"src\":\"brief\"},{\"text\":\"Paper picking lists stay for two weeks after go-live\",\"src\":\"brief\"},{\"text\":\"Offline mode is phase two\",\"src\":\"brief\"}],\"likelyQuestions\":[\"What do we do if the system fails on day one?\",\"Do the scanners work offline?\"],\"chunks\":[\"Status notes, 5 March. Dan runs the scanner project for Pellwick Pantry, a food distributor with 3 depots. Pilot: 14 March, Harrowby depot only. Go-live at all 3 depots: 28 March. Scanners: 60 ordered, 45 in the first delivery, the last 15 come on 10 March. Training: 24 staff in 2 sessions. Budget: $52,000, spent so far $31,000. Fallback: paper picking lists stay in use for two weeks after go-live. Offline mode is phase two, not in the pilot. To settle today: who is the support contact on pilot day.\"]}",
+   "ms": 1800
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l4",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: Plan has 45 delivered so far; the last 15 come on 10 March.\nWHY: Stated count differs from the delivery plan.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l8",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: The pilot is at Harrowby depot only.\nWHY: Direct question; the scope is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l11",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Nobody took up the cold room wifi drops. Ask who will check.\nWHY: A risk was mentioned and passed over.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l14",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: The cold room check has no date yet. Ask Moira for one.\nWHY: Task has an owner but no date.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l16",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Moira\",\"what\":\"get IT to check the cold room wifi\",\"due\":\"Monday\",\"at\":103080,\"status\":\"open\"}],\"numbers\":[{\"what\":\"scanners delivered\",\"value\":\"45\",\"at\":103080}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l18",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: The plan has 24 staff to train; only eighteen are signed up.\nWHY: The sign-up count is below the plan.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l21",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Nobody has taken the night shift sign-up yet. Ask who, and by when.\nWHY: A gap with no owner and no date.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l23",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Anjali\",\"what\":\"sign up the night shift for training\",\"due\":\"Friday\",\"at\":138167,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l24",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l25",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l26",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l27",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l28",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: Your notes say $31,000 spent of $52,000, not thirty-four.\nWHY: Your own figure differs from the notes.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l30",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Paper picking lists stay in use for two weeks after go-live.\nWHY: Direct question; the fallback is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l32",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Offline mode is phase two; it is not in the pilot.\nWHY: Direct question; scope is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l35",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: The label rolls have no owner yet. Ask who orders them.\nWHY: Task agreed, nobody named.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l37",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Moira\",\"what\":\"order label rolls\",\"due\":\"this week\",\"at\":272214,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l38",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l39",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l40",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: The plan has go-live at all 3 depots on 28 March, not April.\nWHY: Moira's date is a month later than the plan.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l43",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Half of Moira's staff are off at go-live. Agree the next step.\nWHY: A risk to the go-live date with no decision.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l45",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Not covered yet: who is the support contact on pilot day.\nWHY: Planned point, and the call is ending.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l45",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Moira\",\"what\":\"send staff numbers for go-live week\",\"due\":\"tomorrow morning\",\"at\":377310,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l47",
+   "reply": "{\"add\":{\"decisions\":[{\"text\":\"Tobias is the support contact on pilot day\",\"at\":386539}]}}",
+   "ms": 700
+  },
+  {
+   "role": "ask",
+   "whenLastLine": "l48",
+   "reply": "Moira gets IT to check the cold room wifi by Monday, orders label rolls this week, and sends staff numbers tomorrow morning.",
+   "ms": 1200,
+   "q": "What did Moira take on?"
+  }
+ ]
+}

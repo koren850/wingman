@@ -26,7 +26,7 @@ import {
   type Golden,
   type TimelineCard,
 } from "../qa/grade-golden.ts";
-import { GoldenSchema, TYPES } from "../qa/golden-schema.ts";
+import { GoldenSchema, KIND_TYPES, TYPES } from "../qa/golden-schema.ts";
 import { loadSplit, checkTestLock, checkLock, readSplitFiles, lockHash } from "../qa/golden-load.ts";
 import { denylistHits } from "../qa/denylist.ts";
 import { buildAll, MEETINGS } from "../qa/golden-build.ts";
@@ -252,6 +252,19 @@ test("memory oracle: the scripted memory patches, applied in order, pass every m
 });
 
 // ---------------------------------------------------------------- the files
+test("the newer kinds of call each have an English and a Hebrew dev meeting, played with that kind chosen", () => {
+  for (const t of KIND_TYPES) {
+    const of = allRaw().filter((g) => g.type === t);
+    assert.deepEqual(of.map((g) => g.lang).sort(), ["en", "he"], t);
+    for (const g of of) {
+      assert.equal(g.split, "dev", g.id);
+      assert.ok(g.callKind, `${g.id}: needs a kind: header`);
+      assert.ok(g.moments.length >= 10 && g.moments.filter((m) => m.direct).length >= 3, `${g.id}: too few moments`);
+      assert.ok(g.silent.length >= 2, `${g.id}: needs silent windows`);
+    }
+  }
+});
+
 test("every golden file validates against the schema, and the JSON on disk matches the sources", () => {
   const built = buildAll(false).golden;
   const disk = allRaw();

@@ -99,6 +99,7 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [91](#adr-91-what-an-install-does-once-after-an-update) | What an install does once after an update |
 | [92](#adr-92-an-answer-must-be-seen-belong-to-the-question-and-say-what-was-expected) | An answer must be seen, belong to the question and say what was expected |
 | [93](#adr-93-no-reminders-from-the-call-memory-during-a-call) | No reminders from the call memory during a call |
+| [110](#adr-110-more-kinds-of-call-and-limits-for-hiring) | More kinds of call, and limits for hiring |
 
 ---
 
@@ -1442,3 +1443,17 @@ Date: 2026-12-26
 **Alternatives.** Go back to reminders at any time in the call (7 useful cards for 45 useless ones). Ask the model again whether an item is still open (one more call for each card, and nobody waits for it).
 
 **Consequences.** Replayed on that recording with the v0.0.1 code, 84 cards become 79, precision goes from 19.0 to 20.3 percent, recall stays 5.5 percent, and no useful card is lost. Open questions and promises are still under **Context**, in the summary and in the follow-up draft. A promise that was really forgotten gets no card in the call.
+
+## ADR 110: More kinds of call, and limits for hiring
+
+Date: 2026-12-26
+
+**Context.** Wingman knew eight kinds of call. A status meeting with a client, a presentation, a one-to-one and a hiring interview had no kind of their own, so they got the rules of a client or a team call. The same call-specific texts were kept in four places. A user could not choose the kind while preparing a meeting.
+
+**Decision.** (1) New kinds: `project`, `present`, `one2one` and `hiring`. `personal` now means a private call. (2) One list (`app/shared/callkinds.js`) holds the kinds, the summary headings, the suggested points and which kinds get a follow-up email. The engine and the windows read it. (3) The meeting form has a kind. What the user chooses wins over every guess, also in Prepare. (4) `hiring` and `interview` are set only by the user, never by the model. (5) In a hiring call the user is the interviewer. The rules tell the model not to score, rank or judge the candidate, not to say who to hire, and not to raise age, family, health, religion or origin. The summary follows the same rules, and there is no follow-up email. (6) A custom mode whose id is now a built-in kind is kept as `my-<id>`.
+
+**Why.** What helps depends on the meeting: a missing owner matters in a status meeting, and a card about it in a private call is noise. A wrong guess of `hiring` would change what is written about a person, so a person must choose it.
+
+**Alternatives.** One general set of rules for every call (too vague for a small model). Custom modes only (most people never write one). Leaving hiring out: people hold these calls anyway, and the rules of a client call have no limits on what is said about a candidate.
+
+**Consequences.** This does not change [ADR 35](#adr-35-scope-no-real-job-interviews-or-exams): Wingman is not for a candidate in a real interview or exam. The hiring limits are instructions to a model. No code check enforces them. Ten dev meetings cover the new kinds, consult included, with scripted replies. That proves the plumbing, not that the real model writes good cards for these kinds: that needs a recording. The dev set is larger, so a recording of it costs more.
