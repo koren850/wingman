@@ -1442,3 +1442,17 @@ Date: 2026-12-26
 **Alternatives.** Go back to reminders at any time in the call (7 useful cards for 45 useless ones). Ask the model again whether an item is still open (one more call for each card, and nobody waits for it).
 
 **Consequences.** Replayed on that recording with the v0.0.1 code, 84 cards become 79, precision goes from 19.0 to 20.3 percent, recall stays 5.5 percent, and no useful card is lost. Open questions and promises are still under **Context**, in the summary and in the follow-up draft. A promise that was really forgotten gets no card in the call.
+
+## ADR 94: A card quotes the user's own line behind it, and never says "not in your notes"
+
+Date: 2026-12-26
+
+**Context.** The guards check figures, dates, promises and "included". A plain claim ("card data never touches our servers") passes them, and the user cannot tell a card that comes from their notes from one the model made up. In a recording of 32 invented dev meetings, 258 different lines to say were labelled by hand: 60 say what the user's material says, 19 do so in part, 16 only repeat the other side, 39 have no support or go against the notes, 64 only offer to check or send something, 53 are questions and 7 are general knowledge.
+
+**Decision.** `support.ts` looks for one line of the user's own material (notes, files, prepared cards, profile, their own words in the call) that holds at least 70 percent of the content words of the claim, weighted by how rare they are, with every figure and without a "not" on one side only. The result is backed (with the line), missing, or no claim. A backed card carries the line (`backed` in the row), and the answer window shows it: "From your notes: ...". Missing shows nothing. No card is blocked, hidden or moved by this.
+
+**Why.** Measured on those labels, the limit chosen on half of the meetings: of 19 lines called backed, 16 are, 2 are in part and 1 is not (on the other half: 8 of 9). The line itself is shown because a part can be missing. "Missing" is wrong too often to show: 44 of 214 such lines are in the notes in other words, and about 90 more only offer to check something or ask. At the lowest limit tried (10 percent) it was still 23 of 156.
+
+**Alternatives.** A model call for each card (cost, and an answer that comes after the card was read). A lower limit (at 50 percent 24 backed lines are found instead of 16, but one label in four stands over a line that is only partly backed or not at all).
+
+**Consequences.** About a quarter of the backed lines get the label. No label means "not found", not "wrong". The labels come from one reader and few meetings, so the numbers are rough.

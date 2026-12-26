@@ -52,6 +52,7 @@ import { evidence, uncovered, whomOf } from "../grounding.ts";
 import { elsewhere } from "../coverage.ts";
 import { OWN_NAME, SOURCE_BREAK, ownHeadings } from "../headings.ts";
 import { guardGrounded } from "../guards.ts";
+import { backedBy } from "../support.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
 import { frameText } from "../frame.ts";
@@ -262,6 +263,7 @@ export function momentCard(
   const more = m.more.map(clean).filter((t) => t && same(t) && (!spoken || guardGrounded(t, ownMaterial(), `${o.question}\n${m.say}`).ok));
   const why = m.why && same(m.why) ? clean(m.why) : "";
   const label = pickLabel({ label: m.label, bankTitle: o.bankTitle, topic: st.m.mem.topic.now, say: m.say });
+  const backed = spoken ? backedBy(m.say, [...ownSources(), ...profileSources()], o.question) : undefined;
   const val = KIND[m.tag] === "fact" ? (m.val ?? valOfRef(m.ref)) : undefined;
   return {
     id: o.id,
@@ -282,6 +284,7 @@ export function momentCard(
     ...(m.conf ? { conf: m.conf } : {}),
     ...(m.fit === false ? { fit: false } : {}),
     ...(srcOfRef(m.ref) ? { src: srcOfRef(m.ref) } : {}),
+    ...(backed ? { backed } : {}),
     ...(o.ctx ? { ctx: { memV: o.ctx.memV, tokens: o.ctx.tokens, parts: o.ctx.parts } } : {}),
     ...(o.place?.placement ? { placement: o.place.placement } : {}),
     ...(o.place?.placementWhy ? { placementWhy: o.place.placementWhy } : {}),
@@ -363,8 +366,10 @@ function ownNames(texts: readonly string[]): string[] {
   const found = texts.filter((t) => t.includes("\n") || t.includes(":")).flatMap((t) => seen.get(t) ?? seen.set(t, ownHeadings(t, names)).get(t)!);
   return [...new Set(found)].map((n) => OWN_NAME + n);
 }
+/** What the profile says about the user and their business. It can back a plain claim ("we do hosting"); the guards of figures do not read it. */
+const profileSources = () => [getProfile().about, getProfile().business].filter(Boolean).map((text) => ({ from: "profile", text }));
 /** The same, with where each part comes from. */
-function ownSources(): { from: string; text: string }[] {
+function ownSources(): { from: string; name?: string; text: string }[] {
   const m = st.m.mem;
   const mine = transcript
     .slice(-80)
@@ -383,10 +388,7 @@ function ownSources(): { from: string; text: string }[] {
       contextNotes.filter((t) => !isCopy(t)),
     ),
     ...as("plan", [brief?.goal ?? "", planNotes, ...(brief?.mustCover ?? [])]),
-    ...as(
-      "background",
-      files.flatMap((f) => [f.name, f.text]),
-    ),
+    ...files.flatMap((f) => as("background", [f.name, f.text]).map((s) => ({ ...s, name: f.name }))),
     ...m.facts.filter((f) => f.src === "user" || (f.src === "brief" && !f.theirs && !isCopy(f.text))).map((f) => ({ from: `memory:${f.id}`, text: f.text })),
     ...as(
       "plan",
@@ -395,7 +397,9 @@ function ownSources(): { from: string; text: string }[] {
     ),
     // the title says what a card is about ("Hosting: from $50 per month")
     ...(bank ?? []).flatMap((c) =>
-      as(`prepared:${c.id}`, [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])]).map((s) => (c.title ? { ...s, text: `${c.title}: ${s.text}` } : s)),
+      as(`prepared:${c.id}`, [c.say, ...c.facts, c.en?.say ?? "", ...(c.en?.facts ?? [])]).map((s) =>
+        c.title ? { ...s, name: c.title, text: `${c.title}: ${s.text}` } : s,
+      ),
     ),
     ...as("you", mine),
   ];

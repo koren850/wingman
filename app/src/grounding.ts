@@ -172,7 +172,7 @@ function namesOf(s: string): string[][] {
 const NUMBER_WORD = [...DIGITS.keys()].join("|");
 const IN_WORDS = new RegExp(`(?<![\\p{L}\\p{N}])(${NUMBER_WORD})(?:[ ־-]ו?(${NUMBER_WORD}))?(?=\\s+\\p{L}|\\s*[.,;!?]|\\s*$)`, "giu");
 /** "five users" -> "5 users", "twenty-five" -> "25", "Five." -> "5.", so a number word can be compared. */
-const digitWords = (s: string) =>
+export const digitWords = (s: string) =>
   SPELLED.reduce((t, [re, to]) => t.replace(re, to), s).replace(IN_WORDS, (all, a: string, b?: string) => {
     const [x, y] = [a, b ?? ""].map((w) => Number(DIGITS.get(w.toLowerCase()) ?? 0)) as [number, number];
     if (!y) return String(x);
@@ -537,7 +537,7 @@ const alike = (a: string, b: string): boolean => {
   while (n < a.length && a[n] === b[n]) n++;
   return n >= 4 && n >= 0.6 * Math.max(a.length, b.length);
 };
-const sameWord = (a: string, b: string) => forms(a).some((x) => forms(b).some((y) => alike(x, y)));
+export const sameWord = (a: string, b: string) => forms(a).some((x) => forms(b).some((y) => alike(x, y)));
 const isTopic = (w: string) => [...forms(w), w.replace(/s$/, "")].some((f) => TOPIC.has(f));
 /** Do the two lists have a word in common, in any of its forms? */
 export const shareWord = (a: readonly string[], b: readonly string[]): boolean => a.some((x) => b.some((y) => sameWord(x, y)));
