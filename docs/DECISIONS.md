@@ -1442,3 +1442,17 @@ Date: 2026-12-26
 **Alternatives.** Go back to reminders at any time in the call (7 useful cards for 45 useless ones). Ask the model again whether an item is still open (one more call for each card, and nobody waits for it).
 
 **Consequences.** Replayed on that recording with the v0.0.1 code, 84 cards become 79, precision goes from 19.0 to 20.3 percent, recall stays 5.5 percent, and no useful card is lost. Open questions and promises are still under **Context**, in the summary and in the follow-up draft. A promise that was really forgotten gets no card in the call.
+
+## ADR 94: A card must change the next ten seconds
+
+Date: 2026-12-26
+
+**Context.** All 595 moment and observer replies of a recorded dev run were read next to their input by one reader. Of the 414 replies with a card, 197 were right and useful. The others: 55 empty ("I will check and come back"), 54 that should have been silent, 47 that repeated what was said or answered a question the user had already answered, 28 with a wrong or unsupported fact, 18 that answered for another person, 13 with a tag that lost the point, 2 that missed it. 90 lines had more than 12 words. `CONF: low` did not predict a wrong card: 7 percent of the low cards and 7 percent of the high ones held a wrong fact. The model used low for "the user has not decided yet". The old text also pulled two ways: "silence is the normal answer" and "a direct question left without a card costs too", with an order to write a card when nothing is known.
+
+**Decision.** The rules start with three steps: what is still open, is it for the user, and would the card change what the user says or does in the next 10 seconds. A question whose answer is not stated gets the nearest stated fact or the one question the answer depends on, else SKIP. This replaces the part of ADR 74 that asked for a card in every case. `CONF` says where the fact comes from: high when it is stated or common knowledge or the line only asks, low when a part is a guess. STALL is only for a commitment that nothing stated helps with; an offer that breaks a stated limit is a CHECK. A mode text may widen the steps, so the practice interview still coaches. Nine invented examples, four of them SKIP and three in Hebrew, show the shape.
+
+**Why.** An empty line under a direct question costs a glance and gives nothing: the user can say "I will check" alone. One test in words the model can apply works in every language and needs no word list.
+
+**Alternatives.** Filter empty lines in code (that needs word lists per language). Keep the order to always answer (it made the 55 empty cards).
+
+**Consequences.** The static rules grow by about 190 estimated tokens (cached). The recording no longer matches these prompts, so its numbers say nothing about them: a new recording or a side-by-side trial must. More direct questions may get no card, which lowers the count of answered questions while the answered ones should get better.
