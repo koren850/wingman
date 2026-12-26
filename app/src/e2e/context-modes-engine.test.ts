@@ -76,3 +76,16 @@ test("a custom mode from the pack changes the prompt rules and the card cap; lea
     ["pipeline"],
   );
 });
+
+test("a note typed during the call reaches the next question, also when the memory already started", async () => {
+  await e.reset();
+  const { runControlCommand } = await import("../engine/control.ts");
+  e.pm.reply({ role: "memory" }, "{}", { ms: 100 });
+  e.say("them", "Hello Dan, how are you today?");
+  await e.vc.advance(10_000);
+  runControlCommand("note Dana can approve up to 7300 without her manager");
+  e.say("them", "How much can Dana approve on her own?");
+  await e.vc.advance(5000);
+  const asked = e.pm.callsFor("moment").at(-1)!;
+  assert.match(JSON.stringify(asked), /Dana can approve up to 7300/);
+});

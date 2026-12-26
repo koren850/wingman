@@ -33,7 +33,7 @@ import { HealthSupervisor, CircuitBreaker } from "../health.ts";
 import { FrameTracker } from "../frame.ts";
 import { TipGate, type TimedLine } from "../tips.ts";
 import { SelfCheckGate } from "../selfcheck.ts";
-import { loadAttachments, meetingText, confirmAttachments, backgroundBlock, backgroundChunks } from "../attachments.ts";
+import { loadAttachments, meetingText, confirmAttachments, backgroundBlock, sharedFiles } from "../attachments.ts";
 import { Intake } from "../moments/intake.ts";
 import { MOMENT_RULES } from "../moments/prompt.ts";
 import { modeInstructions } from "../moments/modes.ts";
@@ -202,6 +202,8 @@ export const flowOn = S.flow.enabled && S.stt.speakers;
 export const flow = new FlowTracker();
 /** Background lines for the model: the plan's notes, then what the user types during the call. Grows during the call. */
 export const contextNotes: string[] = [];
+/** The ones typed during the call, oldest first (engine/control.ts keeps them short and few). */
+export const typedNotes: string[] = [];
 if (brief) contextNotes.push(...briefNotes(brief));
 export const attendees = attendeeNames(brief?.who); // first names from the prepared meeting, for naming voices from their introductions
 export const notesOn = S.notes.enabled && !noAi;
@@ -245,7 +247,8 @@ export const ctxBudgets = {
   moment: { ...wanted.moment, rawTail: Math.min(DEFAULT_BUDGETS.moment.rawTail, TUNING.memory.rawTailTokens) },
   observer: { ...wanted.observer, rawTail: Math.min(DEFAULT_BUDGETS.observer.rawTail, TUNING.memory.rawTailTokens) },
 };
-/** Block A of every v2 model call: the same bytes for every role, so the prompt cache hits. Background files become searchable chunks, not part of the prefix. */
+const files = sharedFiles(attachFiles);
+/** Block A of every v2 model call: the same bytes for every role, so the prompt cache hits. The files and the notes are not in it: build.ts places them. */
 export const sharedCtx: SharedContext = {
   profile: (() => {
     const P = getProfile(),
@@ -260,13 +263,12 @@ export const sharedCtx: SharedContext = {
   })(),
   houseStyle,
   bankIndex: bank.map((c) => `- ${c.id}: ${c.title}`).join("\n"),
-  filesWhole: true,
+  ...files,
+  notes: typedNotes, // the live list: the memory is filled from the notes once, so without this a note typed later reached no card
+  // `contextNotes` here would also bring back plan notes that the memory cut (over 300 characters) or reworded. It changes recorded prompts: do it with a new recording.
   digest: {
-    roster: [],
-    agenda: [],
-    facts: [],
+    ...files.digest,
     // from Prepare. Read once, before the first model call, so block A keeps the same bytes. Drafts are never proof of a figure (ownMaterial skips them).
     likelyQuestions: prepared?.likelyQuestions ?? [],
-    chunks: backgroundChunks(attachFiles),
   },
 };
