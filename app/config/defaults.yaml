@@ -119,14 +119,6 @@ audio:
     filterThreshold: 0.8 # share of the "me" line's words found in a client line = echo (lines under 3 words are never dropped)
     filterDelayMs: 700 # "me" lines wait this long so the matching client line can arrive first
 
-# ---- Fact cards (a known client or domain is mentioned) ----
-facts:
-  enabled: true # needs the snapshot file below; without it fact cards are simply off
-  file: data/private/entities.json # (kept in the Wingman data folder as entities.json) a snapshot of known clients and domains, built before the call (git-ignored)
-  sslWarnDays: 30 # SSL expiring within this many days is flagged on the card
-  minAliasLen: 4 # client name variants shorter than this (letters) never match (avoids false hits)
-  proposeClient: true # first client spotted when no Plan names one: "looks like X, press y" adds it to the AI notes
-
 # ---- Live notes (key things said, every ~30 s) ----
 notes:
   enabled: true # false = no live notes

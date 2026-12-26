@@ -6,7 +6,7 @@
 // the tray IPC contract is at the top of engine/control.ts. State is module-level on purpose (one call per process); everything async checks `shuttingDown`.
 // Safety and cost: audio is sent for transcription only once listening has started (`consented`): at call start by default, or after "Start listening" when privacy.requireConsentAck is on (ADR 29); AI text passes guards.ts; budget.maxUsdPerCall caps model jobs.
 import { st } from "./engine/state.ts";
-import { fileArg, noAi, CONTROL, log, sup, brief, spotter, snapshot, bank, discard, S, ECHO, UI_LANG, interview } from "./engine/boot.ts";
+import { fileArg, noAi, CONTROL, log, sup, brief, bank, discard, S, ECHO, UI_LANG, interview } from "./engine/boot.ts";
 import { ht } from "./htext.ts";
 import { transition } from "./engine/phase.ts";
 import { status, health, healthClear, safe } from "./engine/out.ts";
@@ -53,11 +53,6 @@ function printStartup() {
     console.log(
       `Brief loaded: ${[brief.who, brief.goal].filter(Boolean).join(" · ") || "(notes only)"}${brief.mustCover?.length ? ` · must cover: ${brief.mustCover.join(", ")}` : ""}`,
     );
-  console.log(
-    spotter
-      ? `Fact cards: ${spotter.size.clients} clients, ${spotter.size.domains} domains (snapshot ${snapshot?.generatedAt?.slice(0, 10) ?? "?"})`
-      : "Fact cards: off (no snapshot at facts.file)",
-  );
 }
 function printBanner() {
   console.log(
@@ -70,7 +65,7 @@ function printBanner() {
         : `Help engine: Classic (Live reading is off ${interview ? "in a practice interview" : "with --no-ai"}).`,
     );
   console.log(
-    `Cards also go to ${log.dir}/cards.jsonl (run "pnpm overlay" for the second-screen window). Keys: Enter = start listening (when waiting) · q = Quiet mode · a = ask Wingman · n = add a note for the AI · y = confirm the proposed client · Ctrl+C = stop.`,
+    `Cards also go to ${log.dir}/cards.jsonl (run "pnpm overlay" for the second-screen window). Keys: Enter = start listening (when waiting) · q = Quiet mode · a = ask Wingman · n = add a note for the AI · Ctrl+C = stop.`,
   );
   console.log(`Speakers mode: ${ECHO.mode} (audio.echo.mode; "filter" is best with headphones) · capture box ${S.capture.enabled ? "on" : "off"}`);
 }

@@ -196,7 +196,7 @@ function clearCards() {
   emptyCheck();
 }
 
-/** Client and fact cards, AI notes and captured details: what was taken from the call and stays beside the answers. */
+/** Side cards, AI notes and captured details: what was taken from the call and stays beside the answers. */
 function clearPanels() {
   for (const v of sides.values()) v.remove();
   sides.clear();
@@ -360,7 +360,7 @@ function setLayout(l) {
   layoutRoles();
   drawKeys();
 }
-/** Number of things behind the More strip: checklist, tips, client/fact cards, AI notes, captured details. */
+/** Number of things behind the More strip: checklist, tips, side cards, AI notes, captured details. */
 const moreCount = () => (ui.frame ? 1 : 0) + tipEls.size + sides.size + notes.length + caps.size;
 function updateMore() {
   const n = moreCount();

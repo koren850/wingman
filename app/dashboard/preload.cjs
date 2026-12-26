@@ -39,7 +39,6 @@ contextBridge.exposeInMainWorld("wingman", {
   consent: () => ipcRenderer.invoke("call:cmd", "consent"),
   quiet: (on) => ipcRenderer.invoke("call:cmd", "quiet", !!on),
   hideAll: (on) => ipcRenderer.invoke("call:cmd", "hideAll", !!on),
-  confirmClient: () => ipcRenderer.invoke("call:cmd", "client"),
   note: (text) => ipcRenderer.invoke("call:cmd", "note", String(text)),
   speaker: (spk, name) => ipcRenderer.invoke("call:cmd", "speaker", { spk: Number(spk), name: String(name) }),
   ask: (text) => ipcRenderer.invoke("call:cmd", "ask", String(text)),

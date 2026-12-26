@@ -11,7 +11,7 @@ import { connect } from "node:net";
 import { safe, health, healthClear, status } from "./out.ts";
 import { lifecycle } from "./lifecycle.ts";
 import { st } from "./state.ts";
-import { nameSpeaker, confirmClient, clientProposed } from "./side.ts";
+import { nameSpeaker } from "./side.ts";
 import { armAsk, askTyped } from "./me.ts";
 import { catchMeUp } from "./askcall.ts";
 import { setCallMode } from "./coach.ts";
@@ -19,7 +19,7 @@ import { ORPHAN_IDLE_MIN, log, contextNotes, UI_LANG } from "./boot.ts";
 import { ht } from "../htext.ts";
 import { eventError } from "../errtext.ts";
 
-// Single-key input (terminal mode only; with WINGMAN_CONTROL the tray uses stdin lines instead): Enter = consent, q = quiet, a = ask, n = note, y = confirm client, Ctrl+C = stop.
+// Single-key input (terminal mode only; with WINGMAN_CONTROL the tray uses stdin lines instead): Enter = consent, q = quiet, a = ask, n = note, Ctrl+C = stop.
 let keyWaiter: ((k: string) => void) | undefined;
 export function setupKeys(onEnter: () => void) {
   if (!process.stdin.isTTY) return;
@@ -39,10 +39,6 @@ export function setupKeys(onEnter: () => void) {
       }
       if (noteBuf !== undefined) {
         noteKey(ch);
-        continue;
-      }
-      if ((ch === "y" || ch === "Y") && clientProposed()) {
-        confirmClient();
         continue;
       }
       if (ch === "a" || ch === "A") {
@@ -159,7 +155,6 @@ export function runControlCommand(line: string, onConsent?: () => void) {
   else if (cmd === "quiet") toggleQuiet(rest[0] === "on" ? true : rest[0] === "off" ? false : undefined);
   else if (cmd === "hide")
     log.write("cards", { type: "hide", on: rest[0] === "on", req: Number(rest[1]) || 0 }); // "Hide all meeting content": the answer window closes or comes back (overlay/main.cjs)
-  else if (cmd === "client") confirmClient();
   else if (cmd === "ask") {
     const q = rest.join(" ").trim();
     if (q) askTyped(q);

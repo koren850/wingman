@@ -31,18 +31,16 @@ test("menu status, notifications and questions follow the interface language", a
     askArmed: true,
     askUntil: 9000,
     notes: 2,
-    client: "Dana",
     overlayDown: "one-screen",
   };
   const he = lib.view(s, 1000, "he"),
     en = lib.view(s, 1000);
   assert.ok(HEB.test(he.statusLine) && !english(he.statusLine), he.statusLine);
   assert.ok(he.healthLines.every((l: string) => HEB.test(l)));
-  assert.match(en.statusLine, /^Listening for your question · 8 s left · Practice call \(pretend caller\) · Listening · Dana · 2 notes$/);
+  assert.match(en.statusLine, /^Listening for your question · 8 s left · Practice call \(pretend caller\) · Listening · 2 notes$/);
   const before = lib.initialState();
   for (const m of [
     { ev: "waiting" },
-    { ev: "propose" },
     { ev: "overlay", reason: "one-screen" },
     { ev: "overlay" },
     { ev: "summary", ok: true },
@@ -50,7 +48,7 @@ test("menu status, notifications and questions follow the interface language", a
     { ev: "summary", background: true },
     { ev: "off", reasons: ["stt"] },
   ]) {
-    const [n] = lib.notifications(before, { ...before, proposed: "Dana" }, m, "he");
+    const [n] = lib.notifications(before, before, m, "he");
     assert.ok(HEB.test(n.title) && HEB.test(n.body) && !english(n.body), JSON.stringify(n));
   }
   assert.equal(lib.notifications(before, before, { ev: "summary", ok: true }, "he")[0].kind, "summary", "the click on it opens the summary in any language");

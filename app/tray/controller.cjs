@@ -12,14 +12,14 @@ const { tt } = require("./menu-text.cjs");
 const running = require("../shared/running-call.cjs");
 
 /** The complete list of things that can ever be written to a call's stdin. Notes are cleaned and capped before they get here. */
-const COMMANDS = Object.freeze(["consent", "quiet on", "quiet off", "client", "ask", "recap", "stop", "stop-delete", "stop-no-summary", "skip-summary"]);
+const COMMANDS = Object.freeze(["consent", "quiet on", "quiet off", "ask", "recap", "stop", "stop-delete", "stop-no-summary", "skip-summary"]);
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
  * runningFile? (shared/running-call.cjs), callEnded?(id), notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, platform?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
  * State lives in lib.reduce; every change calls onChange so the tray and window can redraw. Only one call child at a time.
  * @param {any} o Options as listed above.
- * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, confirmClient, note, ask, speaker, mode,
+ * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, note, ask, speaker, mode,
  *   stop, stopDelete, stopNoSummary, skipSummary, briefSaved, briefCleared, boot, refreshPlans, runDoctor, adopt, shutdown, logLine.
  */
 const QUIT_GRACE_MS = 3000; // quit: a call asked to stop longer ago than this and still alive is killed at once
@@ -574,8 +574,6 @@ function createController(o) {
     askWingman: () => liveKey("ask"),
     /** "Catch me up" (Ctrl+Opt+U, `wingman recap`): the engine writes the five-line recap sheet. Only while the call is live. */
     recap: () => liveKey("recap"),
-    /** Confirms the client Wingman has proposed. False when nothing is proposed or one is already confirmed. */
-    confirmClient: () => !!slot.child && !!state.proposed && !state.client && send("client"),
     /** Adds a note (cleaned, at most 300 characters) to the live call. */
     note: (text) => {
       const t = lib.cleanText(text, 300);

@@ -76,9 +76,8 @@ The tray app starts one call at a time through the controller, which runs `call.
 | Assist | `assist.ts` | Answers questions the user asks out loud (`assist.answerMe`) or after the Ctrl+Opt+A key. Local cues first, then one tiny classifier call only if unsure. |
 | Frame | `frame.ts` | It has no model call. The call memory (`session/`) learns what a call is about, and the call kinds are listed once in `session/types.ts`. What stays in `frame.ts` is pure: the `Frame` shape that tips, the summary and old call folders still read, its parser and stability rules, and `isAgencyTopic(text, kind)`, which takes the kind from its caller (no module-level state). |
 | Speakers and flow | `speakers.ts`, `flow.ts` | The speech provider tells the other side's voices apart (`stt.speakers`); `speakers.ts` gives them call-local numbers and names (from introductions, a prepared meeting's attendees, or `wingman speaker`). `flow.ts` (`FlowTracker`) notices when several of them talk among themselves (a muted line, answer cards wait) and when someone turns to the user (an alert). Setting `flow.enabled`. Renaming a voice relabels the earlier lines. Nothing is kept across calls. |
-| Practice and mock-interview mode (kind `interview`) | `brief.ts`, `run.ts`, `guards.ts` | A prepared meeting of kind `interview` switches to practice coaching: a mock interview with suggested answers in your own words, built from your own notes. Not for live use in a real interview. The meeting's own cards (note `Prepared cards: <file.yaml>`, bank format, one file per meeting) replace the bank. No Buy time lines, no card limit, every question gets an answer built from the background notes. The guard blocks a salary figure and a tool that the notes never mention (`guardInterview`). No fact cards and no self-check cards. Tips follow the normal settings. |
+| Practice and mock-interview mode (kind `interview`) | `brief.ts`, `run.ts`, `guards.ts` | A prepared meeting of kind `interview` switches to practice coaching: a mock interview with suggested answers in your own words, built from your own notes. Not for live use in a real interview. The meeting's own cards (note `Prepared cards: <file.yaml>`, bank format, one file per meeting) replace the bank. No Buy time lines, no card limit, every question gets an answer built from the background notes. The guard blocks a salary figure and a tool that the notes never mention (`guardInterview`). No self-check cards. Tips follow the normal settings. |
 | Tips and notes | `tips.ts`, `notes.ts`, `brief.ts` | At most one small tip every two minutes (AI or local: "you talk more than 75 percent"). Live notes every 30 s. Must-cover reminders from the Plan. |
-| Fact cards | `entities.ts`, `facts-check.ts` | Matches client and domain names in the call against a local snapshot (`entities.json` in the data folder). No network lookup during a call. Off in practice and prep mode. |
 | Capture | `capture.ts` | Finds phone numbers, emails and domains, including spoken Hebrew digit words. |
 | Summary | `summary.ts`, `summary-email.ts`, `summary-wrapup.ts` | When a call ends: one model call over the call memory and the last lines (`summary-wrapup.ts`), or over the saved transcript (`summary.ts`) when there is no memory. A stretch the speech service never heard is named to the model. Writes `summary.json` (summary, decisions, next steps, open questions, follow-up email draft). The email passes through the guards, so prices, dates and promises become `[להשלים: ...]`. |
 | Reliability rules | `audio.ts`, `engine/shutdown.ts`, `engine/strays.ts`, `engine/control.ts`, `providers/stt/channel.ts` | Every spawned audio source is watched, also while down. Stop writes `endedAt` and phase `ended` first. Stray errors are logged, never fatal before the 16 s guard. The stdin reader starts first; `stop` runs at once. STT events are wired before the sockets open. The STT channel goes back to the primary after 60 s. Speaker numbers restart per STT connection (`SpeakerBook.rebase`). One shutdown deadline (`engine/shutdown-deadline.ts`) is counted from the start of shutdown. See ADR 50. |
@@ -190,7 +189,7 @@ The capybara logo with a yuzu on its head, icons and the build script. `scripts/
 | Moment engine glue | `moments.ts` (context, scheduler, cards, usage rows, routing, seed), `moments-observer.ts` (the observer path), `cards-v2.ts`, `memory.ts` (the memory loop) |
 | Cards out | `cards.ts` |
 | The user's own words | `me.ts`, `askcall.ts` (ask the call, Catch me up), `selfcheck.ts` |
-| Side jobs | `side.ts` (fact cards, live notes, reminders, capture box), `coach.ts` (tips, call mode, memory flush), `degrade.ts` (health tick, AI pause) |
+| Side jobs | `side.ts` (live notes, reminders, capture box), `coach.ts` (tips, call mode, memory flush), `degrade.ts` (health tick, AI pause) |
 
 ### Dependency rules
 
@@ -349,7 +348,7 @@ Other lifecycle rules: Stop and delete asks first (Cancel is the default); Quit 
 
 ## Files on disk
 
-The data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPDATA%\Wingman\` on Windows (override: `WINGMAN_DATA_DIR`; `WINGMAN_CALLS_DIR` and `WINGMAN_BRIEFS_DIR` still work). It holds `calls/`, `briefs/` (prepared meetings in `briefs/plans/<id>/`) and `entities.json`. It is outside the repo. Older versions kept these in `calls/` and `data/private/` inside the app folder; a one-time migration copies them (never moves). Settings, keys, profile and pack stay in `~/.config/wingman`.
+The data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPDATA%\Wingman\` on Windows (override: `WINGMAN_DATA_DIR`; `WINGMAN_CALLS_DIR` and `WINGMAN_BRIEFS_DIR` still work). It holds `calls/` and `briefs/` (prepared meetings in `briefs/plans/<id>/`). It is outside the repo. Older versions kept these in `calls/` and `data/private/` inside the app folder; a one-time migration copies them (never moves). Settings, keys, profile and pack stay in `~/.config/wingman`.
 
 Per call, in `<data folder>/calls/<ulid>/` (owner-only, umask 077; audio is never saved):
 
@@ -378,7 +377,7 @@ Outside the call folders:
 | `<data folder>/calls/tray.log` | Menu-bar app log: status lines only, no call content. |
 | `app/data/example-pack/` (`bank.yaml`, `bank.en.yaml`, `house-style.md`, `keyterms.txt`, `topics.txt`) | The example pack: answer bank, tone rules, speech hints and topic words. It is opt-in: only the practice call, the demo and tests use it, and it never fills a file that a user's pack lacks. A user with no pack has no prepared cards ([ADR 72](DECISIONS.md#adr-72-the-example-pack-is-opt-in)). |
 | `~/.config/wingman/profile.yaml` | Your profile: name, spellings, how to address you, your business. Never in the repo. |
-| `<data folder>/briefs/`, `<data folder>/entities.json` | Saved prepared meetings with their background files (and `digest.json`), and the optional client snapshot. |
+| `<data folder>/briefs/` | Saved prepared meetings with their background files (and `digest.json`). |
 | `<data folder>/people.json`, `<data folder>/learn.json` | What is remembered about people from earlier calls, and counts learned from your ratings. |
 | `<data folder>/running-call.json` | The process and call id of the running call, for an app that is opened after a crash. Removed when the call has ended. |
 | `<data folder>/.last-run.json` | What the app already did once on this install (see `tray/upgrade.cjs`). |

@@ -411,7 +411,7 @@ test("cli: app not running -> exit 3 with a hint, and nothing is opened", async 
       WINGMAN_BRIEFS_DIR: join(dir, "b"),
       WINGMAN_USER_SETTINGS: join(dir, "s.yaml"),
     };
-    for (const argv of [["start"], ["stop"], ["ask", "hi"], ["note", "hi"], ["speaker", "2", "Dana"], ["status"], ["quiet", "on"], ["client"]]) {
+    for (const argv of [["start"], ["stop"], ["ask", "hi"], ["note", "hi"], ["speaker", "2", "Dana"], ["status"], ["quiet", "on"]]) {
       let out = "";
       const code = await main([...argv, "--json"], {
         env,

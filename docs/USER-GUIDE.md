@@ -123,16 +123,15 @@ If Wingman is not ready, **Start a call** is off, and the line under it says why
 
 ### Home, during a call
 
-<img src="ux/home-live.png" alt="The Home page during a call, with the timer, a client suggestion, quiet mode and a note box" width="640">
+<img src="ux/home-live.png" alt="The Home page during a call, with the timer, quiet mode and a note box" width="640">
 
 1. **Timer and state.** How long the call has run, and whether Wingman is listening.
-2. **Looks like ... Confirm client.** Wingman guesses who the call is with. Press **Confirm client** if it is right.
-3. **Quiet mode** hides the cards in the answer window. They are saved, so you can see them after the call.
-4. **Note for the AI** gives Wingman background, for example "this is about the shop migration". **Ask Wingman** asks a question. **Past calls** looks in your finished calls.
-5. **So far** and **What Wingman knows** show what it understood. You can correct or remove a line.
-6. **Show conversation.** The live text is hidden at the start of each call.
-7. **Hide all** is at the top of the window.
-8. **Stop call** ends the call, saves it and writes the summary. To stop and delete at once, use **Stop and delete this call** in the menu-bar menu.
+2. **Quiet mode** hides the cards in the answer window. They are saved, so you can see them after the call.
+3. **Note for the AI** gives Wingman background, for example "this is about the shop migration". **Ask Wingman** asks a question. **Past calls** looks in your finished calls.
+4. **So far** and **What Wingman knows** show what it understood. You can correct or remove a line.
+5. **Show conversation.** The live text is hidden at the start of each call.
+6. **Hide all** is at the top of the window.
+7. **Stop call** ends the call, saves it and writes the summary. To stop and delete at once, use **Stop and delete this call** in the menu-bar menu.
 
 ### Hide all, before you share your screen
 
@@ -322,7 +321,7 @@ This is a coach for a practice interview: you rehearse with your own notes and l
 2. In the list of meetings, choose **Interview** for this meeting.
 3. Start the meeting, and let a friend ask the questions.
 
-Every question gets an answer, built from your notes. There are no "Buy time" lines, no fact cards and no cards about what you said. The AI may not write a salary figure, or name a tool that your notes do not mention. Prepared cards for a practice interview need the command line: see [Cards for a practice meeting](PACK-FORMAT.md#cards-for-a-practice-meeting).
+Every question gets an answer, built from your notes. There are no "Buy time" lines and no cards about what you said. The AI may not write a salary figure, or name a tool that your notes do not mention. Prepared cards for a practice interview need the command line: see [Cards for a practice meeting](PACK-FORMAT.md#cards-for-a-practice-meeting).
 
 ## Group call mode
 

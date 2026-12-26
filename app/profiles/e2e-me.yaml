@@ -15,8 +15,6 @@ notes:
 summary:
   model: "scripted:summary"
   minWords: 20
-facts:
-  enabled: false
 privacy:
   requireConsentAck: false
 system:

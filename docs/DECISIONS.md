@@ -319,6 +319,8 @@ Date: 2026-11-03
 
 **Consequences.** The snapshot goes stale; you rebuild it. The snapshot builder is not in this repo, so fact cards are off unless you provide the file.
 
+**Update (2026-12-26).** Removed. Nobody could use it without a snapshot file that this repo never built. The `facts.*` settings are ignored in old settings files, an old `entities.json` stays where it is, and saved calls still show a client that was confirmed in them. Facts about a client belong in the notes of a prepared meeting.
+
 ## ADR 17: Math is computed locally
 
 Date: 2026-11-03

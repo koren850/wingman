@@ -1,15 +1,13 @@
-// Cards that are not an answer to a question: fact cards from the local snapshot, the proposed client, live notes, must-cover reminders, the capture box (phones, emails, domains), and speaker names.
+// Cards that are not an answer to a question: live notes, must-cover reminders, the capture box (phones, emails, domains), and speaker names.
 import { eventError } from "../errtext.ts";
-import { type Fact } from "../entities.ts";
 import { takeNotes } from "../notes.ts";
 import { SaidIndex } from "../brief.ts";
 import type { Channel } from "../providers/stt/types.ts";
 import { extract } from "../capture.ts";
-import { status } from "./out.ts";
-import { log, S, callStart, brief, transcript, cost, notesAbort, registry, sup, notesOn, contextNotes, CONTROL, spotter, speakers } from "./boot.ts";
+import { log, S, callStart, brief, transcript, cost, notesAbort, registry, sup, notesOn, contextNotes, speakers } from "./boot.ts";
 import { emitSide, emitCard } from "./cards.ts";
 import { st } from "./state.ts";
-import { proposeClient, proposeClientHow, reminderTitle, reminderMore } from "./strings.ts";
+import { reminderTitle, reminderMore } from "./strings.ts";
 import { recentNotes } from "./rules.ts";
 import { quantities, mismatches, refQuantities } from "../moments/overpromise.ts";
 import { checkNumberSay, checkNumberWhy } from "./strings.ts";
@@ -29,45 +27,6 @@ export function nameSpeaker(spk: number, name: string, source: "intro" | "user")
   log.write("cards", { type: "speaker", spk, name: clean, source });
   log.write("events", { type: "speaker.name", spk, source, named: !!clean });
   console.log(`\n[🗣 speaker ${spk}] ${clean || "(cleared)"} (${source})`);
-}
-const factsShown = new Set<string>();
-let clientChosen = !!brief?.who,
-  proposed: Fact | undefined;
-/** Looks up clients/domains in the local snapshot for this text and emits a fact card once per fact. May propose the client for confirmation. */
-export function spotFacts(text: string) {
-  if (!spotter) return;
-  for (const f of spotter.spot(
-    text,
-    extract(text)
-      .filter((c) => c.kind === "domain")
-      .map((c) => c.value),
-  )) {
-    if (factsShown.has(f.key)) continue;
-    factsShown.add(f.key);
-    emitSide({ id: `fact-${f.key}`, badge: "fact", say: f.title, facts: f.lines, warn: f.warn || undefined });
-    console.log(`\n[🗂 fact] ${f.title}${f.lines.length ? "\n   • " + f.lines.join("\n   • ") : ""}`);
-    if (S.facts.proposeClient && !clientChosen && !proposed && f.clientId !== undefined) {
-      proposed = f;
-      emitSide({
-        id: "propose-client",
-        badge: "info",
-        say: proposeClient(f.title),
-        facts: [proposeClientHow(CONTROL)],
-      });
-      console.log(`\nLooks like a call with ${f.title}. Press y to confirm (adds it to the AI notes).`);
-      status("propose", { title: f.title });
-    }
-  }
-}
-/** The user confirmed the proposed client: its facts join the AI context notes (once). */
-export function confirmClient() {
-  if (!proposed || clientChosen) return;
-  clientChosen = true;
-  contextNotes.push(`Client on this call: ${proposed.title}. ${proposed.lines.join("; ")}`.slice(0, 400));
-  log.write("events", { type: "client.confirmed", key: proposed.key });
-  emitSide({ id: "propose-client", badge: "info", say: `✓ ${proposed.title}`, facts: [] });
-  console.log(`\n✓ client confirmed: ${proposed.title}`);
-  status("client", { title: proposed.title });
 }
 /** The live notes written so far, oldest first. The summary reads them. */
 export const liveNotes: string[] = [];
@@ -163,10 +122,6 @@ export function capture(ch: Channel, text: string) {
   }
 }
 
-/** True while a client was proposed from a fact card and the user has not confirmed it yet (terminal key `y`). */
-export function clientProposed(): boolean {
-  return !!proposed && !clientChosen;
-}
 /** Adds one transcript line to the next notes round. Capped: the AI can be down for an hour. */
 export function queueNoteLine(line: string) {
   notesLines.push(line);

@@ -211,28 +211,7 @@ const M = {
     (p) => `${p.dev} ברמקולים: אם המיקרופון שלהן ייפתח, האיכות תרד`,
     (p) => `${p.dev} is the speaker: if its microphone opens, quality will drop`,
   ),
-  // fact cards and the short call summary printed at the end of a call
-  "fact.server": m(
-    (p) => `שרת: ${p.v}`,
-    (p) => `Server: ${p.v}`,
-  ),
-  "fact.more": m(
-    (p) => `ועוד ${p.n} אתרים`,
-    (p) => `and ${p.n} more sites`,
-  ),
-  "fact.sslExpired": m(
-    (p) => `⚠ SSL פג לפני ${p.n} ימים`,
-    (p) => `⚠ SSL expired ${p.n} days ago`,
-  ),
-  "fact.sslSoon": m(
-    (p) => `⚠ SSL פג בעוד ${p.n} ימים`,
-    (p) => `⚠ SSL expires in ${p.n} days`,
-  ),
-  "fact.sslUntil": m(
-    (p) => `SSL עד ${p.date}`,
-    (p) => `SSL until ${p.date}`,
-  ),
-  "fact.suspended": m("⚠ מושעה", "⚠ suspended"),
+  // the short call summary printed at the end of a call
   "sum.title": m("📋 סיכום השיחה", "📋 Call summary"),
   "sum.next": m("צעדים הבאים:", "Next steps:"),
   "sum.open": m(
@@ -280,12 +259,6 @@ const M = {
   ),
   "consent.started": m("ההאזנה התחילה. התמלול פעיל.", "Listening has started. Transcription is on."),
   "tip.long": m("התשובה עברה 90 שניות: סכם במשפט אחד ושאל אם להרחיב.", "This answer passed 90 seconds. Sum it up in one sentence and ask if they want more."),
-  "side.propose": m(
-    (p) => `נראה שזו שיחה עם ${p.name}`,
-    (p) => `This looks like a call with ${p.name}`,
-  ),
-  "side.propose.ctl": m("לאשר בתפריט למעלה (״אשר לקוח״) = ה-AI יקבל את הפרטים", "Confirm in the menu above (Confirm client) = the AI gets the details"),
-  "side.propose.tty": m("y בטרמינל = לאשר ולתת ל-AI את הפרטים", "y in the terminal = confirm and give the AI the details"),
   "side.reminder": m("עוד לא דיברתם על:", "Not covered yet:"),
   "side.more": m(
     (p) => `ועוד ${p.n}`,

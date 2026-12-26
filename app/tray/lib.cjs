@@ -38,8 +38,6 @@ function initialState() {
     hideFailed: false, // the answer window did not say in time that it is hidden
     window: "gone", // the answer window, as it reported itself: "" (starting, unknown) | shown | hidden | gone
     windowReq: 0, // the press that report answers
-    proposed: "",
-    client: "",
     notes: 0,
     health: {},
     briefReady: false,
@@ -78,7 +76,7 @@ function parseStatus(line) {
   }
 }
 
-// Free text of a status line can name the client or a device: the log keeps only its length.
+// Free text of a status line can name a person or a device: the log keeps only its length.
 const PRIVATE_FIELDS = ["title", "text", "name", "say", "question", "topic", "note"];
 /** A status message as it is written to the log. */
 function logStatus(m) {
@@ -153,12 +151,6 @@ function reduce(s, m) {
       n.left = true;
       n.callId = String(m.id || "");
       n.startedAt = n.liveAt = Number(m.startedAt) || Date.now();
-      break;
-    case "propose":
-      n.proposed = String(m.title || "");
-      break;
-    case "client":
-      n.client = String(m.title || "");
       break;
     case "hideAll":
       n.hideAll = !!m.on;
@@ -253,8 +245,6 @@ function reduce(s, m) {
       n.askUntil = 0;
       n.health = {};
       n.overlayDown = "";
-      n.proposed = "";
-      n.client = "";
       n.quiet = false;
       n.left = false;
       break;
@@ -281,7 +271,6 @@ function notifications(before, after, m, lang = "en") {
   const out = [];
   const add = (kind, title, body) => out.push({ kind, title: tt(lang, title), body });
   if (m.ev === "waiting") add("waiting", "nReady", tt(lang, "nReadyBody"));
-  if (m.ev === "propose" && !before.proposed) add("propose", "nClient", tt(lang, "nClientBody")); // no name: a notification is not hidden from a screen share
   if (m.ev === "overlay" && !m.restarting) add("overlay", "nOverlay", tt(lang, m.reason === "one-screen" ? "nOverlayOne" : "nOverlayClosed"));
   if (m.ev === "summary" && !m.skipped) {
     if (m.background) add("summary-later", "nSumLater", tt(lang, "nSumLaterBody"));
@@ -322,7 +311,6 @@ function view(s, now, lang = "en") {
       s.askArmed ? t("stAsk") + (askT ? ` · ${t("askLeft", { left: askT })}` : "") : "",
       s.practice ? t("stPractice") : "",
       t("stLive"),
-      s.client && !s.hideAll ? s.client : "",
       s.notes ? t("stNotes", { n: s.notes }) : "",
     ]
       .filter(Boolean)
@@ -466,8 +454,6 @@ function menuKey(s, running, now = 0) {
     askClock(s.askUntil, now),
     s.overlayDown,
     s.phase,
-    s.proposed,
-    s.client,
     s.quiet,
     hideState(s),
     s.askArmed,

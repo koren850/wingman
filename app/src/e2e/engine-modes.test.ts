@@ -174,7 +174,7 @@ test("9. two 'me' finals of one utterance keep their order when only the first w
   assert.deepEqual(me, ["החלק הראשון של המשפט שלי", "והחלק השני של אותו משפט"]);
 });
 
-test("6. quiet mode keeps fact, note and reminder cards but hides them (the client proposal still shows)", { timeout: 60_000 }, async () => {
+test("6. quiet mode keeps note and reminder cards but hides them", { timeout: 60_000 }, async () => {
   const script = JSON.parse(readFileSync(join(ROOT, "data", "test", "e2e-call.json"), "utf8"));
   const run = (quiet: boolean) =>
     runCall({
@@ -188,21 +188,15 @@ test("6. quiet mode keeps fact, note and reminder cards but hides them (the clie
   const q = await run(true),
     loud = await run(false);
   const side = (r: Run) => r.cards.filter((c) => c.type === "card" && c.turnId === "side");
-  assert.ok(side(loud).some((c) => c.badge === "fact") && side(loud).every((c) => !c.hidden), "without quiet mode side cards show");
+  assert.ok(side(loud).some((c) => c.badge === "note") && side(loud).every((c) => !c.hidden), "without quiet mode side cards show");
   assert.ok(
-    side(q).some((c) => c.badge === "fact"),
-    "the fact card is still written",
+    side(q).some((c) => c.badge === "note"),
+    "the note card is still written",
   );
   assert.ok(
     side(q)
       .filter((c) => c.badge !== "info")
       .every((c) => c.hidden && c.hiddenReason === "quiet"),
     `side cards are flagged hidden: ${JSON.stringify(side(q).map((c) => [c.badge, c.hidden]))}`,
-  );
-  assert.ok(
-    side(q)
-      .filter((c) => c.badge === "info")
-      .every((c) => !c.hidden),
-    "the client proposal (info) is never hidden",
   );
 });

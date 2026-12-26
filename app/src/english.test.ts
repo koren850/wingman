@@ -10,7 +10,6 @@ import { guard } from "./guards.ts";
 import { scriptedAnswer, scriptedFrame, scriptedTip, isEnglishPrompt, SCRIPTED_SUMMARY, SCRIPTED_SUMMARY_EN } from "./providers/scripted.ts";
 import { extract } from "./capture.ts";
 import { ht, HKEYS } from "./htext.ts";
-import { EntitySpotter } from "./entities.ts";
 import { formatShort } from "./summary.ts";
 
 const QUESTIONS = [
@@ -181,18 +180,8 @@ test("capture: spoken English digits make a phone number; ordinary words stay te
   assert.deepEqual(extract("One last thing, the constructor is fine"), []);
 });
 
-test("fact cards and the short summary follow the UI language", () => {
+test("the short summary follows the UI language", () => {
   for (const k of HKEYS) assert.ok(ht("en", k, { n: 1, v: "x", date: "d" }) && ht("he", k, { n: 1, v: "x", date: "d" }), k);
-  const snap = {
-    generatedAt: "2026-11-02T00:00:00Z",
-    clients: [{ id: 1, name: "Acme Stores Ltd", aliases: ["Acme Stores"] }],
-    domains: [{ domain: "acmestores.com", clientId: 1, server: "test-1", cms: "wordpress", cmsVersion: "6.9", php: "8.3", sslExpires: null, suspended: true }],
-  };
-  const en = new EntitySpotter(snap as any, { sslWarnDays: 30, minAliasLen: 4, lang: "en" });
-  const he = new EntitySpotter(snap as any, { sslWarnDays: 30, minAliasLen: 4 });
-  assert.ok(en.domainFact(snap.domains[0] as never).lines.includes("Server: test-1"));
-  assert.ok(en.domainFact(snap.domains[0] as never).lines[0].includes("⚠ suspended"));
-  assert.ok(he.domainFact(snap.domains[0] as never).lines.includes("שרת: test-1"));
   const s: any = {
     summary: ["A"],
     nextSteps: [{ who: "אני", what: "y" }],

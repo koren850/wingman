@@ -142,8 +142,6 @@ function createControlServer(o) {
       quiet: !!s.quiet,
       startedAt: s.startedAt || 0,
       liveAt: s.liveAt || 0,
-      client: s.client || "",
-      proposed: s.proposed || "",
       notes: s.notes | 0,
       briefReady: !!s.briefReady,
       stopPhase: s.stopPhase || "",
@@ -298,12 +296,6 @@ function createControlServer(o) {
       run: (a) =>
         need(ctl.getState().phase === "live", "Quiet mode can only change while a call is live. Start a call first.") ||
         done(ctl.setQuiet(a.on), "Could not change quiet mode."),
-    },
-    client: {
-      args: noArgs,
-      run: () =>
-        need(!!ctl.getState().proposed && !ctl.getState().client, "There is no proposed client to confirm. Wingman asks only after it spots one.") ||
-        done(ctl.confirmClient(), "Could not confirm the client."),
     },
     note: {
       args: (a) => shape(a, { text: { type: "string", required: true, min: 1, max: 2000 } }),

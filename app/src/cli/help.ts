@@ -19,7 +19,7 @@ TYPICAL FLOWS
              wingman start --practice = offline pretend client, free (uses the next prepared meeting, or --plan <id>, or none with --quick)
              wingman status            phase "live" = listening ("waiting" only if the optional "Ask me before listening starts" setting is on)
   During:    wingman live [--follow]   transcript + answer cards          wingman ask "what did we say the price was?"     wingman recap
-             wingman note "she is the lead"     wingman speaker 2 "Dana"     wingman quiet on|off     wingman client   (confirm the proposed client)
+             wingman note "she is the lead"     wingman speaker 2 "Dana"     wingman quiet on|off
   Finish:    wingman stop   (or: wingman stop --delete --yes)     wingman calls summary latest     wingman calls email latest     wingman followup latest     wingman export latest
   Review:    wingman calls list | show <id> | rate <id> <card> y|n | purge <id> --yes
 
@@ -55,7 +55,6 @@ COMMANDS
                                               skips the summary (write it later: wingman calls summary <id> --generate).
   confirm --yes                Only when the optional "Ask me before listening starts" setting is on (off by default): starts listening
                                on a call that is waiting (the "Start listening" step). Do it only when the user asked. (Old name: consent.)
-  client                       Confirm the proposed client (the AI may then use their details).
   quiet on|off                 Quiet mode: hide cards in the answer window (they are still saved).
   note "<text>"                Add a context note for the AI (max 300 characters; \`-\` reads stdin).
   speaker <n> "<name>"         Name the other side's voice n (1-20, the "Speaker n" in the live view); \`speaker <n> --clear\` removes the name. Needs a running call.

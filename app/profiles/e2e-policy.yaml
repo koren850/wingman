@@ -15,8 +15,6 @@ notes:
   enabled: false
 summary:
   enabled: false
-facts:
-  enabled: false
 privacy:
   requireConsentAck: false
 system:

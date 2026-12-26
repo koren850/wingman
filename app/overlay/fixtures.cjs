@@ -57,20 +57,6 @@ const stall = card({
   say: "שאלה טובה, תן לי שנייה לדייק לך את המספר.",
   facts: [],
 });
-const factSsl = side({
-  id: "fact-d1",
-  badge: "fact",
-  say: "shop.example-shop.co.il",
-  warn: true,
-  facts: ["תעודת SSL פגה בעוד 6 ימים (8 Nov)", "שרת: srv-demo1, PHP 8.1", 'הלקוח: לוי אלקטרוניקה בע"מ'],
-});
-const factClient = side({
-  id: "fact-c1",
-  badge: "fact",
-  say: "לוי אלקטרוניקה",
-  facts: ["אתר WooCommerce, תחזוקה חודשית 1,200 ₪", "איש קשר: דנה לוי, dana@example-shop.co.il"],
-});
-const propose = side({ id: "propose-client", badge: "info", say: "נראה שזו שיחה עם לוי אלקטרוניקה", facts: ["y בטרמינל = לאשר ולתת ל-AI את הפרטים"] });
 const reminder = side({
   id: "reminder-1",
   badge: "reminder",
@@ -163,8 +149,6 @@ const S = {
       dimmed,
       aiLong,
       stall,
-      factSsl,
-      factClient,
       reminder,
       ...notes,
       ...caps,
@@ -181,9 +165,6 @@ const S = {
       aiStream,
       card({ ...bank, id: "q5-bank", turnId: "q5" }),
       card({ ...aiLong, id: "q6-ai", turnId: "q6" }),
-      factSsl,
-      factClient,
-      propose,
       reminder,
       ...notes,
       ...caps,
@@ -191,7 +172,7 @@ const S = {
     lines,
   },
   frame: { cards: [frameRow, vendorHero, tip1, tip2], lines: [{ t: now - 6000, ch: "them", text: "אנחנו יכולים להציע שרת ייעודי עם גיבוי יומי, מתאים לך?" }] },
-  quiet: { cards: [health("quiet", "info", "מצב שקט: הכרטיסים נרשמים אבל לא מוצגים "), factClient, reminder, ...caps.slice(0, 2)], lines },
+  quiet: { cards: [health("quiet", "info", "מצב שקט: הכרטיסים נרשמים אבל לא מוצגים "), reminder, ...caps.slice(0, 2)], lines },
 };
 
 // fullEn: the same screen as "full" with English call content (an English-language call, English UI): used for the documentation screenshot (invented data).
@@ -236,19 +217,6 @@ const S = {
     question: "And hosting: who is responsible for backups?",
     say: "We host on a dedicated server with daily backups for 30 days, and a restore within one working day.",
   });
-  const efact = side({
-    id: "efact-d1",
-    badge: "fact",
-    say: "shop.example-shop.com",
-    warn: true,
-    facts: ["SSL certificate expires in 6 days (8 Nov)", "Server: srv-demo1, PHP 8.1", "Client: Levy Electronics Ltd."],
-  });
-  const efact2 = side({
-    id: "efact-c1",
-    badge: "fact",
-    say: "Levy Electronics",
-    facts: ["WooCommerce site, monthly maintenance $320", "Contact: Dana Levi, dana@example-shop.com"],
-  });
   const erem = side({
     id: "ereminder-1",
     badge: "reminder",
@@ -271,7 +239,7 @@ const S = {
     { t: now - 4000, ch: "them", text: "Write down my number, 555-0142, and send me a proposal by Thursday." },
   ];
   S.fullEn = {
-    cards: [eb, edim, eai, estall, efact, efact2, erem, ...enotes, ...ecaps, estream],
+    cards: [eb, edim, eai, estall, erem, ...enotes, ...ecaps, estream],
     lines: elines,
   };
 }

@@ -112,8 +112,6 @@ test("menu texts: every key has English and Hebrew, English has no Hebrew letter
     assert.match(row[1], /[֐-׿]/, `${k} (he)`);
     assert.deepEqual(row[0].match(/\{\w+\}/g) ?? [], row[1].match(/\{\w+\}/g) ?? [], `${k} placeholders`);
   }
-  assert.equal(tt("en", "confirmClient", { name: "Acme" }), "Confirm client: Acme");
-  assert.match(tt("he", "confirmClient", { name: "Acme" }), /Acme/);
   assert.equal(tt("xx", "stop"), tt("he", "stop"), "unknown language = Hebrew, like htext");
 });
 
