@@ -63,7 +63,7 @@ test("validation: bad engine, out-of-range values, unknown tag keys and an unpri
   bad("memory:\n  budgetTokens: 10\n", "memory.budgetTokens");
   bad("budget:\n  maxLlmUsdPerHour: -1\n", "budget.maxLlmUsdPerHour");
   bad('memory:\n  model: "anthropic:claude-unpriced-9"\n', "memory.model");
-  bad('digest:\n  model: "openai:gpt-unpriced"\n', "digest.model");
+  bad('digest:\n  model: "anthropic:claude-unpriced-9"\n', "digest.model");
   assert.equal(load('memory:\n  model: "scripted:policy"\n').settings.memory.model, "scripted:policy", "an offline double needs no price");
   assert.equal(load('memory:\n  model: "x:y"\nbudget:\n  prices:\n    llm:\n      "x:y": { inUsdPerM: 1, outUsdPerM: 1 }\n').settings.memory.model, "x:y");
 });

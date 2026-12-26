@@ -1,4 +1,4 @@
-// Reliability: STT side. Speaker epochs, ring before the first open, failback bookkeeping, Soniox pending finals.
+// Reliability: STT side. Speaker epochs, ring before the first open, failback bookkeeping.
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { EventEmitter } from "node:events";
 import { SttChannel } from "./providers/stt/channel.ts";
 import { ProviderError } from "./providers/errors.ts";
 import { SpeakerBook } from "./speakers.ts";
-import type { SttProvider, SttStreamLike, SttResult } from "./providers/stt/types.ts";
+import type { SttProvider, SttStreamLike } from "./providers/stt/types.ts";
 
 const w = (speaker?: number) => ({ word: "x", start: 0, end: 0.1, ...(speaker === undefined ? {} : { speaker }) });
 
@@ -178,12 +178,12 @@ test("failback: while the primary is opening, audio seconds and errors stay with
   let release!: () => void;
   const gate = new Promise<void>((r) => (release = r));
   const primary = fake("deepgram", a);
-  const fb = fake("soniox", b);
+  const fb = fake("backup", b);
   const ch = mk([primary, fb], 2000, { failbackAfterMs: 0 });
   await ch.open();
   a[0].isOpen = false;
   await ch.switchNext(new ProviderError("quota", "deepgram", "no credit"));
-  assert.equal(ch.provider, "soniox");
+  assert.equal(ch.provider, "backup");
   ch.send(chunk(1, 1000)); // 1 s on the fallback
   // make the primary slow to open, then start the failback by hand
   const orig = primary.create;
@@ -195,38 +195,15 @@ test("failback: while the primary is opening, audio seconds and errors stay with
   const errors: string[] = [];
   ch.on("stt_error", (e: ProviderError) => errors.push(e.provider));
   const fbp = (ch as any).tryFailback() as Promise<void>;
-  assert.equal(ch.provider, "soniox", "the fallback stays current until the primary is open");
+  assert.equal(ch.provider, "backup", "the fallback stays current until the primary is open");
   assert.equal(ch.audioSecondsByProvider().deepgram ?? 0, 0);
-  assert.equal(ch.audioSecondsByProvider().soniox, 1);
+  assert.equal(ch.audioSecondsByProvider().backup, 1);
   b[0].emit("error", Object.assign(new Error("x"), { statusCode: 503 }));
-  assert.deepEqual(errors, ["soniox"]);
+  assert.deepEqual(errors, ["backup"]);
   release();
   await fbp;
   assert.equal(ch.provider, "deepgram");
-  assert.equal(ch.audioSecondsByProvider().soniox, 1);
-});
-
-// ---- Soniox ----
-test("soniox: pending final tokens are flushed, not dropped, when the socket reopens", async () => {
-  const { SonioxStream } = await import("./providers/stt/soniox.ts");
-  const s: any = new SonioxStream({ channel: "them", apiKey: "k" } as any);
-  const got: SttResult[] = [];
-  s.on("result", (r: SttResult) => got.push(r));
-  s.onMessage({
-    tokens: [
-      { text: "hello ", is_final: true, start_ms: 0, end_ms: 400 },
-      { text: "wor", is_final: true, start_ms: 400, end_ms: 600 },
-    ],
-  });
-  assert.equal(got.length, 0);
-  s.onOpen({ send() {} });
-  assert.equal(got.length, 1);
-  assert.equal(got[0].text, "hello wor");
-  assert.equal(got[0].isFinal, true);
-  assert.equal(got[0].speechFinal, false);
-  assert.equal(got[0].speechEndWall, undefined);
-  s.onOpen({ send() {} });
-  assert.equal(got.length, 1, "nothing pending, nothing emitted");
+  assert.equal(ch.audioSecondsByProvider().backup, 1);
 });
 
 // ---- wiring (engine/stt.ts needs the whole engine to import, so this guards the three call sites) ----

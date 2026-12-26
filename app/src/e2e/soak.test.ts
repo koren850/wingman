@@ -201,7 +201,7 @@ test(
       fallback: FakeStream[] = [];
     const stt = new SttChannel({
       channel: "them",
-      chain: [sttProvider("deepgram", primary), sttProvider("soniox", fallback)],
+      chain: [sttProvider("deepgram", primary), sttProvider("backup", fallback)],
       keyOf: () => "k",
       base: {},
       circuit: { failures: 99, windowMs: 10_000 }, // the circuit never trips: only the dead-socket timer can move the channel
@@ -329,7 +329,7 @@ test(
     assert.equal(marks.noteCleared, true);
     assert.equal(marks.shownWithoutFocus, true, "shown without taking focus");
     assert.equal(switched.length, 1, "the dead socket moved the channel once");
-    assert.equal(switched[0].to, "soniox");
+    assert.equal(switched[0].to, "backup");
     const lag = switched[0].at - (marks.socketDiedAt as number);
     assert.ok(lag >= 44_000 && lag <= 46_000, `the dead-socket timer fired after ${lag} ms (45 s)`);
     assert.ok(

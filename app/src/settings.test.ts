@@ -67,6 +67,29 @@ test("a settings file with a retired key still loads; the key is ignored and a t
   assert.throws(() => load({ userFile: typo }));
 });
 
+test("a settings file that names a removed provider loads and gets the defaults; an unknown one is still an error", () => {
+  const user = write(
+    "removed.yaml",
+    'stt:\n  provider: soniox\n  model: stt-rt-v5\n  fallback: [gladia, deepgram]\nllm:\n  reflex:\n    model: "openai:gpt-5-mini"\n    fallbacks: ["groq:x", "anthropic:claude-sonnet-5-6"]\nsummary:\n  model: "Google:gemini-x"\n',
+  );
+  const s = load({ userFile: user }).settings;
+  assert.deepEqual([s.stt.provider, s.stt.model, s.stt.fallback], ["deepgram", "nova-3", ["deepgram"]]);
+  assert.deepEqual([s.llm.reflex.model, s.llm.reflex.fallbacks], ["anthropic:claude-haiku-5-5", ["anthropic:claude-sonnet-5-6"]]);
+  assert.match(s.summary.model, /^anthropic:/);
+  const own = write("own-model.yaml", "stt:\n  model: nova-3-medical\n");
+  assert.equal(load({ userFile: own }).settings.stt.model, "nova-3-medical", "a model of Deepgram's own stays");
+  assert.throws(() => load({ userFile: write("unknown.yaml", "stt:\n  provider: whisperx\n") }), SettingsError);
+});
+
+test("removed providers: every setting that holds a model is covered", () => {
+  const flat = flatten(load({}).settings);
+  for (const k of Object.keys(flat).filter((k) => k.endsWith(".model") && k !== "stt.model")) {
+    const [a, b, c] = k.split(".");
+    const yaml = c ? `${a}:\n  ${b}:\n    ${c}: "mistral:x"\n` : `${a}:\n  ${b}: "mistral:x"\n`;
+    assert.match(String(flatten(load({ userFile: write("one-model.yaml", yaml) }).settings)[k]), /^anthropic:/, k);
+  }
+});
+
 test("existing WINGMAN_* env vars map onto keys", () => {
   const l = load({ env: { WINGMAN_MIC: ":2", WINGMAN_ALLOW_PRIMARY: "1", WINGMAN_SHOW_IN_CAPTURE: "1", WINGMAN_ENDPOINT_MS: "700" } });
   assert.equal(l.settings.audio.mic.device, ":2");
@@ -77,18 +100,20 @@ test("existing WINGMAN_* env vars map onto keys", () => {
 });
 
 test("CLI flags: --file, --no-ai, --discard, --stt-fallback list", () => {
-  const l = load({ argv: ["--file", "x.wav", "--no-ai", "--discard", "--stt-fallback", "soniox,gladia", "--model", "openai:gpt-5-mini", "--count", "3"] });
+  const l = load({
+    argv: ["--file", "x.wav", "--no-ai", "--discard", "--stt-fallback", "deepgram,script", "--model", "anthropic:claude-sonnet-5-6", "--count", "3"],
+  });
   assert.equal(l.settings.run.file, "x.wav");
   assert.equal(l.settings.run.noAi, true);
   assert.equal(l.settings.run.discard, true);
-  assert.deepEqual(l.settings.stt.fallback, ["soniox", "gladia"]);
-  assert.equal(l.settings.llm.reflex.model, "openai:gpt-5-mini");
+  assert.deepEqual(l.settings.stt.fallback, ["deepgram", "script"]);
+  assert.equal(l.settings.llm.reflex.model, "anthropic:claude-sonnet-5-6");
 });
 
 test("price tables merge key by key across layers", () => {
-  const user = write("prices.yaml", 'budget:\n  prices:\n    llm:\n      "openai:gpt-4.1-mini": { inUsdPerM: 0.4, outUsdPerM: 1.6 }\n');
+  const user = write("prices.yaml", 'budget:\n  prices:\n    llm:\n      "anthropic:claude-custom-1": { inUsdPerM: 0.4, outUsdPerM: 1.6 }\n');
   const p = load({ userFile: user }).settings.budget.prices.llm;
-  assert.ok(p["openai:gpt-4.1-mini"]);
+  assert.ok(p["anthropic:claude-custom-1"]);
   assert.ok(p["anthropic:claude-haiku-5-5"]);
 });
 
@@ -101,7 +126,7 @@ test("validation errors name the file, key path and allowed values; exit-2 path 
     assert.ok(e instanceof SettingsError);
     const by = Object.fromEntries(e.issues.map((i) => [i.key, i]));
     assert.equal(by["stt.provider"].file, user);
-    assert.match(by["stt.provider"].allowed!, /deepgram \| soniox \| gladia/);
+    assert.match(by["stt.provider"].allowed!, /deepgram \| script/);
     assert.equal(by["llm.reflex.timeoutMs"].file, user);
     assert.match(by["llm.reflex.timeoutMs"].allowed!, />=500/);
     assert.equal(by["llm.reflex.typoKey"].file, user);

@@ -99,12 +99,12 @@ import { readFileSync } from "node:fs";
 test("settings: an empty section header does not break loading, and an edit under it works", () => {
   const d = mkdtempSync(join(tmpdir(), "wingman-sec-")),
     f = join(d, "settings.yaml");
-  writeFileSync(f, "# my settings\nstt:\n  # provider: soniox\n");
+  writeFileSync(f, "# my settings\nstt:\n  # provider: deepgram\n");
   assert.doesNotThrow(() => loadSettings({ env: {}, userFile: f, argv: [] }));
-  const r = applyEdits(f, { "stt.provider": "soniox" });
+  const r = applyEdits(f, { "stt.provider": "script" });
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.match(readFileSync(f, "utf8"), /provider: soniox/);
-  assert.equal(loadSettings({ env: {}, userFile: f, argv: [] }).settings.stt.provider, "soniox");
+  assert.match(readFileSync(f, "utf8"), /provider: script/);
+  assert.equal(loadSettings({ env: {}, userFile: f, argv: [] }).settings.stt.provider, "script");
 });
 
 import { LineSplitter } from "./relay.ts";

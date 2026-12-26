@@ -26,7 +26,7 @@ const SERVICE = "wingman";
 /** provider id -> Keychain account (and env var name). Only these two live in the Keychain. */
 const ACCOUNTS = Object.freeze({ deepgram: "DEEPGRAM_API_KEY", anthropic: "ANTHROPIC_API_KEY" });
 const PROVIDERS = Object.freeze(Object.keys(ACCOUNTS));
-/** Every env var that holds a provider key (children that do not need keys never get these). */
+/** Every env var that may hold an AI or speech key (children never get these). Wider than the providers Wingman uses: another tool may have set one. */
 const KEY_ENV_VARS = Object.freeze([
   "ANTHROPIC_API_KEY",
   "OPENAI_API_KEY",

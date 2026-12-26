@@ -348,7 +348,7 @@ In Hebrew, write `שיחת טלפון ברמקול`. Then start the call from th
 Limits:
 
 - The louder voice is taken as you. Sit close to the computer and keep the phone a little further away. There is no button to swap the two.
-- It does not work with headphones, or with Gladia as the speech service.
+- It does not work with headphones.
 - It is new and little tested. Expect some lines to be given to the wrong person, more so in Hebrew or in a noisy room.
 
 ## Languages

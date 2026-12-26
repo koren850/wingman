@@ -476,11 +476,7 @@ export function noteMomentSwitch(turnId: string, from: string, to: string, e: Pr
 export function noteLang(l: "he" | "en" | undefined) {
   if (l) st.m.lang = l;
 }
-/** Intake: a structural noise filter and the features of a finished line. Returns true when the line is kept. */
-export function keepLine(side: "me" | "them", text: string, at: number, speaker?: string): boolean {
-  return !!keepFeatures(side, text, at, speaker);
-}
-/** Like keepLine, but gives the features of a kept line (the speed hint reads them), or undefined for a dropped one. */
+/** Intake: a structural noise filter. Gives the features of a kept line (the speed hint reads them), or undefined for a dropped one. */
 export function keepFeatures(side: "me" | "them", text: string, at: number, speaker?: string): TurnFeatures | undefined {
   const r = intake.accept({ text, side, at, ...(speaker ? { speaker } : {}) });
   if (!r.keep) {

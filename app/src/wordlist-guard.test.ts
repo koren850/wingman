@@ -70,12 +70,10 @@ const LEGACY: Record<string, number> = {
   "devices.ts": 1,
   "diagnose.ts": 6,
   "echo.ts": 1,
-  // cards-v2.ts and observer.ts: string-literal union types (CardBadge, Trigger, ...), not word lists
-  "engine/cards-v2.ts": 1,
   "engine/turn.ts": 1,
   "entities.ts": 3,
   "langwatch.ts": 1,
-  "moments/observer.ts": 2,
+  "moments/observer.ts": 2, // string-literal union types (Trigger, ...), not word lists
   "moments/parse.ts": 2,
   "moments/types.ts": 1,
   "normalize.ts": 2,

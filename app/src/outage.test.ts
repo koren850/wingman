@@ -106,7 +106,7 @@ test("a fallback that failed at the moment of switching is tried again on the ne
   const streams: Stream[] = [];
   let primaryStatus = 0;
   const ch = channel(
-    [provider("deepgram", () => primaryStatus || undefined, streams), provider("soniox", () => (fallbackFails-- > 0 ? 503 : undefined), streams)],
+    [provider("deepgram", () => primaryStatus || undefined, streams), provider("backup", () => (fallbackFails-- > 0 ? 503 : undefined), streams)],
     () => Date.now(),
   );
   const switched: { to: string }[] = [];
@@ -118,11 +118,11 @@ test("a fallback that failed at the moment of switching is tried again on the ne
   void ch.switchNext(new ProviderError("quota", "deepgram", "no credit"));
   await exhausted;
   await ch.reopen();
-  assert.equal(ch.provider, "soniox");
+  assert.equal(ch.provider, "backup");
   assert.equal(ch.isOpen, true);
   assert.deepEqual(
     switched.map((s) => s.to),
-    ["soniox"],
+    ["backup"],
   );
   await ch.close();
 });

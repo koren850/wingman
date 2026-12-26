@@ -20,7 +20,7 @@ before(async () => {
   const stt = await import("../engine/stt.ts");
   const mk = (channel: "me" | "them", chain: ReturnType<typeof fakeProvider>[]) =>
     new SttChannel({ channel, chain, keyOf: () => "k", base: {}, circuit: { failures: 99, windowMs: 10_000 }, ringMs: 2000 });
-  them = mk("them", [fakeProvider("deepgram", themStreams), fakeProvider("soniox", fallbackStreams)]);
+  them = mk("them", [fakeProvider("deepgram", themStreams), fakeProvider("backup", fallbackStreams)]);
   chans.them = them;
   chans.me = mk("me", [fakeProvider("deepgram", [])]);
   stt.wireChannels((await import("../engine/ingest.ts")).onResult, (await import("../engine/degrade.ts")).tickHealth);
@@ -93,7 +93,7 @@ test("a burst of reconnects with no voice in between is one rebase, and a provid
   // dead socket, switch to the fallback provider (a real channel switch)
   await them.switchNext(new ProviderError("network", "deepgram" as never, "socket closed"));
   await e.vc.advance(200);
-  assert.equal(them.provider, "soniox");
+  assert.equal(them.provider, "backup");
   const s2 = fallbackStreams[0];
   assert.ok(s2?.isOpen, "the fallback stream is open");
   const onFallback = await hear(s2, "Can you hear me now on the new connection please.", 0);

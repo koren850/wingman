@@ -7,14 +7,12 @@ import { APP_DIR, expandHome } from "../../settings.ts";
 import { packPath } from "../../pack.ts";
 import { briefTerms, type Brief } from "../../brief.ts";
 import { deepgram } from "./deepgram.ts";
-import { soniox } from "./soniox.ts";
-import { gladia } from "./gladia.ts";
 import { script } from "../scripted.ts";
 import type { SttProvider } from "./types.ts";
 import type { SttId } from "../catalog.ts";
 
 /** All adapters, including the offline "script" double. */
-export const STT_PROVIDERS: Record<SttId, SttProvider> = { deepgram, soniox, gladia, script };
+export const STT_PROVIDERS: Record<SttId, SttProvider> = { deepgram, script };
 /** Adapter by id. Throws with the list of valid ids. */
 export function getSttProvider(id: string): SttProvider {
   const p = (STT_PROVIDERS as Record<string, SttProvider | undefined>)[id];

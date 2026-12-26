@@ -113,7 +113,7 @@ Everything tunable is a setting; providers are swapped by setting, not by editin
 4. Environment variables: `WINGMAN_ENDPOINT_MS`, `WINGMAN_MIC`, `WINGMAN_ALLOW_PRIMARY`, `WINGMAN_SHOW_IN_CAPTURE`, `WINGMAN_STT_PROVIDER`, `WINGMAN_STT_FALLBACK`, `WINGMAN_LLM_MODEL`, `WINGMAN_LLM_FALLBACKS`, `WINGMAN_PROFILE` (the settings preset).
 5. CLI flags: `--file`, `--no-ai`, `--discard`, `--quiet`, `--profile`, `--stt`, `--stt-fallback a,b`, `--model`, `--endpoint-ms`, and the generic `--set key=value` (repeatable).
 
-Invalid settings stop the start with the file, the key and the allowed values, exit code 2. `pnpm settings` shows what is in force and where each value came from. API keys are never settings. Other environment variables: `WINGMAN_DATA_DIR`, `WINGMAN_CALLS_DIR`, `WINGMAN_BRIEFS_DIR` (where your data lives), `WINGMAN_PACK_DIR` (your pack), `WINGMAN_PROFILE_FILE` (your profile file), `WINGMAN_APPS_DIR` and `WINGMAN_BIN_DIR` (where `install.sh` puts the app and the `wingman` link; defaults `/Applications` and `~/.local/bin`), `WINGMAN_SKIP_APP=1` (install without Electron and the app: CI and tests). Keys load in this order: the secure store of the platform (macOS Keychain, Windows data protection; Deepgram, Anthropic), then the process env, then the legacy `~/.config/wingman/keys.env` (`DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY`, and optionally `SONIOX_API_KEY`, `GLADIA_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`).
+Invalid settings stop the start with the file, the key and the allowed values, exit code 2. `pnpm settings` shows what is in force and where each value came from. API keys are never settings. Other environment variables: `WINGMAN_DATA_DIR`, `WINGMAN_CALLS_DIR`, `WINGMAN_BRIEFS_DIR` (where your data lives), `WINGMAN_PACK_DIR` (your pack), `WINGMAN_PROFILE_FILE` (your profile file), `WINGMAN_APPS_DIR` and `WINGMAN_BIN_DIR` (where `install.sh` puts the app and the `wingman` link; defaults `/Applications` and `~/.local/bin`), `WINGMAN_SKIP_APP=1` (install without Electron and the app: CI and tests). Keys load in this order: the secure store of the platform (macOS Keychain, Windows data protection; Deepgram, Anthropic), then the process env, then the legacy `~/.config/wingman/keys.env` (`DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY`).
 
 **The Settings page.** The tables below list the options on the app's Settings page. Everything else is under **All values (read only)** in the Advanced tab, and can be changed in `~/.config/wingman/settings.yaml`. `config/defaults.yaml` documents every value. Two are shown inverted in the app: "Use the AI at all" is the opposite of `run.noAi`, and "Show answer window in screen share" is the opposite of `overlay.contentProtection`.
 
@@ -199,23 +199,16 @@ Notes on a few of them:
 - `moments.*`: more live-reading options are in `config/defaults.yaml` (observer calls a minute, the window the observer sees, the least value a card needs). `coach.*`: nudges are one thin line, at most one every 5 minutes, with no AI call. `lookup.*`: web lookup is off by default and contacts the public page you ask about, see [Privacy and security](../docs/PRIVACY-AND-SECURITY.md#what-leaves-your-computer). `context.*`: where Plan a call gets context.
 - `flow.*`: see Group call mode above. `selfCheck.*`: cards about what you said.
 
-**Switch the speech-to-text provider**
-```yaml
-# ~/.config/wingman/settings.yaml
-stt:
-  provider: deepgram
-  fallback: [soniox]        # used mid-call if Deepgram rejects the key, runs out of credit, or keeps failing
-```
-One-off: `pnpm call --stt soniox` or `WINGMAN_STT_PROVIDER=gladia pnpm call`. Soniox and Gladia are **experimental**: written from their public real-time docs and tested only against a local mock server. Run `pnpm gate` with the provider before trusting its Hebrew. When a channel switches provider, the overlay shows an amber bar and `events.jsonl` gets a `stt.switch` row.
+**Speech to text** runs on Deepgram, the only speech service. A settings file that still names Soniox or Gladia (removed after 0.0.5) loads, and Deepgram is used.
 
 **Switch the AI model**
 ```yaml
 llm:
   reflex:
     model: "anthropic:claude-haiku-5-5"
-    fallbacks: ["openai:gpt-5-mini"]     # tried when the first model has an auth/quota/rate/overload/network error
+    fallbacks: ["anthropic:claude-sonnet-5-6"]     # tried when the first model has an auth/quota/rate/overload/network error
 ```
-Model strings are `provider:model`. Only Anthropic is installed. For others run `pnpm add @ai-sdk/openai` (or `@ai-sdk/google`, `@ai-sdk/mistral`, `@ai-sdk/groq`) and add the key to `keys.env`; if the package is missing Wingman says exactly which command to run. Prompt caching, effort and thinking options are sent only to Anthropic models. A fallback is never tried after the answer has started, and never after a timeout. Measure the Hebrew quality of any fallback model before relying on it. Check the whole setup with `pnpm run doctor`.
+Model strings are `provider:model`. Anthropic is the only provider. A settings file that still names an OpenAI, Google, Mistral or Groq model (removed after 0.0.5) loads, and the default model is used. A fallback is never tried after the answer has started, and never after a timeout. Measure the Hebrew quality of any fallback model before relying on it. Check the whole setup with `pnpm run doctor`.
 
 **Audio**: `audio.system.source: audiotee | device | off`. `device` captures an avfoundation input through ffmpeg, for example BlackHole (`audio.system.device: "BlackHole 2ch"`). `audio.mic.device` picks the mic: the setup picker saves it as `":1|Name"` and the app finds it by name. The app records the microphone itself (no ffmpeg); on Windows it also records the system audio (Electron loopback). `ffmpeg` is a fallback for terminal runs (`WINGMAN_MIC_ENGINE=ffmpeg` forces it) and file replay; list its devices with `ffmpeg -f avfoundation -list_devices true -i ""`.
 
