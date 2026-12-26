@@ -5,7 +5,7 @@
 // service) must not look like a dead mic.
 
 export type MicWatchOpts = {
-  intervalMs: number; // audio.watchdog.micSilentMs
+  intervalMs: number; // watchdog.micSilentMs (tuning.ts)
   micPeak: number; // a frame at or above this counts as heard
   longSilentMs: number;
   shuttingDown: () => boolean;

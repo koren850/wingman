@@ -5,6 +5,7 @@ import { runTopic, type FlowEvent } from "../flow.ts";
 import { log, flow, S, cost, notesAbort, registry, lineOf, transcript, sup, noAi, flowOn } from "./boot.ts";
 import { st } from "./state.ts";
 import { speakerName } from "./strings.ts";
+import { TUNING } from "../tuning.ts";
 
 let flowTopic = "",
   flowTopicAt = 0,
@@ -29,18 +30,25 @@ export function flowEvents(evs: FlowEvent[]) {
     }
   }
 }
-/** Timer job: ends a discussion nobody continued, and refreshes its topic line (one small model call, at most every flow.topicEveryMs). */
+/** Timer job: ends a discussion nobody continued, and refreshes its topic line (one small model call, at most every 45 s). */
 export async function flowTick() {
   if (!flowOn || st.call.shuttingDown) return;
   flowEvents(flow.tick(Date.now()));
   if (!S.flow.topic || noAi || !flow.internal || flowBusy || !st.call.consented || !sup.caps.llm || cost.llmState() === "capped") return;
-  if (Date.now() - flowTopicAt < S.flow.topicEveryMs) return;
+  if (Date.now() - flowTopicAt < TUNING.flow.topicEveryMs) return;
   flowBusy = true;
   flowTopicAt = Date.now();
   const epoch = flow.epoch; // the discussion this topic is about
   try {
     const lines = transcript.slice(-14).map(lineOf);
-    const r = await runTopic({ registry, model: S.flow.model, lines, signal: notesAbort.signal, timeoutMs: S.flow.timeoutMs, sttLanguage: S.stt.language });
+    const r = await runTopic({
+      registry,
+      model: S.flow.model,
+      lines,
+      signal: notesAbort.signal,
+      timeoutMs: TUNING.flow.timeoutMs,
+      sttLanguage: S.stt.language,
+    });
     const c = cost.addLlm("flow", S.flow.model, r.usage, r.providerMetadata);
     log.write("usage", { role: "flow", model: S.flow.model, usage: r.usage, usd: c.usd });
     if (r.topic && flow.internal && flow.epoch === epoch && !st.call.shuttingDown && r.topic !== flowTopic) {

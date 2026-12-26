@@ -12,6 +12,7 @@ import { spawnOverlay } from "./overlay.ts";
 import bin from "../shared/bin.cjs";
 import running from "../shared/running-call.cjs";
 import { RowRelay, nextRestartCount, listenForRows } from "./relay.ts";
+import { TUNING } from "./tuning.ts";
 
 // The menu-bar app reads these two. When it dies, a write to them fails, and an unhandled failure would end the call with it.
 process.stdout.on("error", () => {});
@@ -37,7 +38,7 @@ try {
   /* removed so the new window waits for run.ts's own folder instead of replaying the previous call */
 }
 
-// U1: the answer window is reopened if it crashes (overlay.restartMax). Exit code 3 = it refused a single shared screen.
+// U1: the answer window is reopened if it crashes (overlay.restartMax in tuning.ts). Exit code 3 = it refused a single shared screen.
 const startedAt = Date.now();
 let overlay: ReturnType<typeof spawnOverlay>,
   restarts = 0,
@@ -61,7 +62,7 @@ if (process.env.WINGMAN_CONTROL === "1") {
 const status = (ev: string, data: Record<string, unknown> = {}) => {
   if (process.env.WINGMAN_CONTROL === "1") process.stdout.write(`\n@@wingman ${JSON.stringify({ ev, ...data })}\n`);
 };
-/** Starts the answer window; on a crash it reopens it after 1 s (up to overlay.restartMax). Code 0 = closed by the user, code 3 = refused a single shared screen: no restart. */
+/** Starts the answer window; on a crash it reopens it after 1 s (up to overlay.restartMax in tuning.ts). Code 0 = closed by the user, code 3 = refused a single shared screen: no restart. */
 function openOverlay() {
   overlay = spawnOverlay(S, true, startedAt, relay.hidden === undefined ? undefined : { on: relay.hidden, req: relay.hideReq }); // a window that reopens while "Hide all" is on starts hidden
   if (!overlay) status("window", { state: "gone" });
@@ -72,9 +73,9 @@ function openOverlay() {
     status("window", { state: "gone" });
     if (life !== "running") return;
     restarts = nextRestartCount(restarts, Date.now() - overlayStartedAt); // a window that ran 10 minutes was stable: crashes far apart do not add up
-    if (code !== 3 && code !== 0 && restarts < S.overlay.restartMax) {
+    if (code !== 3 && code !== 0 && restarts < TUNING.overlay.restartMax) {
       restarts++;
-      console.log(`(answer window crashed: code ${code ?? sig}; reopening, ${restarts}/${S.overlay.restartMax})`);
+      console.log(`(answer window crashed: code ${code ?? sig}; reopening, ${restarts}/${TUNING.overlay.restartMax})`);
       status("overlay", { ok: false, restarting: true });
       setTimeout(() => {
         if (life === "running") openOverlay();

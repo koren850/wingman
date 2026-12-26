@@ -297,13 +297,10 @@ test("knows: the text shown as 'what the AI reads' is deterministic, ordered, an
 });
 
 // ---- first real card path ----
-test("setup: the path to the first real card is at most five steps on screen (keys, permissions with the restart hint, practice)", () => {
-  assert.ok(SL.REQUIRED.length <= 5);
-  assert.deepEqual([...SL.FIRST_CARD_PATH].sort(), ["allow", "connect", "try"]);
-  for (const id of SL.FIRST_CARD_PATH) assert.ok(SL.REQUIRED.includes(id), id);
-  assert.match(en["su.restartHint"], /quit Wingman/i, "the restart hint is on the permission step");
-  assert.equal(SL.progressText(1, 3), "1 of 3");
-  assert.equal(SL.progressText(1, 3, he["su.progress"]), "1 מתוך 3");
+test("setup: the first-run window is three steps, and the sound step says when to quit and reopen", () => {
+  assert.deepEqual(SL.WIZ_STEPS, ["keys", "allow", "ready"]);
+  for (const id of SL.WIZ_STEPS) assert.ok(en["wiz.step." + id] && he["wiz.step." + id], id);
+  assert.match(en["wiz.sys.restart"], /quit Wingman/i);
 });
 
 test("page scripts: loaded in the order of index.html in a bare context, the libraries come up and the catalogs are complete (no inline script)", () => {

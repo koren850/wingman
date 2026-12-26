@@ -20,15 +20,10 @@ test("defaults: live reading (v2) is the default; every moment key has its docum
   const { settings: s } = load();
   assert.equal(s.moments.engine, "v2");
   assert.equal(s.moments.observerPerMinute, 6);
-  assert.equal(s.moments.windowSeconds, 40);
   assert.deepEqual(s.moments.minValue, { default: 2, STALL: 1, CHECK: 1 });
   assert.equal(s.moments.checkPromises, true);
   assert.equal(s.memory.enabled, true);
-  assert.equal(s.memory.everySeconds, 20);
-  assert.equal(s.memory.minNewWords, 25);
   assert.equal(s.memory.compactEveryMinutes, 6);
-  assert.equal(s.memory.budgetTokens, 1800);
-  assert.equal(s.ctx.rawTailTokens, 1200);
   assert.equal(s.budget.maxLlmUsdPerHour, 0.4);
   assert.ok(s.budget.prices.llm[s.memory.model] && s.budget.prices.llm[s.digest.model], "each new model key has a price");
 });
@@ -59,8 +54,7 @@ test("validation: bad engine, out-of-range values, unknown tag keys and an unpri
   bad("moments:\n  observerPerMinute: 99\n", "moments.observerPerMinute");
   bad("moments:\n  minValue: 4\n", "moments.minValue");
   bad("moments:\n  minValue: { MAYBE: 1 }\n", "moments.minValue");
-  bad("memory:\n  everySeconds: 1\n", "memory.everySeconds");
-  bad("memory:\n  budgetTokens: 10\n", "memory.budgetTokens");
+  bad("memory:\n  compactEveryMinutes: 99\n", "memory.compactEveryMinutes");
   bad("budget:\n  maxLlmUsdPerHour: -1\n", "budget.maxLlmUsdPerHour");
   bad('memory:\n  model: "anthropic:claude-unpriced-9"\n', "memory.model");
   bad('digest:\n  model: "anthropic:claude-unpriced-9"\n', "digest.model");

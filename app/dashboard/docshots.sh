@@ -44,30 +44,22 @@ cp "$TMP/calls-page.png" "$OUT/calls-page.png"
 shot WINGMAN_DASHBOARD_FAKE_KEYS=file WINGMAN_DASHBOARD_SIZE=1400x920 WINGMAN_SNAP_DOCS=practice -- call-detail-followup:en:dark:home:-:-:01SNAPDOCSP000000000000000:followup
 cp "$TMP/call-detail-followup.png" "$OUT/call-detail-followup.png"
 
-# First run: setup guide with the practice step open, then the starter answers open. The page script opens the step and reports the card's box.
-for step in try pack; do
-  cat > "$TMP/open-$step.js" <<JS
+# Settings, Basics: the Starter answers section alone. The page script puts it at the top and reports its box.
+cat > "$TMP/open-pack.js" <<'JS'
 (async () => {
-  const b = document.getElementById("su-toggle-$step");
-  if (b && b.getAttribute("aria-expanded") !== "true") b.click();
-  await new Promise((r) => setTimeout(r, 700));
-  const c = document.querySelector("section.card-big.setup");
-  // show the card alone, at the top: the cards above it (Start, meetings) are hidden for this picture
+  await new Promise((r) => setTimeout(r, 2000)); // the page is drawn again when the profile, the keys and the microphones are read
+  const c = document.getElementById("g-pack").closest("section");
   for (let e = c.previousElementSibling; e; e = e.previousElementSibling) e.style.display = "none";
   window.scrollTo(0, 0);
   await new Promise((r) => setTimeout(r, 300));
   const r = c.getBoundingClientRect();
-  return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.min(Math.round(r.height), innerHeight - Math.round(r.top)) };
+  return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
 })()
 JS
-done
-shot WINGMAN_SNAP_NOCALLS=1 WINGMAN_DASHBOARD_FAKE_KEYS=file WINGMAN_DASHBOARD_SIZE=1100x2400 WINGMAN_SNAP_EVAL="$TMP/open-try.js" -- setup-step:en:dark:home:-:-
-shot WINGMAN_SNAP_NOCALLS=1 WINGMAN_DASHBOARD_FAKE_KEYS=file WINGMAN_DASHBOARD_SIZE=1100x2400 WINGMAN_SNAP_EVAL="$TMP/open-pack.js" -- setup-starter-packs:en:dark:home:-:-
-for n in setup-step setup-starter-packs; do
-  box="$(node -e 'const r=require(process.argv[1]);console.log([r.x,r.y,r.w,r.h].join(" "))' "$TMP/$n.png.json")"
-  # shellcheck disable=SC2086
-  "$ELECTRON" "$HERE/docshots.cjs" crop "$TMP/$n.png" "$OUT/$n.png" $box >/dev/null 2>&1 || exit 1
-done
+shot WINGMAN_DASHBOARD_FAKE_KEYS=file WINGMAN_DASHBOARD_SIZE=1100x1400 WINGMAN_SNAP_EVAL="$TMP/open-pack.js" -- setup-starter-packs:en:dark:settings:-:-
+box="$(node -e 'const r=require(process.argv[1]);console.log([r.x,r.y,r.w,r.h].join(" "))' "$TMP/setup-starter-packs.png.json")"
+# shellcheck disable=SC2086
+"$ELECTRON" "$HERE/docshots.cjs" crop "$TMP/setup-starter-packs.png" "$OUT/setup-starter-packs.png" $box >/dev/null 2>&1 || exit 1
 
 # First-run window (two keys, sound permissions, ready): the window alone, English, light
 for n in keys allow-mac allow-win ready; do

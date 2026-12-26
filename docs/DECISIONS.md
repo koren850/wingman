@@ -430,6 +430,8 @@ Date: 2026-11-03
 
 **Update (2026-11-08).** Provider ids and key variables are listed once, in `providers/catalog.ts`; audio capture sits behind `AudioBackend` (macOS only, win32 and linux are stubs).
 
+**Update (2026-12-26).** 48 numbers that nobody set (timeouts, retry limits, echo and silence thresholds, memory sizes) moved from the settings to constants in `src/tuning.ts`. On/off switches stayed settings, so an upgrade never turns something back on. An old settings file that still has one of the 48 loads, and the value is ignored.
+
 ## ADR 24: A degrade ladder and cost caps
 
 Date: 2026-11-03
@@ -691,6 +693,8 @@ Date: 2026-11-08
 **Alternatives.** One long wizard (the first version). A video before setup.
 
 **Consequences.** A user can reach "You're ready" without choosing a microphone, and the answer pack is the example one until they pick a starter (ADR 42). System Audio Recording has no live status in macOS, so Allow asks the user to confirm and restart.
+
+**Update (2026-12-26).** The setup card on Home is gone. Since ADR 70 the first-run window asked for the same things, so there were two setup flows. The window is now the only one: it offers the practice call before any key, then keys, sound and ready, with the one-screen choice at the end. It comes back after the restart that macOS asks for, and from Settings, Setup guide. The optional items are sections of Settings.
 
 ## ADR 42: Pack drafts from notes pass the guards and never touch the live pack
 

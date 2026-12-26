@@ -36,7 +36,7 @@ export function startConsent(listen: (startForwarding: () => void) => void, conn
     if (st.call.consented || st.call.shuttingDown) return; // a "consent" queued behind Stop must not write phase "live" over "ended"
     st.call.consented = true;
     clearInterval(reemit);
-    if (needAck) connect(); // the first contact with the speech service. What is said meanwhile waits in the channel's ring (stt.reconnect.ringMs)
+    if (needAck) connect(); // the first contact with the speech service. What is said meanwhile waits in the channel's ring (tuning.ts, stt.ringMs)
     log.write("events", { type: needAck ? "consent.confirmed" : "listening.start" });
     if (needAck) {
       emitCard({ ...consentCard(), id: "consent", say: consentStarted(), facts: [] });

@@ -12,6 +12,7 @@ import { recentNotes } from "./rules.ts";
 import { quantities, mismatches, refQuantities } from "../moments/overpromise.ts";
 import { checkNumberSay, checkNumberWhy } from "./strings.ts";
 import { engineV2 } from "./memory.ts";
+import { TUNING } from "../tuning.ts";
 
 /** Name speaker `spk` for the rest of the call (source "intro" = from their own introduction, "user" = the user renamed them). The
  *  answer window and the dashboard follow the cards.jsonl "speaker" row; later transcript rows carry the name. */
@@ -49,7 +50,7 @@ export async function notesRound() {
       existing: recentNotes(liveNotes),
       lines,
       signal: notesAbort.signal,
-      timeoutMs: S.notes.timeoutMs,
+      timeoutMs: TUNING.notesTimeoutMs,
       sttLanguage: S.stt.language,
     });
     if (st.call.shuttingDown) return;
@@ -87,11 +88,11 @@ export function uncovered(): string[] {
     return false;
   });
 }
-/** Timer job: after reminders.firstAfterMin, every everyMin, lists the brief items still not covered. */
+/** Timer job: after 15 minutes, every 10, lists the brief items still not covered. */
 export function reminderTick() {
   if (!S.reminders.enabled || !brief?.mustCover?.length || !st.call.consented || st.call.shuttingDown) return;
   const min = (Date.now() - callStart) / 60000;
-  if (min < S.reminders.firstAfterMin || Date.now() - lastReminderAt < S.reminders.everyMin * 60000) return;
+  if (min < TUNING.reminders.firstAfterMin || Date.now() - lastReminderAt < TUNING.reminders.everyMin * 60000) return;
   if (reminderSeq >= 3) return;
   const left = uncovered();
   if (!left.length) return;

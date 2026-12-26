@@ -90,7 +90,7 @@ function wizardActive() {
     skipped: SU.acks.welcomeSkipped,
     running: isRunning(),
     keysMissing: keysMissing().length > 0,
-    started: WZ.started,
+    started: WZ.started || !!SU.acks.welcomeStarted,
   });
 }
 /** The person finished or skipped: remember it and show the normal Home. */
@@ -98,21 +98,23 @@ function wizEnd(kind) {
   SU.acks[kind === "skip" ? "welcomeSkipped" : "welcomeDone"] = true;
   suSave();
 }
-/** An error button said "allow the sound": show the allow step of the window when it is on screen. Returns false when it is not (the setup card takes it). */
+/** An error button said "allow the sound": open the window at its allow step. While keys are missing the window shows the keys first. */
 function wizGoAllow() {
-  if (!wizardActive()) return false;
-  const v = wizView();
-  if (!WingmanSetup.keysDone(v.keyStates())) return true; // the keys come first; the window already shows them
+  if (!wizardActive()) wizReopen();
   WZ.pick = "allow";
-  return true;
+}
+/** The person began: the window stays through its steps, also after the restart that macOS asks for. */
+function wizStarted() {
+  WZ.started = true;
+  SU.acks.welcomeStarted = true;
+  suSave();
 }
 /** Opens the window again from Settings → Setup guide. */
 function wizReopen() {
   SU.acks.welcomeDone = false;
   SU.acks.welcomeSkipped = false;
-  WZ.started = true;
-  WZ.pick = "";
-  suSave();
+  WZ.pick = "keys"; // from the start, also when everything is done already
+  wizStarted();
 }
 
 /* ---------- keys ---------- */
@@ -120,7 +122,7 @@ function wizReopen() {
 const WZ_SEQ = {};
 /** Sends one pasted key to be checked and saved. The answer is a result word and the saved-key status, never the key. */
 async function wizConnect(p, value) {
-  WZ.started = true; // the window stays through its steps once the person has started it
+  wizStarted();
   const mine = (WZ_SEQ[p] = (WZ_SEQ[p] || 0) + 1);
   WZ.busy.add(p);
   delete WZ.res[p];
@@ -438,7 +440,7 @@ function wizReadyStep(v) {
       btn(T("wiz.ready.later"), { id: "wiz-later", cls: "ghost", onclick: go(() => viewHome()) }),
     ),
     noCredit ? h("p", { class: "wiz-err", role: "alert" }, ico("warning"), h("span", {}, T("wiz.ready.nocredit"))) : null,
-    v.displays < 2 ? h("p", { class: "wiz-note" }, T("wiz.ready.oneScreen")) : null,
+    v.displays < 2 ? screenPanel() : null,
     h("p", { class: "wiz-note" }, T("wiz.ready.more")),
     h("p", { class: "wiz-note", id: "wiz-consent" }, T("wiz.ready.consent")),
   );

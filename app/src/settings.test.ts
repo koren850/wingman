@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, existsSync, readFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadSettings, SettingsError, parseScalar, flatten, redact, STARTER } from "./settings.ts";
+import { loadSettings, SettingsError, parseScalar, flatten, redact, RETIRED_KEYS, STARTER } from "./settings.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "wingman-settings-"));
 const write = (name: string, text: string) => {
@@ -22,12 +22,7 @@ test("defaults.yaml is complete and valid; legacy behaviour constants are the de
   assert.equal(s.reflex.stallAfterMs, 1800);
   assert.equal(s.reflex.dropStaleMs, 4000);
   assert.equal(s.cards.maxPerMinute, 3);
-  assert.equal(s.cards.windowMs, 60000);
-  assert.equal(s.stt.flushFallbackMs, 800);
-  assert.equal(s.llm.reflex.maxTokens, 200);
   assert.equal(s.llm.reflex.model, "anthropic:claude-haiku-5-5");
-  assert.equal(s.audio.watchdog.silentThemMs, 8000);
-  assert.equal(s.audio.watchdog.micSilentMs, 10000);
   assert.equal(s.audio.mic.device, ":default");
   assert.equal(s.stt.provider, "deepgram");
   assert.deepEqual(s.stt.fallback, []);
@@ -65,6 +60,15 @@ test("a settings file with a retired key still loads; the key is ignored and a t
   assert.equal(l.sources["cards.lockoutMs"]?.layer ?? "default", "default");
   const typo = write("typo.yaml", "cards:\n  maxOnScren: 4\n");
   assert.throws(() => load({ userFile: typo }));
+});
+
+test("a number that became a constant is ignored in an old settings file, also when its section is empty", () => {
+  const user = write(
+    "constants.yaml",
+    "llm:\n  reflex:\n    timeoutMs: 9000\nctx:\n  rawTailTokens: 300\nframe:\nfacts:\naudio:\n  watchdog:\n    micPeak: 0.5\n",
+  );
+  assert.deepEqual(load({ userFile: user }).settings, load().settings);
+  for (const k of RETIRED_KEYS) assert.ok(!(k in flatten(load().settings)), `${k} is retired but still a setting`);
 });
 
 test("a settings file that names a removed provider loads and gets the defaults; an unknown one is still an error", () => {
@@ -118,7 +122,7 @@ test("price tables merge key by key across layers", () => {
 });
 
 test("validation errors name the file, key path and allowed values; exit-2 path is a SettingsError", () => {
-  const user = write("bad.yaml", "stt:\n  provider: whisperx\nllm:\n  reflex:\n    timeoutMs: 10\n    typoKey: 1\n");
+  const user = write("bad.yaml", "stt:\n  provider: whisperx\ncards:\n  maxOnScreen: 0\nllm:\n  reflex:\n    typoKey: 1\n");
   try {
     load({ userFile: user });
     assert.fail("should throw");
@@ -127,8 +131,8 @@ test("validation errors name the file, key path and allowed values; exit-2 path 
     const by = Object.fromEntries(e.issues.map((i) => [i.key, i]));
     assert.equal(by["stt.provider"].file, user);
     assert.match(by["stt.provider"].allowed!, /deepgram \| script/);
-    assert.equal(by["llm.reflex.timeoutMs"].file, user);
-    assert.match(by["llm.reflex.timeoutMs"].allowed!, />=500/);
+    assert.equal(by["cards.maxOnScreen"].file, user);
+    assert.match(by["cards.maxOnScreen"].allowed!, />=1/);
     assert.equal(by["llm.reflex.typoKey"].file, user);
     assert.match(by["llm.reflex.typoKey"].message, /unknown key/);
   }

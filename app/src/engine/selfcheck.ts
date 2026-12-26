@@ -10,6 +10,7 @@ import { longAnswerTip } from "./strings.ts";
 import { nextAnswerStart } from "./rules.ts";
 import { recentTranscript } from "./coach.ts";
 import { currentPause, v2Active } from "./degrade.ts";
+import { TUNING } from "../tuning.ts";
 
 const claimShown = new Set<string>();
 let answerStart = 0,
@@ -106,12 +107,12 @@ export function selfCheckLine(text: string) {
       const r = await runSelfCheck({
         registry,
         model: S.tips.model,
-        cache: S.llm.reflex.cache,
+        cache: TUNING.reflex.cache,
         background,
-        transcript: recentTranscript(S.frame.windowMin),
+        transcript: recentTranscript(TUNING.recentMin),
         line: text,
         signal: notesAbort.signal,
-        timeoutMs: sc.timeoutMs,
+        timeoutMs: TUNING.selfCheck.timeoutMs,
         sttLanguage: S.stt.language,
       });
       const cu = cost.addLlm("selfcheck", S.tips.model, r.usage, r.providerMetadata);

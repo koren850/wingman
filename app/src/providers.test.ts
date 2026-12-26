@@ -15,9 +15,7 @@ import {
 } from "./providers/errors.ts";
 import { parseModelRef, ModelRegistry, ConfigError, providerOptionsFor, cacheOptionsFor, withFallbacks, warmUp, generateOnce } from "./providers/llm.ts";
 import { runReflex } from "./reflex.ts";
-import { loadSettings } from "./settings.ts";
-
-const S = loadSettings({ env: {}, userFile: "/nonexistent/x.yaml" }).settings;
+import { TUNING } from "./tuning.ts";
 
 test("error classification table: HTTP", () => {
   const rows: [number, string, ErrorKind, boolean, boolean][] = [
@@ -169,7 +167,7 @@ const handlers = () => {
     },
   };
 };
-const base = { registry: fakeRegistry, cfg: S.llm.reflex, prefix: "p", transcript: "t", question: "q", signal: new AbortController().signal };
+const base = { registry: fakeRegistry, cfg: TUNING.reflex, prefix: "p", transcript: "t", question: "q", signal: new AbortController().signal };
 
 test("fallback: auth failure on the primary moves to the next model", async () => {
   const { log, h } = handlers();
@@ -243,7 +241,7 @@ test("reflex hard timeout throws a timeout ProviderError", async () => {
     usage: Promise.resolve({}),
     providerMetadata: Promise.resolve({}),
   })) as any;
-  await assert.rejects(runReflex({ ...base, cfg: { ...S.llm.reflex, timeoutMs: 30 }, models: ["anthropic:a"], h, stream }), (e: any) => e.kind === "timeout");
+  await assert.rejects(runReflex({ ...base, cfg: { ...TUNING.reflex, timeoutMs: 30 }, models: ["anthropic:a"], h, stream }), (e: any) => e.kind === "timeout");
 });
 
 // ---- aborted turns ----

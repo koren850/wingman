@@ -130,7 +130,7 @@ export async function handle(i: Record<string, unknown>): Promise<Record<string,
     }
     case "lookup": {
       const s = loadSettings({ env: process.env, argv: [] }).settings;
-      const r = await lookup(str(i.term, 200), { enabled: s.lookup.enabled, maxUsd: s.lookup.maxUsdPerCall });
+      const r = await lookup(str(i.term, 200), { enabled: s.lookup.enabled });
       return r.ok ? { ...r } : { ok: false, reason: r.code, message: r.message };
     }
     case "modes.list":

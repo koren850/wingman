@@ -10,6 +10,7 @@ import { health, chHe, healthClear, safe, errBrief } from "./out.ts";
 import { log, sup, S, keyterms, PHONE, keys, NO_KEY, phone, UI_LANG, speakers } from "./boot.ts";
 import { ht } from "../htext.ts";
 import { st, chans } from "./state.ts";
+import { TUNING } from "../tuning.ts";
 
 /** Channels that moved to the fallback STT provider (the ladder treats this as degraded). */
 export const sttSwitchedCh = new Set<Channel>();
@@ -34,14 +35,14 @@ function makeChannel(ch: Channel): SttChannel {
       language: S.stt.language,
       keyterms,
       endpointingMs: S.stt.endpointMs,
-      utteranceEndMs: S.stt.utteranceEndMs,
-      keepAliveMs: S.stt.keepAliveMs,
+      utteranceEndMs: TUNING.stt.utteranceEndMs,
+      keepAliveMs: TUNING.stt.keepAliveMs,
       model: S.stt.model,
       mipOptOut: S.stt.deepgram.mipOptOut,
     },
-    circuit: S.stt.circuit,
-    ringMs: S.stt.reconnect.ringMs,
-    voicePeak: ch === "me" ? S.audio.echo.gatePeak : S.audio.watchdog.silentPeak,
+    circuit: TUNING.stt.circuit,
+    ringMs: TUNING.stt.ringMs,
+    voicePeak: ch === "me" ? TUNING.echo.gatePeak : TUNING.watchdog.silentPeak,
   });
 }
 

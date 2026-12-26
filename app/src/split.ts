@@ -1,6 +1,6 @@
 // Question stitching for run.ts. S10: a client question split by a pause arrives as two utterances ("כמה זה" ... "עולה לבנות חנות?").
 // The previous client utterance is glued to the new one when it was short, not a question, had no end mark,
-// and ended within stt.joinWindowMs.
+// and ended within joinWindowMs (tuning.ts).
 
 /** The last thing the other side said. `question`: it was already taken as a question. */
 export type PrevUtterance = { text: string; at: number; question: boolean };

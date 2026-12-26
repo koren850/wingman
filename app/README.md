@@ -9,7 +9,7 @@ Wingman is a live agent for client, support and team calls. It listens to a call
 Launched from the app or the terminal. Audio goes to Deepgram (and text to Anthropic) in the cloud. Call-day checklist: [CALL-DAY.md](CALL-DAY.md).
 
 ## Setup (once)
-1. Install: download the app (see the [root README](../README.md#install)), or build it from source with `./install.sh` at the repo root (developers, macOS). Then open Wingman. The first window is a welcome with three steps (Your two keys, Let Wingman hear, Ready): paste the two keys, allow the microphone, start a practice call. Then optional items on Home: About you, privacy, microphone, starter answers, readiness check. You can reopen it from **Settings, Setup guide**.
+1. Install: download the app (see the [root README](../README.md#install)), or build it from source with `./install.sh` at the repo root (developers, macOS). Then open Wingman. The first window is a welcome with three steps (Your two keys, Let Wingman hear, Ready): paste the two keys, allow the microphone, start a practice call. Optional items are in Settings: About you, microphone, starter answers, screens, privacy. **Settings, Setup guide** opens the first window again.
 2. Keys: in the welcome window (each key is checked with one small request before it is saved), or **Settings, Keys**, paste each key (write-only box, Save). They are stored in the macOS Keychain (service `wingman`) on a Mac, and encrypted with Windows data protection on Windows. Or `pnpm keys set deepgram|anthropic` (hidden prompt). If your keys are still in `~/.config/wingman/keys.env`: **Settings → Keys → Move to Keychain** (or `pnpm keys migrate`; each key is written to the Keychain and read back before its line is removed; no backup copy is made). Never put keys in this repo.
 3. Permissions: allow **Microphone** and **System Audio Recording** for Wingman. After you allow System Audio Recording, quit and reopen Wingman: macOS gives no live status for it.
    When you run from a terminal instead of the app, the permission belongs to the terminal. Use Terminal.app. In iTerm/Warp/IDE terminals add the app by hand under Privacy & Security > Screen & System Audio Recording > System Audio Recording Only.
@@ -104,7 +104,7 @@ What changes (`src/brief.ts`, `src/run.ts`, `src/guards.ts`):
 
 ## Settings and providers
 
-Everything tunable is a setting; providers are swapped by setting, not by editing code.
+What a person may want to change is a setting; providers are swapped by setting, not by editing code. Numbers that only tune the engine (timeouts, retry limits, echo and silence thresholds) are constants in `src/tuning.ts`. A settings file that still sets one of them loads, and the value is ignored.
 
 **Where the files live (lowest to highest priority)**
 1. `config/defaults.yaml` built-in defaults. Every key is documented there. Do not edit it for personal changes.
@@ -196,7 +196,7 @@ Notes on a few of them:
 - `overlay.allowPrimary`: lets the answer window open on the only screen. Never share that screen.
 - `audio.echo.mode: auto`: on the Mac speakers the microphone is muted while the other side talks and echo lines are dropped; with headphones only echo lines are dropped, so your words are kept when you talk over the other side.
 - `system.sleepGapMs` (5000): a gap longer than this between health ticks means the Mac slept. Wingman shows a warning, restarts the audio and reopens the speech connection. 0 turns the check off.
-- `moments.*`: more live-reading options are in `config/defaults.yaml` (observer calls a minute, the window the observer sees, the least value a card needs). `coach.*`: nudges are one thin line, at most one every 5 minutes, with no AI call. `lookup.*`: web lookup is off by default and contacts the public page you ask about, see [Privacy and security](../docs/PRIVACY-AND-SECURITY.md#what-leaves-your-computer). `context.*`: where Plan a call gets context.
+- `moments.*`: more live-reading options are in `config/defaults.yaml` (observer calls a minute, the least value a card needs). `coach.*`: nudges are one thin line, at most one every 5 minutes, with no AI call. `lookup.*`: web lookup is off by default and contacts the public page you ask about, see [Privacy and security](../docs/PRIVACY-AND-SECURITY.md#what-leaves-your-computer). `context.*`: where Plan a call gets context.
 - `flow.*`: see Group call mode above. `selfCheck.*`: cards about what you said.
 
 **Speech to text** runs on Deepgram, the only speech service. A settings file that still names Soniox or Gladia (removed after 0.0.5) loads, and Deepgram is used.

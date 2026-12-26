@@ -10,7 +10,7 @@
 //   #call-col        during a call the live panel, after it the "call ended" card. updateCallPanel rebuilds it only when the phase changes;
 //                    between that patchLive changes texts in place, so a note being typed is never lost
 //   #side-col        during a call: newest card, "So far", what Wingman knows, the conversation
-//   #ready-slot      with no call: the Start card, the plan editor, setup, readiness, waiting calls. renderSide draws this one and #side-col
+//   #ready-slot      with no call: the Start card, the plan editor, readiness, waiting calls. renderSide draws this one and #side-col
 //
 // The way of a click on Start: startFlow -> savePlanFirst (an open editor) -> showStartGate (the last readiness check failed) -> reviewBeforeStart
 // (what Wingman knows) -> api. From then on everything comes back as pushes: onCallState -> renderCallSlot, updateCallPanel, renderSide.
@@ -263,7 +263,7 @@ async function viewHome(focus) {
   autoCheck();
 }
 
-/** Redraw the right column (and the setup/plan/readiness/start cards): the live conversation during a call, otherwise the setup steps and the waiting list. Keeps focus and unsaved plan text. */
+/** Redraw the right column (and the plan/readiness/start cards or the first-run window): the live conversation during a call, otherwise the waiting list. Keeps focus and unsaved plan text. */
 function renderSide() {
   const side = $("side-col"),
     slot = $("ready-slot");
@@ -307,8 +307,7 @@ function renderSide() {
       slot.append(h("div", { class: "hcol seqcol" }, wz));
       return;
     }
-    // Idle Home is one calm column: set up (only until it is done), Start (the one primary button), the readiness line, then what is waiting.
-    const sc = setupCard();
+    // Idle Home is one calm column: Start (the one primary button), the readiness line, then what is waiting.
     const d0 = doc();
     const problems = !!d0 && !d0.ok && !checking(); // a failed readiness check goes first: its Fix it buttons are what the user needs
     slot.append(
@@ -319,7 +318,6 @@ function renderSide() {
         editorCard(),
         idleCard(),
         pastCard(),
-        sc,
         ...(problems ? [] : [readinessCard()]),
         waitingCard(),
       ),
@@ -1209,7 +1207,6 @@ const keysMissing = () =>
         .filter(([, v]) => v && v.source === "missing")
         .map(([k]) => ({ deepgram: "Deepgram", anthropic: "Anthropic" })[k] || k)
     : [];
-// setupCard() (the guided setup) is in setup.js.
 
 /* ---------- Readiness check (doctor) ---------- */
 const niceFix = (t) => HL.issueText(t, WingmanI18n.lang),

@@ -130,7 +130,7 @@ Optional. A **pack** is a folder with your own answers, your tone and a few word
 
 ### 1. Copy a starter pack
 
-In the app, open **Settings, Setup guide, Starter answers**. Pick one (sales, customer support, job interview practice, empty, or the web hosting example) and press **Copy to my folder**. Then press **Show my answers folder** to open it. The starters are in Hebrew, with English text for English calls.
+In the app, open **Settings, Basics, Starter answers**. Pick one (sales, customer support, job interview practice, empty, or the web hosting example) and press **Copy to my folder**. Then press **Show my answers folder** to open it. The starters are in Hebrew, with English text for English calls.
 
 The folder is `~/.config/wingman/pack/` (on Windows `C:\Users\<you>\.config\wingman\pack\`). You can edit the files with any plain text editor. On a Mac, use TextEdit with **Format, Make Plain Text**.
 

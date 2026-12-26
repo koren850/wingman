@@ -123,7 +123,7 @@ Then open Wingman and allow the question.
 
 Signs: a red bar that says the microphone is not picking up, ten seconds after listening starts, or the wrong mic is picked.
 
-1. Open **Settings, Setup guide, Choose your microphone** and choose the right one.
+1. Open **Settings, Basics, Microphone** and choose the right one.
 2. If the right microphone is not in the list, plug it in and open the list again. A microphone that another program holds (a video call app in exclusive mode) shows a bar that says so.
    - If the bar says Wingman is not allowed to use the microphone: on macOS open System Settings, Privacy & Security, Microphone and switch Wingman on; on Windows open Settings, Privacy & security, Microphone and switch on "Let desktop apps access your microphone". Then start the call again.
 3. Avoid AirPods and other Bluetooth headsets. They drop to phone quality when the mic is in use. Wingman warns you. Use the built-in mic or wired headphones.
@@ -192,7 +192,7 @@ From the new window you can only stop the call. Press **Stop call**, wait until 
 
 ## The answer window does not open
 
-With one screen, the answer window refuses to open, so it cannot end up in a screen share. Connect a second screen. If you must use one screen, press **Allow the answer window on this screen** in **Settings, Setup guide, Allow**, and never share that whole screen: share one window. In a practice call the answer window also opens with one screen.
+With one screen, the answer window refuses to open, so it cannot end up in a screen share. Connect a second screen. If you must use one screen, press **Allow the answer window on this screen** in **Settings, Basics, Screens**, and never share that whole screen: share one window. In a practice call the answer window also opens with one screen.
 
 ## A bar says "AI paused"
 

@@ -7,6 +7,7 @@ import { ROOT, childEnv } from "./env.ts";
 import { loadSettingsOrExit, resolveUiLanguage, type Settings } from "./settings.ts";
 import { fileURLToPath } from "node:url";
 import bin from "../shared/bin.cjs";
+import { TUNING } from "./tuning.ts";
 
 /** Child environment for the window: childEnv() (no API keys) plus WINGMAN_OVERLAY with the overlay settings as JSON. */
 export function overlayEnv(s: Settings): NodeJS.ProcessEnv {
@@ -23,7 +24,7 @@ export function overlayEnv(s: Settings): NodeJS.ProcessEnv {
       language: resolveUiLanguage(s),
       showLastLine: o.showLastLine,
       liveTextPt: o.liveTextPt,
-      rewindSeconds: o.rewindSeconds,
+      rewindSeconds: TUNING.overlay.rewindSeconds,
       maxCards: s.cards.maxOnScreen,
       hotkeys: o.hotkeys,
     }),

@@ -6,6 +6,7 @@
 // English call). The output language follows the call (calllang.ts).
 //   run.ts calls runSummary() in shutdown() (before the "delete this call?" question).
 //   pnpm summary <callId|latest>   (re)generates it for a saved call from transcript.jsonl + events.jsonl.
+import { TUNING } from "./tuning.ts";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { KeyName } from "./env.ts";
@@ -303,6 +304,7 @@ export type RunOpts = {
   signal?: AbortSignal;
   write: (stream: "events" | "usage", row: Record<string, unknown>) => void;
   generate?: typeof generateText;
+  timeoutMs?: number; // default: summaryTimeoutMs in tuning.ts
 };
 /** `skipped` says why no summary was tried, `error` why it failed. */
 export type RunResult = { ok: boolean; skipped?: string; error?: string; summary?: CallSummary };
@@ -331,7 +333,8 @@ export async function runSummary(o: RunOpts): Promise<RunResult> {
     o.write("events", { type: "summary.skipped", reason: why });
     return { ok: false, skipped: why };
   }
-  const { model, timeoutMs } = o.S.summary;
+  const { model } = o.S.summary;
+  const timeoutMs = o.timeoutMs ?? TUNING.summaryTimeoutMs;
   const t0 = Date.now();
   const lang = callLanguage(o.data.lines.map((l) => l.text).join("\n"), o.S.stt.language);
   try {

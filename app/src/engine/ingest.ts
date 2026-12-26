@@ -16,7 +16,7 @@ import { floorQuestion, addressedElsewhere } from "../moments/floor.ts";
 import { features as lineFeatures } from "../moments/intake.ts";
 import { nameWords } from "../profile.ts";
 import { normalize } from "../normalize.ts";
-import { S, log, flow, flowOn, transcript, lineOf, notesOn, speakers, attendees, echo, ECHO, sup, bank, interview, UI_LANG } from "./boot.ts";
+import { S, log, flow, flowOn, transcript, lineOf, notesOn, speakers, attendees, echo, sup, bank, interview, UI_LANG } from "./boot.ts";
 import { voiceName, flowEvents } from "./flowmode.ts";
 import { st, mono } from "./state.ts";
 import { queueNoteLine, nameSpeaker, capture, checkOwnLine } from "./side.ts";
@@ -32,8 +32,9 @@ import { v2Active, currentPause } from "./degrade.ts";
 import { keepFeatures, routeThem } from "./moments.ts";
 import { noteLine, noteMeLine, speedOf, speedCtx } from "./moments-observer.ts";
 import type { HintLevel } from "../moments/types.ts";
+import { TUNING } from "../tuning.ts";
 
-// Buffer is_final segments per channel and handle the joined utterance on speech_final (or a short fallback timer, stt.flushFallbackMs,
+// Buffer is_final segments per channel and handle the joined utterance on speech_final (or a short fallback timer, flushFallbackMs,
 // for when the end-of-speech mark never arrives).
 type Pending = { texts: string[]; words: Word[]; last: SttResult; timer?: NodeJS.Timeout; spk?: number };
 /** What each channel has said since its last finished utterance. */
@@ -97,7 +98,9 @@ function flushCore(ch: Channel) {
   // Never glue two different voices: one person's fragment is not the start of another person's question.
   const otherVoice = p.spk !== undefined && lastThem?.spk !== undefined && p.spk !== lastThem.spk;
   const glued =
-    otherVoice || (d.isQuestion && !isBareQuestionTail(joined.text, d.reason)) ? joined.text : joinSplit(lastThem, joined.text, startWall, S.stt.joinWindowMs);
+    otherVoice || (d.isQuestion && !isBareQuestionTail(joined.text, d.reason))
+      ? joined.text
+      : joinSplit(lastThem, joined.text, startWall, TUNING.stt.joinWindowMs);
   if (glued !== joined.text) {
     const g = detectText(glued);
     if (g.d.isQuestion) {
@@ -344,12 +347,12 @@ function onResultCore(r: SttResult) {
     r.text &&
     st.echo.useFilter &&
     !st.call.shuttingDown &&
-    (meTimers.size > 0 || Date.now() - st.voice.lastThemSpeech < ECHO.filterWindowMs + ECHO.filterDelayMs)
+    (meTimers.size > 0 || Date.now() - st.voice.lastThemSpeech < TUNING.echo.filterWindowMs + TUNING.echo.filterDelayMs)
   ) {
     const t = setTimeout(() => {
       meTimers.delete(t);
       acceptResult(r, true);
-    }, ECHO.filterDelayMs);
+    }, TUNING.echo.filterDelayMs);
     meTimers.set(t, r);
     return;
   }
@@ -457,7 +460,7 @@ function acceptResultCore(r: SttResult, checkEcho: boolean) {
     p.words.push(...r.words);
     p.last = r;
     clearTimeout(p.timer);
-    p.timer = setTimeout(() => flush(r.channel), S.stt.flushFallbackMs);
+    p.timer = setTimeout(() => flush(r.channel), TUNING.stt.flushFallbackMs);
     // The user's own question: do not wait for the end-of-speech mark or the fallback timer when the text already ends in "?" or is a sum.
     if (r.channel === "me" && S.assist.answerMe !== "off" && (/\?\s*$/.test(r.text) || evalMath(p.texts.join(" ")))) {
       flush("me");
