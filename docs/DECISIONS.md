@@ -99,7 +99,11 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [91](#adr-91-what-an-install-does-once-after-an-update) | What an install does once after an update |
 | [92](#adr-92-an-answer-must-be-seen-belong-to-the-question-and-say-what-was-expected) | An answer must be seen, belong to the question and say what was expected |
 | [93](#adr-93-no-reminders-from-the-call-memory-during-a-call) | No reminders from the call memory during a call |
+| [94](#adr-94-an-unsure-answer-to-a-direct-question-takes-the-main-place) | An unsure answer to a direct question takes the main place |
 | [95](#adr-95-attached-files-go-whole-into-a-cached-block) | Attached files go whole into a cached block |
+| [96](#adr-96-a-card-quotes-the-users-own-line-behind-it-and-never-says-not-in-your-notes) | A card quotes the user's own line behind it, and never says "not in your notes" |
+| [97](#adr-97-a-card-must-add-something-to-the-call-and-leaves-when-the-user-has-said-it) | A card must add something to the call, and leaves when the user has said it |
+| [98](#adr-98-a-card-must-change-the-next-ten-seconds) | A card must change the next ten seconds |
 
 ---
 
@@ -1513,3 +1517,17 @@ A direct question is not held to rule 1. Words are compared by shape, with no wo
 **Alternatives.** Show only VALUE 3 (75 percent useful in meetings kept aside, but only 57 percent of the useful cards are left). Drop cards that resemble an earlier card (10 cards in the run, most of them already taken by rule 1).
 
 **Consequences.** Replayed on that recording: 279 cards become 241, useless ones 109 to 77, useless main cards 27 to 15, cards in silent windows 0.36 to 0.23 a minute. Five useful cards go; two of them only because the replay asks for a model call that was not recorded. The thresholds were chosen on the same meetings, and nobody has used the rules in a real call yet.
+
+## ADR 98: A card must change the next ten seconds
+
+Date: 2026-12-26
+
+**Context.** All 595 moment and observer replies of a recorded dev run were read next to their input by one reader. Of the 414 replies with a card, 197 were right and useful. The others: 55 empty ("I will check and come back"), 54 that should have been silent, 47 that repeated what was said or answered a question the user had already answered, 28 with a wrong or unsupported fact, 18 that answered for another person, 13 with a tag that lost the point, 2 that missed it. 90 lines had more than 12 words. `CONF: low` did not predict a wrong card: 7 percent of the low cards and 7 percent of the high ones held a wrong fact. The model used low for "the user has not decided yet". The old text also pulled two ways: "silence is the normal answer" and "a direct question left without a card costs too", with an order to write a card when nothing is known.
+
+**Decision.** The rules start with three steps: what is still open, is it for the user, and would the card change what the user says or does in the next 10 seconds. A question whose answer is not stated gets the nearest stated fact or the one question the answer depends on, else SKIP. This replaces the part of ADR 74 that asked for a card in every case. `CONF` says where the fact comes from: high when it is stated or common knowledge or the line only asks, low when a part is a guess. STALL is only for a commitment that nothing stated helps with; an offer that breaks a stated limit is a CHECK. A mode text may widen the steps, so the practice interview still coaches. Nine invented examples, four of them SKIP and three in Hebrew, show the shape.
+
+**Why.** An empty line under a direct question costs a glance and gives nothing: the user can say "I will check" alone. One test in words the model can apply works in every language and needs no word list.
+
+**Alternatives.** Filter empty lines in code (that needs word lists per language). Keep the order to always answer (it made the 55 empty cards).
+
+**Consequences.** The static rules grow by about 190 estimated tokens (cached). The recording no longer matches these prompts, so its numbers say nothing about them: a new recording or a side-by-side trial must. More direct questions may get no card, which lowers the count of answered questions while the answered ones should get better.

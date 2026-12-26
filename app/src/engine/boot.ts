@@ -264,8 +264,8 @@ export const sharedCtx: SharedContext = {
   houseStyle,
   bankIndex: bank.map((c) => `- ${c.id}: ${c.title}`).join("\n"),
   ...files,
-  notes: typedNotes, // the live list: the memory is filled from the notes once, so without this a note typed later reached no card
-  // `contextNotes` here would also bring back plan notes that the memory cut (over 300 characters) or reworded. It changes recorded prompts: do it with a new recording.
+  // The live list, plan notes too: the memory is filled from the notes once, cuts long ones at 300 characters and may reword them. build.ts adds only what is missing there.
+  notes: contextNotes,
   digest: {
     ...files.digest,
     // from Prepare. Read once, before the first model call, so block A keeps the same bytes. Drafts are never proof of a figure (ownMaterial skips them).
