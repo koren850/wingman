@@ -17,7 +17,8 @@ import {
   type OfferMeta,
   type Offered,
 } from "./cards-v2.ts";
-import type { Decision, ScheduledMoment } from "../moments/scheduler.ts";
+import { clearHero, type Decision, type ScheduledMoment } from "../moments/scheduler.ts";
+import { saidAloud } from "../moments/said.ts";
 import { capSize, capTail } from "./capped.ts";
 import { TUNING } from "../tuning.ts";
 
@@ -73,6 +74,9 @@ const onScreen = new Map<string, number>();
 /** An answer appeared at or after `at` and is still there. A stall line, a check or a note is not an answer. */
 export const answerSince = (at: number): boolean => [...onScreen.values()].some((t) => t >= at);
 let shownTimes: { id: string; t: number }[] = [];
+/** The answers and prompts on the screen, newest version, until the user says them; and the ids that closed that way with the user's line, so a late update brings a card back only when it says more. */
+const sayable = new Map<string, Card>();
+const answered = new Map<string, string>();
 /** The single exit for every card. Sanitizes text, decides hidden (quiet mode, or the per-minute cap unless priority), appends to cards.jsonl
  *  (hidden cards are logged too, flagged) and prints to the terminal. Health/info/tip cards are never hidden or counted. */
 // "Important cards only" (cards.focus): 2 cards per 2 minutes, and only for clear questions. The detector's weaker cues ("head": a
@@ -90,6 +94,8 @@ export type Emitted = { id: string; visible: boolean };
 export function emitCard(c: Card): Emitted {
   // After Stop only rows that take something away may still go out: a late answer must not appear while the call is being saved.
   if (isStopping() && !c.withdraw && !c.clear) return { id: c.id, visible: false };
+  const line = answered.get(c.id);
+  if (line !== undefined && !c.withdraw && !c.closes && saidAloud(c.say, line)) return { id: c.id, visible: false };
   // Checks: at most 3 open, one card per ref, closing rows for the oldest. The closing rows go out first.
   const adm = checkBook.admit(c, Date.now());
   if (adm.merged) log.write("events", { type: "check.merged", id: c.id, into: adm.merged, ref: c.ref });
@@ -140,14 +146,19 @@ export function emitCard(c: Card): Emitted {
   });
   const out: Emitted = { id: c.id, visible: !hidden && !c.withdraw && !c.closes };
   if (c.asked && !c.withdraw) askLooking(false);
+  if (c.withdraw || c.closes) sayable.delete(c.id);
+  else if (out.visible && !c.asked && (c.kind === "answer" || c.kind === "prompt")) {
+    sayable.set(c.id, c);
+    capSize(sayable);
+  }
   if (c.withdraw) onScreen.delete(c.id);
   else if (out.visible && !c.priority && (c.badge === "bank" || c.badge === "ai") && !onScreen.has(c.id)) {
     onScreen.set(c.id, Date.now());
     capSize(onScreen);
   }
   if (c.clear) return out;
-  if (!hidden && !c.withdraw && (c.badge === "bank" || c.badge === "ai" || c.badge === "stall" || forMe)) tipGate.noteAnswer(Date.now()); // no tip right after an answer card
-  if (!hidden && !c.withdraw && (c.badge === "bank" || c.badge === "ai" || c.badge === "stall")) st.cards.lastThemCardAt = Date.now(); // a fresh answer for the other side: answers for the user must not push it off the screen
+  if (!hidden && !c.withdraw && !c.closes && (c.badge === "bank" || c.badge === "ai" || c.badge === "stall" || forMe)) tipGate.noteAnswer(Date.now()); // no tip right after an answer card
+  if (!hidden && !c.withdraw && !c.closes && (c.badge === "bank" || c.badge === "ai" || c.badge === "stall")) st.cards.lastThemCardAt = Date.now(); // a fresh answer for the other side: answers for the user must not push it off the screen
   const badge = {
     bank: "📗 prepared",
     ai: "🤖 AI",
@@ -264,4 +275,16 @@ export function emitMoment(m: ScheduledMoment, meta: OfferMeta & { now?: number;
 /** Rows that close cards: expired by the topic lifetime, or answered because the memory resolved the item they point at. */
 export function closeCards(rows: CardRow[]): void {
   for (const r of rows) emitCard(r as Card);
+}
+/** A final line of the user: the answers and prompts it says are done. They leave the screen (a pinned one stays), and the next card may take the main place.
+ *  They stay in the history of shown cards, so the same card does not come again. */
+export function closeSaid(line: string): void {
+  for (const c of [...sayable.values()]) {
+    if (!saidAloud(c.say, line)) continue;
+    answered.set(c.id, line);
+    capSize(answered);
+    st.m.sched = clearHero(st.m.sched, c.id);
+    log.write("events", { type: "card.answered", id: c.id, turnId: c.turnId });
+    emitCard({ ...c, closes: "answered", at: Date.now() });
+  }
 }

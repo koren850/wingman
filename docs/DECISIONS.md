@@ -1495,3 +1495,21 @@ Date: 2026-12-26
 **Alternatives.** A model call for each card (cost, and an answer that comes after the card was read). A lower limit (at 50 percent 24 backed lines are found instead of 16, but one label in four stands over a line that is only partly backed or not at all).
 
 **Consequences.** About a quarter of the backed lines get the label. No label means "not found", not "wrong". The labels come from one reader and few meetings, so the numbers are rough.
+
+## ADR 97: A card must add something to the call, and leaves when the user has said it
+
+Date: 2026-12-26
+
+**Context.** One reader judged the 279 cards of a recorded run of 32 invented dev meetings: 134 useful, 36 doubtful, 109 useless. After empty answers ("I will check"), the largest groups of useless cards gave back a line everybody just heard, gave back what the user had just said, or answered a line aimed at another person. The scheduler could not see this: it knows the card, not the lines of the call. No eval metric showed it, because a repeat was only counted against earlier cards.
+
+**Decision.** `moments/admission.ts` holds a card against the last lines after the scheduler has decided, and can only take it away.
+
+1. An observer card goes when one line of the user in the last minute holds half of its words, or the last lines hold nearly all of them (`moments/said.ts`). A figure that nobody said, a question, and a word taken up from the newest line keep the card.
+2. No card but a check goes out for a line whose last named person is somebody else (`lineForAnother` in `moments/floor.ts`).
+3. An answer or prompt that the user says closes as "You answered" (`closeSaid` in `engine/cards.ts`), and the main place is free.
+
+A direct question is not held to rule 1. Words are compared by shape, with no word list, so Hebrew and English follow the same rule.
+
+**Alternatives.** Show only VALUE 3 (75 percent useful in meetings kept aside, but only 57 percent of the useful cards are left). Drop cards that resemble an earlier card (10 cards in the run, most of them already taken by rule 1).
+
+**Consequences.** Replayed on that recording: 279 cards become 241, useless ones 109 to 77, useless main cards 27 to 15, cards in silent windows 0.36 to 0.23 a minute. Five useful cards go; two of them only because the replay asks for a model call that was not recorded. The thresholds were chosen on the same meetings, and nobody has used the rules in a real call yet.
