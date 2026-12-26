@@ -13,6 +13,7 @@ import type { MomentTag } from "./moments/types.ts";
 import { setupEngine, type Engine } from "./testkit/engine-inproc.ts";
 import { setTimeout as realTimeout, clearTimeout as realClear } from "node:timers";
 import { hang, error, garbage, truncate } from "./testkit/policy-model.ts";
+import { TUNING } from "./tuning.ts";
 
 /** The fixed seed list: 500 numbers that never change, so a failure always names a seed you can replay. */
 export const SEEDS: readonly number[] = Array.from({ length: 500 }, (_, i) => (Math.imul(i + 1, 0x9e3779b1) ^ 0x5bd1e995) >>> 0);
@@ -216,7 +217,7 @@ const cardRows = () =>
 const firstSeen = (id: string) => e.rows.find((x) => x.type === "card" && x.id === id)!.t;
 
 test("engine fuzz, 500 seeds: never two cards for one line, no card past its age cap, queues stay bounded, a late observer card is dropped", async () => {
-  const cap = Math.max(e.boot.S.llm.reflex.timeoutMs, 6000) + 4000; // a moment call is cut at its timeout; the observer drops past 6 s
+  const cap = Math.max(TUNING.reflex.timeoutMs, 6000) + 4000; // a moment call is cut at its timeout; the observer drops past 6 s
   let cards = 0,
     withCard = 0,
     maxAge = 0;

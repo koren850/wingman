@@ -17,10 +17,8 @@ export async function lookupCmd(ctx: Ctx, args: string[]): Promise<Result> {
   } catch {
     throw new CliError("settings", "The settings file has a problem. Run: wingman settings check", EXIT.FAIL);
   }
-  const maxUsd = s.lookup.maxUsdPerCall;
   const r = await lookup(term, {
     enabled: s.lookup.enabled,
-    maxUsd,
     ...(ctx.lookupFetch ? { fetch: ctx.lookupFetch } : {}),
     ...(ctx.lookupDns ? { dns: ctx.lookupDns } : {}),
   });

@@ -1,5 +1,6 @@
 // The post-call summary built from the call memory instead of the whole transcript (the default for a Live reading call). summary.ts holds the
 // transcript summary and the shared types; this file builds on it.
+import { TUNING } from "./tuning.ts";
 import { Output } from "ai";
 import { writeFileSync, chmodSync } from "node:fs";
 import { join } from "node:path";
@@ -229,7 +230,8 @@ export function wrapupSkipReason(
 export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
   const why = wrapupSkipReason(o);
   if (why) return { ok: false, skipped: why };
-  const { model, timeoutMs } = o.S.summary;
+  const { model } = o.S.summary;
+  const timeoutMs = TUNING.summaryTimeoutMs;
   const t0 = Date.now();
   const tail = o.lines.slice(-WRAP_TAIL_LINES);
   const memText = renderMemory(o.mem, 2400);

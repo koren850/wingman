@@ -40,7 +40,7 @@ const newCost = (S = S0) => new CostMeter(S.budget.prices, S.budget);
 const registry = () => new ModelRegistry({});
 
 test("settings: summary defaults and the model has a price", () => {
-  assert.deepEqual(S0.summary, { enabled: true, model: "anthropic:claude-haiku-5-5", minWords: 150, timeoutMs: 20000 });
+  assert.deepEqual(S0.summary, { enabled: true, model: "anthropic:claude-haiku-5-5", minWords: 150 });
   assert.ok(S0.budget.prices.llm[S0.summary.model], "summary.model needs a price in budget.prices.llm");
   assert.throws(() => loadSettings({ env: {}, userFile: "/nonexistent/x.yaml", argv: ["--set", "summary.bogus=1"] }));
 });
@@ -168,7 +168,8 @@ test("runSummary: a model that never answers times out in about timeoutMs and lo
     const r = await runSummary({
       dir,
       callId: "C3",
-      S: mk({ timeoutMs: 2000 }),
+      S: mk(),
+      timeoutMs: 2000,
       registry: registry(),
       cost: newCost(),
       data: data(),

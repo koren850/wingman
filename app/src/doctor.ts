@@ -22,6 +22,7 @@ import { realKeychain } from "./keychain.ts";
 import { guard } from "./guards.ts";
 import { detect } from "./detector.ts";
 import { micVerdict } from "./mic-check.ts";
+import { TUNING } from "./tuning.ts";
 
 // Running inside the installed Wingman app (Electron runtime, or the env var the tray sets): permissions belong to Wingman, not a terminal.
 const IS_APP = !!process.versions.electron || process.env.WINGMAN_APP === "1";
@@ -468,7 +469,7 @@ if (!S.run.noAi) {
         await runReflex({
           registry,
           models: [ref],
-          cfg: { ...S.llm.reflex, timeoutMs: 15000 },
+          cfg: { ...TUNING.reflex, timeoutMs: 15000 },
           prefix,
           transcript: "them: היי, יש לי שאלה",
           question: "איך DNS עובד",

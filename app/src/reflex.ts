@@ -1,10 +1,10 @@
 // Reflex: one streamed model call (Claude Haiku by default) per question decides SKIP / STALL / BANK <id> / ANS and writes the card.
 // run.ts feeds it the transcript and handlers; the streamed text is parsed line by line (tag, say-line, facts) so the card can show
-// before the reply ends. Cost/latency caps come from llm.reflex (maxTokens, timeoutMs, maxRetries); fallbacks via withFallbacks().
+// before the reply ends. Cost/latency caps come from tuning.ts (maxTokens, timeoutMs, maxRetries); fallbacks via withFallbacks().
 // The call text is untrusted: untag() keeps it from closing the <call_transcript> wrapper (prompt-injection guard).
 import { streamText } from "ai";
 import { localizeCard, englishCardIds, questionLang, type BankCard } from "./bank.ts";
-import type { Settings } from "./settings.ts";
+import type { TUNING } from "./tuning.ts";
 import { userName, getProfile, hebrewAddressRule, userTimezone } from "./profile.ts";
 import { ModelRegistry, providerOptionsFor, temperatureFor, cacheOptionsFor, withFallbacks } from "./providers/llm.ts";
 import { classifyFinish, classifyLlmError, ProviderError } from "./providers/errors.ts";
@@ -118,8 +118,8 @@ export function stripTag(s: string, name: string): string {
 }
 export const untag = (s: string) => stripTag(s, "call_transcript");
 
-/** The llm.reflex settings that runReflex reads. */
-export type ReflexConfig = Pick<Settings["llm"]["reflex"], "timeoutMs" | "maxTokens" | "maxRetries" | "effort" | "thinking" | "cache">;
+/** The limits of an answer call that runReflex reads. */
+export type ReflexConfig = typeof TUNING.reflex;
 /** Inputs for runReflex. `models` is the fallback chain (first = primary). */
 export type ReflexRun = {
   registry: ModelRegistry;

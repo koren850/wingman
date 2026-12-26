@@ -8,6 +8,7 @@ import { st, mono } from "./state.ts";
 import { MicWatch } from "./mic-watch.ts";
 import { MicBar } from "./mic-bar.ts";
 import { themDeadFlag } from "./them-dead.ts";
+import { TUNING } from "../tuning.ts";
 
 /** The "other side not heard" flag for the supervisor, from three owners (see them-dead.ts). */
 export const setThemDead = themDeadFlag((dead) => sup.set({ themDead: dead }));
@@ -20,8 +21,8 @@ export const micBar = new MicBar({
 });
 const MIC_LONG_SILENT_MS = 5 * 60_000;
 const micWatch = new MicWatch({
-  intervalMs: S.audio.watchdog.micSilentMs,
-  micPeak: S.audio.watchdog.micPeak,
+  intervalMs: TUNING.watchdog.micSilentMs,
+  micPeak: TUNING.watchdog.micPeak,
   longSilentMs: MIC_LONG_SILENT_MS,
   shuttingDown: () => st.call.shuttingDown,
   onNever: () => micBar.setWatch("never"),
@@ -53,7 +54,7 @@ export function micStarted() {
 let tapTimer: NodeJS.Timeout | undefined;
 /** Watches the system-audio tap (see the comment inside for the two cases it tells apart). */
 export function startTapWatchdog(sys: SupervisedSource | undefined, deadFrameMs: number) {
-  const W = S.audio.watchdog;
+  const W = TUNING.watchdog;
   // Silent-tap watchdog. Two different situations:
   //  1. Frames keep arriving but are silent while the user talks (a monologue, a test, thinking aloud): ONE calm info line. This NEVER sets
   //     themDead (that would drop the ladder to transcript-only for a minute). Sound or client text clears it at once.

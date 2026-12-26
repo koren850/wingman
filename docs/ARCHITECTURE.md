@@ -336,7 +336,7 @@ While a call ends, a separate `stopPhase` shows the steps (`wingman status` prin
 | stopPhase | Meaning |
 |---|---|
 | `saving` | Stopping audio, flushing logs, writing `call.json` (`endedAt`). |
-| `summary` | Writing the summary with one model call (up to `summary.timeoutMs`, 20 s). You can **Skip summary**; the call is kept and the summary can be written later with `wingman calls summary <id> --generate`. |
+| `summary` | Writing the summary with one model call (up to 20 s). You can **Skip summary**; the call is kept and the summary can be written later with `wingman calls summary <id> --generate`. |
 | `done` | Finished. |
 
 A long call's summary does not fit the stop budget, so the engine hands it to a background process and sends `summary` with `background: true`. The tray's summary state is then `background`, with a "being written" notice instead of a failure. The call view shows "The summary is being written" and no Write summary button until `summary.json`, a `summary.error` or 10 minutes pass.

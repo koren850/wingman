@@ -59,7 +59,7 @@ export const RETRIEVE = {
   minScore: 3,
 } as const;
 
-/** Defaults. Settings (memory.budgetTokens, ctx.rawTailTokens) may override memory and rawTail per call. */
+/** Defaults. tuning.ts (memory.budgetTokens, memory.rawTailTokens) overrides memory and rawTail per call. */
 export const DEFAULT_BUDGETS: Budgets = {
   // direct question or implied moment: fast, small. Last lines only.
   moment: { total: 6500, shared: 3000, memory: 1800, roleInstructions: 2400, rawTail: 600, trigger: 400, retrieved: 600 },
@@ -77,7 +77,7 @@ export const DEFAULT_BUDGETS: Budgets = {
 /** Never trim memory below this when it is trimmed because the whole input is too big. */
 export const MEMORY_FLOOR_TOKENS = 300;
 
-/** Budgets with the user's settings applied (memory.budgetTokens, ctx.rawTailTokens). Roles with a 0 stay 0. */
+/** Budgets with the sizes of tuning.ts applied. Roles with a 0 stay 0. */
 export function withSettings(opts: { memoryTokens?: number; rawTailTokens?: number }, base: Budgets = DEFAULT_BUDGETS): Budgets {
   const out = {} as Budgets;
   for (const r of ROLES) {

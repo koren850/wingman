@@ -7,7 +7,7 @@ import { describe, ProviderError } from "../providers/errors.ts";
 import { localTail, memoryForAsk } from "./tail.ts";
 import { errBrief, healthClear } from "./out.ts";
 import { emitCard, recordLatency, noteModel, type Card } from "./cards.ts";
-import { stall, log, interview, cost, breakers, bank, sup, contextNotes, prefix, S, registry, lineOf, transcript, PROMPT_V } from "./boot.ts";
+import { stall, log, interview, cost, breakers, bank, sup, contextNotes, prefix, registry, lineOf, transcript, PROMPT_V } from "./boot.ts";
 import { refreshSignals, llmFailed, clearAiBar } from "./degrade.ts";
 import { interviewAllowed } from "./selfcheck.ts";
 import { st } from "./state.ts";
@@ -16,6 +16,7 @@ import { noGuardFor } from "./moments.ts";
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
 import { type Turn, askKind, fresh, meSpokeSince, onReflexError, countReflexFailure, takeOver } from "./turn.ts";
+import { TUNING } from "../tuning.ts";
 
 /** Streams the model's answer for this question. */
 export function askModel(t: Turn, usable: string[]): Promise<void> {
@@ -27,7 +28,7 @@ export function askModel(t: Turn, usable: string[]): Promise<void> {
   return runReflex({
     registry,
     models: usable,
-    cfg: S.llm.reflex,
+    cfg: TUNING.reflex,
     prefix,
     transcript: recent,
     question: r.text,

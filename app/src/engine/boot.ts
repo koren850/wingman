@@ -41,6 +41,7 @@ import { Observer } from "../moments/observer.ts";
 import { schedulerConfig, type SchedulerConfig } from "../moments/scheduler.ts";
 import { withSettings, DEFAULT_BUDGETS } from "../context/budget.ts";
 import type { SharedContext } from "../context/build.ts";
+import { TUNING } from "../tuning.ts";
 
 // ---------- settings, keys and flags of this call ----------
 export const args = process.argv.slice(2);
@@ -179,16 +180,16 @@ export const cost = new CostMeter(S.budget.prices, S.budget);
 export const sup = new HealthSupervisor({
   tickMs: S.health.tickMs,
   recoverStableMs: S.health.recoverStableMs,
-  slowMs: S.llm.reflex.slowMs,
-  slowSttMs: S.health.slowSttMs,
-  minSamples: S.health.minSamples,
+  slowMs: TUNING.health.slowMs,
+  slowSttMs: TUNING.health.slowSttMs,
+  minSamples: TUNING.health.minSamples,
 });
 // No pack is normal (a new user, the "empty" starter pack): the AI answers alone. A pack that cannot be read has already stopped the start (loadBank).
 // Only without AI are no prepared cards a failure: then nothing is left that could answer.
 sup.set({ noAi, bankFailed: noAi && bank.length === 0 && !interview });
 /** One circuit breaker per answer model: after some failures in 10 s the model is skipped for a while. */
 export const breakers = new Map(
-  REFLEX_MODELS.map((m) => [m, new CircuitBreaker({ failures: S.llm.circuit.failures, windowMs: 10_000, cooldownMs: S.llm.circuit.cooldownMs })]),
+  REFLEX_MODELS.map((m) => [m, new CircuitBreaker({ failures: TUNING.circuitFailures, windowMs: 10_000, cooldownMs: S.llm.circuit.cooldownMs })]),
 );
 export const downUntil = new Map<string, number>(); // model -> epoch ms until which it is skipped (provider spend cap: 6 h; Infinity = failed to load at start)
 
@@ -216,15 +217,15 @@ export const tipGate = new TipGate({ minGapMs: S.tips.minGapMs, afterAnswerMs: S
 export const tipsGiven: string[] = [];
 /** Speakers mode: `gate` mutes the microphone while the other side is heard, `echo` drops a "me" line that repeats what the other side just said. */
 export const ECHO = S.audio.echo;
-export const gate = new MicGate({ hangoverMs: ECHO.gateHangoverMs, peak: ECHO.gatePeak });
-export const echo = new EchoFilter({ windowMs: ECHO.filterWindowMs, threshold: ECHO.filterThreshold });
+export const gate = new MicGate({ hangoverMs: TUNING.echo.gateHangoverMs, peak: TUNING.echo.gatePeak });
+export const echo = new EchoFilter({ windowMs: TUNING.echo.filterWindowMs, threshold: TUNING.echo.filterThreshold });
 /** Limits how often a line of the user is checked for a question to Wingman (assist.answerMe). */
-export const meGate = new MeGate({ minGapMs: S.assist.minGapMs, maxPerMin: S.assist.maxPerMin, protectThemMs: S.assist.protectThemMs });
+export const meGate = new MeGate({ minGapMs: S.assist.minGapMs, maxPerMin: S.assist.maxPerMin, protectThemMs: TUNING.assist.protectThemMs });
 /** What the user says about themselves in their profile ("8 years of React"), read as numbers. Lines that cannot be read are left out. */
 export const claims: Claim[] = getProfile()
   .claims.map((c) => parseClaim(c))
   .filter((c): c is Claim => !!c);
-export const selfGate = new SelfCheckGate({ minGapMs: S.selfCheck.minGapMs });
+export const selfGate = new SelfCheckGate({ minGapMs: TUNING.selfCheck.minGapMs });
 /** Minutes of silence after which a call stops itself when the menu-bar app is gone (it crashed). With the app it is budget.idleStopMin. */
 export const ORPHAN_IDLE_MIN = 5;
 
@@ -232,17 +233,17 @@ export const ORPHAN_IDLE_MIN = 5;
 export const intake = new Intake();
 export const observer = new Observer(() => Date.now(), {
   perMinute: S.moments.observerPerMinute,
-  contextMs: S.moments.windowSeconds * 1000,
+  contextMs: TUNING.observerWindowMs,
 });
 export const schedCfg: SchedulerConfig = schedulerConfig(loaded);
-// ctx.rawTailTokens is a ceiling for the moment and observer calls (their own budgets are smaller: 600 and 800 tokens, so a direct call stays cheap and fast);
+// rawTailTokens is a ceiling for the moment and observer calls (their own budgets are smaller: 600 and 800 tokens, so a direct call stays cheap and fast);
 // the memory jobs use it as it is.
-const wanted = withSettings({ memoryTokens: S.memory.budgetTokens, rawTailTokens: S.ctx.rawTailTokens });
-/** Token budgets of each kind of model call, after the user's settings. */
+const wanted = withSettings({ memoryTokens: TUNING.memory.budgetTokens, rawTailTokens: TUNING.memory.rawTailTokens });
+/** Token budgets of each kind of model call, in one place. */
 export const ctxBudgets = {
   ...wanted,
-  moment: { ...wanted.moment, rawTail: Math.min(DEFAULT_BUDGETS.moment.rawTail, S.ctx.rawTailTokens) },
-  observer: { ...wanted.observer, rawTail: Math.min(DEFAULT_BUDGETS.observer.rawTail, S.ctx.rawTailTokens) },
+  moment: { ...wanted.moment, rawTail: Math.min(DEFAULT_BUDGETS.moment.rawTail, TUNING.memory.rawTailTokens) },
+  observer: { ...wanted.observer, rawTail: Math.min(DEFAULT_BUDGETS.observer.rawTail, TUNING.memory.rawTailTokens) },
 };
 /** Block A of every v2 model call: the same bytes for every role, so the prompt cache hits. Background files become searchable chunks, not part of the prefix. */
 export const sharedCtx: SharedContext = {

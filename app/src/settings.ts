@@ -49,13 +49,7 @@ export const schema = z.strictObject({
     speakers: z.boolean(),
     language: z.enum(["he", "en", "multi", "auto"]),
     endpointMs: int(100, 2000),
-    utteranceEndMs: int(500, 3000),
-    keepAliveMs: int(2000, 8000),
-    flushFallbackMs: int(300, 5000),
-    joinWindowMs: int(0, 5000),
     keyterms: z.strictObject({ enabled: z.enum(["auto", "on", "off"]), file: z.string(), max: int(0, 100) }),
-    circuit: z.strictObject({ failures: int(1, 10), windowMs: int(1000, 120000) }),
-    reconnect: z.strictObject({ ringMs: int(0, 10000) }),
     dropForeignScript: z.boolean(),
     deepgram: z.strictObject({ mipOptOut: z.boolean() }),
   }),
@@ -63,15 +57,8 @@ export const schema = z.strictObject({
     reflex: z.strictObject({
       model: modelRef,
       fallbacks: z.array(modelRef),
-      timeoutMs: int(500, 30000),
-      maxTokens: int(50, 600),
-      maxRetries: int(0, 2),
-      effort: z.enum(["low", "medium", "high"]),
-      thinking: z.boolean(),
-      cache: z.enum(["off", "5m", "1h"]),
-      slowMs: int(200, 10000),
     }),
-    circuit: z.strictObject({ failures: int(1, 10), cooldownMs: int(1000, 600000) }),
+    circuit: z.strictObject({ cooldownMs: int(1000, 600000) }),
   }),
   reflex: z
     .strictObject({ stallAfterMs: int(800, 5000), dropStaleMs: int(1500, 10000), allowAns: z.boolean(), stall: z.boolean().default(false) })
@@ -82,7 +69,6 @@ export const schema = z.strictObject({
   moments: z.strictObject({
     engine: z.enum(["legacy", "v2"]),
     observerPerMinute: int(0, 12),
-    windowSeconds: int(10, 120),
     minValue,
     checkPromises: z.boolean(),
     earlyStart: z.boolean().default(false),
@@ -90,79 +76,54 @@ export const schema = z.strictObject({
   memory: z.strictObject({
     enabled: z.boolean(),
     model: modelRef,
-    everySeconds: int(5, 300),
-    minNewWords: int(1, 500),
     compactEveryMinutes: int(1, 60),
-    budgetTokens: int(300, 6000),
   }),
-  ctx: z.strictObject({ rawTailTokens: int(200, 6000) }),
   digest: z.strictObject({ model: modelRef }),
   assist: z.strictObject({
     answerMe: z.enum(["always", "hotkey", "off"]),
     askWindowMs: int(3000, 30000),
     model: modelRef,
-    classifyTimeoutMs: int(500, 10000),
     themQuietMs: int(1000, 30000),
     minGapMs: int(0, 60000),
     maxPerMin: int(1, 20),
-    protectThemMs: int(0, 60000),
   }),
   cards: z.strictObject({
     focus: z.boolean(),
     maxPerMinute: int(1, 20),
-    windowMs: int(5000, 600000),
     maxOnScreen: int(1, 8),
     quiet: z.boolean(),
   }),
   audio: z.strictObject({
     system: z.strictObject({ source: z.enum(["audiotee", "device", "off"]), device: z.string().min(1) }),
     mic: z.strictObject({ device: z.string().min(1) }),
-    watchdog: z.strictObject({
-      silentThemMs: int(3000, 60000),
-      silentPeak: z.number().min(0).max(1),
-      micSilentMs: int(3000, 60000),
-      micPeak: z.number().min(0).max(1),
-    }),
     warnBluetooth: z.boolean(),
     echo: z.strictObject({
       mode: z.enum(["auto", "gate", "filter", "both", "off"]),
-      gatePeak: z.number().min(0).max(1),
-      gateHangoverMs: int(0, 3000),
-      filterWindowMs: int(500, 10000),
-      filterThreshold: z.number().min(0.3).max(1),
-      filterDelayMs: int(0, 3000),
     }),
   }),
   capture: z.strictObject({ enabled: z.boolean() }),
-  notes: z.strictObject({ enabled: z.boolean(), model: modelRef, everyMs: int(10000, 600000), minNewWords: int(5, 500), timeoutMs: int(2000, 30000) }),
-  summary: z.strictObject({ enabled: z.boolean(), model: modelRef, minWords: int(0, 100000), timeoutMs: int(2000, 120000) }),
-  reminders: z.strictObject({ enabled: z.boolean(), firstAfterMin: int(1, 120), everyMin: int(1, 120) }),
-  frame: z.strictObject({
-    windowMin: int(1, 10),
-  }),
+  notes: z.strictObject({ enabled: z.boolean(), model: modelRef, everyMs: int(10000, 600000), minNewWords: int(5, 500) }),
+  summary: z.strictObject({ enabled: z.boolean(), model: modelRef, minWords: int(0, 100000) }),
+  reminders: z.strictObject({ enabled: z.boolean() }),
   flow: z.strictObject({
     enabled: z.boolean(),
     holdCards: z.boolean(),
     topic: z.boolean(),
     model: modelRef,
-    topicEveryMs: int(15000, 600000),
-    timeoutMs: int(2000, 30000),
   }),
-  selfCheck: z.strictObject({ enabled: z.boolean(), careful: z.boolean(), fix: z.boolean(), minGapMs: int(1000, 120000), timeoutMs: int(2000, 30000) }),
+  selfCheck: z.strictObject({ enabled: z.boolean(), careful: z.boolean(), fix: z.boolean() }),
   tips: z.strictObject({
     enabled: z.boolean(),
     model: modelRef,
     minGapMs: int(10000, 1800000),
     afterAnswerMs: int(0, 120000),
     talkRatio: z.boolean(),
-    wrapUpAfterMin: int(5, 240),
     plannedMin: int(0, 600),
-    timeoutMs: int(2000, 30000),
   }),
   // Live nudges from numbers the app already has (pace, talk share, interruptions): a thin bar, never a card. Off by default.
   coach: z.strictObject({ nudges: z.boolean().default(false), talkShareMax: int(50, 95).default(70), paceMax: int(120, 260).default(180) }),
   // Opt-in lookup of a term on a public page (CLI `wingman lookup` and the Ask tab). Off by default.
-  lookup: z.strictObject({ enabled: z.boolean().default(false), maxUsdPerCall: z.number().min(0).max(5).default(0.05) }),
+  lookup: z.strictObject({ enabled: z.boolean().default(false) }),
   attachments: z.strictObject({ maxChars: int(0, 40000) }),
   context: z.strictObject({
     calendarUrl: z
@@ -171,7 +132,7 @@ export const schema = z.strictObject({
       .refine((v) => v === "" || /^https:\/\/\S+$/i.test(v), { message: "must be empty or an https:// address" }),
     pastCalls: z.boolean(),
   }),
-  health: z.strictObject({ tickMs: int(200, 10000), recoverStableMs: int(1000, 600000), slowSttMs: int(200, 10000), minSamples: int(1, 20) }),
+  health: z.strictObject({ tickMs: int(200, 10000), recoverStableMs: int(1000, 600000) }),
   budget: z.strictObject({
     maxUsdPerCall: z.number().min(0),
     warnAt: z.number().min(0).max(1),
@@ -210,8 +171,6 @@ export const schema = z.strictObject({
       copy: z.string().min(1),
       checklist: z.string().min(1),
     }),
-    rewindSeconds: int(5, 300),
-    restartMax: int(0, 5),
   }),
   system: z.strictObject({ caffeinate: z.boolean(), sleepGapMs: int(0, 600000) }),
   keys: z.strictObject({ file: z.string().min(1) }),
@@ -287,7 +246,7 @@ export function unflatten(flat: Flat): Record<string, unknown> {
   return root;
 }
 
-/** Keys that existed and were removed because nothing read them. A settings file or profile that still has one loads; the key is ignored.
+/** Keys that existed and were removed because nothing reads them. A settings file or profile that still has one loads; the key is ignored.
  *  A removed or renamed key MUST be listed here, and a removed option value needs an old-to-new mapping: src/upgrade.test.ts holds 0.0.2 to that. */
 export const RETIRED_KEYS: ReadonlySet<string> = new Set([
   "cards.lockoutMs",
@@ -302,6 +261,55 @@ export const RETIRED_KEYS: ReadonlySet<string> = new Set([
   "frame.minNewWords",
   "frame.timeoutMs",
   "privacy.storeAudio",
+  // now constants in tuning.ts
+  "assist.classifyTimeoutMs",
+  "assist.protectThemMs",
+  "audio.echo.filterDelayMs",
+  "audio.echo.filterThreshold",
+  "audio.echo.filterWindowMs",
+  "audio.echo.gateHangoverMs",
+  "audio.echo.gatePeak",
+  "audio.watchdog.micPeak",
+  "audio.watchdog.micSilentMs",
+  "audio.watchdog.silentPeak",
+  "audio.watchdog.silentThemMs",
+  "cards.windowMs",
+  "ctx.rawTailTokens",
+  "flow.timeoutMs",
+  "flow.topicEveryMs",
+  "frame.windowMin",
+  "health.minSamples",
+  "health.slowSttMs",
+  "llm.circuit.failures",
+  "llm.reflex.cache",
+  "llm.reflex.effort",
+  "llm.reflex.maxRetries",
+  "llm.reflex.maxTokens",
+  "llm.reflex.slowMs",
+  "llm.reflex.thinking",
+  "llm.reflex.timeoutMs",
+  "lookup.maxUsdPerCall",
+  "memory.budgetTokens",
+  "memory.everySeconds",
+  "memory.minNewWords",
+  "moments.windowSeconds",
+  "notes.timeoutMs",
+  "overlay.restartMax",
+  "overlay.rewindSeconds",
+  "reminders.everyMin",
+  "reminders.firstAfterMin",
+  "selfCheck.minGapMs",
+  "selfCheck.timeoutMs",
+  "stt.circuit.failures",
+  "stt.circuit.windowMs",
+  "stt.flushFallbackMs",
+  "stt.joinWindowMs",
+  "stt.keepAliveMs",
+  "stt.reconnect.ringMs",
+  "stt.utteranceEndMs",
+  "summary.timeoutMs",
+  "tips.timeoutMs",
+  "tips.wrapUpAfterMin",
 ]);
 
 const MODEL_KEYS = ["llm.reflex.model", "memory.model", "digest.model", "assist.model", "notes.model", "summary.model", "flow.model", "tips.model"];
@@ -336,7 +344,8 @@ function readYaml(file: string, label: string, defaults?: Flat): Flat {
   }
   // A section header with every child commented out ("stt:") parses to null: it means "no overrides", not "set stt to null".
   if (defaults)
-    for (const k of Object.keys(flat)) if (flat[k] === null && !(k in defaults) && Object.keys(defaults).some((d) => d.startsWith(`${k}.`))) delete flat[k];
+    for (const k of Object.keys(flat))
+      if (flat[k] === null && !(k in defaults) && [...Object.keys(defaults), ...RETIRED_KEYS].some((d) => d.startsWith(`${k}.`))) delete flat[k];
   return flat;
 }
 

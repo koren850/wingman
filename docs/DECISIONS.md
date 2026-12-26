@@ -421,6 +421,8 @@ Date: 2026-11-03
 
 **Update (2026-11-08).** Provider ids and key variables are listed once, in `providers/catalog.ts`; audio capture sits behind `AudioBackend` (macOS only, win32 and linux are stubs).
 
+**Update (2026-12-26).** 48 numbers that nobody set (timeouts, retry limits, echo and silence thresholds, memory sizes) moved from the settings to constants in `src/tuning.ts`. On/off switches stayed settings, so an upgrade never turns something back on. An old settings file that still has one of the 48 loads, and the value is ignored.
+
 ## ADR 24: A degrade ladder and cost caps
 
 Date: 2026-11-03

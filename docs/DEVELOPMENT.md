@@ -427,7 +427,7 @@ electron-builder downloads the Windows Electron files itself. `install.sh` is fo
 
 - TypeScript run directly by `tsx` (ES modules, `.ts` imports with the extension). Electron and shared UI files are plain `.cjs` and `.js`, with no framework and no build step.
 - The engine has no Electron imports. The app talks to it over stdin commands and `@@wingman {json}` status lines.
-- Settings: every tunable goes in `config/defaults.yaml` with a comment and in the zod schema in `src/settings.ts`. Unknown keys are errors. Keys and secrets are never settings.
+- Settings: a value that a person may want to change goes in `config/defaults.yaml` with a comment and in the zod schema in `src/settings.ts`. A number that only tunes the engine goes in `src/tuning.ts`. A setting that you remove goes into `RETIRED_KEYS`, so old settings files still load. Unknown keys are errors. Keys and secrets are never settings.
 - Anything the AI says passes through `src/guards.ts`. Add a regression test for every new bait pattern.
 - Never log or persist keys. Keep file permissions owner-only (`umask 077`, mode 600).
 - A failure must never produce a wrong card; when unsure, show nothing or the stall line. A failure must be visible (bar, terminal line, `events.jsonl` row). Nothing may block the call.

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseReflex, parseTag, buildPrefix, runReflex, type ReflexHandlers } from "./reflex.ts";
 import type { ModelRegistry } from "./providers/llm.ts";
-import { loadSettings } from "./settings.ts";
+import { TUNING } from "./tuning.ts";
 import { temperatureFor } from "./providers/llm.ts";
 
 const OUTPUTS: Record<string, string> = {
@@ -120,7 +120,7 @@ test("runReflex: the system prompt goes through `instructions` (with the cache m
   await runReflex({
     registry: { resolve: async (ref: string) => ({ ref }) } as unknown as ModelRegistry,
     models: ["anthropic:claude-haiku-5-5"],
-    cfg: loadSettings({ env: {}, userFile: "/nonexistent/x.yaml" }).settings.llm.reflex,
+    cfg: TUNING.reflex,
     prefix: "THE PREFIX",
     transcript: "t",
     question: "q?",
@@ -150,7 +150,7 @@ const hangingStream = (() => ({
 })) as any;
 const hangRun = (o: { timeoutMs: number; signal: AbortSignal; onHung?: (m: string, e: any) => void }) => {
   const noop: ReflexHandlers = { onTag() {}, onSay() {}, onFacts() {}, onSayComplete() {}, onDone() {} };
-  const cfg = { ...loadSettings({ env: {}, userFile: "/nonexistent/x.yaml" }).settings.llm.reflex, timeoutMs: o.timeoutMs, maxRetries: 0 };
+  const cfg = { ...TUNING.reflex, timeoutMs: o.timeoutMs, maxRetries: 0 };
   return runReflex({
     registry: { resolve: async (ref: string) => ({ ref }) } as unknown as ModelRegistry,
     models: ["anthropic:claude-haiku-5-5"],

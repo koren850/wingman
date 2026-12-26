@@ -15,6 +15,7 @@ import { warmUp } from "../providers/llm.ts";
 import { ht } from "../htext.ts";
 import { chans, st } from "./state.ts";
 import { safe, healthClear, health } from "./out.ts";
+import { TUNING } from "../tuning.ts";
 
 /** One audio start gets this long before the call goes on without it (the source keeps retrying in the background). Under the 10 s hard shutdown timer. */
 export const SOURCE_START_TIMEOUT_MS = 8000;
@@ -132,7 +133,7 @@ export async function startLiveSources() {
   // Client audio: audiotee (macOS tap) | device (avfoundation input such as BlackHole, via ffmpeg) | off.
   const backend = backendFor();
   const srcKind = S.audio.system.source;
-  const W = S.audio.watchdog;
+  const W = TUNING.watchdog;
   const deadFrameMs = Math.max(W.silentThemMs, 8000);
   // Both sources are supervised: a source that cannot start, exits, or goes quiet (AirPods dropped, default input changed, ffmpeg/audiotee died)
   // is rebuilt with backoff 1, 2, 4 s, then every 10 s, with the device looked up again each time. The call degrades (no mic / no other side) instead of ending.

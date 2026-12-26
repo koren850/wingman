@@ -14,10 +14,10 @@ export type Signals = {
   llmDown: boolean; // every configured LLM model is unusable (breakers open, auth/spend cap)
   llmOnFallback: boolean; // reflex runs on a fallback model
   llmTrouble: boolean; // recent 429/529/timeout
-  llmSlow: boolean; // first-tag p50 above llm.reflex.slowMs
+  llmSlow: boolean; // first-tag p50 above slowMs
   costCapped: boolean; // budget.maxUsdPerCall reached
   sttOnFallback: boolean; // an STT channel runs on its fallback provider
-  sttSlow: boolean; // final lag p50 above health.slowSttMs
+  sttSlow: boolean; // final lag p50 above slowSttMs
   themDead: boolean; // no client audio: cannot detect questions
   themSttDown: boolean; // the client channel's transcription is unusable (key/credit refused, or down on every provider): transcript-only, retried slowly. NOT rung 5: the user's own channel still works
   bankFailed: boolean; // bank or detector unusable

@@ -159,12 +159,12 @@ test("settings tabs: Basics, Keys, Help engine, Privacy, Advanced, in this order
     { key: "cards.quiet" },
     { key: "privacy.requireConsentAck" },
     { key: "moments.engine" },
-    { key: "moments.windowSeconds", advanced: true },
+    { key: "moments.observerPerMinute", advanced: true },
     { key: "overlay.display" },
     { key: "ui.language" },
   ];
   assert.equal(SS.tabOf("moments.engine", items[4]), "advanced");
-  assert.equal(SS.tabOf("moments.windowSeconds", items[5]), "advanced");
+  assert.equal(SS.tabOf("moments.observerPerMinute", items[5]), "advanced");
   assert.equal(SS.tabOf("run.noAi", items[1]), "engine");
   assert.equal(SS.tabOf("privacy.requireConsentAck", items[3]), "privacy");
   assert.equal(SS.tabOf("privacy.somethingNew"), "privacy");

@@ -6,7 +6,7 @@ import { ProviderError } from "../providers/errors.ts";
 import { errBrief } from "./out.ts";
 import { emitCard, recordLatency, noteModel, type Emitted } from "./cards.ts";
 import { placementOf } from "./cards-v2.ts";
-import { stall, log, bank, sup, S, registry, speakers, interview } from "./boot.ts";
+import { stall, log, bank, sup, registry, speakers, interview } from "./boot.ts";
 import {
   momentContext,
   rawTail,
@@ -34,6 +34,7 @@ import { addressedElsewhere, vocativeOf } from "../moments/floor.ts";
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
 import { type Turn, askKind, fresh, meSpokeSince, stallCardFor, onReflexError, showStallOrError, countReflexFailure, takeOver } from "./turn.ts";
+import { TUNING } from "../tuning.ts";
 
 // ---------------------------------------------------------------- v2: the moment call for a direct question (a strong hint)
 // The local card (bank, calc) is already up. The moment call decides: SKIP withdraws a weak local card and the stall line; a text card replaces the
@@ -92,7 +93,7 @@ function askMomentCall(t: Turn, usable: string[]): Promise<void> {
     models: usable,
     role: "moment",
     ctx,
-    cfg: S.llm.reflex,
+    cfg: TUNING.reflex,
     signal: t.ac.signal,
     onFail: (model, err) => noteMomentFail(model, err),
     onHung: (model, err) => {

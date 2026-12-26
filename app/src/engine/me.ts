@@ -16,6 +16,7 @@ import { askTheCall } from "./askcall.ts";
 import { countReflexFailure, noteReflexOk } from "./turn.ts";
 import { selfCheckLine } from "./selfcheck.ts";
 import { survived, status } from "./out.ts";
+import { TUNING } from "../tuning.ts";
 
 // ---- Answers for the user's own questions ("me" channel) ----
 // A "me" card is only for the user. Whether a line is for Wingman or for the other person is decided by audienceByCues (rules),
@@ -164,7 +165,7 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
         const c = await classify({
           registry,
           model: S.assist.model,
-          cache: S.llm.reflex.cache,
+          cache: TUNING.reflex.cache,
           system: prefix,
           text,
           frame: memoryForAsk(st.m.mem) || undefined,
@@ -175,7 +176,7 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
           solo,
           themQuietMs: quietFor,
           signal: ac.signal,
-          timeoutMs: S.assist.classifyTimeoutMs,
+          timeoutMs: TUNING.assist.classifyTimeoutMs,
         });
         const cu = cost.addLlm("assist", S.assist.model, c.usage, c.providerMetadata);
         log.write("usage", { role: "assist", model: S.assist.model, turnId, usage: c.usage, usd: cu.usd });
@@ -301,7 +302,7 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
   await runReflex({
     registry,
     models: usable,
-    cfg: S.llm.reflex,
+    cfg: TUNING.reflex,
     prefix,
     transcript: transcript.slice(-12).map(lineOf).join("\n"),
     question: text,
@@ -310,7 +311,7 @@ async function onMeQuestion(r: SttResult, forced: boolean) {
     frame: memoryForAsk(st.m.mem) || undefined,
     asker: "me",
     solo,
-    maxTokens: Math.min(S.llm.reflex.maxTokens, 100),
+    maxTokens: Math.min(TUNING.reflex.maxTokens, 100),
     onFail: (model, err) => llmFailed(model, err),
     onSwitch: (from, to, err) => {
       noteModel(turnId, to);

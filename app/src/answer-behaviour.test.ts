@@ -9,9 +9,8 @@ import { classify, MeGate, classifySystem } from "./assist.ts";
 import { parseTip, masculine, runTip, wrapUpTip, tipsSystem } from "./tips.ts";
 import { parseSummary, fixGreeting, otherName, buildPrompt, summarySystem, kindGuidance } from "./summary.ts";
 import { ModelRegistry } from "./providers/llm.ts";
-import { loadSettings } from "./settings.ts";
+import { TUNING } from "./tuning.ts";
 
-const S = loadSettings({ env: {}, userFile: "/nonexistent/x.yaml" }).settings;
 const reg = { resolve: async (ref: string) => ({ ref }) } as unknown as ModelRegistry;
 const stream = (chunks: string[]) =>
   ((opts: any) => {
@@ -39,7 +38,7 @@ async function run(chunks: string[], extra: Record<string, unknown> = {}) {
   await runReflex({
     registry: reg,
     models: ["anthropic:a"],
-    cfg: S.llm.reflex,
+    cfg: TUNING.reflex,
     prefix: "p",
     transcript: "t",
     question: "מתי אנחנו סוגרים את הגרסה?",

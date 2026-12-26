@@ -96,7 +96,7 @@ export function skipSummaryNow() {
     /* best effort */
   }
 }
-/** Post-call summary: one model call before the "delete this call?" question. Never blocks longer than summary.timeoutMs; errors are logged, not thrown. */
+/** Post-call summary: one model call before the "delete this call?" question. Never blocks longer than summaryTimeoutMs (tuning.ts); errors are logged, not thrown. */
 async function postCallSummary() {
   if (summarySkipped) {
     skippedStatus();

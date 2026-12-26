@@ -409,7 +409,6 @@ test("lookup: off by default, nothing is fetched", async () => {
   assert.equal(!r.ok && r.code, "off");
   assert.equal(called, 0);
   assert.equal(loadSettings({ argv: [] }).settings.lookup.enabled, false);
-  assert.equal(loadSettings({ argv: [] }).settings.lookup.maxUsdPerCall, 0.05);
 });
 
 test("lookup: one https request, the source address and the exact sentence of the page", async () => {

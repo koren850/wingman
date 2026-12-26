@@ -50,6 +50,7 @@ import { join } from "node:path";
 import type { Moment } from "../moments/types.ts";
 import { modeProfile, setCustomMode } from "../moments/modes.ts";
 import { DEFAULT_NUDGE_CFG, Nudger, speechRing } from "../session/coaching.ts";
+import { TUNING } from "../tuning.ts";
 
 let tipSeq = 0,
   tipBusy = false,
@@ -85,16 +86,16 @@ async function aiTip() {
     const r = await runTip({
       registry,
       model: S.tips.model,
-      cache: S.llm.reflex.cache,
+      cache: TUNING.reflex.cache,
       frame: tracker.current,
-      transcript: recentTranscript(S.frame.windowMin),
+      transcript: recentTranscript(TUNING.recentMin),
       contextNotes,
       background,
       factLines: liveNotes.slice(-6),
       given: tipsGiven.slice(-6),
       elapsedMin: (now - callStart) / 60000,
       signal: notesAbort.signal,
-      timeoutMs: S.tips.timeoutMs,
+      timeoutMs: TUNING.tips.timeoutMs,
       sttLanguage: S.stt.language,
     });
     const c = cost.addLlm("tips", S.tips.model, r.usage, r.providerMetadata);
@@ -133,7 +134,7 @@ export function tipsTick() {
   const wrap = wrapUpTip(tracker.current, {
     latestText: latest,
     elapsedMin: (now - callStart) / 60_000,
-    wrapUpAfterMin: S.tips.wrapUpAfterMin,
+    wrapUpAfterMin: TUNING.tips.wrapUpAfterMin,
     alreadyNudged: wrapNudged,
     lang,
   });

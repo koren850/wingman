@@ -7,11 +7,12 @@ import { answerAsk, showRecap, type FlowDeps } from "../session/askflow.ts";
 import type { AskEnv } from "../session/ask.ts";
 import { ht } from "../htext.ts";
 import type { ProviderError } from "../providers/errors.ts";
-import { log, cost, notesAbort, S, registry, transcript, speakers, houseStyle, bank, UI_LANG, sharedCtx, contextNotes } from "./boot.ts";
+import { log, cost, notesAbort, registry, transcript, speakers, houseStyle, bank, UI_LANG, sharedCtx, contextNotes } from "./boot.ts";
 import { usableModels, llmFailed } from "./degrade.ts";
 import { emitCard, askLooking } from "./cards.ts";
 import { st } from "./state.ts";
 import { askError, askNoCall, askNothing, askOffline, recapEmpty } from "./strings.ts";
+import { TUNING } from "../tuning.ts";
 
 let seq = 0;
 const lines = () =>
@@ -35,7 +36,7 @@ function env(offline = false, onFail?: (e: ProviderError) => void): AskEnv {
     registry,
     models: offline ? [] : models(),
     signal: notesAbort.signal, // Stop aborts a running answer
-    cfg: { timeoutMs: Math.min(S.llm.reflex.timeoutMs, 9000), maxTokens: 220, cache: S.llm.reflex.cache, effort: "low", thinking: false },
+    cfg: { timeoutMs: Math.min(TUNING.reflex.timeoutMs, 9000), maxTokens: 220, cache: TUNING.reflex.cache, effort: "low", thinking: false },
     memory: freshest(),
     lines: lines(),
     notes: contextNotes,

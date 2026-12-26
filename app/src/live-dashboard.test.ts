@@ -288,14 +288,9 @@ test("strings: every key exists in EN and HE, the v2 settings labels are complet
   const keys = [
     "moments.engine",
     "moments.observerPerMinute",
-    "moments.windowSeconds",
     "moments.minValue",
     "memory.enabled",
-    "memory.everySeconds",
-    "memory.minNewWords",
     "memory.compactEveryMinutes",
-    "memory.budgetTokens",
-    "ctx.rawTailTokens",
     "digest.model",
     "budget.maxLlmUsdPerHour",
   ];

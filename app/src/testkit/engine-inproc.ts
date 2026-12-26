@@ -4,6 +4,7 @@
 import { createVClock, type VClock } from "./vclock.ts";
 import { policyModel, type PolicyModel } from "./policy-model.ts";
 import type { SttResult } from "../providers/stt/types.ts";
+import { TUNING } from "../tuning.ts";
 
 export type CardRow = Record<string, unknown> & { t: number; id: string; type: string };
 export type Engine = Awaited<ReturnType<typeof setupEngine>>;
@@ -33,7 +34,7 @@ export async function setupEngine(sets: Record<string, string | number | boolean
   for (const m of boot.REFLEX_MODELS)
     boot.breakers.set(
       m,
-      new CircuitBreaker({ failures: boot.S.llm.circuit.failures, windowMs: 10_000, cooldownMs: boot.S.llm.circuit.cooldownMs }, () => Date.now()),
+      new CircuitBreaker({ failures: TUNING.circuitFailures, windowMs: 10_000, cooldownMs: boot.S.llm.circuit.cooldownMs }, () => Date.now()),
     );
   (boot.sup as unknown as { now: () => number }).now = () => Date.now();
   const rows: CardRow[] = [];
@@ -100,7 +101,7 @@ export async function setupEngine(sets: Record<string, string | number | boolean
       for (const m of boot.REFLEX_MODELS)
         boot.breakers.set(
           m,
-          new CircuitBreaker({ failures: boot.S.llm.circuit.failures, windowMs: 10_000, cooldownMs: boot.S.llm.circuit.cooldownMs }, () => Date.now()),
+          new CircuitBreaker({ failures: TUNING.circuitFailures, windowMs: 10_000, cooldownMs: boot.S.llm.circuit.cooldownMs }, () => Date.now()),
         );
       // The supervisor keeps its own memory of slow and failed calls (hysteresis). A new case starts from rung 0.
       Object.assign(boot.sup, { rung: 0, reasons: [], betterSince: null, tags: [], lags: [], troubleUntil: 0, llmHard: false, busy: 0 });

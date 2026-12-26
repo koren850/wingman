@@ -104,7 +104,7 @@ What changes (`src/brief.ts`, `src/run.ts`, `src/guards.ts`):
 
 ## Settings and providers
 
-Everything tunable is a setting; providers are swapped by setting, not by editing code.
+What a person may want to change is a setting; providers are swapped by setting, not by editing code. Numbers that only tune the engine (timeouts, retry limits, echo and silence thresholds) are constants in `src/tuning.ts`. A settings file that still sets one of them loads, and the value is ignored.
 
 **Where the files live (lowest to highest priority)**
 1. `config/defaults.yaml` built-in defaults. Every key is documented there. Do not edit it for personal changes.
@@ -196,7 +196,7 @@ Notes on a few of them:
 - `overlay.allowPrimary`: lets the answer window open on the only screen. Never share that screen.
 - `audio.echo.mode: auto`: on the Mac speakers the microphone is muted while the other side talks and echo lines are dropped; with headphones only echo lines are dropped, so your words are kept when you talk over the other side.
 - `system.sleepGapMs` (5000): a gap longer than this between health ticks means the Mac slept. Wingman shows a warning, restarts the audio and reopens the speech connection. 0 turns the check off.
-- `moments.*`: more live-reading options are in `config/defaults.yaml` (observer calls a minute, the window the observer sees, the least value a card needs). `coach.*`: nudges are one thin line, at most one every 5 minutes, with no AI call. `lookup.*`: web lookup is off by default and contacts the public page you ask about, see [Privacy and security](../docs/PRIVACY-AND-SECURITY.md#what-leaves-your-computer). `context.*`: where Plan a call gets context.
+- `moments.*`: more live-reading options are in `config/defaults.yaml` (observer calls a minute, the least value a card needs). `coach.*`: nudges are one thin line, at most one every 5 minutes, with no AI call. `lookup.*`: web lookup is off by default and contacts the public page you ask about, see [Privacy and security](../docs/PRIVACY-AND-SECURITY.md#what-leaves-your-computer). `context.*`: where Plan a call gets context.
 - `flow.*`: see Group call mode above. `selfCheck.*`: cards about what you said.
 
 **Speech to text** runs on Deepgram, the only speech service. A settings file that still names Soniox or Gladia (removed after 0.0.5) loads, and Deepgram is used.

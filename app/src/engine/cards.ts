@@ -19,6 +19,7 @@ import {
 } from "./cards-v2.ts";
 import type { Decision, ScheduledMoment } from "../moments/scheduler.ts";
 import { capSize, capTail } from "./capped.ts";
+import { TUNING } from "../tuning.ts";
 
 /** Card kinds. "info"/"warn"/"tip" are system cards; "me" is an answer for the user's own question. */
 type Badge = "bank" | "ai" | "stall" | "info" | "warn" | "tip" | "me" | "careful" | "fix";
@@ -78,7 +79,7 @@ let shownTimes: { id: string; t: number }[] = [];
 // question word at the start, over half of all detections in a real call, mostly statements) do not count; price/date cards and cards about
 // what the user said are not affected.
 const capMax = () => (interview ? 99 : S.cards.focus ? Math.min(2, S.cards.maxPerMinute) : S.cards.maxPerMinute); // an interview: every question gets its card
-const capWindow = () => (S.cards.focus && !interview ? 120_000 : S.cards.windowMs);
+const capWindow = () => (S.cards.focus && !interview ? 120_000 : TUNING.cardWindowMs);
 /** Is this line worth a card in "Important cards only" mode? A clear question, or a price, date or promise. */
 export function focusWorthy(text: string, reason: string): boolean {
   return isClearQuestion(text, reason) || !!matchBankFor(text, bank)?.card.id.startsWith("stall-");
@@ -108,7 +109,7 @@ export function emitCard(c: Card): Emitted {
       reason = prev.reason;
     } else {
       const now = Date.now();
-      shownTimes = shownTimes.filter((s) => now - s.t < Math.max(S.cards.windowMs, capWindow()));
+      shownTimes = shownTimes.filter((s) => now - s.t < Math.max(TUNING.cardWindowMs, capWindow()));
       const cap = capDecision({
         now,
         quiet: st.call.quiet,

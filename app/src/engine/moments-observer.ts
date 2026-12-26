@@ -43,6 +43,7 @@ import {
   logEvidence,
   bankMomentCard,
 } from "./moments.ts";
+import { TUNING } from "../tuning.ts";
 
 // ---------------------------------------------------------------- the observer path
 let lineSeq = 0;
@@ -261,7 +262,7 @@ async function runObserver(w: ObserverWindow): Promise<void> {
       models,
       role: "observer",
       ctx: c,
-      cfg: { ...S.llm.reflex, timeoutMs: Math.min(S.llm.reflex.timeoutMs, 5000) },
+      cfg: { ...TUNING.reflex, timeoutMs: Math.min(TUNING.reflex.timeoutMs, 5000) },
       maxTokens: 200,
       signal,
       onFail: (m, e) => noteMomentFail(m, e),

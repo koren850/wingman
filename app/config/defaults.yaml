@@ -3,6 +3,7 @@
 # (or a profile in app/profiles/<name>.yaml, used with --profile <name>).
 # Layers, lowest to highest: this file < user file < profile < env vars < CLI flags.
 # Check the result with: pnpm settings
+# Numbers that only tune the engine are constants in src/tuning.ts, not settings.
 # Unknown keys are errors (typos should not pass silently). Secrets (API keys) never go here: use Settings → Keys (macOS Keychain).
 
 v: 1 # schema version of this file (bump only when the layout changes)
@@ -15,21 +16,10 @@ stt:
   model: nova-3 # Deepgram model id
   language: multi # he = Hebrew only (Nova-3 supports "he"; fewer foreign-script mistakes, weaker on English words) | en | multi | auto (auto = multi). multi = Hebrew+English mixing: 52% vs 18% English-term recall on the synthetic gate. Re-check on real voice
   endpointMs: 200 # silence (ms) that ends an utterance. Measured with TTS audio and real Deepgram: 350 -> final lag p50 0.51 s, 200 -> ~0.4, 100 -> 0.27. Real speech pauses more than TTS: raise to 350-700 if questions get split. Env: WINGMAN_ENDPOINT_MS
-  utteranceEndMs: 1000 # Deepgram utterance_end_ms (docs: min 1000, needs interim_results; the app does not act on UtteranceEnd, so this does not change lag)
-  keepAliveMs: 5000 # socket keep-alive interval (Deepgram closes after ~10 s of silence)
-  flushFallbackMs: 800 # handle buffered finals if no speech_final arrives within this time (a backstop: speech_final normally comes first)
-  joinWindowMs: 1500 # a short client fragment without an end mark is glued to the next one within this time (split questions). 0 = off
   keyterms:
     enabled: auto # auto | on | off   (off = never send keyterms)
     file: "" # empty = the pack's keyterms.txt (~/.config/wingman/pack, then data/example-pack); or a path relative to app/. One term per line
     max: 100 # most terms sent
-  circuit:
-    failures: 3 # this many failures ...
-    windowMs:
-      10000 # ... within this window = "repeated failure": switch to the fallback provider.
-      # With no fallback left, Wingman keeps reopening the same provider (backoff up to 10 s, red bar); only 401/402/quota ends the call.
-  reconnect:
-    ringMs: 2000 # audio kept while the socket is down and replayed on reopen/switch (0 = drop it, old behaviour)
   deepgram:
     mipOptOut: false # true = send mip_opt_out=true so Deepgram does not use your audio for its model improvement program. Default false: Deepgram's docs do not give a price for opting out and community reports say it can raise the rate. See docs/PRIVACY-AND-SECURITY.md
   dropForeignScript: true # drop finals that are mostly not Hebrew/Latin/digits (Telugu, Persian... hallucinated on short clips). Counted in events.jsonl (foreign.summary)
@@ -39,15 +29,7 @@ llm:
   reflex:
     model: "anthropic:claude-haiku-5-5" # provider:model. The only provider is anthropic
     fallbacks: [] # tried in order on auth/quota/rate/overload/network errors, e.g. ["anthropic:claude-sonnet-5-6"]. Never on a timeout mid-answer
-    timeoutMs: 6000 # hard abort when there is no complete answer by then
-    maxTokens: 200 # max output tokens
-    maxRetries: 0 # SDK retries (0: a late answer is worthless)
-    effort: low # Anthropic only: low | medium | high
-    thinking: false # Anthropic only: true = allow extended thinking (slower)
-    cache: 1h # Anthropic only: prompt cache TTL: off | 5m | 1h
-    slowMs: 2500 # median of the last 8 first-tag times above this = "AI slow" (amber; answers keep coming, late ones are dropped by reflex.dropStaleMs). Haiku first tag is ~0.9 s normally
   circuit:
-    failures: 3 # LLM failures within 10 s that open the circuit
     cooldownMs: 15000 # circuit stays open this long, then a half-open probe
 
 # ---- Reflex behaviour ----
@@ -61,7 +43,6 @@ reflex:
 moments:
   engine: v2 # v2 = every kept line can get a card; the model decides (speed hint, observer window, memory) | legacy = the old question gate and reflex answers (rollback, and the path when the AI is down)
   observerPerMinute: 6 # at most this many observer calls a minute (lines without a clear question). 0 = observer off
-  windowSeconds: 40 # how much of the call the observer sees as lead-in, in seconds
   minValue: { default: 2, STALL: 1, CHECK: 1 } # least VALUE (0-3) the model must give for a card to show. A number sets every kind; a map sets single kinds (SKIP ANS BANK STALL REPLY CHECK TERM PROMPT NOTE)
   earlyStart: false # true = a question from the other side starts the direct call when its speech-to-text partial is stable (300 ms with a "?", 600 ms pause without), before the final arrives. Faster by about half a second; costs a few extra calls when the final differs
   checkPromises: true # check numbers you say (digits, money signs, time units) against your notes and what was said in the call, and show a Check card on a mismatch. No model call
@@ -70,12 +51,7 @@ moments:
 memory:
   enabled: true # keep a short memory of the call (topic, numbers, promises, open questions) that every model call reads
   model: "anthropic:claude-haiku-5-5" # updates the memory. Must have a price in budget.prices.llm
-  everySeconds: 20 # at most one memory update this often
-  minNewWords: 25 # and only when this many new words were said
   compactEveryMinutes: 6 # fold older memory into the summary this often
-  budgetTokens: 1800 # largest size of the memory text in a model call
-ctx:
-  rawTailTokens: 1200 # largest size of the newest transcript lines in a model call
 digest:
   model: "anthropic:claude-haiku-5-5" # reads the optional pre-meeting text once. Must have a price in budget.prices.llm
 
@@ -84,17 +60,14 @@ assist:
   answerMe: always # always = answer a question the user asks the assistant (not one asked of the other person) | hotkey = only after the ask key | off = never (the ask key still works)
   askWindowMs: 10000 # after the ask key (Ctrl+Opt+A) the next thing the user says, within this time, is a question for Wingman
   model: "anthropic:claude-haiku-5-5" # decides "asking Wingman or asking the other person?" when the local rules are unsure (one word out, about $0.0002). Must have a price in budget.prices.llm
-  classifyTimeoutMs: 3000 # give up on that classifier call after this long (ms) and fall back to the local rules
   themQuietMs: 4000 # still unsure: answer only if the other side has been silent this long, or the call is solo
   minGapMs: 4000 # at least this long between two unasked answers (the ask key is exempt)
   maxPerMin: 6 # at most this many unasked answers a minute
-  protectThemMs: 5000 # never show an answer for the user within this long after a card for the other side's question (kept short so a question asked right after a hint card is not skipped)
 
 # ---- Cards ----
 cards:
   focus: true # "Important cards only": only clear questions (question mark, direct request, the user's name) count; local cards are also held to 2 per 2 minutes (live-reading cards are not)
   maxPerMinute: 3 # at most this many NEW cards shown per window (calm screen; price and guarantee cards are exempt)
-  windowMs: 60000 # the window for maxPerMinute
   maxOnScreen: 4 # cards kept in the overlay
   quiet: false # start in quiet mode (cards are logged, not shown). Key q toggles
 
@@ -106,18 +79,8 @@ audio:
   mic:
     device: ":default" # avfoundation input for the user's mic. Env: WINGMAN_MIC
   warnBluetooth: true # amber warning when AirPods/Bluetooth are the mic or speakers (the call profile lowers transcript quality)
-  watchdog:
-    silentThemMs: 8000 # client audio silent this long while the user talks = "NOT HEARING THE CLIENT"
-    silentPeak: 0.01 # peak (0-1) above which client audio counts as sound
-    micSilentMs: 10000 # mic silent this long after listening starts = "MIC SILENT"
-    micPeak: 0.005 # peak (0-1) above which the mic counts as sound
   echo: # speakers mode: no headphones needed (the mic also hears the client from the speakers)
     mode: auto # auto | gate | filter | both | off. auto = "filter" with headphones, "both" on the Mac's speakers. gate = mic sends silence while the client talks; filter = drop "me" lines that repeat the client. With headphones, "filter" keeps your words when you talk over the client. Env: WINGMAN_ECHO
-    gatePeak: 0.02 # client audio peak (0-1) that closes the mic gate
-    gateHangoverMs: 250 # gate stays closed this long after the client's last sound (room echo tail). Longer clips your first words
-    filterWindowMs: 2500 # a "me" line is compared with client lines from this far back
-    filterThreshold: 0.8 # share of the "me" line's words found in a client line = echo (lines under 3 words are never dropped)
-    filterDelayMs: 700 # "me" lines wait this long so the matching client line can arrive first
 
 # ---- Live notes (key things said, every ~30 s) ----
 notes:
@@ -125,24 +88,16 @@ notes:
   model: "anthropic:claude-haiku-5-5" # model that writes the notes; must have a price in budget.prices.llm
   everyMs: 30000 # how often to look at new speech
   minNewWords: 25 # skip a round when less than this was said since the last one
-  timeoutMs: 8000 # abort a notes call that takes longer than this (ms); the round is skipped
 
 # ---- Post-call summary (one model call when a live call ends; writes calls/<id>/summary.json; redo with: pnpm summary <id>) ----
 summary:
   enabled: true # false = no summary at the end of a call (pnpm summary still works)
   model: "anthropic:claude-haiku-5-5" # provider:model; must have a price in budget.prices.llm (about $0.002-0.005 per call)
   minWords: 150 # skip calls with fewer client+user words than this (a missed call or a test is not worth a summary)
-  timeoutMs: 20000 # never hold up the end of the call longer than this; on timeout the summary is skipped (summary.error in events)
 
 # ---- Must-cover reminders (from the Plan: pnpm brief) ----
 reminders:
   enabled: true # false = never remind about uncovered must-cover items
-  firstAfterMin: 15 # first reminder of uncovered items after this many minutes
-  everyMin: 10 # then at most this often
-
-# ---- Call frame: what is this call about? (kind, topic, goal, people, a checklist for this kind of call) ----
-frame:
-  windowMin: 3 # the AI reads the last N minutes of the call (tips use the same window)
 
 # ---- Live tips: at most one short tip now and then (a question to ask, a term, a reminder) ----
 tips:
@@ -151,26 +106,20 @@ tips:
   minGapMs: 120000 # at most one tip per this long
   afterAnswerMs: 20000 # never within this long after an answer card
   talkRatio: true # local tip when you talk more than 75% of the last 5 minutes (no AI)
-  wrapUpAfterMin: 20 # missed must-cover items are nudged once at a wrap-up phrase or after this many minutes (Classic engine; Live reading waits for the closing)
   plannedMin: 0 # planned length of the call in minutes (0 = unknown). With it, one gentle time-left card shows per call (a standup shows it at the planned length)
-  timeoutMs: 10000 # abort a tip call that takes longer than this (ms); no tip that time
 
 # ---- Flow: several people on the other side (needs stt.speakers) ----
 flow:
   enabled: true # "they're talking among themselves" line, cards held while they do, an alert when they turn to you
   holdCards: true # while they talk among themselves, answer cards wait (price/date cards and your-name questions still show)
-  topic: true # one short AI line: who is discussing what (every topicEveryMs while it lasts)
+  topic: true # one short AI line: who is discussing what (at most every 45 s while it lasts)
   model: "anthropic:claude-haiku-5-5" # model for the topic line; must have a price in budget.prices.llm
-  topicEveryMs: 45000 # at most this often
-  timeoutMs: 6000 # abort a topic call that takes longer than this (ms)
 
 # ---- Self-check: cards about what YOU said (red = correction against the meeting background, amber = careful) ----
 selfCheck:
   enabled: true # false = no self-check cards at all
   careful: true # amber card when you commit to a price, date or promise (no AI)
   fix: true # red card when you contradict the prepared meeting background (cheap AI check, needs a prepared meeting)
-  minGapMs: 8000 # at least this long between two AI checks
-  timeoutMs: 6000 # abort an AI check that takes longer than this (ms); no card that time
 
 # ---- Live nudges: a thin bar from numbers the app already measures. No AI call, no word lists ----
 coach:
@@ -181,7 +130,6 @@ coach:
 # ---- Lookup: look up one term on a public web page (wingman lookup, Ask tab). Off by default ----
 lookup:
   enabled: false # true = the lookup button and command work. One request per use, https only, no private addresses
-  maxUsdPerCall: 0.05 # not used: a lookup never calls the AI. Still accepted so that existing settings files load
 
 # ---- Background files from "Plan a call" (text the AI may read as background) ----
 attachments:
@@ -200,8 +148,6 @@ capture:
 health:
   tickMs: 1000 # evaluation interval
   recoverStableMs: 60000 # a rung recovers after this long without trouble (changes only between questions)
-  slowSttMs: 1500 # STT final lag p50 above this shows an amber "STT slow"
-  minSamples: 3 # samples needed before a latency verdict
 
 # ---- Budget (LLM spend is capped, STT is only warned about) ----
 budget:
@@ -258,8 +204,6 @@ overlay:
     rewind: "Control+Alt+R" # "what did they say?": show/hide the last rewindSeconds of the call as text
     copy: "Control+Alt+K" # copy the newest captured phone/email/domain to the clipboard
     checklist: "Control+Alt+L" # show/hide "More" (checklist, client card, notes, captured details; in the full layout: the checklist)
-  rewindSeconds: 30 # how far back the rewind key (above) shows, in seconds
-  restartMax: 2 # reopen the answer window this many times if it crashes
 
 # ---- System and keys ----
 system:

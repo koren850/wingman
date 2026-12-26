@@ -6,7 +6,7 @@
 // engine/coach.ts is the one place that wires it to the live call (boot.ts singletons).
 //
 // When the updater runs (see tick):
-//   periodic  every memory.everySeconds (20) when at least memory.minNewWords (25) new words came in
+//   periodic  every 20 s when at least 25 new words came in
 //   event     at once, but not within minGapSeconds (8) of the last run: a digit, a "?" from the STT, a new token after a speaker change,
 //             a long line, a question open for 20 s, a topic-shift hint from a moment call, a pause of more than 4 s after long speech.
 //             These hints use no word list and no capital letters, so they work the same in Hebrew and English. They only wake the updater;
@@ -14,6 +14,7 @@
 //   compact   every memory.compactEveryMinutes (6), or when the render goes over its budget, or when a list is nearly full (once a minute at most)
 // Cost guard: at most memory.maxPerHour updater calls an hour (240 is about $0.05 at the planned price of $0.0002 a call).
 // Fallback: after 3 failures in a row the updater rests for a minute and tries again. The memory keeps its last good state, the file stays valid.
+import { TUNING } from "../tuning.ts";
 import { buildContext, modelMessages, oldestThatFit, type ContextOutput, type RawLine, type SharedContext } from "../context/build.ts";
 import { withSettings, type Budgets } from "../context/budget.ts";
 import { voiceNumber } from "../speakers.ts";
@@ -56,15 +57,12 @@ export type MemoryConfig = {
   maxCompactPerHour: number;
   model: string;
 };
-/** The `memory.*` settings in config/defaults.yaml have the same values. The numbers that are not there (gaps, caps, timeouts) are only here. */
+/** `enabled`, `model` and `compactEveryMinutes` are settings (config/defaults.yaml has the same values). The other numbers are only here and in tuning.ts. */
 export const DEFAULT_MEMORY_CONFIG: MemoryConfig = {
   enabled: true,
-  everySeconds: 20,
-  minNewWords: 25,
+  ...TUNING.memory,
   minGapSeconds: 8,
   compactEveryMinutes: 6,
-  budgetTokens: 1800,
-  rawTailTokens: 1200,
   questionOpenSeconds: 20,
   pauseSeconds: 4,
   longSpeechWords: 40,
