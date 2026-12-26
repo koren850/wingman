@@ -449,7 +449,7 @@ setInterval(() => {
 }, 10000);
 
 // ---- call frame header + checklist ----
-const KINDS = ["client", "support", "vendor", "team", "consult", "personal", "other"];
+const { KINDS } = WingmanKinds;
 const frameBox = document.getElementById("frame"),
   frameTxt = frameBox.querySelector(".ft"),
   chipEl = document.getElementById("chip"),

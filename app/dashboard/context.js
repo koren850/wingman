@@ -6,7 +6,7 @@
 // Classic script, loaded after home.js (uses H, h, ico, btn, chip, tip, T, api, $, state, announce, errorBox, knowsPanel, KN, WingmanPlans).
 
 const CTX_MAX = 30000; // characters in the text box (the files share the 40,000 character limit)
-const FORM_IDS = { context: "ctx-text", title: "plan-title", at: "plan-at", who: "plan-who", goal: "plan-goal", mustCover: "plan-must" };
+const FORM_IDS = { context: "ctx-text", title: "plan-title", at: "plan-at", who: "plan-who", goal: "plan-goal", mustCover: "plan-must", kind: "plan-kind" };
 
 /** The values in the form now ("" for a field that is not drawn). */
 function readForm() {
@@ -109,7 +109,7 @@ async function openEditor(id) {
   if (!open) return;
   H.editor = open;
   H.attach = attach;
-  if (cur) H.draft = { context: ctx, title: cur.title, at: cur.atInput || "", who: cur.who, goal: cur.goal, mustCover: cur.mustCover };
+  if (cur) H.draft = { context: ctx, title: cur.title, at: cur.atInput || "", who: cur.who, goal: cur.goal, mustCover: cur.mustCover, kind: cur.kind || "" };
   H.moreOpen = !!(cur && (cur.title || cur.who || cur.goal || cur.mustCover || cur.at));
   renderSide();
   const f = $("ctx-text");
@@ -215,7 +215,7 @@ async function prepareContext() {
 function editorCard() {
   if (!H.editing && !H.planOpen) return null;
   const cur = H.editId ? H.plans.find((m) => m.id === H.editId) : null;
-  const b = H.draft || { context: "", title: "", at: "", who: "", goal: "", mustCover: "" };
+  const b = H.draft || { context: "", title: "", at: "", who: "", goal: "", mustCover: "", kind: "" };
   const sec = h("section", { class: "card-big plan seq cur", "aria-labelledby": "plan-h", id: "ctx-card" });
   sec.append(h("div", { class: "rhead" }, h("h2", { id: "plan-h" }, T("ctx.title")), chip(T("ctx.optional"), ""), tip(T("ctx.tip"))));
   sec.append(h("p", { class: "help", id: "ctx-help" }, T("ctx.help")));
@@ -491,6 +491,30 @@ function editorCard() {
       "aria-describedby": id + "-h",
       ...(extra || {}),
     });
+  // The kind of call: on the form itself, because it changes what the cards look for. Auto = Wingman decides during the call.
+  const kindSel = h("select", { id: "plan-kind", class: "mode-sel", "aria-describedby": "plan-kind-h" });
+  const kinds = WingmanMode.options(MODE.custom);
+  if (b.kind && !kinds.some((o) => o.id === b.kind)) kinds.push({ id: b.kind }); // a custom mode that is not loaded yet, or is gone: saving must not drop it
+  for (const o of kinds)
+    kindSel.append(
+      h("option", { value: o.id === "auto" ? "" : o.id, dir: "auto" }, o.id === "auto" ? T("mode.autoOpt") : WingmanMode.labelOf(o.id, T, MODE.custom)),
+    );
+  kindSel.value = b.kind || "";
+  const pointsBtn = btn(T("ctx.points.add"), { id: "plan-points", icon: "plus", cls: "sm" });
+  const showPoints = () => (pointsBtn.hidden = !WingmanKinds.points(kindSel.value, "en").length);
+  showPoints();
+  kindSel.addEventListener("change", showPoints);
+  pointsBtn.addEventListener("click", () => {
+    const have = must.value
+      .split("\n")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    const more = WingmanKinds.points(kindSel.value, WingmanI18n.lang).filter((p) => !have.includes(p));
+    must.value = [...have, ...more].join("\n").slice(0, 600);
+    openMore(true);
+    must.focus();
+    announce(T("ctx.points.added", { n: more.length }));
+  });
   const title = inp("plan-title", 80, b.title, T("ctx.f.title.ph"));
   const at = h("input", { type: "datetime-local", id: "plan-at", value: b.at || "", "aria-describedby": "plan-at-h" });
   const who = inp("plan-who", 120, b.who, T("ctx.f.who.ph"));
@@ -541,6 +565,13 @@ function editorCard() {
     "form",
     { id: "plan-form", novalidate: true },
     h("div", { class: "field" }, h("label", { for: "ctx-text", class: "ctx-label" }, T("ctx.label")), ta, count),
+    h(
+      "div",
+      { class: "field" },
+      h("label", { for: "plan-kind" }, T("ctx.f.kind")),
+      h("div", { class: "ctx-row" }, kindSel, pointsBtn),
+      h("p", { class: "help", id: "plan-kind-h" }, T("ctx.f.kind.help")),
+    ),
     drop,
     sources,
     list,
@@ -603,7 +634,15 @@ function editorCard() {
                   title: T("ctx.recent.fill"),
                   onclick: () => {
                     captureDraft();
-                    H.draft = { ...(H.draft || {}), title: p.title || "", at: p.at || "", who: p.who || "", goal: p.goal || "", mustCover: p.mustCover || "" };
+                    H.draft = {
+                      ...(H.draft || {}),
+                      title: p.title || "",
+                      at: p.at || "",
+                      who: p.who || "",
+                      goal: p.goal || "",
+                      mustCover: p.mustCover || "",
+                      kind: p.kind || "",
+                    };
                     H.moreOpen = true;
                     renderSide();
                     const w = $("ctx-text");

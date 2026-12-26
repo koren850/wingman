@@ -1,6 +1,7 @@
 // Call modes for the moment engine. Two functions are the whole interface: modeInstructions(kind) is extra prompt text for a kind of call,
 // modeProfile(kind) is how the scheduler and the observer should behave for it. The prompt builder and the scheduler call nothing else,
 // so a new mode is one entry here. The text is in English and has no word lists: the model works in the language of the call.
+import { createRequire } from "node:module";
 import type { MemoryKind } from "../session/types.ts";
 import type { CustomMode } from "../pack.ts";
 import type { MomentTag } from "./types.ts";
@@ -31,6 +32,11 @@ export type SummaryShape = {
   followUp: boolean;
 };
 type Heading = { en: string; he: string };
+// The headings are shared with the Wingman window, which shows the same summary.
+const Kinds = createRequire(import.meta.url)("../../shared/callkinds.js") as {
+  headings(kind: MemoryKind | undefined): SummaryShape["heading"];
+  followUp(kind: MemoryKind | undefined): boolean;
+};
 
 const INTERVIEW = `Mode: practice interview. The user is the candidate, the other side is the interviewer. You are the candidate's coach.
 - The interviewer asks a question: ANS or REPLY with the shape of a good answer (for example situation, action, result), not a script. Use only the user's own notes.
@@ -70,7 +76,44 @@ const TEAM = `Mode: team meeting or standup. The user is one of several colleagu
 - If the user must give a status and has not yet: PROMPT with the three parts (done, next, blocked) in a few words.
 - Do not coach how the user speaks. Never rank people.`;
 
-const PERSONAL = `Mode: one-to-one with a person (a report, a manager, a mentee, a friend).
+const VENDOR = `Mode: call with a supplier. The user is the buyer: they decide, the other side sells.
+- An offer, a price or a term that differs from the user's notes or from what the supplier said earlier: CHECK, with both values.
+- A claim without a number or a condition ("fast support", "usually included"), or an answer that avoids the user's question: PROMPT with one question that pins it down.
+- A term that was not mentioned while the offer is being closed (the full cost, contract length and how to leave, service level, what is not included): PROMPT. Name one at a time.
+- The supplier asks what the user needs: ANS from the user's notes. A line the user can say never gives away their budget, their limit or another supplier's offer; say that in WHY if it matters.
+- The user is about to agree to something their notes say needs approval or is above their limit: CHECK.
+- Never suggest a bluff. Never argue the supplier's case.`;
+
+const PROJECT = `Mode: project meeting (a kickoff or a status review). Several people report on shared work.
+- A task that was agreed without an owner or without a date, once the group moves on: PROMPT with the task and the part that is missing.
+- A status, a number or a date that differs from the plan in the notes or from what was said earlier: CHECK, with both values.
+- A risk, a delay or a dependency that somebody raised and nobody answered: PROMPT.
+- A change to the agreed scope: NOTE it once. In a kickoff, the open points worth a PROMPT are the goal, how success is measured, who decides, and what is out of scope.
+- A question to the user that the notes answer: ANS. Routine updates: SKIP.
+- Never say who is to blame for a delay.`;
+
+const PRESENT = `Mode: presentation or demo. The user speaks to an audience and cannot read much.
+- While the user is presenting: SKIP. A long talk by the user is normal here. The exception is a figure that differs from their notes: CHECK.
+- A question from the audience is the moment that matters: ANS from the user's notes, in words that can be read at a glance. If the notes do not hold the answer: REPLY with a line that takes the question and offers to follow up.
+- A question from the audience that the user passed over and did not come back to: PROMPT.
+- A point the user planned to make and has not reached, when the talk is coming to its end: PROMPT.
+- People in the audience talking to each other: SKIP. Do not coach how the user speaks.`;
+
+const ONE2ONE = `Mode: one-to-one at work (the user with their manager, a report or a mentee).
+- This is a quiet mode. Show a card only when it is clearly worth interrupting for.
+- Worth a card: a question the other person asked and the user has not answered; something the user promised, now or last time, that has not come up; a topic the user planned to raise and has not, when the talk is coming to its end; a figure or a promise that differs from the user's notes.
+- A question that the user's notes answer: ANS.
+- Never comment on the mood, the tone, the motivation or the performance of the other person. Never write a script for a personal moment: SKIP.`;
+
+const HIRING = `Mode: hiring interview. The user is the interviewer, the other side is the candidate.
+- The user's own list of questions and criteria leads. One that has not come up while time is moving on: PROMPT with it.
+- An answer that stays general (no example, no result, only "we"): PROMPT with one short follow-up about what the candidate did themselves, or what came of it.
+- Something that differs from the CV or the notes: CHECK, with both facts, as something to ask about. Not as an accusation.
+- The candidate asks about the role, the team or the process: ANS from the user's notes. Pay, an offer or the outcome, when the notes do not settle it: STALL.
+- Never rate, rank or recommend for or against the candidate. Never judge their personality, mood, accent or "fit".
+- Never suggest a question about age, family, pregnancy, health, disability, religion, origin, military service, politics or sexual orientation. If the candidate brings one up: SKIP, and never repeat it in a card.`;
+
+const PERSONAL = `Mode: private call with a person the user knows (family, a friend).
 - This is the quietest mode. Show a card only when it is clearly worth interrupting for.
 - Worth a card: something the other person asked the user and the user has not answered; a promise made that the user may forget; a topic the user said they wanted to raise and has not.
 - Never coach tone. Never judge the other person. Never write a script for a personal moment. If unsure: SKIP.`;
@@ -91,50 +134,31 @@ const PROFILES: Partial<Record<MemoryKind, ModeProfile>> = {
   support: { minValue: { default: 2, STALL: 1, CHECK: 1, NOTE: 1, PROMPT: 1 }, maxPerMinute: 3, observerPerMinute: 6 },
   // Standup: calm. Fewer cards, fewer looks, and the time keeper card at the planned length.
   team: { minValue: { default: 2, STALL: 2, CHECK: 2 }, maxPerMinute: 2, observerPerMinute: 4, timeCardLeadMin: 0 },
-  // One to one: only what is worth interrupting for.
+  // A supplier's offer: a missing term or a mismatch is what the user needs. They never need a line that buys time.
+  vendor: { minValue: { default: 2, STALL: 2, CHECK: 1 }, maxPerMinute: 3, observerPerMinute: 6 },
+  // Status and kickoff: gaps in owners and dates, not every update.
+  project: { minValue: { default: 2, STALL: 1, CHECK: 1 }, maxPerMinute: 3, observerPerMinute: 5 },
+  // A talk: the audience's questions, and little else while the user speaks.
+  present: { minValue: { default: 2, NOTE: 3, TERM: 3, STALL: 1 }, maxPerMinute: 2, observerPerMinute: 4 },
+  // One-to-one at work: quiet, but a promise or an open question may show.
+  one2one: { minValue: { default: 3, ANS: 2, PROMPT: 2, CHECK: 2 }, maxPerMinute: 1, observerPerMinute: 3 },
+  hiring: { minValue: { default: 2, STALL: 1, CHECK: 2, TERM: 3 }, maxPerMinute: 2, observerPerMinute: 4 },
+  // A private call: only what is worth interrupting for.
   personal: { minValue: { default: 3, STALL: 3, CHECK: 3 }, maxPerMinute: 1, observerPerMinute: 2 },
   consult: { minValue: { default: 2, STALL: 2, CHECK: 1, TERM: 1, NOTE: 1 }, maxPerMinute: 3, observerPerMinute: 4 },
 };
-const TEXT: Partial<Record<MemoryKind, string>> = { interview: INTERVIEW, client: CLIENT, support: SUPPORT, team: TEAM, personal: PERSONAL, consult: CONSULT };
-
-const H = (en: string, he: string): Heading => ({ en, he });
-const BASE_SHAPE: SummaryShape = {
-  heading: {
-    summary: H("Summary", "סיכום"),
-    decisions: H("Decisions", "החלטות"),
-    nextSteps: H("Next steps", "צעדים הבאים"),
-    openQuestions: H("Open questions", "שאלות פתוחות"),
-  },
-  followUp: true,
-};
-const SHAPES: Partial<Record<MemoryKind, SummaryShape>> = {
-  client: {
-    ...BASE_SHAPE,
-    heading: { ...BASE_SHAPE.heading, summary: H("What we learned", "מה למדנו"), openQuestions: H("Still to find out", "מה עוד צריך לברר") },
-  },
-  support: {
-    ...BASE_SHAPE,
-    heading: {
-      ...BASE_SHAPE.heading,
-      summary: H("Ticket facts", "עובדות הפנייה"),
-      nextSteps: H("Actions", "פעולות"),
-      openQuestions: H("Missing information", "מידע חסר"),
-    },
-  },
-  team: {
-    ...BASE_SHAPE,
-    heading: {
-      ...BASE_SHAPE.heading,
-      summary: H("Discussed", "נדון"),
-      nextSteps: H("Action items (by owner)", "משימות (לפי אחראי)"),
-      openQuestions: H("Blockers", "חסמים"),
-    },
-  },
-  personal: { ...BASE_SHAPE, followUp: false },
-  consult: {
-    ...BASE_SHAPE,
-    heading: { ...BASE_SHAPE.heading, summary: H("Advice", "ייעוץ"), openQuestions: H("To check", "לבדיקה") },
-  },
+const TEXT: Partial<Record<MemoryKind, string>> = {
+  interview: INTERVIEW,
+  client: CLIENT,
+  support: SUPPORT,
+  vendor: VENDOR,
+  project: PROJECT,
+  present: PRESENT,
+  team: TEAM,
+  one2one: ONE2ONE,
+  hiring: HIRING,
+  personal: PERSONAL,
+  consult: CONSULT,
 };
 
 // A custom mode (pack modes.yaml) is a layer on top of a built-in kind: its text is added after the kind's own text, and its two numbers replace the
@@ -170,7 +194,7 @@ export function modeProfile(kind: MemoryKind | undefined): ModeProfile {
 
 /** The headings of the summary and export for this kind of call. */
 export function modeSummaryShape(kind: MemoryKind | undefined): SummaryShape {
-  return (kind && SHAPES[kind]) || BASE_SHAPE;
+  return { heading: Kinds.headings(kind), followUp: Kinds.followUp(kind) };
 }
 
 /** The loose must-cover template of a kind of call (empty when the kind has none). The user's own list always wins. */

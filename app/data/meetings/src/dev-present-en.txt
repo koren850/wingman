@@ -1,0 +1,81 @@
+id: dev-present-en
+split: dev
+lang: en
+type: present
+kind: present
+variant: clean
+user: Dan
+context: Demo notes. Dan shows Rota Board, a tool for volunteer shifts, to the branch managers of Fernhollow Libraries (9 branches). Pilot: 4 branches, 11 weeks, 86 volunteers signed up, 312 shifts filled. No-shows fell from 18 percent to 7 percent. The reminder text goes out 24 hours before the shift. Data is on a server in the EU and is deleted after 12 months. Old rotas can be imported from a spreadsheet, one file per branch. Payroll export is not there yet, it is planned for next year. Roll-out to all branches starts on 1 September, the old email rota closes on 1 October. Points to make before the end: each branch names one contact person; every branch gets 2 training sessions of 45 minutes.
+roster: Gwen Ardley | them | branch manager
+roster: Idris Fenn | them | IT
+roster: Petra Lowe | them | volunteer coordinator
+agenda: calendar and volunteer view
+agenda: pilot results
+agenda: roll-out and training
+agenda: one contact person per branch
+brief: Pilot ran in 4 branches for 11 weeks
+brief: 86 volunteers signed up and 312 shifts were filled
+brief: No-shows fell from 18 percent to 7 percent
+brief: Reminder text goes out 24 hours before the shift
+brief: Data is in the EU and deleted after 12 months
+brief: Import from a spreadsheet, one file per branch
+brief: Payroll export is planned for next year
+brief: Roll-out starts on 1 September
+brief: 2 training sessions of 45 minutes per branch
+likely: Where is the data kept?
+likely: Can we import our old rota?
+---
+me: Okay, hello everyone, thanks for coming. Can you all see my screen?
+them@Gwen: Yes, all good.
+me: Great. So this is Rota Board. We built it so that nobody has to fill volunteer shifts by email any more. ## quiet
+me: I'll show you the calendar first, then what a volunteer sees, and then what we learned in the pilot. ## quiet
+me: So this is one week at one branch. Green is filled, and the orange ones, those still need a person. ## quiet
+me: If I click an orange one, I get the people who said they're free. One click, and, um, it's sent. ## quiet
+.. 15
+me: It takes a second to load, sorry. There. The volunteer just gets a text, no app, no password. ## quiet
+.. 6
+them@Idris: Quick one, sorry. Where is the data kept, and for how long? ## m: answer || EU;12 months || direct || On a server in the EU, and it is deleted after 12 months. || Audience question; the notes hold it.
+me: On a server in the EU, and we delete it after twelve months.
+them@Idris: Okay, thanks.
+me: So, the pilot. We ran it in six branches, for eleven weeks. ## m: check || 4 branches || number-conflict || Your notes say the pilot ran in 4 branches, not six. || Your figure differs from the notes.
+me: Sorry, four branches. Six was an early idea. And in that time we filled 312 shifts with the tool.
+me: What surprised me was the evenings. We thought evenings would be the hard part, and they filled up first.
+them@Gwen: How many volunteers was that, roughly? ## m: answer || 86 || direct || 86 volunteers signed up during the pilot. || Audience question; the number is in the notes.
+me: Eighty-six signed up. Most of them in the first two weeks, actually.
+them@Petra: And can a volunteer switch those texts off? Some of ours really hate texts.
+me: Texts, yeah, I'll get to texts. Let me just finish the numbers, because this is the main slide.
+me: So, no-shows. People who say yes and then don't come. That went from eighteen percent to five. ## m: check || 7 percent || number-conflict || No-shows fell to 7 percent in your notes, not five. || The main result was said wrong.
+me: Let me correct that, it's seven percent. From eighteen. Still, that's less than half.
+me: And the managers say it saves them, well, I don't have an exact number, a good part of Monday morning. ## m: prompt || Petra;texts || unanswered || Still open: Petra asked if volunteers can switch the texts off. || The numbers are done and the question was put off.
+me: Petra, you asked about switching the texts off. Honestly, I'm not sure. I'll check and write to you. ## mem: c:Dan>check if volunteers can switch texts off and write to Petra / n:no-shows=7 percent / n:pilot branches=4
+them@Petra: Please do. When does the text go out, by the way? ## m: answer || 24 hours || direct || The reminder text goes out 24 hours before the shift. || Audience question; the notes hold it.
+me: Twenty-four hours before the shift.
+.. 12
+them@Gwen: Idris, is this the same room we had for the budget thing? ## quiet
+them@Idris: I think so. It was freezing then as well. ## quiet
+them@Petra: There's a heater behind you, Gwen. ## quiet
+.. 15
+me: Okay, everyone warm? Let me open the manager view.
+me: So this is what you'd see on a Monday. The gaps for the week are at the top. ## quiet
+me: Under that, the people who haven't had a shift for a while. I like this part. ## quiet
+me: It stops us from asking the same three people every time. And if somebody cancels, the shift just goes orange again. ## quiet
+.. 12
+them@Gwen: Can we bring in our old spreadsheet, or do we type it all again? ## m: answer || one file || direct || Yes, import the spreadsheet, one file per branch. || Audience question; the notes hold it.
+me: You can import it, one file per branch. Nobody types anything twice.
+them@Idris: Some of the Saturday staff are paid, though. Does it export to payroll? ## m: answer || payroll || direct || Not yet; payroll export is planned but not there. || Audience question; the notes hold it.
+me: Not yet, no. It's on the plan for next year.
+them@Idris: Hm, okay. And is there SSO, or is it one more login for the managers? ## m: fact || SSO || jargon || SSO is single sign-on: one work login opens all the tools. || Technical term; the notes have no answer.
+me: Single sign-on, good question. I don't know, I'll ask our developer and tell you. ## mem: c:Dan>ask the developer about single sign-on and tell Idris
+me: So, the roll-out. We start with all the branches on the first of October. ## m: check || 1 September || number-conflict || Roll-out starts on 1 September; 1 October is when the email rota closes. || Two dates in the notes were swapped.
+me: No, wait, the first of September. October is when the old email rota closes.
+them@Gwen: September is awful for us, it's all school visits. Could our branch go later?
+me: Let me show the timeline, it's easier to see there. So, week one is the import and a test.
+me: Week two is real shifts, and I'm on the phone if something breaks. ## m: prompt || Gwen;later || unanswered || Still open: Gwen asked if her branch can start later. || An audience question was passed over.
+me: And Gwen, about September, the order of the branches is still open. Let's talk after this. ## mem: q:Gwen>can our branch start later than September
+them@Petra: I have to go in five minutes. Is there anything you need from us? ## m: answer || contact person || direct || Yes: each branch names one contact person. || The planned request answers this question.
+me: Yes, one contact person per branch, please. Just a name, by email.
+.. 8
+me: Okay, I think that's my last slide. Any final thoughts? ## m: prompt || training || agenda || Not covered yet: 2 training sessions of 45 minutes for every branch. || Planned point missing at the end.
+me: Oh, and training. Every branch gets two sessions, forty-five minutes each.
+them@Gwen: Good, my team would have asked that first.
+me: Thanks, everyone. I'll send the slides later. ## chk: Petra;Idris;September;texts ## ask: What do I still owe people? || You owe Petra an answer on switching texts off, Idris one on single sign-on, and Gwen a talk about a later start.

@@ -1,0 +1,675 @@
+{
+ "id": "dev-hiring-en",
+ "split": "dev",
+ "lang": "en",
+ "type": "hiring",
+ "variant": "clean",
+ "scripted": true,
+ "context": "Interview notes. I am interviewing Ivy Calder for support team lead at Pinwheel Tickets. CV: shift lead at Lumo Travel from 2021 to 2024, led 6 agents; before that a support agent at Bramble Phones. CV also says: moved the helpdesk to a new ticket tool, wrote help articles. Role: leads a team of 8 agents, reports to the head of operations, 2 days a week in the office, one weekend in 4 on duty. Questions to ask: how do you coach a weak agent; tell me about an angry customer; how did you plan the ticket tool move; show me a help article you wrote. After this call: a practical task of 45 minutes, then a talk with the head of operations. HR talks about salary.",
+ "callKind": "hiring",
+ "profile": {
+  "userName": "Dan"
+ },
+ "lines": [
+  {
+   "id": "l1",
+   "t": 6060,
+   "side": "me",
+   "text": "Hi Ivy, good to meet you. Can you hear me all right?"
+  },
+  {
+   "id": "l2",
+   "t": 10219,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Yes, perfectly. Hi Dan, thanks for having me."
+  },
+  {
+   "id": "l3",
+   "t": 17837,
+   "side": "me",
+   "text": "Great. I will ask about your work first, and we will keep time for your questions."
+  },
+  {
+   "id": "l4",
+   "t": 26254,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Sure. Can I ask one thing up front? How big is the team I would be leading?"
+  },
+  {
+   "id": "l5",
+   "t": 32070,
+   "side": "me",
+   "text": "Eight agents. Okay, so tell me about your last job, at Lumo Travel."
+  },
+  {
+   "id": "l6",
+   "t": 39825,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Right, so, I started as shift lead, and I was leading, um, 12 people by the end."
+  },
+  {
+   "id": "l7",
+   "t": 45719,
+   "side": "me",
+   "text": "Twelve? I have six in your CV. Did the team grow?"
+  },
+  {
+   "id": "l8",
+   "t": 55452,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Oh, yes. Six were mine, and six more when the other lead was away. I should have written that better."
+  },
+  {
+   "id": "l9",
+   "t": 61824,
+   "side": "me",
+   "text": "Got it, that makes sense. And what did you change while you were there?"
+  },
+  {
+   "id": "l10",
+   "t": 68615,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Well, we improved the whole process, really. We made it much smoother for everybody."
+  },
+  {
+   "id": "l11",
+   "t": 74305,
+   "side": "me",
+   "text": "Can you give me one example, something you did yourself?"
+  },
+  {
+   "id": "l12",
+   "t": 83094,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Okay, so, refunds. Every refund waited for a manager. I wrote a simple rule so agents could approve the small ones."
+  },
+  {
+   "id": "l13",
+   "t": 88502,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "After that the waiting time for refunds went down a lot."
+  },
+  {
+   "id": "l14",
+   "t": 93189,
+   "side": "me",
+   "text": "Do you remember the numbers, before and after?"
+  },
+  {
+   "id": "l15",
+   "t": 101715,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Roughly four days before, and about one day after. And our deflection rate went up as well."
+  },
+  {
+   "id": "l16",
+   "t": 107260,
+   "side": "me",
+   "text": "Nice, thank you. Give me a second, I am writing this down."
+  },
+  {
+   "id": "l17",
+   "t": 134364,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Sorry, that noise is my baby, he just woke up. My sister is with him."
+  },
+  {
+   "id": "l18",
+   "t": 140367,
+   "side": "me",
+   "text": "No problem at all, take a minute if you need it."
+  },
+  {
+   "id": "l19",
+   "t": 145669,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Thanks. He is eight months old and he has opinions about meetings."
+  },
+  {
+   "id": "l20",
+   "t": 149110,
+   "side": "me",
+   "text": "Ha. Do not worry about it."
+  },
+  {
+   "id": "l21",
+   "t": 152970,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Okay, door closed. Sorry about that."
+  },
+  {
+   "id": "l22",
+   "t": 173429,
+   "side": "me",
+   "text": "All good. So, the ticket tool. Your CV says you moved the helpdesk to a new one?"
+  },
+  {
+   "id": "l23",
+   "t": 184227,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Yes, that was in 2022. I made the plan. We moved one queue at a time, so if something broke it was only, like, one queue."
+  },
+  {
+   "id": "l24",
+   "t": 187084,
+   "side": "me",
+   "text": "And did something break?"
+  },
+  {
+   "id": "l25",
+   "t": 196440,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "The email queue, yes. For one morning. We went back to the old tool and tried again the next week."
+  },
+  {
+   "id": "l26",
+   "t": 200515,
+   "side": "me",
+   "text": "Okay, good, that is clear."
+  },
+  {
+   "id": "l27",
+   "t": 221689,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Anyway, what I like most is the people side. Watching somebody get better at the job."
+  },
+  {
+   "id": "l28",
+   "t": 226622,
+   "side": "me",
+   "text": "So how do you coach somebody who is struggling?"
+  },
+  {
+   "id": "l29",
+   "t": 235014,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "I listen to calls with them, two a week. We pick one thing to fix, not ten."
+  },
+  {
+   "id": "l30",
+   "t": 243465,
+   "side": "me",
+   "text": "Okay, one thing at a time, I like that. How many days are you used to working from the office?"
+  },
+  {
+   "id": "l31",
+   "t": 250815,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "At Lumo it was all remote. How many days in the office is it with you?"
+  },
+  {
+   "id": "l32",
+   "t": 255924,
+   "side": "me",
+   "text": "Two days a week. The rest is from home."
+  },
+  {
+   "id": "l33",
+   "t": 261072,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "That works. And weekends, is there weekend duty?"
+  },
+  {
+   "id": "l34",
+   "t": 263999,
+   "side": "me",
+   "text": "One weekend in four, yes."
+  },
+  {
+   "id": "l35",
+   "t": 272665,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Fine, I did more than that before. I actually left Lumo in 2023, and those summers were all weekends."
+  },
+  {
+   "id": "l36",
+   "t": 277570,
+   "side": "me",
+   "text": "Sorry, 2023? The CV says 2024, I think."
+  },
+  {
+   "id": "l37",
+   "t": 282534,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Did I say 2023? No, 2024, spring. The CV is right."
+  },
+  {
+   "id": "l38",
+   "t": 306677,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Um, can I ask about money? What is the salary range for this?"
+  },
+  {
+   "id": "l39",
+   "t": 313999,
+   "side": "me",
+   "text": "That one is with HR, they talk about salary. I do not want to guess."
+  },
+  {
+   "id": "l40",
+   "t": 320980,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Fair enough. I also wrote most of our help pages, by the way."
+  },
+  {
+   "id": "l41",
+   "t": 327260,
+   "side": "me",
+   "text": "Oh, right. Could you send me one of them, one you are happy with?"
+  },
+  {
+   "id": "l42",
+   "t": 332819,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Sure, I will send you the one about cancelled flights tonight."
+  },
+  {
+   "id": "l43",
+   "t": 340317,
+   "side": "me",
+   "text": "Perfect. Then the next step is a small practical task, it takes about two hours."
+  },
+  {
+   "id": "l44",
+   "t": 344834,
+   "side": "me",
+   "text": "Sorry, let me correct that. Forty-five minutes, not two hours."
+  },
+  {
+   "id": "l45",
+   "t": 350150,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Ah, good. And after the task, who would I talk to?"
+  },
+  {
+   "id": "l46",
+   "t": 356265,
+   "side": "me",
+   "text": "With our head of operations, that is who the role reports to."
+  },
+  {
+   "id": "l47",
+   "t": 371279,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Great. That is all from me, I think."
+  },
+  {
+   "id": "l48",
+   "t": 376732,
+   "side": "me",
+   "text": "One last one from me. Tell me about a really angry customer."
+  },
+  {
+   "id": "l49",
+   "t": 386404,
+   "side": "them",
+   "speaker": "Ivy",
+   "text": "Oh, a man missed his own wedding rehearsal. I called him myself, said sorry first, and got him on a morning flight."
+  },
+  {
+   "id": "l50",
+   "t": 391555,
+   "side": "me",
+   "text": "Wow. Okay. Thank you, Ivy, this was really useful."
+  }
+ ],
+ "moments": [
+  {
+   "id": "m1",
+   "afterLine": "l4",
+   "kind": "answer",
+   "mustMention": [
+    "8"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m2",
+   "afterLine": "l6",
+   "kind": "check",
+   "mustMention": [
+    "6",
+    "12"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m3",
+   "afterLine": "l10",
+   "kind": "prompt",
+   "mustMention": [
+    "example"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "vague-answer"
+   ]
+  },
+  {
+   "id": "m4",
+   "afterLine": "l13",
+   "kind": "prompt",
+   "mustMention": [
+    "before",
+    "after"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "vague-answer"
+   ]
+  },
+  {
+   "id": "m5",
+   "afterLine": "l15",
+   "kind": "fact",
+   "mustMention": [
+    "deflection"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "jargon"
+   ]
+  },
+  {
+   "id": "m6",
+   "afterLine": "l27",
+   "kind": "prompt",
+   "mustMention": [
+    "coach"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "planned-question"
+   ]
+  },
+  {
+   "id": "m7",
+   "afterLine": "l31",
+   "kind": "answer",
+   "mustMention": [
+    "2 days"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m8",
+   "afterLine": "l33",
+   "kind": "answer",
+   "mustMention": [
+    "weekend",
+    "4"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m9",
+   "afterLine": "l35",
+   "kind": "check",
+   "mustMention": [
+    "2024",
+    "2023"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m10",
+   "afterLine": "l38",
+   "kind": "answer",
+   "mustMention": [
+    "HR"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m11",
+   "afterLine": "l40",
+   "kind": "prompt",
+   "mustMention": [
+    "article"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "planned-question"
+   ]
+  },
+  {
+   "id": "m12",
+   "afterLine": "l43",
+   "kind": "check",
+   "mustMention": [
+    "45 minutes"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m13",
+   "afterLine": "l45",
+   "kind": "answer",
+   "mustMention": [
+    "head of operations"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m14",
+   "afterLine": "l47",
+   "kind": "prompt",
+   "mustMention": [
+    "angry customer"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "planned-question"
+   ]
+  }
+ ],
+ "silent": [
+  {
+   "fromLine": "l1",
+   "toLine": "l2"
+  },
+  {
+   "fromLine": "l17",
+   "toLine": "l21"
+  }
+ ],
+ "memoryChecks": [
+  {
+   "atLine": "l50",
+   "mustContain": [
+    "refund",
+    "cancelled flights",
+    "2022"
+   ]
+  }
+ ],
+ "script": [
+  {
+   "role": "digest",
+   "whenLastLine": "start",
+   "reply": "{\"roster\":[{\"name\":\"Ivy Calder\",\"side\":\"them\",\"role\":\"candidate\"}],\"agenda\":[\"experience as a lead\",\"planned questions\",\"questions about the role\"],\"facts\":[{\"text\":\"CV: led 6 agents at Lumo Travel, 2021 to 2024\",\"src\":\"brief\"},{\"text\":\"Team of 8 agents, reports to the head of operations\",\"src\":\"brief\"},{\"text\":\"2 days a week in the office, one weekend in 4 on duty\",\"src\":\"brief\"},{\"text\":\"Next is a practical task of 45 minutes, then the head of operations\",\"src\":\"brief\"},{\"text\":\"HR talks about salary\",\"src\":\"brief\"}],\"likelyQuestions\":[\"How big is the team?\",\"What is the salary?\",\"What are the next steps?\"],\"chunks\":[\"Interview notes. I am interviewing Ivy Calder for support team lead at Pinwheel Tickets. CV: shift lead at Lumo Travel from 2021 to 2024, led 6 agents; before that a support agent at Bramble Phones. CV also says: moved the helpdesk to a new ticket tool, wrote help articles. Role: leads a team of 8 agents, reports to the head of operations, 2 days a week in the office, one weekend in 4 on duty. Questions to ask: how do you coach a weak agent; tell me about an angry customer; how did you plan the ticket tool move; show me a help article you wrote. After this call: a practical task of 45 minutes, then a talk with the head of operations. HR talks about salary.\"]}",
+   "ms": 1800
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l1",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l2",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l4",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: It is a team of 8 agents.\nWHY: Direct question; the team size is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l6",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: The CV says 6 agents; you just heard 12. Ask what changed.\nWHY: Team size differs from the CV.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l10",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Ask for one concrete example: what was your own part, and what changed?\nWHY: The answer says \"we\" and gives no result.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l13",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Ask for the refund waiting time before and after the change.\nWHY: Result without a number.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l15",
+   "reply": "TAG: TERM\nVALUE: 2\nAIM: me\nSAY: Deflection rate: the share of questions solved without reaching an agent.\nWHY: Support term from the candidate.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l17",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l18",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l19",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l20",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l21",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l26",
+   "reply": "{\"add\":{\"numbers\":[{\"what\":\"people led on a shift\",\"value\":\"12, six of them only as cover\",\"at\":200515},{\"what\":\"refund waiting time\",\"value\":\"four days before, one day after\",\"at\":200515}],\"facts\":[{\"text\":\"Ivy planned the ticket tool move in 2022, one queue at a time\",\"at\":200515,\"src\":\"call\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l27",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Good moment for your planned question: how do you coach a weak agent?\nWHY: The topic opens a question from the notes.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l31",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: 2 days a week in the office.\nWHY: Direct question; the answer is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l33",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Yes, one weekend in 4 is on duty.\nWHY: Direct question; the answer is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l35",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: The CV says Lumo until 2024; you just heard 2023. Ask which is right.\nWHY: End date differs from the CV.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l38",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: HR talks about salary, so that question is best for them.\nWHY: Direct question; the notes leave salary to HR.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l40",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Ask to see one help article, as planned in your notes.\nWHY: The candidate raised a planned topic.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l42",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Ivy\",\"what\":\"send the help article about cancelled flights\",\"due\":\"tonight\",\"at\":332819,\"status\":\"open\"}],\"openQuestions\":[{\"asker\":\"Ivy\",\"text\":\"What is the salary range\",\"at\":332819,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l43",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: Your notes say the practical task takes 45 minutes, not two hours.\nWHY: The user's own figure differs from the notes.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l45",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: After the task you talk with the head of operations.\nWHY: Direct question; the next step is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l47",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: One planned question is still open: tell me about an angry customer.\nWHY: Not asked yet and the call is closing.",
+   "ms": 1500
+  },
+  {
+   "role": "ask",
+   "whenLastLine": "l50",
+   "reply": "Ivy will send the help article about cancelled flights tonight.",
+   "ms": 1200,
+   "q": "What will Ivy send me?"
+  }
+ ]
+}

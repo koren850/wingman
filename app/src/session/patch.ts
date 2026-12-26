@@ -8,7 +8,18 @@
 //     The patch can add and update; it can never remove an item by itself.
 import { voiceNumber } from "../speakers.ts";
 import { CAPS, clipWords, enforceCaps } from "./caps.ts";
-import { ADD_LISTS, ARCHIVED_LISTS, KINDS, type AddList, type Archive, type ArchivedList, type MemoryKind, type Person, type SessionMemory } from "./types.ts";
+import {
+  ADD_LISTS,
+  ARCHIVED_LISTS,
+  KINDS,
+  userOnlyKind,
+  type AddList,
+  type Archive,
+  type ArchivedList,
+  type MemoryKind,
+  type Person,
+  type SessionMemory,
+} from "./types.ts";
 
 export type PatchCheck = { ok: true; patch: ValidPatch } | { ok: false; reason: string };
 /** `notes`: what was left out or changed on the way, for the log. With `applied` false `mem` is the memory as it was. */
@@ -209,8 +220,8 @@ function check(raw: unknown): PatchCheck {
   }
   if (raw.kind !== undefined) {
     if (typeof raw.kind !== "string" || !(KINDS as readonly string[]).includes(raw.kind)) skip("bad kind");
-    // "interview" switches on candidate coaching, also for a user who is hiring: only the user or a plan may set it
-    else if (raw.kind !== "interview") out.kind = raw.kind as MemoryKind;
+    // only the user or a plan may set these (session/types.ts)
+    else if (!userOnlyKind(raw.kind)) out.kind = raw.kind as MemoryKind;
   }
   if (raw.summary !== undefined) {
     if (typeof raw.summary !== "string") skip("summary is not text");

@@ -236,11 +236,27 @@ A call from the menu, from the command line, or with no context starts without t
 
 ## Call kinds and modes
 
-Wingman guesses the kind of call after a short time: client, support, vendor, team, consult, personal or other. The kind sets how much it says. A team call gets fewer cards.
+Wingman guesses the kind of call after a short time. The kind sets what it looks for, how much it says, and the headings of the summary.
 
-To choose it yourself, use the list next to the meeting on Home, or the one on the **So far** card during a call. **Auto** lets Wingman decide. A kind that you choose is locked, and Wingman does not change it.
+| Kind | What Wingman looks for |
+|---|---|
+| **Client** | What the client needs, your answers, a price or date that does not match your notes |
+| **Support** | What is broken, since when, what was tried |
+| **Vendor** | You are the buyer: the full price, the terms, what is not included |
+| **Project** | Status with a client or partner: a task with no owner or date, a risk that nobody took up |
+| **Presentation** | You present: answers to questions from the audience, a point you did not cover yet |
+| **Team** | Your own team. Few cards |
+| **One-to-one** | A manager and one person. Few cards: what was promised, a fact that is wrong |
+| **Hiring** | You interview a candidate: a topic you did not ask about, an answer that stayed vague |
+| **Consult** | A lawyer, doctor or accountant advises you: terms in plain words, what to ask |
+| **Personal** | A private call. Almost no cards, and no follow-up email |
+| **Interview practice** | [Practice coaching](#practice-and-prep-mode) for you |
 
-**Interview** is never guessed, because it turns on [practice coaching](#practice-and-prep-mode). You can also write up to 6 modes of your own: see [Custom modes](PACK-FORMAT.md#custom-modes).
+To choose it yourself, answer **What kind of meeting is it?** in the meeting form, the list next to the meeting on Home, or the one on the **So far** card during a call. **Auto** lets Wingman decide. A kind that you choose is locked, and Wingman does not change it. In the meeting form, **Add points people often cover** fills **Must cover** with points for that kind. Change or delete them as you like.
+
+**Hiring** and **Interview practice** are never guessed: only you can choose them. In a hiring call, Wingman is told not to score the candidate, not to say who to hire, and not to suggest questions about age, family, health, religion or origin. It is an AI and can still get this wrong, so the judgement is yours. The candidate should know that you use an AI helper; in some places the law asks for it.
+
+You can also write up to 6 modes of your own: see [Custom modes](PACK-FORMAT.md#custom-modes).
 
 ## Long calls and lost connections
 
@@ -316,7 +332,7 @@ On a Mac, press Cmd+Shift+G in Finder and paste a path to open it. Every file is
 This is a coach for a practice interview: you rehearse with your own notes and look at the result after the call. It is not for a real interview or exam ([why](DECISIONS.md#adr-35-scope-no-real-job-interviews-or-exams)).
 
 1. Press **Add meeting context…** and add your notes. Press **Save** or **Prepare**.
-2. In the list of meetings, choose **Interview** for this meeting.
+2. In the list of meetings, choose **Interview practice** for this meeting.
 3. Start the meeting, and let a friend ask the questions.
 
 Every question gets an answer, built from your notes. There are no "Buy time" lines and no cards about what you said. The AI may not write a salary figure, or name a tool that your notes do not mention. Prepared cards for a practice interview need the command line: see [Cards for a practice meeting](PACK-FORMAT.md#cards-for-a-practice-meeting).

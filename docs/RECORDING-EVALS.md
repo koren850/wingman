@@ -21,11 +21,11 @@ One cap for the whole run. `--estimate` prints (a floor, from the modelled usage
 
 | Step | What it records | Estimate |
 |---|---|---|
-| dev | the 34 dev meetings (32 are recorded: the two interview meetings are left out), with the model judge, then the dev eval and the cost check | about $0.49 |
+| dev | the 44 dev meetings (42 are recorded: the two interview meetings are left out), with the model judge, then the dev eval and the cost check | about $0.68 |
 | memory | 24 calls through the real memory updater | about $0.04 |
-| judge | 120 judgement cases through the real moment role | about $0.03 |
-| test, test-b, test-c | the held-out meetings (each asks for a yes first) | about $0.06, $0.11, $0.06 |
-| total | | about $0.79 |
+| judge | 120 judgement cases through the real moment role | about $0.05 |
+| test, test-b, test-c | the held-out meetings (each asks for a yes first) | about $0.07, $0.12, $0.07 |
+| total | | about $1.03 |
 
 Treat these as floors; plan for **3 to 5 USD** and keep `--cap 5`. Check the booked cost of the first step before you walk away. It refuses without a key, in CI, without `--cap`, and when the estimate is above the cap (`--allow-partial` stops at the cap instead). Wall time: about an hour for dev at real speed, about 10 to 15 minutes for each held-out split.
 

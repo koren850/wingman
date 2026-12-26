@@ -1,0 +1,76 @@
+id: dev-project-en
+split: dev
+lang: en
+type: project
+kind: project
+variant: clean
+user: Dan
+context: Status notes, 5 March. Dan runs the scanner project for Pellwick Pantry, a food distributor with 3 depots. Pilot: 14 March, Harrowby depot only. Go-live at all 3 depots: 28 March. Scanners: 60 ordered, 45 in the first delivery, the last 15 come on 10 March. Training: 24 staff in 2 sessions. Budget: $52,000, spent so far $31,000. Fallback: paper picking lists stay in use for two weeks after go-live. Offline mode is phase two, not in the pilot. To settle today: who is the support contact on pilot day.
+roster: Moira Tench | them | operations lead at the client
+roster: Tobias Quill | them | developer
+roster: Anjali Voss | them | trainer
+agenda: status by person
+agenda: budget
+agenda: support contact on pilot day
+brief: Pilot is 14 March at Harrowby depot only
+brief: Go-live at all 3 depots is 28 March
+brief: 45 of 60 scanners in the first delivery, the last 15 on 10 March
+brief: 24 staff to train in 2 sessions
+brief: Spent $31,000 of $52,000
+brief: Paper picking lists stay for two weeks after go-live
+brief: Offline mode is phase two
+likely: What do we do if the system fails on day one?
+likely: Do the scanners work offline?
+---
+me: Morning all. Can everyone hear me? Right, quick round. Tobias, do you want to start?
+them@Tobias: Yeah, hi. So the stock sync is, um, it's been working in the test environment since Thursday.
+me: Nice. Any errors, or is it clean?
+them@Tobias: Mostly clean. A few duplicates, I fixed those. Oh, and the scanners came, all sixty are on the shelf. ## m: check || 45;10 March || number-conflict || Plan has 45 delivered so far; the last 15 come on 10 March. || Stated count differs from the delivery plan.
+me: Sixty? I've got forty-five for now, and the rest on the tenth.
+them@Tobias: Oh. Hm, yes, forty-five. I read that off the order, not the boxes. Sorry.
+me: No worries. Moira, how are things at the depot?
+them@Moira: Busy, busy. The shelves are labelled, mostly. Remind me, is the pilot only at Harrowby, or all of us? ## m: answer || Harrowby;only || direct || The pilot is at Harrowby depot only. || Direct question; the scope is in the notes.
+me: Only at Harrowby, on the fourteenth of March.
+them@Moira: Good, that's what I told the shift leads. One thing, the handhelds dropped the wifi twice in the cold room yesterday.
+them@Tobias: Hm, yeah. Anyway, the daily stock report, I've got a first draft of that one. ## m: prompt || cold room || risk,unanswered || Nobody took up the cold room wifi drops. Ask who will check. || A risk was mentioned and passed over.
+me: Hold on, the cold room first. Who can look at that wifi?
+them@Moira: I can ask our IT guy. I think he's in, I'd have to look.
+them@Tobias: I should probably be on that call too. ## m: prompt || cold room || no-date || The cold room check has no date yet. Ask Moira for one. || Task has an owner but no date.
+me: And by when, Moira? It has to be well before the pilot.
+them@Moira: Say, Monday? I'll tell you what he finds. ## mem: c:Moira>get IT to check the cold room wifi>Monday / n:scanners delivered=45
+me: Perfect. Okay, Anjali, training.
+them@Anjali: So, two sessions, as planned, and everyone is signed up, that's eighteen people. ## m: check || 24 || number-conflict || The plan has 24 staff to train; only eighteen are signed up. || The sign-up count is below the plan.
+me: Eighteen? I have twenty-four on my list. Who's missing?
+them@Anjali: Ah. Night shift, I think. They never answer emails, honestly.
+them@Moira: They don't, no. You have to put a paper on the door. ## m: prompt || night shift || no-owner || Nobody has taken the night shift sign-up yet. Ask who, and by when. || A gap with no owner and no date.
+me: Anjali, can you take that with Moira, and have the names by Friday?
+them@Anjali: Friday, okay. I'll make the paper. ## mem: c:Anjali>sign up the night shift for training>Friday
+.. 35
+them@Anjali: Ha, is that your dog, Tobias? ## quiet
+them@Tobias: Yes, sorry, the postman's here. One second. ## quiet
+them@Moira: Ours does the same. What breed is it? ## quiet
+them@Tobias: Some kind of terrier, nobody really knows. ## quiet
+.. 25
+me: Right, back to it. Money, that's me. We've spent thirty-four thousand of the fifty-two. ## m: check || 31,000 || number-conflict || Your notes say $31,000 spent of $52,000, not thirty-four. || Your own figure differs from the notes.
+me: Sorry, thirty-one. I was reading the wrong row.
+them@Moira: And if the whole thing falls over on day one, what do we do? ## m: answer || paper;two weeks || direct || Paper picking lists stay in use for two weeks after go-live. || Direct question; the fallback is in the notes.
+me: We keep the paper picking lists for two weeks, so there's always a way back.
+them@Moira: Good, that calms me down. And do the scanners work offline? My manager keeps asking. ## m: answer || phase two || direct || Offline mode is phase two; it is not in the pilot. || Direct question; scope is in the notes.
+me: Not in the pilot. Offline is phase two.
+them@Tobias: That reminds me, the label printers. We're nearly out of rolls, someone needs to order them this week.
+them@Moira: True. Yeah, we really should. ## m: prompt || rolls || no-owner || The label rolls have no owner yet. Ask who orders them. || Task agreed, nobody named.
+me: So who orders the rolls? Moira, could your team?
+them@Moira: Fine, put me down for it. ## mem: c:Moira>order label rolls>this week
+.. 35
+them@Anjali: Tobias, did you get my slides? ## quiet
+them@Tobias: Got them. Slide six has the old logo, I think. ## quiet
+.. 22
+them@Moira: Before I forget, go-live for everyone is the end of April. That's what I've put in the rota. ## m: check || 28 March || number-conflict || The plan has go-live at all 3 depots on 28 March, not April. || Moira's date is a month later than the plan.
+me: No, it's the twenty-eighth of March. Does that break the rota?
+them@Moira: Ooh. Hm. It's school holidays that week, half my people are off.
+them@Tobias: We could do the smaller depots later, maybe. Don't know. I've got another call in five, by the way. ## m: prompt || staff;go-live || risk,unanswered || Half of Moira's staff are off at go-live. Agree the next step. || A risk to the go-live date with no decision.
+me: Before you run, that week needs a decision. Moira, can you send me the staff numbers?
+them@Moira: Tomorrow morning. Right, is that everything? ## m: prompt || support contact || agenda || Not covered yet: who is the support contact on pilot day. || Planned point, and the call is ending. ## mem: c:Moira>send staff numbers for go-live week>tomorrow morning
+me: One more. On pilot day, who do people call?
+them@Tobias: Me. I'll be there from seven. ## mem: d:Tobias is the support contact on pilot day
+me: Great. Thanks, all of you. ## chk: rolls;Friday;Tobias;Monday ## ask: What did Moira take on? || Moira gets IT to check the cold room wifi by Monday, orders label rolls this week, and sends staff numbers tomorrow morning.

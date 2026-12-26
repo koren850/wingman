@@ -4,6 +4,7 @@
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { KINDS } from "./session/types.ts";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -581,7 +582,7 @@ test("overlay strings: keys built at run time exist in the English table, every 
   const strings = createRequire(import.meta.url)("../overlay/strings.js") as { STRINGS: { en: Record<string, string>; he: Record<string, string> } };
   const dyn: Record<string, string[]> = {
     badge: ["bank", "ai", "stall", "me", "fix", "careful", "calc", "info", "consent"],
-    kind: ["client", "support", "vendor", "team", "consult", "personal", "other"],
+    kind: [...KINDS],
     tip: ["ask", "clarify", "term", "remind", "note"],
     cap: ["phone", "email", "domain"],
     keys: ["ask", "rewind", "checklist", "pause", "clear", "copy"],

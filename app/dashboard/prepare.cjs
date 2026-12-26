@@ -7,7 +7,7 @@ const nodeFs = require("node:fs");
 const digestkey = require("../shared/digestkey.cjs");
 const K = require("./knowslib.js");
 
-const PLAN_KEYS = ["title", "who", "goal", "notes", "mustCover"];
+const PLAN_KEYS = ["title", "who", "goal", "notes", "mustCover", "kind"];
 const REASONS = ["empty", "no-digest", "failed", "raw", "timeout"];
 
 function runPrepare(o) {

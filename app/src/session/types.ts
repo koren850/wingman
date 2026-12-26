@@ -5,9 +5,11 @@
 // All times (`at`, `from`, `updatedAt`) are epoch ms. Ids are a letter and a number ("q12"); the letter says which list the item is in.
 // `who`, `asker` and `to` hold "me", a name from the roster, or "Speaker N" for a voice without a name.
 
-/** The kinds of call. "other" also means: not known yet. */
-export const KINDS = ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"] as const;
+/** The kinds of call. "other" also means: not known yet. The windows read the same list from shared/callkinds.js. */
+export const KINDS = ["client", "support", "vendor", "project", "present", "team", "one2one", "hiring", "consult", "personal", "interview", "other"] as const;
 export type MemoryKind = (typeof KINDS)[number];
+/** Kinds that only the user (or their plan) may choose, never a guess: "interview" turns on candidate coaching, "hiring" is help for the interviewer. */
+export const userOnlyKind = (k: unknown): boolean => k === "interview" || k === "hiring";
 
 /** Something worth remembering that is not a number, a promise or a decision. `src` says who brought it in. */
 export type Fact = {
@@ -141,7 +143,13 @@ export function isEmptyMemory(m: SessionMemory): boolean {
 /**
  * The kind the gates may trust: only one the user chose (or a prepared meeting stored). The model's guess is shown as a guess and does not switch
  * the prepared answer bank off: a call whose kind the updater never settled on stays "other", and that must not mean "not a customer call".
+ * A custom mode locks whatever kind the call had when it was picked, so it says nothing about the kind either.
  */
 export function chosenKind(m: SessionMemory): MemoryKind | undefined {
-  return m.kindLocked ? m.kind : undefined;
+  return m.kindLocked && !m.modeId ? m.kind : undefined;
+}
+
+/** The kind the summary may write for: undefined while nobody, neither the user nor the model, has said what kind of call it is. */
+export function knownKind(m: Pick<SessionMemory, "kind" | "kindLocked" | "modeId">): MemoryKind | undefined {
+  return m.kind === "other" && (!m.kindLocked || !!m.modeId) ? undefined : m.kind;
 }

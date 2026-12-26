@@ -152,7 +152,7 @@ test("Copy summary has all four sections, headed in the language of the call", a
   const button = all.find((n) => n.textContent === i18n.t("en", "fu.copySummary") && (n.listeners as Record<string, unknown>).click);
   await (button as unknown as { listeners: { click: () => Promise<void> } }).listeners.click();
   const text = copied.at(-1)!;
-  for (const key of ["fu.summary", "fu.decisions", "fu.nextSteps", "fu.open"]) assert.ok(text.includes(i18n.t("he", key) + ":"), key);
+  for (const h of ["סיכום", "החלטות", "צעדים הבאים", "שאלות פתוחות"]) assert.ok(text.includes(h + ":"), h);
   assert.ok(text.includes("כמה זמן שומרים"));
   assert.ok(!/Me:|Decisions/.test(text));
 });

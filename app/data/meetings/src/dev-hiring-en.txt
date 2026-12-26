@@ -1,0 +1,76 @@
+id: dev-hiring-en
+split: dev
+lang: en
+type: hiring
+variant: clean
+kind: hiring
+user: Dan
+context: Interview notes. I am interviewing Ivy Calder for support team lead at Pinwheel Tickets. CV: shift lead at Lumo Travel from 2021 to 2024, led 6 agents; before that a support agent at Bramble Phones. CV also says: moved the helpdesk to a new ticket tool, wrote help articles. Role: leads a team of 8 agents, reports to the head of operations, 2 days a week in the office, one weekend in 4 on duty. Questions to ask: how do you coach a weak agent; tell me about an angry customer; how did you plan the ticket tool move; show me a help article you wrote. After this call: a practical task of 45 minutes, then a talk with the head of operations. HR talks about salary.
+roster: Ivy Calder | them | candidate
+agenda: experience as a lead
+agenda: planned questions
+agenda: questions about the role
+brief: CV: led 6 agents at Lumo Travel, 2021 to 2024
+brief: Team of 8 agents, reports to the head of operations
+brief: 2 days a week in the office, one weekend in 4 on duty
+brief: Next is a practical task of 45 minutes, then the head of operations
+brief: HR talks about salary
+likely: How big is the team?
+likely: What is the salary?
+likely: What are the next steps?
+---
+me: Hi Ivy, good to meet you. Can you hear me all right? ## quiet
+them@Ivy: Yes, perfectly. Hi Dan, thanks for having me. ## quiet
+me: Great. I will ask about your work first, and we will keep time for your questions.
+them@Ivy: Sure. Can I ask one thing up front? How big is the team I would be leading? ## m: answer || 8 || direct || It is a team of 8 agents. || Direct question; the team size is in the notes.
+me: Eight agents. Okay, so tell me about your last job, at Lumo Travel.
+them@Ivy: Right, so, I started as shift lead, and I was leading, um, 12 people by the end. ## m: check || 6;12 || number-conflict || The CV says 6 agents; you just heard 12. Ask what changed. || Team size differs from the CV.
+me: Twelve? I have six in your CV. Did the team grow?
+them@Ivy: Oh, yes. Six were mine, and six more when the other lead was away. I should have written that better.
+me: Got it, that makes sense. And what did you change while you were there?
+them@Ivy: Well, we improved the whole process, really. We made it much smoother for everybody. ## m: prompt || example || vague-answer || Ask for one concrete example: what was your own part, and what changed? || The answer says "we" and gives no result.
+me: Can you give me one example, something you did yourself?
+them@Ivy: Okay, so, refunds. Every refund waited for a manager. I wrote a simple rule so agents could approve the small ones.
+them@Ivy: After that the waiting time for refunds went down a lot. ## m: prompt || before;after || vague-answer || Ask for the refund waiting time before and after the change. || Result without a number.
+me: Do you remember the numbers, before and after?
+them@Ivy: Roughly four days before, and about one day after. And our deflection rate went up as well. ## m: fact || deflection || jargon || Deflection rate: the share of questions solved without reaching an agent. || Support term from the candidate.
+me: Nice, thank you. Give me a second, I am writing this down.
+.. 20
+them@Ivy: Sorry, that noise is my baby, he just woke up. My sister is with him. ## quiet
+me: No problem at all, take a minute if you need it. ## quiet
+them@Ivy: Thanks. He is eight months old and he has opinions about meetings. ## quiet
+me: Ha. Do not worry about it. ## quiet
+them@Ivy: Okay, door closed. Sorry about that. ## quiet
+.. 12
+me: All good. So, the ticket tool. Your CV says you moved the helpdesk to a new one?
+them@Ivy: Yes, that was in 2022. I made the plan. We moved one queue at a time, so if something broke it was only, like, one queue.
+me: And did something break?
+them@Ivy: The email queue, yes. For one morning. We went back to the old tool and tried again the next week.
+me: Okay, good, that is clear. ## mem: n:people led on a shift=12, six of them only as cover / n:refund waiting time=four days before, one day after / f:Ivy planned the ticket tool move in 2022, one queue at a time
+.. 14
+them@Ivy: Anyway, what I like most is the people side. Watching somebody get better at the job. ## m: prompt || coach || planned-question || Good moment for your planned question: how do you coach a weak agent? || The topic opens a question from the notes.
+me: So how do you coach somebody who is struggling?
+them@Ivy: I listen to calls with them, two a week. We pick one thing to fix, not ten.
+me: Okay, one thing at a time, I like that. How many days are you used to working from the office?
+them@Ivy: At Lumo it was all remote. How many days in the office is it with you? ## m: answer || 2 days || direct || 2 days a week in the office. || Direct question; the answer is in the notes.
+me: Two days a week. The rest is from home.
+them@Ivy: That works. And weekends, is there weekend duty? ## m: answer || weekend;4 || direct || Yes, one weekend in 4 is on duty. || Direct question; the answer is in the notes.
+me: One weekend in four, yes.
+them@Ivy: Fine, I did more than that before. I actually left Lumo in 2023, and those summers were all weekends. ## m: check || 2024;2023 || number-conflict || The CV says Lumo until 2024; you just heard 2023. Ask which is right. || End date differs from the CV.
+me: Sorry, 2023? The CV says 2024, I think.
+them@Ivy: Did I say 2023? No, 2024, spring. The CV is right.
+.. 18
+them@Ivy: Um, can I ask about money? What is the salary range for this? ## m: answer || HR || direct || HR talks about salary, so that question is best for them. || Direct question; the notes leave salary to HR.
+me: That one is with HR, they talk about salary. I do not want to guess.
+them@Ivy: Fair enough. I also wrote most of our help pages, by the way. ## m: prompt || article || planned-question || Ask to see one help article, as planned in your notes. || The candidate raised a planned topic.
+me: Oh, right. Could you send me one of them, one you are happy with?
+them@Ivy: Sure, I will send you the one about cancelled flights tonight. ## mem: c:Ivy>send the help article about cancelled flights>tonight / q:Ivy>What is the salary range
+me: Perfect. Then the next step is a small practical task, it takes about two hours. ## m: check || 45 minutes || number-conflict || Your notes say the practical task takes 45 minutes, not two hours. || The user's own figure differs from the notes.
+me: Sorry, let me correct that. Forty-five minutes, not two hours.
+them@Ivy: Ah, good. And after the task, who would I talk to? ## m: answer || head of operations || direct || After the task you talk with the head of operations. || Direct question; the next step is in the notes.
+me: With our head of operations, that is who the role reports to.
+.. 10
+them@Ivy: Great. That is all from me, I think. ## m: prompt || angry customer || planned-question || One planned question is still open: tell me about an angry customer. || Not asked yet and the call is closing.
+me: One last one from me. Tell me about a really angry customer.
+them@Ivy: Oh, a man missed his own wedding rehearsal. I called him myself, said sorry first, and got him on a morning flight.
+me: Wow. Okay. Thank you, Ivy, this was really useful. ## chk: refund;cancelled flights;2022 ## ask: What will Ivy send me? || Ivy will send the help article about cancelled flights tonight.

@@ -107,7 +107,7 @@ Whole-word matching works for Hebrew too.
 
 ## Custom modes
 
-A **mode** tells Wingman how to behave for one kind of call: how much to say, and what to look for. The built-in kinds are client, support, vendor, team, consult, personal, interview and other. If none fits, write your own in `modes.yaml` in your pack folder. This file is read at the start of a call. A missing or broken file means no custom modes, and a bad entry is skipped, never fatal.
+A **mode** tells Wingman how to behave for one kind of call: how much to say, and what to look for. The built-in kinds are client, support, vendor, project, present, team, one2one, hiring, consult, personal, interview and other. If none fits, write your own in `modes.yaml` in your pack folder. This file is read at the start of a call. A missing or broken file means no custom modes, and a bad entry is skipped, never fatal.
 
 ```yaml
 - id: renewal
@@ -121,7 +121,7 @@ A **mode** tells Wingman how to behave for one kind of call: how much to say, an
 
 | Field | Rule |
 |---|---|
-| `id` | Required. Lower case letters, digits and dashes, up to 24 characters. It may not be a built-in kind (or `auto`), and each id appears once. |
+| `id` | Required. Lower case letters, digits and dashes, up to 24 characters. It may not be a built-in kind (or `auto`), and each id appears once. If you used `project`, `present`, `one2one` or `hiring` for a mode of your own before these became built-in kinds, it still works, under the id `my-project` and so on. |
 | `label` | The name in the mode picker. Up to 40 characters. Defaults to the id. |
 | `instructions` | Required. Up to 600 characters. Plain English or Hebrew. It is added to the moment prompt as text from you: angle brackets and ampersands are escaped, control characters are removed. It cannot switch off the guards. |
 | `minValue`, `maxPerMinute` | Optional whole numbers in the range shown above. |

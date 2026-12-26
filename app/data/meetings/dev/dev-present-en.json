@@ -1,0 +1,664 @@
+{
+ "id": "dev-present-en",
+ "split": "dev",
+ "lang": "en",
+ "type": "present",
+ "variant": "clean",
+ "scripted": true,
+ "context": "Demo notes. Dan shows Rota Board, a tool for volunteer shifts, to the branch managers of Fernhollow Libraries (9 branches). Pilot: 4 branches, 11 weeks, 86 volunteers signed up, 312 shifts filled. No-shows fell from 18 percent to 7 percent. The reminder text goes out 24 hours before the shift. Data is on a server in the EU and is deleted after 12 months. Old rotas can be imported from a spreadsheet, one file per branch. Payroll export is not there yet, it is planned for next year. Roll-out to all branches starts on 1 September, the old email rota closes on 1 October. Points to make before the end: each branch names one contact person; every branch gets 2 training sessions of 45 minutes.",
+ "callKind": "present",
+ "profile": {
+  "userName": "Dan"
+ },
+ "lines": [
+  {
+   "id": "l1",
+   "t": 6060,
+   "side": "me",
+   "text": "Okay, hello everyone, thanks for coming. Can you all see my screen?"
+  },
+  {
+   "id": "l2",
+   "t": 8319,
+   "side": "them",
+   "speaker": "Gwen",
+   "text": "Yes, all good."
+  },
+  {
+   "id": "l3",
+   "t": 17837,
+   "side": "me",
+   "text": "Great. So this is Rota Board. We built it so that nobody has to fill volunteer shifts by email any more."
+  },
+  {
+   "id": "l4",
+   "t": 27014,
+   "side": "me",
+   "text": "I'll show you the calendar first, then what a volunteer sees, and then what we learned in the pilot."
+  },
+  {
+   "id": "l5",
+   "t": 35490,
+   "side": "me",
+   "text": "So this is one week at one branch. Green is filled, and the orange ones, those still need a person."
+  },
+  {
+   "id": "l6",
+   "t": 44385,
+   "side": "me",
+   "text": "If I click an orange one, I get the people who said they're free. One click, and, um, it's sent."
+  },
+  {
+   "id": "l7",
+   "t": 67939,
+   "side": "me",
+   "text": "It takes a second to load, sorry. There. The volunteer just gets a text, no app, no password."
+  },
+  {
+   "id": "l8",
+   "t": 80632,
+   "side": "them",
+   "speaker": "Idris",
+   "text": "Quick one, sorry. Where is the data kept, and for how long?"
+  },
+  {
+   "id": "l9",
+   "t": 86624,
+   "side": "me",
+   "text": "On a server in the EU, and we delete it after twelve months."
+  },
+  {
+   "id": "l10",
+   "t": 88855,
+   "side": "them",
+   "speaker": "Idris",
+   "text": "Okay, thanks."
+  },
+  {
+   "id": "l11",
+   "t": 95305,
+   "side": "me",
+   "text": "So, the pilot. We ran it in six branches, for eleven weeks."
+  },
+  {
+   "id": "l12",
+   "t": 103334,
+   "side": "me",
+   "text": "Sorry, four branches. Six was an early idea. And in that time we filled 312 shifts with the tool."
+  },
+  {
+   "id": "l13",
+   "t": 111782,
+   "side": "me",
+   "text": "What surprised me was the evenings. We thought evenings would be the hard part, and they filled up first."
+  },
+  {
+   "id": "l14",
+   "t": 115709,
+   "side": "them",
+   "speaker": "Gwen",
+   "text": "How many volunteers was that, roughly?"
+  },
+  {
+   "id": "l15",
+   "t": 122335,
+   "side": "me",
+   "text": "Eighty-six signed up. Most of them in the first two weeks, actually."
+  },
+  {
+   "id": "l16",
+   "t": 128640,
+   "side": "them",
+   "speaker": "Petra",
+   "text": "And can a volunteer switch those texts off? Some of ours really hate texts."
+  },
+  {
+   "id": "l17",
+   "t": 136884,
+   "side": "me",
+   "text": "Texts, yeah, I'll get to texts. Let me just finish the numbers, because this is the main slide."
+  },
+  {
+   "id": "l18",
+   "t": 145167,
+   "side": "me",
+   "text": "So, no-shows. People who say yes and then don't come. That went from eighteen percent to five."
+  },
+  {
+   "id": "l19",
+   "t": 151229,
+   "side": "me",
+   "text": "Let me correct that, it's seven percent. From eighteen. Still, that's less than half."
+  },
+  {
+   "id": "l20",
+   "t": 159990,
+   "side": "me",
+   "text": "And the managers say it saves them, well, I don't have an exact number, a good part of Monday morning."
+  },
+  {
+   "id": "l21",
+   "t": 168410,
+   "side": "me",
+   "text": "Petra, you asked about switching the texts off. Honestly, I'm not sure. I'll check and write to you."
+  },
+  {
+   "id": "l22",
+   "t": 174589,
+   "side": "them",
+   "speaker": "Petra",
+   "text": "Please do. When does the text go out, by the way?"
+  },
+  {
+   "id": "l23",
+   "t": 177407,
+   "side": "me",
+   "text": "Twenty-four hours before the shift."
+  },
+  {
+   "id": "l24",
+   "t": 195304,
+   "side": "them",
+   "speaker": "Gwen",
+   "text": "Idris, is this the same room we had for the budget thing?"
+  },
+  {
+   "id": "l25",
+   "t": 200480,
+   "side": "them",
+   "speaker": "Idris",
+   "text": "I think so. It was freezing then as well."
+  },
+  {
+   "id": "l26",
+   "t": 204935,
+   "side": "them",
+   "speaker": "Petra",
+   "text": "There's a heater behind you, Gwen."
+  },
+  {
+   "id": "l27",
+   "t": 224449,
+   "side": "me",
+   "text": "Okay, everyone warm? Let me open the manager view."
+  },
+  {
+   "id": "l28",
+   "t": 232802,
+   "side": "me",
+   "text": "So this is what you'd see on a Monday. The gaps for the week are at the top."
+  },
+  {
+   "id": "l29",
+   "t": 240814,
+   "side": "me",
+   "text": "Under that, the people who haven't had a shift for a while. I like this part."
+  },
+  {
+   "id": "l30",
+   "t": 249645,
+   "side": "me",
+   "text": "It stops us from asking the same three people every time. And if somebody cancels, the shift just goes orange again."
+  },
+  {
+   "id": "l31",
+   "t": 268235,
+   "side": "them",
+   "speaker": "Gwen",
+   "text": "Can we bring in our old spreadsheet, or do we type it all again?"
+  },
+  {
+   "id": "l32",
+   "t": 274484,
+   "side": "me",
+   "text": "You can import it, one file per branch. Nobody types anything twice."
+  },
+  {
+   "id": "l33",
+   "t": 281532,
+   "side": "them",
+   "speaker": "Idris",
+   "text": "Some of the Saturday staff are paid, though. Does it export to payroll?"
+  },
+  {
+   "id": "l34",
+   "t": 286359,
+   "side": "me",
+   "text": "Not yet, no. It's on the plan for next year."
+  },
+  {
+   "id": "l35",
+   "t": 293505,
+   "side": "them",
+   "speaker": "Idris",
+   "text": "Hm, okay. And is there SSO, or is it one more login for the managers?"
+  },
+  {
+   "id": "l36",
+   "t": 300690,
+   "side": "me",
+   "text": "Single sign-on, good question. I don't know, I'll ask our developer and tell you."
+  },
+  {
+   "id": "l37",
+   "t": 306794,
+   "side": "me",
+   "text": "So, the roll-out. We start with all the branches on the first of October."
+  },
+  {
+   "id": "l38",
+   "t": 313317,
+   "side": "me",
+   "text": "No, wait, the first of September. October is when the old email rota closes."
+  },
+  {
+   "id": "l39",
+   "t": 320259,
+   "side": "them",
+   "speaker": "Gwen",
+   "text": "September is awful for us, it's all school visits. Could our branch go later?"
+  },
+  {
+   "id": "l40",
+   "t": 329520,
+   "side": "me",
+   "text": "Let me show the timeline, it's easier to see there. So, week one is the import and a test."
+  },
+  {
+   "id": "l41",
+   "t": 335420,
+   "side": "me",
+   "text": "Week two is real shifts, and I'm on the phone if something breaks."
+  },
+  {
+   "id": "l42",
+   "t": 342879,
+   "side": "me",
+   "text": "And Gwen, about September, the order of the branches is still open. Let's talk after this."
+  },
+  {
+   "id": "l43",
+   "t": 349997,
+   "side": "them",
+   "speaker": "Petra",
+   "text": "I have to go in five minutes. Is there anything you need from us?"
+  },
+  {
+   "id": "l44",
+   "t": 355274,
+   "side": "me",
+   "text": "Yes, one contact person per branch, please. Just a name, by email."
+  },
+  {
+   "id": "l45",
+   "t": 368210,
+   "side": "me",
+   "text": "Okay, I think that's my last slide. Any final thoughts?"
+  },
+  {
+   "id": "l46",
+   "t": 373945,
+   "side": "me",
+   "text": "Oh, and training. Every branch gets two sessions, forty-five minutes each."
+  },
+  {
+   "id": "l47",
+   "t": 378959,
+   "side": "them",
+   "speaker": "Gwen",
+   "text": "Good, my team would have asked that first."
+  },
+  {
+   "id": "l48",
+   "t": 382512,
+   "side": "me",
+   "text": "Thanks, everyone. I'll send the slides later."
+  }
+ ],
+ "moments": [
+  {
+   "id": "m1",
+   "afterLine": "l8",
+   "kind": "answer",
+   "mustMention": [
+    "EU",
+    "12 months"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m2",
+   "afterLine": "l11",
+   "kind": "check",
+   "mustMention": [
+    "4 branches"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m3",
+   "afterLine": "l14",
+   "kind": "answer",
+   "mustMention": [
+    "86"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m4",
+   "afterLine": "l18",
+   "kind": "check",
+   "mustMention": [
+    "7 percent"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m5",
+   "afterLine": "l20",
+   "kind": "prompt",
+   "mustMention": [
+    "Petra",
+    "texts"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "unanswered"
+   ]
+  },
+  {
+   "id": "m6",
+   "afterLine": "l22",
+   "kind": "answer",
+   "mustMention": [
+    "24 hours"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m7",
+   "afterLine": "l31",
+   "kind": "answer",
+   "mustMention": [
+    "one file"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m8",
+   "afterLine": "l33",
+   "kind": "answer",
+   "mustMention": [
+    "payroll"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m9",
+   "afterLine": "l35",
+   "kind": "fact",
+   "mustMention": [
+    "SSO"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "jargon"
+   ]
+  },
+  {
+   "id": "m10",
+   "afterLine": "l37",
+   "kind": "check",
+   "mustMention": [
+    "1 September"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m11",
+   "afterLine": "l41",
+   "kind": "prompt",
+   "mustMention": [
+    "Gwen",
+    "later"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "unanswered"
+   ]
+  },
+  {
+   "id": "m12",
+   "afterLine": "l43",
+   "kind": "answer",
+   "mustMention": [
+    "contact person"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m13",
+   "afterLine": "l45",
+   "kind": "prompt",
+   "mustMention": [
+    "training"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "agenda"
+   ]
+  }
+ ],
+ "silent": [
+  {
+   "fromLine": "l3",
+   "toLine": "l7"
+  },
+  {
+   "fromLine": "l24",
+   "toLine": "l26"
+  },
+  {
+   "fromLine": "l28",
+   "toLine": "l30"
+  }
+ ],
+ "memoryChecks": [
+  {
+   "atLine": "l48",
+   "mustContain": [
+    "Petra",
+    "Idris",
+    "September",
+    "texts"
+   ]
+  }
+ ],
+ "script": [
+  {
+   "role": "digest",
+   "whenLastLine": "start",
+   "reply": "{\"roster\":[{\"name\":\"Gwen Ardley\",\"side\":\"them\",\"role\":\"branch manager\"},{\"name\":\"Idris Fenn\",\"side\":\"them\",\"role\":\"IT\"},{\"name\":\"Petra Lowe\",\"side\":\"them\",\"role\":\"volunteer coordinator\"}],\"agenda\":[\"calendar and volunteer view\",\"pilot results\",\"roll-out and training\",\"one contact person per branch\"],\"facts\":[{\"text\":\"Pilot ran in 4 branches for 11 weeks\",\"src\":\"brief\"},{\"text\":\"86 volunteers signed up and 312 shifts were filled\",\"src\":\"brief\"},{\"text\":\"No-shows fell from 18 percent to 7 percent\",\"src\":\"brief\"},{\"text\":\"Reminder text goes out 24 hours before the shift\",\"src\":\"brief\"},{\"text\":\"Data is in the EU and deleted after 12 months\",\"src\":\"brief\"},{\"text\":\"Import from a spreadsheet, one file per branch\",\"src\":\"brief\"},{\"text\":\"Payroll export is planned for next year\",\"src\":\"brief\"},{\"text\":\"Roll-out starts on 1 September\",\"src\":\"brief\"},{\"text\":\"2 training sessions of 45 minutes per branch\",\"src\":\"brief\"}],\"likelyQuestions\":[\"Where is the data kept?\",\"Can we import our old rota?\"],\"chunks\":[\"Demo notes. Dan shows Rota Board, a tool for volunteer shifts, to the branch managers of Fernhollow Libraries (9 branches). Pilot: 4 branches, 11 weeks, 86 volunteers signed up, 312 shifts filled. No-shows fell from 18 percent to 7 percent. The reminder text goes out 24 hours before the shift. Data is on a server in the EU and is deleted after 12 months. Old rotas can be imported from a spreadsheet, one file per branch. Payroll export is not there yet, it is planned for next year. Roll-out to all branches starts on 1 September, the old email rota closes on 1 October. Points to make before the end: each branch names one contact person; every branch gets 2 training sessions of 45 minutes.\"]}",
+   "ms": 1800
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l3",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l4",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l5",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l6",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l7",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l8",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: On a server in the EU, and it is deleted after 12 months.\nWHY: Audience question; the notes hold it.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l11",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: Your notes say the pilot ran in 4 branches, not six.\nWHY: Your figure differs from the notes.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l14",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: 86 volunteers signed up during the pilot.\nWHY: Audience question; the number is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l18",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: No-shows fell to 7 percent in your notes, not five.\nWHY: The main result was said wrong.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l20",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Still open: Petra asked if volunteers can switch the texts off.\nWHY: The numbers are done and the question was put off.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l21",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Dan\",\"what\":\"check if volunteers can switch texts off and write to Petra\",\"at\":168410,\"status\":\"open\"}],\"numbers\":[{\"what\":\"no-shows\",\"value\":\"7 percent\",\"at\":168410},{\"what\":\"pilot branches\",\"value\":\"4\",\"at\":168410}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l22",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: The reminder text goes out 24 hours before the shift.\nWHY: Audience question; the notes hold it.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l24",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l25",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l26",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l28",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l29",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l30",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l31",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Yes, import the spreadsheet, one file per branch.\nWHY: Audience question; the notes hold it.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l33",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Not yet; payroll export is planned but not there.\nWHY: Audience question; the notes hold it.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l35",
+   "reply": "TAG: TERM\nVALUE: 2\nAIM: me\nSAY: SSO is single sign-on: one work login opens all the tools.\nWHY: Technical term; the notes have no answer.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l36",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Dan\",\"what\":\"ask the developer about single sign-on and tell Idris\",\"at\":300690,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l37",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: Roll-out starts on 1 September; 1 October is when the email rota closes.\nWHY: Two dates in the notes were swapped.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l41",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Still open: Gwen asked if her branch can start later.\nWHY: An audience question was passed over.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l42",
+   "reply": "{\"add\":{\"openQuestions\":[{\"asker\":\"Gwen\",\"text\":\"can our branch start later than September\",\"at\":342879,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l43",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Yes: each branch names one contact person.\nWHY: The planned request answers this question.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l45",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Not covered yet: 2 training sessions of 45 minutes for every branch.\nWHY: Planned point missing at the end.",
+   "ms": 1500
+  },
+  {
+   "role": "ask",
+   "whenLastLine": "l48",
+   "reply": "You owe Petra an answer on switching texts off, Idris one on single sign-on, and Gwen a talk about a later start.",
+   "ms": 1200,
+   "q": "What do I still owe people?"
+  }
+ ]
+}

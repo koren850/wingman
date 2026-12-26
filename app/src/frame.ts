@@ -14,25 +14,34 @@ export type ChecklistItem = { item: string; done: boolean; must: boolean };
 export type Frame = { kind: Kind; topic: string; goal: string; people: { who: string; role: string }[]; entities: string[]; checklist: ChecklistItem[] };
 
 /** Kinds where the agency answer bank is the right source. Everything else treats keyword bank hits as weak. */
-export const AGENCY_KINDS: ReadonlySet<string> = new Set(["client", "support"]);
+// A project meeting or a demo is often about the user's own work, so the prepared answers stay on there.
+export const AGENCY_KINDS: ReadonlySet<string> = new Set(["client", "support", "project", "present"]);
 export const KIND_HE: Record<Kind, string> = {
   client: "לקוח",
   support: "תמיכה",
   vendor: "ספק",
+  project: "פרויקט",
+  present: "מצגת",
   team: "צוות",
+  one2one: "אחד על אחד",
+  hiring: "גיוס",
   consult: "ייעוץ",
   personal: "אישית",
-  interview: "ראיון",
+  interview: "תרגול ראיון",
   other: "אחר",
 };
 export const KIND_EN: Record<Kind, string> = {
   client: "Client",
   support: "Support",
   vendor: "Vendor",
+  project: "Project",
+  present: "Presentation",
   team: "Team",
+  one2one: "One-to-one",
+  hiring: "Hiring",
   consult: "Consulting",
   personal: "Personal",
-  interview: "Interview",
+  interview: "Interview practice",
   other: "Other",
 };
 /** Name of a call kind in the UI language (unknown language = Hebrew). */

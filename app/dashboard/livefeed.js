@@ -157,7 +157,7 @@
     };
   }
 
-  const KINDS = ["client", "support", "vendor", "team", "consult", "personal", "other"];
+  const { KINDS } = typeof require === "function" ? require("../shared/callkinds.js") : root.WingmanKinds;
   /** The call frame ({kind, topic, goal, people, entities, checklist[{item, done, must}]}) from a frame row or a bare object. Plain strings only, capped. Null when unusable. */
   function cleanFrame(r) {
     const f = r && typeof r === "object" && r.frame && typeof r.frame === "object" ? r.frame : r;
