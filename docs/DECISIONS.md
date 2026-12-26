@@ -1478,7 +1478,7 @@ Date: 2026-12-26
 - Up to 1,500 tokens: whole, next to the question, as before.
 - Up to 12,000 tokens: whole, in a system block of its own with a 1 hour cache marker, before the role's rules. The bytes are the same for every call of the moment and the observer.
 - Larger: searched, for both roles. Passages of about 200 tokens keep the headings above them ("Client: X"). Words count together with three-letter pieces of words, and the question counts for more than the lines before it. At most 900 tokens for a direct question and 600 for the observer.
-- Notes typed during the call go next to the question when the memory block does not hold them.
+- A note that the memory block does not hold goes next to the question: typed during the call, over 300 characters (the memory cuts it), or reworded by the memory. At most 400 tokens.
 
 **Why.** A cached token costs a tenth of a new one, so 12,000 cost about as much as 1,200 found by a search on each call. Whole files also answer a question in another language than the notes, a reworded one and a misheard one. A local search cannot do that: with everything searched, 71 to 77 percent of the answers were found.
 
@@ -1498,7 +1498,7 @@ Date: 2026-12-26
 
 **Alternatives.** A model call for each card (cost, and an answer that comes after the card was read). A lower limit (at 50 percent 24 backed lines are found instead of 16, but one label in four stands over a line that is only partly backed or not at all).
 
-**Consequences.** About a quarter of the backed lines get the label. No label means "not found", not "wrong". The labels come from one reader and few meetings, so the numbers are rough.
+**Consequences.** On a closed card the quote takes the row of the topic, so the card does not grow. About a quarter of the backed lines get the label. No label means "not found", not "wrong". The labels come from one reader and few meetings, so the numbers are rough.
 
 ## ADR 97: A card must add something to the call, and leaves when the user has said it
 
@@ -1530,4 +1530,4 @@ Date: 2026-12-26
 
 **Alternatives.** Filter empty lines in code (that needs word lists per language). Keep the order to always answer (it made the 55 empty cards).
 
-**Consequences.** The static rules grow by about 190 estimated tokens (cached). The recording no longer matches these prompts, so its numbers say nothing about them: a new recording or a side-by-side trial must. More direct questions may get no card, which lowers the count of answered questions while the answered ones should get better.
+**Consequences.** The static rules grow by about 190 estimated tokens (cached). The recording no longer matches these prompts, so its numbers say nothing about them. In a trial of 60 recorded situations a small model answered with the old and the new rules in the same setup (15 situations per session, not the app's own calls), and a second model judged the replies without knowing which was which: 40 good with the old rules, 50 with the new. Empty or needless cards went from 19 to 7, wrong ones from 0 to 3. A new recording must confirm it. More direct questions may get no card, which lowers the count of answered questions while the answered ones should get better.

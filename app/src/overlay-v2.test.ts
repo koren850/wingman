@@ -304,7 +304,8 @@ test("backed: plain words in both languages, readable text for a screen reader, 
   assert.match(strings.t("he", "v2.backed.file.name", { name: "hosting.md" }), /hosting\.md:$/);
   assert.ok(!Object.keys(strings.STRINGS.en).some((k) => /^v2\.backed\.(missing|none)/.test(k)));
   const src = read("overlay/v2view.js");
-  const block = src.slice(src.indexOf("if (e.backed)"), src.indexOf("if (e.about)"));
+  const block = src.slice(src.indexOf("if (e.backed)"), src.indexOf("if (e.about &&"));
+  assert.match(src, /if \(e\.about && \(isExp \|\| !e\.backed\)\)/); // a closed card does not grow: the quote takes the row of the topic
   assert.match(block, /labelled\(/); // text nodes in the card, so the quote is read out like the rest of it
   assert.doesNotMatch(block, /aria-hidden|style\b/);
   assert.match(read("overlay/overlay.css"), /\.hback\.open \{\s*white-space: normal;/); // an open card shows the whole line

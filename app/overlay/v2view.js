@@ -312,7 +312,8 @@ function createV2View(deps) {
       b.title = line;
       el.append(b);
     }
-    if (e.about) {
+    if (e.about && (isExp || !e.backed)) {
+      // a closed card keeps its height: the quote takes the row of the topic, or the buttons under them would be cut in a low window
       const ab = div("habout", "auto");
       mixed(ab, tr("v2.about", { t: e.about }));
       el.append(ab);
