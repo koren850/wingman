@@ -25,6 +25,7 @@ export type AdmissionPorts = {
     observerTurn: number;
     lines?: readonly SaidLine[];
     namesUser?(text: string): boolean;
+    forAnother?(line: string): boolean;
   };
   /** What earlier calls learned about this user; asked once per call. */
   learned(): SchedulerState["learn"];
@@ -36,13 +37,16 @@ export type AdmissionPorts = {
 /** What the scheduler cannot see, because it needs the lines of the call. It only ever takes a card away. */
 function pointless(m: ScheduledMoment, f: ReturnType<AdmissionPorts["facts"]>, now: number): string | undefined {
   const lines = f.lines ?? [];
+  const newest = lines.findLast((l) => l.side === "them")?.text ?? "";
+  // "Dana, can you pull the invoice?" is no question for the user, whatever AIM the model gave it. A check may still warn about what is said there.
+  if (m.tag !== "CHECK" && f.forAnother?.(m.source === "direct" ? (m.asked ?? newest) : newest)) return "for-another";
   // Nobody asked for an observer card, so it must bring something new. A direct question always keeps its answer: a person who asks again wants to hear it again.
   // Coaching (a practice interview) talks about the user's own words on purpose.
   if (m.source !== "observer" || !m.say || modeProfile(f.kind).monologueWords) return undefined;
   const spoken = m.tag === "ANS" || m.tag === "REPLY";
   const why = alreadySaid(m.say, lines, now, spoken);
   // "Dan, tell us which offices are left" has no "?" and comes here too. The answer may be made of words of the call, and somebody waits for it.
-  if (why === "just-said" && spoken && f.namesUser?.(lines.findLast((l) => l.side === "them")?.text ?? "")) return undefined;
+  if (why === "just-said" && spoken && f.namesUser?.(newest)) return undefined;
   return why;
 }
 

@@ -31,7 +31,7 @@ import {
   PROMPT_V,
   UI_LANG,
 } from "./boot.ts";
-import { getProfile, nameRegex, userName } from "../profile.ts";
+import { getProfile, nameRegex, nameWords, userName } from "../profile.ts";
 import { buildContext, type ContextOutput, type RawLine } from "../context/build.ts";
 import { buildMomentPrompt, type BankCandidate } from "../moments/prompt.ts";
 import { createAdmission, type Admission, type DecideInput } from "../moments/admission.ts";
@@ -42,6 +42,7 @@ import { estimateTokens } from "../context/budget.ts";
 import type { TurnFeatures } from "../moments/intake.ts";
 import type { HintLevel, Moment, MomentSource, MomentTag } from "../moments/types.ts";
 import { type MomentRole } from "../moments/run.ts";
+import { lineForAnother } from "../moments/floor.ts";
 import { seedForCall } from "../session/callseed.ts";
 import { PEOPLE_FILE } from "../session/people.ts";
 import { CALLS, USER_DATA } from "../env.ts";
@@ -162,6 +163,15 @@ export function momentContext(
 
 // ---------------------------------------------------------------- scheduler
 export type { Admission, DecideInput } from "../moments/admission.ts";
+/** The names of the other people in the call: from the call memory, and those given to the voices. */
+const othersInCall = (): string[] => [
+  ...st.m.mem.roster.filter((p) => p.side !== "me").map((p) => p.name),
+  ...transcript
+    .slice(-30)
+    .filter((l) => l.ch === "them")
+    .map((l) => speakers.current(l.who)?.name ?? "")
+    .filter(Boolean),
+];
 /** The admission of the running call (moments/admission.ts), on the shared state in st.m.sched. */
 const admission = createAdmission({
   now: () => Date.now(),
@@ -175,6 +185,7 @@ const admission = createAdmission({
     observerTurn: st.m.obs,
     lines: transcript.slice(-30).map((l) => ({ side: l.ch, text: l.text, at: l.at })),
     namesUser: (t) => nameRegex().test(t),
+    forAnother: (t) => lineForAnother(t, othersInCall(), [...nameWords(), ...st.m.mem.roster.filter((p) => p.side === "me").map((p) => p.name)]),
   }),
   learned: learnedOffsets,
   decided: (m, d, kind) => logDecision(m, d, kind, KIND[m.tag]),
