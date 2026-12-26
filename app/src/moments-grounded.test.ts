@@ -46,6 +46,16 @@ test("figure in the notes: English and Hebrew answers keep it", async () => {
   );
 });
 
+test("a plain claim: the card quotes the line of the notes that says it, and stays without a label when there is none", async () => {
+  const q = "How often do you test the restores?";
+  const backed = await run("Restores are tested every quarter.", q, "We test the restores every quarter");
+  assert.deepEqual(backed.find((c) => c.badge === "ai")?.backed, { from: "notes", line: "Restores are tested every quarter." }, JSON.stringify(backed));
+  const alone = await run("The site moves to the new server at night.", q, "We test the restores every quarter");
+  const card = alone.find((c) => c.badge === "ai");
+  assert.ok(card, "the card is still shown");
+  assert.equal(card.backed, undefined);
+});
+
 test("figure not in the notes, or a near miss: no figure on screen", async () => {
   const cases: [string | undefined, string, string, RegExp][] = [
     [undefined, EN_Q, "The Pro plan is $49 per month", /\$49/],

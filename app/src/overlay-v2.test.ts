@@ -284,6 +284,32 @@ test("cleanAct in v2.js and in the preload give the same answer", () => {
   }
 });
 
+// ---- the line of the user's own material behind a card ----
+test("backed: the card names its source and quotes the line; a row without a usable one shows nothing", () => {
+  const entry = (backed: unknown) => {
+    const b = new V.Board();
+    b.apply({ id: "a", turnId: "t1", badge: "ai", kind: "answer", value: 3, say: "Restores are tested every quarter.", at: 1, backed }, 1);
+    return b.hero?.backed;
+  };
+  const line = "Restores are tested every quarter.";
+  assert.deepEqual(entry({ from: "file", name: "hosting.md", line }), { from: "file", name: "hosting.md", line });
+  assert.deepEqual(entry({ from: "notes", line: ` ${line}\n` }), { from: "notes", name: "", line });
+  for (const bad of [undefined, null, "notes", {}, { from: "notes" }, { from: "notes", line: " " }, { from: "web", line }, { from: "toString", line }])
+    assert.equal(entry(bad), null, JSON.stringify(bad));
+});
+
+test("backed: plain words in both languages, readable text for a screen reader, and no claim that something is not in the notes", () => {
+  assert.equal(strings.t("en", "v2.backed.notes"), "From your notes:");
+  assert.equal(strings.t("en", "v2.backed.file.name", { name: "hosting.md" }), "From hosting.md:");
+  assert.match(strings.t("he", "v2.backed.file.name", { name: "hosting.md" }), /hosting\.md:$/);
+  assert.ok(!Object.keys(strings.STRINGS.en).some((k) => /^v2\.backed\.(missing|none)/.test(k)));
+  const src = read("overlay/v2view.js");
+  const block = src.slice(src.indexOf("if (e.backed)"), src.indexOf("if (e.about)"));
+  assert.match(block, /labelled\(/); // text nodes in the card, so the quote is read out like the rest of it
+  assert.doesNotMatch(block, /aria-hidden|style\b/);
+  assert.match(read("overlay/overlay.css"), /\.hback\.open \{\s*white-space: normal;/); // an open card shows the whole line
+});
+
 // ---- strings ----
 test("v2 strings: both languages have every v2 key; every tr() key in v2view.js exists; no Hebrew outside strings.js", () => {
   const he = Object.keys(strings.STRINGS.he).filter((k) => k.startsWith("v2."));
@@ -298,6 +324,7 @@ test("v2 strings: both languages have every v2 key; every tr() key in v2view.js 
   for (const k of ["answered", "topic", "time"]) used.add("v2.dim." + k);
   for (const k of ["v2.list.open", "v2.list.promises", "v2.list.cover", "v2.age.s", "v2.age.min"]) used.add(k);
   for (const k of ["client", "support", "vendor", "team", "consult", "personal", "other"]) used.add("kind." + k);
+  for (const from of ["notes", "file", "file.name", "card", "card.name", "profile", "said"]) used.add("v2.backed." + from);
   for (const k of used) assert.ok(k in strings.STRINGS.en, "unknown key " + k);
   for (const f of ["overlay/v2view.js", "overlay/v2.js", "overlay/qa-check.js", "overlay/index.html"]) {
     const code = read(f)

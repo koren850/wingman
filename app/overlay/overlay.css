@@ -1972,6 +1972,14 @@ body.fit.bar #wrap {
 .hcard .b.more {
   align-self: flex-start;
 }
+/* the user's own line that backs the card: one row, all of it when the card is open */
+.hback .lk {
+  font-weight: 700;
+}
+.hback.open {
+  white-space: normal;
+}
+.hback,
 .habout {
   font-size: max(12px, calc(13px * var(--ui)));
   line-height: 1.3;
@@ -1990,6 +1998,7 @@ body.fit.bar #wrap {
 .hcard.stale .hsay,
 .hcard.stale .hmore,
 .hcard.stale .habout,
+.hcard.stale .hback,
 .hcard.stale .hwhy {
   opacity: 0.6;
   color: var(--stale-fg);

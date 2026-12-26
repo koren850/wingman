@@ -305,6 +305,13 @@ function createV2View(deps) {
       }
       el.append(ul);
     }
+    if (e.backed) {
+      // a quote of the user's own line, so a glance tells how far it backs the card. No line found shows nothing: the check misses too many to say "not in your notes"
+      const { from, name, line } = e.backed;
+      const b = labelled(div("hback" + (isExp ? " open" : ""), "auto"), tr(name ? `v2.backed.${from}.name` : `v2.backed.${from}`, { name }), line);
+      b.title = line;
+      el.append(b);
+    }
     if (e.about) {
       const ab = div("habout", "auto");
       mixed(ab, tr("v2.about", { t: e.about }));

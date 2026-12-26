@@ -99,7 +99,7 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [91](#adr-91-what-an-install-does-once-after-an-update) | What an install does once after an update |
 | [92](#adr-92-an-answer-must-be-seen-belong-to-the-question-and-say-what-was-expected) | An answer must be seen, belong to the question and say what was expected |
 | [93](#adr-93-no-reminders-from-the-call-memory-during-a-call) | No reminders from the call memory during a call |
-| [94](#adr-94-attached-files-go-whole-into-a-cached-block) | Attached files go whole into a cached block |
+| [95](#adr-95-attached-files-go-whole-into-a-cached-block) | Attached files go whole into a cached block |
 
 ---
 
@@ -1481,3 +1481,17 @@ Date: 2026-12-26
 **Alternatives.** Embeddings (a dependency and a download, or another service that reads the files). A better search only (measured above). No limit at all (a full set of Hebrew files is about 24,000 tokens, up to $0.10 an hour more in a busy call).
 
 **Consequences.** A call with 11,000 tokens of files costs about $0.02 an hour more, about $0.05 when the observer runs at its cap. The model now sees text that has nothing to do with the question. The bench proves that the answer is in the prompt, not that the model uses it or stays quiet otherwise: that needs a recording with attached files. `RETRIEVE.wholeCachedTokens` in `context/budget.ts` is the one number to change, and 0 brings back the search.
+
+## ADR 96: A card quotes the user's own line behind it, and never says "not in your notes"
+
+Date: 2026-12-26
+
+**Context.** The guards check figures, dates, promises and "included". A plain claim ("card data never touches our servers") passes them, and the user cannot tell a card that comes from their notes from one the model made up. In a recording of 32 invented dev meetings, 258 different lines to say were labelled by hand: 60 say what the user's material says, 19 do so in part, 16 only repeat the other side, 39 have no support or go against the notes, 64 only offer to check or send something, 53 are questions and 7 are general knowledge.
+
+**Decision.** `support.ts` looks for one line of the user's own material (notes, files, prepared cards, profile, their own words in the call) that holds at least 70 percent of the content words of the claim, weighted by how rare they are, with every figure and without a "not" on one side only. The result is backed (with the line), missing, or no claim. A backed card carries the line (`backed` in the row), and the answer window shows it: "From your notes: ...". Missing shows nothing. No card is blocked, hidden or moved by this.
+
+**Why.** Measured on those labels, the limit chosen on half of the meetings: of 19 lines called backed, 16 are, 2 are in part and 1 is not (on the other half: 8 of 9). The line itself is shown because a part can be missing. "Missing" is wrong too often to show: 44 of 214 such lines are in the notes in other words, and about 90 more only offer to check something or ask. At the lowest limit tried (10 percent) it was still 23 of 156.
+
+**Alternatives.** A model call for each card (cost, and an answer that comes after the card was read). A lower limit (at 50 percent 24 backed lines are found instead of 16, but one label in four stands over a line that is only partly backed or not at all).
+
+**Consequences.** About a quarter of the backed lines get the label. No label means "not found", not "wrong". The labels come from one reader and few meetings, so the numbers are rough.
