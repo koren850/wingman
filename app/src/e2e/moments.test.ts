@@ -246,7 +246,7 @@ test("practice interview: an unanswered part of the question can be shown as a P
 });
 
 // ---------------------------------------------------------------- one scheduler and feedback
-test("tags.jsonl rows reach the live scheduler; three 'not useful' on one kind raise the bar for direct, observer and open-loop cards", async () => {
+test("tags.jsonl rows reach the live scheduler; three 'not useful' on one kind raise the bar for direct, observer and code-made cards", async () => {
   await e.reset();
   const line = (n: number) => `We talked about the rollout plan for region number ${n} and the people involved`;
   // three REPLY cards: two from the observer, one direct
@@ -289,13 +289,13 @@ test("tags.jsonl rows reach the live scheduler; three 'not useful' on one kind r
   e.say("them", "Why would you not simply wait for the end of the year?");
   await e.vc.advance(3000);
   assert.ok(e.screen().some((c) => /blocks the decision/.test(String(c.say))));
-  // the open-loop path (emitMoment) reads the same state
+  // the path of cards made by code (emitMoment) reads the same state
   const cards2 = await import("../engine/cards.ts");
   cards2.emitMoment(
-    { tag: "REPLY", value: 2, aim: "me", say: "Open loop reply", why: "w", more: [], source: "observer", lineAt: Date.now() },
-    { memV: 1, question: "open loop" },
+    { tag: "REPLY", value: 2, aim: "me", say: "Code made reply", why: "w", more: [], source: "observer", lineAt: Date.now() },
+    { memV: 1, question: "code" },
   );
-  assert.ok(!e.screen().some((c) => c.say === "Open loop reply" && !c.chip), "the open-loop path sees the raised bar too");
+  assert.ok(!e.screen().some((c) => c.say === "Code made reply" && !c.chip), "the path of cards made by code sees the raised bar too");
 });
 
 // ---------------------------------------------------------------- labels, src and checks

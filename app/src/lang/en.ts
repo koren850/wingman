@@ -382,6 +382,7 @@ export const en: Language = {
     refusedBefore: /\b(?:cannot|can['’]t|couldn['’]t|unable to|refus(?:e|es|ed) to|declin(?:e|es|ed) to|rejected|declined|ruled out|no way)\b/iu,
     refusedAfter:
       /\b(?:not (?:possible|available|an option|acceptable|on offer|offered)|impossible|unavailable|rejected|declined|refused|ruled out|out of the question|(?:cannot|can['’]t) be (?:offered|done|given))\b/iu,
+    estimateLabel: /^expected\s+[^:\n]{1,60}:/iu,
     // "may" is also a month ("by May", "early May"), and a permission ("you may cancel")
     tentative:
       /(?<=\b(?!(?:in|on|by|of|to|from|until|till|since|before|after|and|or|this|next|last|early|mid|late|end|you|party)\b)\p{L}{1,30}\s)may\s+(?=\p{L})(?!be\s+(?:made|paid|used|split|cancell?ed)\b)|^may\s+(?:be|not)\b|\b(?:might|could|maybe|perhaps|possibly|probably|likely|tentative(?:ly)?|hopefully|not sure|unsure|should be|expect(?:ed)? to|expected|propos(?:e|es|ed|ing)|suggest(?:s|ed|ing)?|consider(?:ing)?|thinking (?:of|about)|to be confirmed|tbc|ideas?|open questions?)\b|^proposal\s*:/iu,

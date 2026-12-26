@@ -166,7 +166,7 @@ async function main() {
     if (opts.record?.capUsd !== undefined && spent() > opts.record.capUsd) capped = true;
     return capped;
   };
-  coach.tipsTick(); // starts the v2 timer (memory loop, open loops) like run.ts does every 5 s
+  coach.tipsTick(); // starts the v2 timer (memory loop) like run.ts does every 5 s
   const t0 = Date.now();
   const snapshots: MeetingRun["snapshots"] = [];
   const lag = opts.lagMs ?? 35_000;
@@ -196,7 +196,7 @@ async function main() {
       askCards.push({ q: (a as { q: string }).q, say: String(card?.say ?? ""), ms: card ? card.t - at : undefined });
     }
   }
-  await advance(40_000); // the last memory checks, a compaction and the open-loop prompts
+  await advance(40_000); // the last memory checks, a compaction
   const lengthMs = g.lines.at(-1)?.t ?? 0;
   const flushed = coach.flushMemory(1000);
   await e.vc.advance(1500); // its timeout is on the virtual clock

@@ -44,7 +44,7 @@ import { isEmptyMemory, type SessionMemory } from "../session/types.ts";
 import { briefNotes, briefKind } from "../brief.ts";
 import { setMode } from "../session/patch.ts";
 import { loadCustomModes, type CustomMode } from "../pack.ts";
-import { isClosing, memoryWrapUpTip, openLoopSay, timeLeftTip, wrapUpItems } from "../tips.ts";
+import { memoryWrapUpTip, timeLeftTip } from "../tips.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Moment } from "../moments/types.ts";
@@ -115,7 +115,7 @@ async function aiTip() {
 /** Every 5 s: wrap-up nudge first, then the talk-ratio tip (at most every 10 min), then an AI tip. Silent in quiet mode. */
 export function tipsTick() {
   if (engineV2(S)) {
-    startV2Timer(); // v2: no AI tip timer. The memory loop, the open-loop prompts, the talk-ratio tip and the wrap-up cue run on their own 1 s timer
+    startV2Timer(); // v2: no AI tip timer. The memory loop, the talk-ratio tip and the wrap-up cue run on their own 1 s timer
     return;
   }
   if (!tipsOn || !st.call.consented || st.call.shuttingDown || st.call.quiet) return;
@@ -160,7 +160,7 @@ export function addWords(n: number) {
   tipWords += n;
 }
 
-// ---------------------------------------------------------------- v2: the memory loop, open loops, local tips
+// ---------------------------------------------------------------- v2: the memory loop, local tips
 const memCfg = memoryConfigFrom(S, S.notes.model);
 let loop: MemoryLoop | undefined,
   edits: UserEditQueue | undefined, // what the user changed in "What Wingman knows" during the call
@@ -170,7 +170,6 @@ let loop: MemoryLoop | undefined,
   lastTagsAt = 0,
   tagRowsRead = 0,
   v2Nudged = false,
-  closingAt = -Infinity, // last time the call sounded like it was ending (isClosing)
   timeCardShown = false;
 // ---- the call mode: a built-in kind or a custom mode from the pack (modes.yaml), chosen by the user or by the prepared meeting
 let customModes: CustomMode[] | undefined;
@@ -353,33 +352,6 @@ function v2Tick() {
     .map((x) => x.text)
     .join(" ");
   const elapsedMin = (now - callStart) / 60_000;
-  if (isClosing({ latestText: latest, elapsedMin, plannedMin: S.tips.plannedMin })) closingAt = now;
-  // Open loop: a question or promise nobody picked up, offered only while the call is closing. The text is the memory's own wording.
-  const p = !st.call.quiet && now - closingAt < CLOSING_HOLD_MS ? l.openLoopPrompt() : undefined;
-  if (p) {
-    const m: Moment & { source: "observer"; lineAt: number } = {
-      tag: "PROMPT",
-      value: 2,
-      aim: "me",
-      say: openLoopSay(
-        p,
-        callLanguage(
-          transcript
-            .slice(-40)
-            .map((x) => x.text)
-            .join("\n"),
-          S.stt.language,
-        ),
-      ),
-      why: p.who,
-      more: [],
-      ref: p.id,
-      source: "observer",
-      lineAt: now,
-    };
-    emitMoment(m, { question: p.text, memV: l.memory.ver });
-    log.write("events", { type: "openloop.prompt", id: p.id, kind: p.kind });
-  }
   // Ratings the user gave (tags.jsonl) tune the card thresholds. Every 10 s.
   if (now - lastTagsAt > 10_000) {
     lastTagsAt = now;
@@ -416,7 +388,6 @@ function v2Tick() {
   });
   if (wrap && tipGate.can(now, { quiet: st.call.quiet, ignoreGap: true })) {
     v2Nudged = true;
-    l.markShown(wrapUpItems(l.memory)); // the same items must not come again as "still open" prompts
     emitTip(wrap, "wrapup");
     return;
   }
@@ -444,8 +415,6 @@ function v2Tick() {
 const nudger = new Nudger();
 let nudgeSeq = 0;
 const CHECK_HOLD_MS = 30_000;
-/** A goodbye is one phrase and people talk on for a bit: reminders stay allowed this long after it. */
-const CLOSING_HOLD_MS = 60_000;
 /** At most one nudge per 5 minutes, never while a Check is on screen. The row goes to the answer window as a `nudge` row; it is not a card. */
 function nudgeTick(now: number) {
   try {

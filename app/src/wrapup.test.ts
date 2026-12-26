@@ -233,11 +233,18 @@ test("memoryWrapUpTip: a goodbye phrase in the first minutes is not a wrap-up", 
   assert.ok(memoryWrapUpTip(m, { ...o, latestText: "ok", elapsedMin: 40, plannedMin: 45 }), "no cue, but the planned end is near");
 });
 
-test("wrapUpItems: the items the reminder lists, at most three, agenda first", () => {
+test("wrapUpItems: the items the reminder lists are what the user planned and did not cover, at most three", () => {
   const items = wrapUpItems(mem());
   assert.ok(items.length >= 1 && items.length <= 3);
   assert.match(items[0], /Timeline/);
   assert.deepEqual(wrapUpItems(emptyMemory(0)), []);
+  const m = mem();
+  assert.ok(m.openQuestions.length + m.commitments.length > 0, "the memory holds more than the agenda");
+  assert.deepEqual(wrapUpItems({ mustCover: [] }), [], "questions and promises alone make no list");
+  assert.deepEqual(
+    items,
+    m.mustCover.filter((x) => !x.done).map((x) => x.text),
+  );
 });
 
 test("a task of a voice without a name merges with the named person's row and keeps its date; two voices stay two rows", () => {

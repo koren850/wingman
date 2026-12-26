@@ -210,10 +210,9 @@ export function wrapUpTip(
   return { type: "remind", text };
 }
 
-/** The wrap-up nudge of the v2 path: the same one-time reminder, but the unfinished items come from the call memory (agenda items not done, open questions, open promises)
- *  and not from the call frame. It shows only when the call is closing (isClosing). */
+/** The wrap-up nudge of the v2 path: the same one-time reminder, but the items come from the call memory and not from the call frame. It shows only when the call is closing (isClosing). */
 export function memoryWrapUpTip(
-  mem: Pick<SessionMemory, "mustCover" | "openQuestions" | "commitments">,
+  mem: Pick<SessionMemory, "mustCover">,
   o: { latestText: string; elapsedMin: number; plannedMin: number; alreadyNudged: boolean; lang?: CallLang },
 ): Tip | undefined {
   if (o.alreadyNudged) return undefined;
@@ -225,12 +224,13 @@ export function memoryWrapUpTip(
   if (text.length > MAX_TIP_CHARS) text = text.slice(0, MAX_TIP_CHARS).replace(/\s+\S*$/, "");
   return { type: "remind", text };
 }
-/** The (at most 3) unfinished items the wrap-up card lists, in its order: agenda items, open questions, open promises. */
-export function wrapUpItems(mem: Pick<SessionMemory, "mustCover" | "openQuestions" | "commitments">): string[] {
-  const todo = mem.mustCover.filter((m) => !m.done).map((m) => m.text);
-  const loops = mem.openQuestions.filter((q) => q.status === "open").map((q) => q.text);
-  const promises = mem.commitments.filter((c) => c.status === "open").map((c) => c.what);
-  return [...todo, ...loops, ...promises].slice(0, 3);
+/** The (at most 3) items the wrap-up card lists: what the user planned to cover and did not. Questions and promises the memory still holds as open are not listed:
+ *  most were settled in the call and only not marked, and in the recorded dev meetings none of these lists was judged useful (ADR 93). */
+export function wrapUpItems(mem: Pick<SessionMemory, "mustCover">): string[] {
+  return mem.mustCover
+    .filter((m) => !m.done)
+    .map((m) => m.text)
+    .slice(0, 3);
 }
 
 /**
@@ -258,18 +258,6 @@ export function timeLeftTip(o: { plannedMin: number; elapsedMin: number; leadMin
       ? `About ${left} min left of the planned ${planned}. A good time to close the open points.`
       : `נשארו בערך ${left} דקות מתוך ${planned} שתוכננו. זמן טוב לסגור את הנקודות הפתוחות.`,
   };
-}
-
-/** The words on an open-loop PROMPT card: a short label in the call language, then the memory's own wording (at most 14 words). */
-export function openLoopSay(p: { kind: "question" | "promise"; text: string }, callLang: "he" | "en"): string {
-  const t = p.text.split(/\s+/).filter(Boolean).slice(0, 14).join(" ");
-  // The label follows the language of the item's own words, so a card never reads "<Hebrew label>: <English promise>". The call language decides only when the item has no clear language.
-  const he = (t.match(/[\u0590-\u05FF]/g) ?? []).length,
-    lat = (t.match(/[A-Za-z]/g) ?? []).length;
-  const lang: "he" | "en" = he >= 2 && he >= lat ? "he" : lat >= 3 && lat > he ? "en" : callLang;
-  const label =
-    p.kind === "question" ? (lang === "en" ? "Still unanswered" : "עדיין בלי תשובה") : lang === "en" ? "Promised, not done yet" : "הבטחה שעוד לא בוצעה";
-  return `${label}: ${t}`;
 }
 
 // ---------- the AI tip ----------

@@ -248,7 +248,10 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
       state.shown.some((r) => r.id === hero.id && r.source === "direct")
     )
       return d("chip", "hold-direct");
-    if (rank <= hero.rank) return d("chip", "hero-holds");
+    // The observer also reads questions without a question mark ("Tell me what traffic you expect."). Its answer follows the rule for every new answer (ADR 81):
+    // once the older card had its time to be read, somebody is waiting for this one. The older card is not closed: it waits as a chip.
+    const answers = m.source === "observer" && m.tag === "ANS" && m.aim !== "unclear" && state.now - hero.at >= cfg.holdDirectMs;
+    if (rank <= hero.rank) return answers ? d("show", "newer-answer") : d("chip", "hero-holds");
     return d("show", "outranks-hero", { replaces: hero.id });
   }
   return d("show", "ok");

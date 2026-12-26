@@ -186,11 +186,11 @@ export class CardScheduler {
   private own: SchedulerState;
   private seq = 0;
   private readonly open = new Map<string, { row: CardRow; tag: MomentTag; shownAt: number }>();
-  /** Tag of every card that was shown, from any path (open-loop prompts here, direct and observer cards through know()). Feedback finds its tag here. */
+  /** Tag of every card that was shown, from any path ("last time" facts here, direct and observer cards through know()). Feedback finds its tag here. */
   private readonly known = new Map<string, MomentTag>();
   /** The last rating applied per card. tags.jsonl keeps one row per card and is rewritten on every rating, so this makes a replay of the file harmless. */
   private readonly rated = new Map<string, Rating>();
-  /** `store`: where the scheduler state lives. The engine passes its one shared state (st.m.sched), so direct, observer and open-loop cards share one per-minute count, one hero and one feedback boost. */
+  /** `store`: where the scheduler state lives. The engine passes its one shared state (st.m.sched), so all cards share one per-minute count, one hero and one feedback boost. */
   constructor(
     private readonly cfg: SchedulerConfig = DEFAULT_SCHEDULER,
     now = 0,
@@ -224,7 +224,7 @@ export class CardScheduler {
     let facts = (meta.facts ?? m.more).map((x) => clip(x, 200)).filter(Boolean);
     let more = m.more;
     let fit = m.fit;
-    // A text that is too long for a card (a memory line from the open-loop path, or a model line the parser did not see) is cut at a clause end; the rest goes into `more`.
+    // A text that is too long for a card (a memory line, or a model line the parser did not see) is cut at a clause end; the rest goes into `more`.
     if (meta.say === undefined && m.tag !== "BANK" && m.tag !== "STALL") {
       const f = fitSay(say);
       if (!f.fit) {
@@ -423,7 +423,7 @@ export const CHECK_LIFETIME_MS = 300_000;
 type BookRow = { id: string; badge: string; at: number; kind?: CardKind; ref?: string; closes?: CardCloses; withdraw?: boolean };
 export const isCheckRow = (r: { kind?: string; badge: string }) => r.kind === "check" || r.badge === "careful" || r.badge === "fix";
 
-/** The open check cards of a call (every path: model checks, over-promise checks, open-loop checks). Rules: at most 3 open (a new one closes the oldest), a check with the
+/** The open check cards of a call (every path: model checks, over-promise checks). Rules: at most 3 open (a new one closes the oldest), a check with the
  *  same `ref` as an open one is merged into it (same card id, newest text), and checks close with the topic, when the memory resolves their item, and after 5 minutes. */
 export class CheckBook {
   private readonly rows = new Map<string, { row: BookRow; shownAt: number }>();

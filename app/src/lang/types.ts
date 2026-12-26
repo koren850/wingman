@@ -120,6 +120,8 @@ export type ClaimWords = {
   refusedAfter: RegExp;
   /** Only possible, proposed or expected. */
   tentative: RegExp;
+  /** A label that names an estimate ("Expected traffic: 40,000 visits"): its count is what the user expects, not a maybe. */
+  estimateLabel: RegExp;
   /** A sentence that opens as a question, also without a question mark. */
   asks: RegExp;
 

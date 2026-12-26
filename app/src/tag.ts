@@ -55,7 +55,8 @@ if (!cards.length) {
   process.exit(0);
 }
 
-const prev = new Map<string, string>(read("tags.jsonl").map((t) => [t.id, t.useful as string]));
+const before = read("tags.jsonl"); // ratings given in the app, or in an earlier run
+const prev = new Map<string, string>(before.map((t) => [t.id, t.useful as string]));
 const rl = createInterface({ input: process.stdin });
 const lines = rl[Symbol.asyncIterator](); // works for typing and for piped input
 const ask = async (q: string) => {
@@ -64,19 +65,20 @@ const ask = async (q: string) => {
   return r.done ? "q" : String(r.value);
 };
 console.log(`Call ${basename(dir)} · ${cards.length} cards. For each: y = useful, n = not useful, s = skip, q = quit\n`);
-const tags: { id: string; useful: string; badge: string }[] = [];
+const added: { id: string; useful: string; badge: string }[] = [];
 for (const [i, c] of cards.entries()) {
-  if (prev.has(c.id)) {
-    tags.push({ id: c.id, useful: prev.get(c.id)!, badge: c.badge });
-    continue;
-  }
+  if (prev.has(c.id)) continue;
   console.log(`(${i + 1}/${cards.length}) [${c.badge}${c.hidden ? ` · hidden:${c.hiddenReason}` : ""}] Q: ${c.question}\n   → ${c.say}`);
   const a = (await ask("   useful? [y/n/s/q] ")).trim().toLowerCase();
   if (a === "q") break;
-  if (a === "y" || a === "n") tags.push({ id: c.id, useful: a, badge: c.badge });
+  if (a === "y" || a === "n") added.push({ id: c.id, useful: a, badge: c.badge });
 }
 rl.close();
-writeFileSync(join(dir, "tags.jsonl"), tags.map((t) => JSON.stringify(t)).join("\n") + "\n", { mode: 0o600 });
+// Earlier rows stay as they are, also when the user quits half way.
+writeFileSync(join(dir, "tags.jsonl"), [...before, ...added].map((t) => JSON.stringify(t)).join("\n") + "\n", { mode: 0o600 });
+
+const rated = new Map([...prev, ...added.map((t): [string, string] => [t.id, t.useful])]);
+const tags = cards.filter((c) => /^[yn]$/.test(rated.get(c.id) ?? "")).map((c) => ({ badge: c.badge, useful: rated.get(c.id) }));
 
 // Usefulness gate numbers: useful cards per hour, and the share of questions the bank answered.
 const events = read("events.jsonl"),
@@ -89,4 +91,8 @@ const questions = lat.length,
 console.log(
   `\nUseful ${useful}/${tags.length} rated · ${(useful / hours).toFixed(1)} useful cards/hour (gate: >= 2) · bank answered ${questions ? Math.round((100 * bankHits) / questions) : 0}% of ${questions} questions`,
 );
+for (const badge of new Set(tags.map((t) => t.badge))) {
+  const of = tags.filter((t) => t.badge === badge);
+  console.log(`  ${badge}: ${of.filter((t) => t.useful === "y").length} of ${of.length} useful`);
+}
 console.log(`Saved ${join(dir, "tags.jsonl")}`);
