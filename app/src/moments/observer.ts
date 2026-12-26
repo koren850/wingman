@@ -60,8 +60,9 @@ export const DEFAULT_OBSERVER: ObserverConfig = {
   silenceMs: 2000,
   monologueWords: 0,
 };
-/** A general look that has waited this long (ms) may use the reserved calls. */
-const STARVED_MS = 2500;
+/** A general look that has waited this long (ms) may use the reserved calls. It was 2500: in the 26 Dec 2026 recording a request without a "?" in a busy minute
+ *  then got its card after 3.6 s, and 1000 made no extra call. */
+const STARVED_MS = 1000;
 const RESERVED = new Set<Trigger>(["ask", "strong", "silence", "monologue", "cue"]);
 
 /** Priority order of the triggers. */
@@ -134,6 +135,13 @@ export class Observer {
   /** The user spoke (a line that is not pushed): a question to the user is no longer waiting for an answer. */
   userSpoke(): void {
     this.askedAt = undefined;
+  }
+
+  /** The direct call for the question that waits here ended with nothing on the screen (its reply was blocked): the silence look is due now, not after 2 s. */
+  askedUnanswered(): ObserverWindow | undefined {
+    if (this.askedAt === undefined || this.cfg.silenceMs <= 0) return undefined;
+    this.askedAt = Math.min(this.askedAt, this.now() - this.cfg.silenceMs);
+    return this.poll();
   }
 
   /** The memory says the topic changed. */
