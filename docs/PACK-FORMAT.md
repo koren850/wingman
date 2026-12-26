@@ -84,7 +84,7 @@ Keep it short. Long files cost money on every call.
 
 One term per line. Every non-empty line counts, so do not add comment lines. These are sent to the speech service as hints. Put in the English product names and tech words that appear inside your calls (for example `WordPress`, `Cloudflare`).
 
-At most `stt.keyterms.max` terms are sent (100 by default). To use a file somewhere else, set `stt.keyterms.file` to a path (absolute, or starting with `~/`; a relative path is read from the `app/` folder).
+Put the most important words first. People and product names of the meeting go before this list, and the end is cut: at most `stt.keyterms.max` terms are sent (100 by default), and fewer when they are long, because Deepgram takes 500 tokens in total. Its advice is 20 to 50 terms. To use a file somewhere else, set `stt.keyterms.file` to a path (absolute, or starting with `~/`; a relative path is read from the `app/` folder).
 
 ## topics.txt
 

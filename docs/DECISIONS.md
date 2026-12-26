@@ -99,6 +99,7 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [91](#adr-91-what-an-install-does-once-after-an-update) | What an install does once after an update |
 | [92](#adr-92-an-answer-must-be-seen-belong-to-the-question-and-say-what-was-expected) | An answer must be seen, belong to the question and say what was expected |
 | [93](#adr-93-no-reminders-from-the-call-memory-during-a-call) | No reminders from the call memory during a call |
+| [105](#adr-105-tell-the-speech-service-what-to-expect) | Tell the speech service what to expect |
 
 ---
 
@@ -1442,3 +1443,28 @@ Date: 2026-12-26
 **Alternatives.** Go back to reminders at any time in the call (7 useful cards for 45 useless ones). Ask the model again whether an item is still open (one more call for each card, and nobody waits for it).
 
 **Consequences.** Replayed on that recording with the v0.0.1 code, 84 cards become 79, precision goes from 19.0 to 20.3 percent, recall stays 5.5 percent, and no useful card is lost. Open questions and promises are still under **Context**, in the summary and in the follow-up draft. A promise that was really forgotten gets no card in the call.
+
+## ADR 105: Tell the speech service what to expect
+
+Date: 2026-12-26
+
+**Context.** Three things in our own requests cost words.
+- The mixed mode of Nova-3 now covers 55 languages. Wingman understands two and did not say so. Short Hebrew clips came back in other scripts, and those lines are dropped.
+- Deepgram refuses a connection whose keyterms pass 500 tokens. Wingman counted terms, not tokens, and after a refusal it connected with no keyterms at all. Only the names in the Plan's title and "who" were added to the user's list, so the products and people in the notes were not hinted.
+- The SDK waits 1 to 5 seconds at random before it reconnects. The channel keeps 2 seconds of audio, so an ordinary short drop could lose speech.
+
+**Decision.**
+- In mixed mode every connection carries `language_hint=he` and `language_hint=en`.
+- The keyterms are ranked and cut by an estimate of their tokens (400, a margin below the limit): people first, then names typed during the call, names in the meeting's notes and card titles, then the user's list. `providers/stt/keyterms.ts` picks names by their shape, with no word list of products. In a Hebrew sentence every English word counts.
+- When Deepgram refuses the full request, Wingman tries 20 terms, then drops the hints, then the terms.
+- A note typed during the call and a name given to a voice update the running connection (`Configure`), without a reconnect.
+- The first reconnect starts after 250 ms.
+
+**Why.** All of it is in Deepgram's documentation, needs no second service and adds no delay. The words that matter most in a call are names, and Wingman already knows many of them before it starts.
+
+**Alternatives.**
+- Flux multilingual 1.5 (17 December 2026) also covers Hebrew. Its documentation shows no speaker labels, and it costs more. `pnpm stt:compare` includes it, so numbers can decide.
+- Correct the transcript with the AI model afterwards. It costs time in every line and can make a wrong word look certain.
+- Keep more audio for a longer drop. Deepgram takes at most 1.25 times real time, so the cards would lag behind for a long time after it.
+
+**Consequences.** The effect on accuracy is not measured yet. `pnpm stt:compare` measures it on recorded voices. More calls now use keyterms, which Deepgram charges for (about $0.16 an hour for both sides, if none were sent before). Names from the notes reach Deepgram; the setting that turns keyterms off covers them too. The reconnect wait is set on a private field of the SDK; a test fails if an update of the SDK moves it.

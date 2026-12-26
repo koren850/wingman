@@ -230,6 +230,7 @@ What `pnpm install` does in `app/`:
 | `pnpm detector` | Question-detector precision and recall on `data/questions.tsv`. |
 | `pnpm banktest` | Bank accuracy on held-out utterances. |
 | `pnpm gate` | Hebrew STT gate on recordings in `data/gold/recordings/` (`--count`, `--ids`, `--no-keyterms`, `--language he\|multi\|en`). |
+| `pnpm stt:compare` | Which speech settings get the most words right: the same recorded voices through ten setups at once. Shows the plan and the price; `--yes` runs it with your Deepgram key (under $1, about 4 minutes). `--sets he,en,terms,questions`, `--minutes N`. |
 | `pnpm diagnose` | Writes a file for a bug report, with no transcript or card text. |
 | `pnpm synth` | Rebuilds the synthetic test audio with the macOS Hebrew voice. |
 | `pnpm qa` | Synthetic QA harness (below). |

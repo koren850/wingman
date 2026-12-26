@@ -17,6 +17,7 @@ interface DgWord {
 /** A Deepgram socket message: only the fields read here. */
 interface DgMessage {
   type?: string;
+  code?: string; // of a ConfigureFailure
   speech_final?: boolean;
   is_final?: boolean;
   from_finalize?: boolean;
@@ -33,7 +34,19 @@ interface DgSocket {
   sendKeepAlive(m: object): void;
   sendFinalize(m: object): void;
   sendCloseStream(m: object): void;
+  sendConfigure(m: object): void;
+  /** The SDK's reconnecting socket. It has no public setting for the wait before a reconnect. */
+  socket?: { _options?: { minReconnectionDelay?: number } };
 }
+/** Wait before the first reconnect (it grows by 1.3 with each failure). The SDK picks 1 to 5 s at random, longer than the 2 s of audio that the channel keeps. */
+const RECONNECT_MS = 250;
+
+/** Wingman understands Hebrew and English. Without a hint the mixed model looks for 55 languages, and a short Hebrew clip can come back in another script. */
+export const LANGUAGE_HINTS: readonly string[] = ["he", "en"];
+/** How many keyterms the second try sends when the service refuses the first request. */
+const FEW_KEYTERMS = 20;
+/** What one try to open asks for. */
+type Ask = { keyterms: string[]; hints: readonly string[] };
 
 /** See the stall guard note below for the one non-obvious behaviour (an extra Finalize after silence). */
 export class DeepgramStream extends EventEmitter implements SttStreamLike {
@@ -47,6 +60,11 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
   lastRxAt = 0;
   private keepAlive?: NodeJS.Timeout;
   keytermsDropped = false; // true when the open had to be retried without keyterms
+  private atOpen: string[] = []; // the keyterms in the address of this connection: the SDK reconnects with the same address
+  private room = 100; // how many keyterms the service takes: fewer when it refused the full list at the open
+  private terms: string[] = []; // the keyterms that should count now
+  private configuring = false; // an update is on its way (Deepgram takes one at a time)
+  private configured: string[] = []; // the keyterms of the last update sent, or of the open
   // Stall guard: on language=multi Deepgram sometimes never sends speech_final / a final after an utterance
   // (the transcript sits on an unresolved last word) until ~5.4 s later. We watch the audio we send: when voiced audio is
   // followed by finalizeSilenceMs of near-silence and no speech_final has come, send {"type":"Finalize"}. The reply
@@ -62,29 +80,72 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
   static keytermParams(keyterms: string[] = []) {
     return keyterms.slice(0, 100);
   }
-  /** Extra query params for the connect call: repeated keyterm=... and, when opted out, mip_opt_out=true (Deepgram's model improvement program). */
-  static queryParams(keyterms: string[] = [], mipOptOut = false): Record<string, string | string[]> {
-    return { ...(keyterms.length ? { keyterm: DeepgramStream.keytermParams(keyterms) } : {}), ...(mipOptOut ? { mip_opt_out: "true" } : {}) };
+  /** Extra query params for the connect call: repeated keyterm=... and language_hint=..., and, when opted out, mip_opt_out=true (Deepgram's model improvement program). */
+  static queryParams(keyterms: string[] = [], mipOptOut = false, hints: readonly string[] = []): Record<string, string | string[]> {
+    return {
+      ...(keyterms.length ? { keyterm: DeepgramStream.keytermParams(keyterms) } : {}),
+      ...(hints.length ? { language_hint: [...hints] } : {}),
+      ...(mipOptOut ? { mip_opt_out: "true" } : {}),
+    };
+  }
+  /** The tries to open, from everything to nothing extra. A refused request (400) does not say which part was wrong, so each try leaves something out. */
+  static tries(keyterms: string[], hints: readonly string[], retry = true): Ask[] {
+    const all = [
+      { keyterms, hints },
+      { keyterms: keyterms.slice(0, FEW_KEYTERMS), hints },
+      { keyterms: keyterms.slice(0, FEW_KEYTERMS), hints: [] },
+      { keyterms: [], hints },
+      { keyterms: [], hints: [] },
+    ];
+    const seen = new Set<string>();
+    const tries = all.filter((a) => {
+      const key = `${a.keyterms.length}|${a.hints.length}`;
+      return !seen.has(key) && !!seen.add(key);
+    });
+    return retry ? tries : tries.slice(0, 1);
   }
 
   async open() {
-    try {
-      await this.openOnce(this.opts.keyterms ?? []);
-    } catch (e) {
-      const err = classifySttError("deepgram", e);
-      // A 400 while keyterms were sent may be the keyterm param itself: retry once without and say so.
-      if (err.kind === "bad_request" && this.opts.keyterms?.length && this.opts.keytermRetry !== false) {
-        this.keytermsDropped = true;
-        this.emit("keyterms_off", err);
+    const mixed = this.opts.language === "multi" || this.opts.language === "auto"; // in any other mode the service ignores hints
+    const wanted = this.opts.keyterms ?? [];
+    const tries = DeepgramStream.tries(wanted, mixed ? (this.opts.languageHints ?? LANGUAGE_HINTS) : [], this.opts.keytermRetry !== false);
+    for (const [i, ask] of tries.entries()) {
+      try {
+        await this.openOnce(ask);
+        this.terms = this.atOpen = this.configured = ask.keyterms;
+        if (i) this.room = ask.keyterms.length;
+        if (i) this.emit("open_reduced", { keyterms: ask.keyterms.length, hints: ask.hints.length });
+        return;
+      } catch (e) {
         this.dropConn();
-        await this.openOnce([]).catch((e2) => {
-          this.dropConn();
-          throw classifySttError("deepgram", e2);
-        });
-      } else {
-        this.dropConn();
-        throw err;
+        const err = classifySttError("deepgram", e);
+        // Only a 400 can be about the extras; everything else fails the same way without them.
+        if (err.kind !== "bad_request" || i === tries.length - 1) throw err;
+        if (wanted.length && !tries[i + 1].keyterms.length && !this.keytermsDropped) {
+          this.keytermsDropped = true;
+          this.emit("keyterms_off", err);
+        }
       }
+    }
+  }
+
+  /** New keyterms while the call runs. A stream that opened without them because the service refused them is left alone. */
+  setKeyterms(terms: string[]) {
+    if (this.keytermsDropped) return;
+    this.terms = terms.slice(0, this.room);
+    this.configure();
+  }
+  private configure() {
+    const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+    if (this.configuring || same(this.terms, this.configured) || this.conn?.readyState !== 1) return;
+    const before = this.configured;
+    try {
+      this.configuring = true;
+      this.configured = this.terms;
+      this.conn.sendConfigure({ type: "Configure", keyterms: this.terms });
+    } catch {
+      this.configuring = false; // the socket is closing: sent again after the reconnect
+      this.configured = before;
     }
   }
 
@@ -98,7 +159,7 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
     this.conn = undefined;
   }
 
-  private async openOnce(keyterms: string[]) {
+  private async openOnce({ keyterms, hints }: Ask) {
     this.opens = 0;
     const client = new DeepgramClient({ apiKey: this.opts.apiKey, ...(this.opts.baseUrl ? { baseUrl: this.opts.baseUrl } : {}) });
     // keyterm goes through queryParams: the SDK's own `keyterm` arg JSON-encodes an array into one bad param,
@@ -117,12 +178,13 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
       utterance_end_ms: this.opts.utteranceEndMs ?? 1000,
       vad_events: "true",
       diarize: this.opts.diarize ? "true" : "false",
-      queryParams: DeepgramStream.queryParams(keyterms, this.opts.mipOptOut),
+      queryParams: DeepgramStream.queryParams(keyterms, this.opts.mipOptOut, hints),
       Authorization: `Token ${this.opts.apiKey}`,
       debug: this.opts.debug ?? false,
       // reconnectAttempts left at the SDK default (30)
     } as never)) as unknown as DgSocket;
     this.conn = conn;
+    if (conn.socket?._options) conn.socket._options.minReconnectionDelay = RECONNECT_MS;
     this.lastRxAt = performance.now();
     conn.on<DgMessage>("message", (m) => {
       this.lastRxAt = performance.now(); // any message counts: results, metadata, speech events
@@ -133,7 +195,13 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
       this.lastRxAt = performance.now();
       this.connBytes = 0;
       this.opens++;
-      if (this.opens > 1) this.emit("reconnected", { channel: this.opts.channel, opens: this.opens });
+      if (this.opens > 1) {
+        // The SDK reconnected with the address of the first open: words that changed since have to be sent again.
+        this.configuring = false;
+        this.configured = this.atOpen;
+        this.configure();
+        this.emit("reconnected", { channel: this.opts.channel, opens: this.opens });
+      }
     });
     conn.on<{ code?: number; reason?: string } | undefined>("close", (ev) => {
       if (!this.closing)
@@ -224,6 +292,12 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
   private onMessage(m: DgMessage) {
     if (m?.type === "UtteranceEnd") {
       this.emit("utteranceEnd", { channel: this.opts.channel, at: Date.now() });
+      return;
+    }
+    if (m?.type === "ConfigureSuccess" || m?.type === "ConfigureFailure") {
+      this.configuring = false;
+      if (m.type === "ConfigureFailure") this.emit("keyterms_refused", { code: m.code });
+      this.configure(); // words that changed while this update was on its way
       return;
     }
     if (m?.type !== "Results") return;

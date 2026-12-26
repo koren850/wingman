@@ -12,6 +12,7 @@ import { safe, health, healthClear, status } from "./out.ts";
 import { lifecycle } from "./lifecycle.ts";
 import { st } from "./state.ts";
 import { nameSpeaker } from "./side.ts";
+import { addMeetingWords } from "./stt.ts";
 import { armAsk, askTyped } from "./me.ts";
 import { catchMeUp } from "./askcall.ts";
 import { setCallMode } from "./coach.ts";
@@ -74,6 +75,7 @@ function addNote(text: string) {
   const kept = note.slice(0, 300);
   contextNotes.push(kept);
   typedNotes.push(kept);
+  addMeetingWords({ note: kept });
   log.write("events", { type: "context.note", note });
   // Typed notes are capped (last 20 notes / 4 KB) so a long call cannot grow every prompt without bound; brief notes are never dropped.
   while (typedNotes.length > 1 && (typedNotes.length > MAX_TYPED_NOTES || typedNotes.reduce((n, x) => n + x.length, 0) > MAX_TYPED_NOTE_CHARS)) {
@@ -170,7 +172,9 @@ export function runControlCommand(line: string, onConsent?: () => void) {
   } else if (cmd === "note") addNote(rest.join(" "));
   else if (cmd === "speaker") {
     const n = Number(rest[0]);
-    if (Number.isInteger(n)) nameSpeaker(n, rest.slice(1).join(" "), "user");
+    const name = rest.slice(1).join(" ").trim().slice(0, 40);
+    if (Number.isInteger(n)) nameSpeaker(n, name, "user");
+    if (name) addMeetingWords({ name });
   } // "speaker 2 Dana": the user renamed a voice
   else if (cmd === "stop") void lifecycle.shutdown();
   else if (cmd === "stop-no-summary") {
