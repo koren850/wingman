@@ -42,8 +42,10 @@ export type RoleBudget = {
   roleInstructions: number;
   rawTail: number;
   trigger: number;
-  /** retrieved background chunks; 0 turns retrieval off for the role */
+  /** background text found by search in files too large to send whole; 0 = the role never sees the files */
   retrieved: number;
+  /** files up to this size are sent whole to this role, in a block the provider caches (default RETRIEVE.wholeCachedTokens; 0 = always search) */
+  wholeFiles?: number;
 };
 
 export type Budgets = Record<Role, RoleBudget>;
@@ -53,8 +55,15 @@ export const RETRIEVE = {
   chunkTokens: 500,
   topChunks: 3,
   maxTokens: 600,
-  /** background files this small (all chunks together) are sent whole, with no search and no score threshold */
+  /** background files this small (all chunks together) are sent whole next to the question, with no search and no score threshold */
   wholeTokens: 1500,
+  /** Files up to this size are sent whole in a cached block. A word search misses many reworded questions and every question asked in another language than the
+   *  notes (qa/notes-bench.ts); a cached token costs a tenth of a new one, so 12,000 cost about as much as 1,200 found by a search on every call. */
+  wholeCachedTokens: 12_000,
+  /** a passage of a file that is searched */
+  passageTokens: 200,
+  /** notes that the call memory has no room for, on top of the budget */
+  notesTokens: 400,
   /** BM25 score a chunk needs before it is used at all (see retrieve.ts) */
   minScore: 3,
 } as const;
@@ -62,9 +71,9 @@ export const RETRIEVE = {
 /** Defaults. tuning.ts (memory.budgetTokens, memory.rawTailTokens) overrides memory and rawTail per call. */
 export const DEFAULT_BUDGETS: Budgets = {
   // direct question or implied moment: fast, small. Last lines only.
-  moment: { total: 6500, shared: 3000, memory: 1800, roleInstructions: 2400, rawTail: 600, trigger: 400, retrieved: 600 },
-  // retrieved 1: small attached files go in whole (build.ts wholeFiles, on top of the budget); too little for a search in big ones
-  observer: { total: 6500, shared: 3000, memory: 1800, roleInstructions: 2400, rawTail: 800, trigger: 400, retrieved: 1 },
+  moment: { total: 6500, shared: 3000, memory: 1800, roleInstructions: 2400, rawTail: 600, trigger: 400, retrieved: 900 },
+  // many questions come without a question mark, so this role reads the files too; it runs more often, so it gets less
+  observer: { total: 6500, shared: 3000, memory: 1800, roleInstructions: 2400, rawTail: 800, trigger: 400, retrieved: 600 },
   // updater: the new lines since the last cursor
   memory: { total: 7000, shared: 3000, memory: 1800, roleInstructions: 900, rawTail: 1200, trigger: 220, retrieved: 0 },
   compact: { total: 8000, shared: 3000, memory: 1800, roleInstructions: 900, rawTail: 2400, trigger: 100, retrieved: 0 },

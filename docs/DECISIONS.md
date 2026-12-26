@@ -99,6 +99,7 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [91](#adr-91-what-an-install-does-once-after-an-update) | What an install does once after an update |
 | [92](#adr-92-an-answer-must-be-seen-belong-to-the-question-and-say-what-was-expected) | An answer must be seen, belong to the question and say what was expected |
 | [93](#adr-93-no-reminders-from-the-call-memory-during-a-call) | No reminders from the call memory during a call |
+| [94](#adr-94-attached-files-go-whole-into-a-cached-block) | Attached files go whole into a cached block |
 
 ---
 
@@ -1463,3 +1464,20 @@ Date: 2026-12-26
 
 **Consequences.** Replayed on that recording, 73 more unsure answers reach the main place: the judge called 35 useful and 38 not. Right answers on the main card within 2.5 seconds go from 7 to 16 of 56 (method 3), and main cards outside the labelled questions from 22 to 34 an hour (the limit is 40). The numbers come from the set the rules were made on, so a new recording and real calls must confirm them. The slowest answers, to questions without a question mark, are as slow as before.
 
+## ADR 95: Attached files go whole into a cached block
+
+Date: 2026-12-26
+
+**Context.** Files over 1,500 tokens were searched with a word search (BM25) and mostly one chunk of 500 tokens reached a direct question. The observer, which reads every question without a question mark, got nothing from them. On invented notes with 125 questions (`qa/notes-bench.ts`) the text that answers was in the prompt for 44 to 58 percent of the direct calls and for none of the observer calls. Also, a note typed during a call reached no card once the call memory had been filled.
+
+**Decision.**
+- Up to 1,500 tokens: whole, next to the question, as before.
+- Up to 12,000 tokens: whole, in a system block of its own with a 1 hour cache marker, before the role's rules. The bytes are the same for every call of the moment and the observer.
+- Larger: searched, for both roles. Passages of about 200 tokens keep the headings above them ("Client: X"). Words count together with three-letter pieces of words, and the question counts for more than the lines before it. At most 900 tokens for a direct question and 600 for the observer.
+- Notes typed during the call go next to the question when the memory block does not hold them.
+
+**Why.** A cached token costs a tenth of a new one, so 12,000 cost about as much as 1,200 found by a search on each call. Whole files also answer a question in another language than the notes, a reworded one and a misheard one. A local search cannot do that: with everything searched, 71 to 77 percent of the answers were found.
+
+**Alternatives.** Embeddings (a dependency and a download, or another service that reads the files). A better search only (measured above). No limit at all (a full set of Hebrew files is about 24,000 tokens, up to $0.10 an hour more in a busy call).
+
+**Consequences.** A call with 11,000 tokens of files costs about $0.02 an hour more, about $0.05 when the observer runs at its cap. The model now sees text that has nothing to do with the question. The bench proves that the answer is in the prompt, not that the model uses it or stays quiet otherwise: that needs a recording with attached files. `RETRIEVE.wholeCachedTokens` in `context/budget.ts` is the one number to change, and 0 brings back the search.
