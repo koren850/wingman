@@ -36,6 +36,18 @@ A first run with the real AI was made (two passes, about $1.20 in total, with in
 
 **Final recording for v0.0.1 (all fixes in, room for the full instructions, replay on the shipped call clock):** 5 of 16 ship lines pass: the two English and Hebrew gap lines, wrong language 0 percent, 35 cards an hour, and cost $0.065 an hour. Card precision 12.2 percent, recall 5.5 percent, duplicates 4.6 percent, first card of a direct question p50 1.0 s and p95 3.4 s (21 of 56 direct questions got a card in time). The judge rated 33 percent of the cards useful. An earlier recording of the same code, replayed on the wrong clock, showed stall lines the app does not show (4 of 16, 23 percent useful). A replay of a real recording always misses some model calls (30 to 55 here), because the replay clock is not the live clock.
 
+**The same recording with the later card rules (December 2026).** The final v0.0.1 recording was replayed on the v0.0.1 code, once as it was and once with two later rules: reminders only at the end of a call, and then no reminders from the call memory at all ([ADR 93](DECISIONS.md#adr-93-no-reminders-from-the-call-memory-during-a-call)). This is **recorded**, but it is v0.0.1 with those rules, not the current code: the prompts changed since, so the recording has no answers for them.
+
+| | As recorded | With both rules |
+|---|---|---|
+| Cards (an hour) | 131 (34.5) | 79 (20.8) |
+| Cards judged useful | 43 (33 percent) | 36 (46 percent) |
+| Prompt cards judged useful | 19 of 64 (30 percent) | 12 of 18 (67 percent) |
+| Card precision, recall | 12.2, 5.5 percent | 20.3, 5.5 percent |
+| Cards in silent stretches, a minute | 0.116 | 0.027 |
+
+The 7 useful cards that are gone were reminders in the middle of a call. 17 of the 79 cards (3 useful) come from the example answers, which are now off until you turn them on.
+
 The table below is the first recording, before those fixes.
 
 

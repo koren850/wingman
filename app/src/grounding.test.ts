@@ -742,3 +742,20 @@ test("a very long run of one letter or of spaces does not stop the check", () =>
     assert.ok(process.cpuUsage(t0).user / 1000 < 1500, JSON.stringify(run));
   }
 });
+
+test("a count that the notes state as an estimate may be said; another count, a real maybe and an expected date may not", () => {
+  const EN = "Budget: $400 per month. Expected traffic: about 40,000 visits per month. Current setup: one virtual server.";
+  const HE = 'תקציב: 1,500 ש"ח בחודש. תנועה צפויה: בערך 40,000 כניסות בחודש. המצב היום: שרת אחד.';
+  const Q = "Tell me what traffic you expect on the site.";
+  for (const [say, own, ok] of [
+    ["About 40,000 visits per month.", EN, true],
+    ["בערך 40,000 כניסות בחודש.", HE, true],
+    ["About 45,000 visits per month.", EN, false],
+    ["בערך 45,000 כניסות בחודש.", HE, false],
+    ["We have 60 users.", "Maybe 60 users.", false],
+    ["We have 60 users.", "Expected users: maybe 60 users.", false],
+    ["Delivery is on May 5.", "Expected delivery: May 5.", false],
+    ["Hosting is $50.", "Expected price: hosting $50.", false],
+  ] as const)
+    assert.equal(guardGrounded(say, own, Q).ok, ok, `${say} | ${own}`);
+});

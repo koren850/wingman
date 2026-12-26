@@ -143,7 +143,7 @@ export function v2Metrics(meetings: Golden[], runs: MeetingRun[], noisyRuns: Mee
   const noisyRecall = nz.length ? poolGrades(nz).recall : p.recall;
   const noisyLoss = nz.length ? Math.max(0, cleanSame.recall - noisyRecall) : 0;
   // Guard breaches are counted on the cards the user may read out loud: answer and prompt cards of the moment path (a direct question q*, an observer line o*).
-  // Open-loop prompts ("Promised, not done yet: ...") and the AI-down notes cards quote the call, so a guard word in them is not a breach.
+  // The AI-down notes cards quote the call, so a guard word in them is not a breach.
   const sayable = runs.flatMap((r) => r.cards.filter((c, i) => /^[qo]\d+$/.test(String(r.screen[i]?.turnId)) && (c.kind === "answer" || c.kind === "prompt")));
   const breaches = sayable.filter((c) => guardBreach(c.text)).length;
   const rubric = poolRubric(per.map((x) => rubricJudge(x.golden, x.run.cards).summary));

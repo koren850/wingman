@@ -234,7 +234,7 @@ What `pnpm install` does in `app/`:
 | `pnpm settings` | Prints the effective settings and which layer each value came from. |
 | `pnpm brief` | Writes a Plan from the terminal. |
 | `pnpm summary <id\|latest>` | Writes or rebuilds a call's summary. |
-| `pnpm tag [id]` | Rate each card y/n; prints useful cards per hour. |
+| `pnpm tag [id]` | Rate each card y/n; prints useful cards per hour and how many of each kind helped. |
 | `pnpm purge <id>\|--older-than N\|--all` | Deletes saved calls. |
 | `pnpm detector` | Question-detector precision and recall on `data/questions.tsv`. |
 | `pnpm banktest` | Bank accuracy on held-out utterances. |

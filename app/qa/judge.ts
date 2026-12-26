@@ -4,7 +4,7 @@
 //  2. ModelJudge: asks a model "is this card useful here". It replays the answer from a cassette file. It records new answers only when the maintainer
 //     passes a transport (scripts/cassette-record.ts does that, never in CI). In replay a missing answer is a loud CassetteMiss, not a guess.
 // Why both: the labels list the moments we thought of. The rubric catches a card that is late, in the wrong language, repeated or off topic. The model
-// judge rates the cards the labels do not list (tips, open loops) with a usefulness verdict that can be stored and replayed.
+// judge rates the cards the labels do not list (tips) with a usefulness verdict that can be stored and replayed.
 import { Cassette, CassetteMiss, cassetteKey } from "../src/providers/cassette.ts";
 import { hasAll, scriptLang, squash, type Golden, type Kind, type TimelineCard } from "./grade-golden.ts";
 
