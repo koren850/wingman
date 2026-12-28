@@ -35,7 +35,7 @@ export type Moment = {
   ref?: string;
   /** 2 to 4 words, the topic of the card in the language of the call ("Budget owner"). Optional: the overlay derives one when it is missing. */
   label?: string;
-  /** How sure the model is. `low` never takes the hero: the scheduler shows it as a chip. Missing = high. */
+  /** How sure the model is. `low` is shown as a chip; only the answer to a direct question takes the main card, marked "not sure" (ADR 94). Missing = high. */
   conf?: Conf;
   /** At most 8 words: the question or topic the card answers ("PHP version"). Shown as a one-line tag on an old card. */
   about?: string;
@@ -68,6 +68,8 @@ export type MomentMeta = {
   hint?: HintLevel;
   /** The words of the question this moment answers (a direct question only). Two different questions about one topic are two moments, not a repeat. */
   asked?: string;
+  /** A readable card for the same question is already up (a prepared one): an unsure answer then stays a chip beside it. */
+  answered?: boolean;
 };
 
 /** Limits in one place. */

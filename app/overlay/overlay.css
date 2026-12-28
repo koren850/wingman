@@ -1309,6 +1309,7 @@ body.paused #watch {
   font-size: max(12px, calc(14px * var(--ui)));
 }
 .dimwhy,
+.unsure,
 .pinmark {
   font-size: max(12px, calc(14px * var(--ui)));
   color: var(--muted);
@@ -1317,7 +1318,8 @@ body.paused #watch {
   text-overflow: ellipsis;
   min-width: 0;
 }
-.dimwhy {
+.dimwhy,
+.unsure {
   font-weight: 700;
   color: var(--soft);
 }

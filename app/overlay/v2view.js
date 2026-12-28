@@ -276,6 +276,7 @@ function createV2View(deps) {
     top.append(age);
     if (e.state === "dim") top.append(span("dimwhy", dimLabel(e.reason)));
     else if (e.pinned) top.append(span("pinmark", tr("v2.pin")));
+    if (e.conf === "low" && e.state !== "dim") top.append(span("unsure", tr("v2.unsure")));
     top.append(ctl(e, cd));
     el.append(top);
     const say = div("hsay" + (isExp ? "" : " clamp"), "auto");

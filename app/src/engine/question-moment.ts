@@ -28,6 +28,7 @@ import type { RawLine } from "../context/build.ts";
 import { answerInsteadOfCard, momentFromParsed, replyBelowRemark, type ParsedMoment } from "../moments/parse.ts";
 import type { Moment } from "../moments/types.ts";
 import { st } from "./state.ts";
+import { directBlocked } from "./moments-observer.ts";
 import { nameWords } from "../profile.ts";
 import { addressedElsewhere, vocativeOf } from "../moments/floor.ts";
 
@@ -43,7 +44,17 @@ import { TUNING } from "../tuning.ts";
 // when stall lines are on: the stall timer, showStallOrError.
 export function askMoment(t: Turn, usable: string[]): Promise<void> {
   st.m.directBusy++; // the silence look in moments.ts waits for a direct call that is still on its way
-  const done = () => void (st.m.directBusy = Math.max(0, st.m.directBusy - 1));
+  let busy = true;
+  const done = () => {
+    if (!busy) return;
+    busy = false;
+    st.m.directBusy = Math.max(0, st.m.directBusy - 1);
+  };
+  // A blocked reply shows nothing, and the rest of its stream cannot change that: the second look starts now (not when the stream ends, or after 2 s of silence).
+  t.onBlocked = () => {
+    done();
+    if (st.m.directBusy === 0) directBlocked();
+  };
   try {
     return askMomentCall(t, usable).finally(done);
   } catch (e) {
@@ -206,6 +217,7 @@ function presentMoment(t: Turn, m0: Moment) {
     lineAt: t.speechEnd,
     hint: "strong",
     asked: t.asked ?? t.r.text,
+    answered: !!t.shown && t.shown.id !== t.stallId && t.shownVisible && !(t.weak && t.shown.badge === "bank"),
   });
   if (d.action === "drop") return momentSkip(t, d.reason, "moment.drop", { tag: m.tag, value: m.value, aim: m.aim });
   const chip = d.action === "chip";
@@ -271,7 +283,8 @@ function presentMoment(t: Turn, m0: Moment) {
       }
       return;
     }
-    return momentSkip(t, ok.why!, "moment.drop", { tag: m.tag });
+    momentSkip(t, ok.why!, "moment.drop", { tag: m.tag });
+    return t.onBlocked?.();
   }
   if (!chip && t.shown?.id === t.stallId && text && overrides) emitCard({ ...t.shown, withdraw: true }); // the real answer replaces the "buy time" line (never both)
   const beside = chip && !!t.shown && !(t.weak && t.shown.badge === "bank"); // a guess is a chip beside the readable card, not instead of it
@@ -280,7 +293,15 @@ function presentMoment(t: Turn, m0: Moment) {
     log.write("events", { type: "withdraw", turnId: t.id, why: "model-card-replaces" });
   }
   if (m.tag === "ANS" || m.tag === "REPLY") logEvidence(t.id, m.say, t.r.text);
-  const card = momentCard(m, { id: `${t.id}-m`, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: chip || meSpokeSince(t) || undefined, place });
+  const card = momentCard(m, {
+    direct: true,
+    id: `${t.id}-m`,
+    turnId: t.id,
+    question: t.r.text,
+    ctx: t.ctxRec,
+    dim: chip || meSpokeSince(t) || undefined,
+    place,
+  });
   if (overrides && !beside) t.shown = card;
   t.mcard = card;
   if (!t.lat.firstWordAt) t.lat.firstWordAt = Date.now();
@@ -332,7 +353,7 @@ function onMomentDone(t: Turn, done: MomentDone) {
       ...((t.mshown.conf ?? d.moment.conf) ? { conf: t.mshown.conf ?? d.moment.conf } : {}),
     };
     const up = {
-      ...momentCard(fin, { id: t.mcard.id, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: t.mcard.dim, done: true, place: t.mcard }),
+      ...momentCard(fin, { direct: true, id: t.mcard.id, turnId: t.id, question: t.r.text, ctx: t.ctxRec, dim: t.mcard.dim, done: true, place: t.mcard }),
       say: t.mcard.say,
       at: t.mcard.at,
     };

@@ -74,6 +74,8 @@ export interface Turn {
   mshown?: Moment;
   mcard?: Card;
   mskip?: boolean;
+  /** v2: called when the reply was a card and the guards or the language check stopped it. */
+  onBlocked?: () => void;
 }
 /** This question has an answer: the earlier ones that were left running (see openScope) are cancelled. Without a turn: cancel them all. */
 export function takeOver(t?: Turn) {

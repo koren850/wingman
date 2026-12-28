@@ -209,21 +209,21 @@ test("observer: a short line with a cue fires after 0.7 s of quiet", () => {
   assert.equal(w?.lines.length, 1);
 });
 
-test("observer: 2 of 6 calls a minute are reserved for cues, asks and the like; general triggers stop at 4 until they have waited 2.5 s", () => {
+test("observer: 2 of 6 calls a minute are reserved for cues, asks and the like; general triggers stop at 4 until they have waited 1 s", () => {
   const r = rig();
   const fired: ObserverWindow[] = [];
-  // general triggers: a long line (12 words) every 1 s; the first four fire at once, the fifth has to wait
+  // general triggers: a long line (12 words) every 0.2 s; the first four fire at once, the fifth has to wait
   for (let i = 0; i < 6; i++) {
-    r.at(i * 1000);
+    r.at(i * 200);
     const w = r.o.push(r.line("one two three four five six seven eight nine ten eleven twelve"));
     if (w) fired.push(w);
   }
   assert.equal(fired.length, 4, "general triggers used 4 of 6 and no more while they are fresh");
   assert.ok(fired.every((w) => w.trigger === "words"));
-  r.at(6400);
-  assert.equal(r.o.poll(), undefined, "the oldest waiting line has waited 2.4 s: the reserved calls are still kept");
-  r.at(6500);
-  assert.equal(r.o.poll()?.trigger, "words", "after 2.5 s a waiting general look may use a reserved call");
+  r.at(1700);
+  assert.equal(r.o.poll(), undefined, "the oldest waiting line has waited 0.9 s: the reserved calls are still kept");
+  r.at(1800);
+  assert.equal(r.o.poll()?.trigger, "words", "after 1 s a waiting general look may use a reserved call");
   // a cue gets the last call of the minute; then the cap holds
   r.at(36_000);
   r.o.push(r.line("it is 4 percent", { cue: true }));
@@ -306,6 +306,19 @@ test("observer: a question to the user and 2 s of silence fires; an answer or a 
   r.o.push(r.line("it is just a small thing"));
   r.at(24_000);
   assert.notEqual(r.o.poll()?.trigger, "silence");
+});
+
+test("observer: a blocked direct reply makes the silence look due at once; with no question waiting it does nothing", () => {
+  const r = rig();
+  assert.equal(r.o.askedUnanswered(), undefined);
+  r.o.push(r.line("can you start on monday", { asked: true }));
+  r.at(800);
+  assert.equal(r.o.askedUnanswered()?.trigger, "silence", "0.8 s after the question, not 2 s");
+  // the user answered first: no look
+  r.at(10_000);
+  r.o.push(r.line("is that ok", { asked: true }));
+  r.o.userSpoke();
+  assert.equal(r.o.askedUnanswered(), undefined);
 });
 
 test("observer: an asked line does not count as new words", () => {

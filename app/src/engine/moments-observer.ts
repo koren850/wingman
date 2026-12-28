@@ -159,6 +159,13 @@ export function topicChanged(): void {
   if (w) dispatch(w);
   arm();
 }
+/** The direct call ended and its reply was blocked, so the user has nothing: the second look does not wait for the 2 s of silence. */
+export function directBlocked(): void {
+  if (!v2Active() || st.call.shuttingDown) return;
+  const w = observer.askedUnanswered();
+  if (w) dispatch(w);
+  arm();
+}
 export function stopObserver() {
   clearTimeout(obsTimer);
   obsAc?.abort();

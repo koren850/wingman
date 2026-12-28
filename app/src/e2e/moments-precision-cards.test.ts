@@ -103,7 +103,7 @@ test("an over-long direct card is not retried: it is cut at a clause end, fit is
 });
 
 // ---------------------------------------------------------------- confidence chips
-test("CONF low is a chip and does not take the hero; a VALUE 1 card is a chip too; both keep their text", async () => {
+test("CONF low on a direct question takes the main place and keeps its mark; a VALUE 1 card is a chip; both keep their text", async () => {
   await e.reset();
   e.pm.reply({ role: "moment", lastLine: /which plan/i }, reply("ANS", "The business plan is the usual choice", 3, "me", ["LABEL: Plan choice"]), { ms: 300 });
   e.say("them", "Which plan would you pick for us?");
@@ -118,10 +118,10 @@ test("CONF low is a chip and does not take the hero; a VALUE 1 card is a chip to
   await e.vc.advance(2000);
   const low = e.screen().find((c) => /Frankfurt/.test(String(c.say)));
   assert.ok(low, JSON.stringify(e.screen()));
-  assert.ok(low.chip || low.dim, "a guess is a small chip (the live path marks it dim)");
-  assert.equal(low.conf, "low");
-  assert.notEqual(e.st.m.sched.hero?.id, low.id, "the chip did not become the hero");
-  assert.ok(events().some((x) => x.type === "moment.chip" && x.why === "low-confidence"));
+  assert.equal(low.placement, "hero", "somebody waits for the answer (ADR 94)");
+  assert.ok(!low.dim);
+  assert.equal(low.conf, "low", "the window writes Not sure on it");
+  assert.equal(e.st.m.sched.hero?.id, low.id);
   await e.vc.advance(70_000);
   e.pm.reply({ role: "moment", lastLine: /invoice address/i }, reply("ANS", "Use the address on the contract", 1, "me", ["LABEL: Invoice address"]), {
     ms: 300,
