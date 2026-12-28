@@ -30,7 +30,7 @@ import {
 import { askPast } from "./session/past.ts";
 import { lookup } from "./session/lookup.ts";
 import { loadSettings } from "./settings.ts";
-import { packDirs } from "./pack.ts";
+import { customModeId, packDirs } from "./pack.ts";
 import YAML from "yaml";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
@@ -54,7 +54,7 @@ export function readModes(dirs: string[] = packDirs()): { id: string; label: str
       return list
         .flatMap((m): { id: string; label: string }[] => {
           const o = m as { id?: unknown; label?: unknown };
-          const id = typeof o?.id === "string" && /^[A-Za-z0-9_-]{1,20}$/.test(o.id) ? o.id : "";
+          const id = typeof o?.id === "string" && /^[A-Za-z0-9_-]{1,24}$/.test(o.id) ? customModeId(o.id) : "";
           const label = str(o?.label, 40) || id;
           return id ? [{ id, label }] : [];
         })

@@ -1,0 +1,75 @@
+id: dev-consult-en
+split: dev
+lang: en
+type: consult
+variant: clean
+kind: consult
+user: Dan
+context: Notes for the call with my accountant, Odette Farrow. I run Paper Kite Studio, a small design studio, as a sole trader and want to register it as a company. Income last year: 74,000. Costs last year: 11,000. No employees, one freelancer, Milo, paid about 6,000 a year. I have 3 running client contracts in my own name. Odette's email says: registration 350, yearly accounts 1,400. Questions to ask: what happens to my client contracts; how do I pay myself; do I need a new bank account; what does it cost me per year; what about my laptop and camera.
+roster: Odette Farrow | them | accountant
+agenda: is a company right for the studio
+agenda: contracts, pay and bank account
+agenda: cost and next steps
+brief: Income last year 74,000, costs 11,000
+brief: No employees, one freelancer paid about 6,000 a year
+brief: 3 running client contracts in my own name
+brief: Email quote: registration 350, yearly accounts 1,400
+likely: What was your income last year?
+likely: Do you have employees?
+---
+them@Odette: Hello Dan. Sorry, I was just finding your file. How are you? ## quiet
+me: Good, thanks. A bit lost with all of this, to be honest. ## quiet
+them@Odette: That is normal, most people are. So you want to turn the studio into a company, yes?
+me: Yes. I think so. That is what I want to find out, really.
+them@Odette: Okay. Then I need the basics. What was your income last year, before costs? ## m: answer || 74,000 || direct || Income last year was 74,000 before costs. || Direct question; the figure is in the notes.
+me: Seventy-four thousand.
+them@Odette: And your costs, more or less? ## m: answer || 11,000 || direct || Costs were about 11,000 last year. || Direct question; the figure is in the notes.
+me: Around eleven thousand. Software, a desk, that kind of thing.
+them@Odette: Good. Anybody working for you? Employees, freelancers? ## m: answer || freelancer;6,000 || direct || No employees; one freelancer, paid about 6,000 a year. || Direct question; the answer is in the notes.
+me: Nobody employed. One freelancer, Milo, about six thousand a year.
+them@Odette: With your numbers it can make sense. You would pay yourself a small salary and the rest as dividends. ## m: fact || dividend || jargon || Dividends: company profit paid out to its owners, separate from salary. || Professional term used without an explanation.
+me: Right, I have heard that word a lot. Okay, let me write that down.
+.. 24
+them@Odette: Take your time. The main thing is that you keep good records from day one. ## m: prompt || records;how long || vague-advice || Ask which records exactly, and how long you must keep them. || Advice is too general to act on.
+me: Good records meaning what? And for how long?
+them@Odette: Every invoice, every receipt, and the bank statements. Six years is what I tell all my clients.
+them@Odette: And please, do not pay private things from the company, or you end up with a director's loan. ## m: fact || director's loan || jargon || Director's loan: money you take from the company beyond salary, dividends and expenses. || Professional term used without an explanation.
+me: Ha, so no groceries on the company card.
+them@Odette: Exactly, no groceries. ## mem: n:income last year=74,000 / n:costs last year=11,000 / f:Keep invoices, receipts and bank statements for six years
+.. 12
+them@Odette: Oh, hold on, somebody is at the door. One second. Okay, sorry, a parcel for the neighbours, again. ## quiet
+me: I am basically the post office in my building too. ## quiet
+them@Odette: They never pick them up, do they? ## quiet
+me: Never. I have had a lamp here since October. ## quiet
+.. 10
+them@Odette: Right, back to it. The registration itself is quick, one or two days once I have your papers.
+me: That is faster than I thought. What papers do you need?
+them@Odette: Your ID, an address for the company, and the name you want. I will send you a list. ## mem: c:Odette>send the list of papers / f:Registration takes one or two days
+them@Odette: Then everything new goes through the company from that date. ## m: prompt || contracts || planned-question || Ask what happens to your running client contracts, which are in your name. || Planned question; the topic just opened.
+me: And my client contracts? They are all in my own name now.
+them@Odette: Good point. How many are running at the moment? ## m: answer || 3 || direct || 3 client contracts are running, all in my own name. || Direct question; the number is in the notes.
+me: Three. All with small clients.
+them@Odette: Then each client signs a short novation letter, and the company takes your place. ## m: fact || novation || jargon || Novation: all sides agree that a new party takes over the contract. || Legal term used without an explanation.
+me: Okay, so they have to agree. I will talk to them. ## mem: c:Dan>talk to the three clients about moving the contracts
+.. 16
+them@Odette: Most clients do not mind. Now, my fee. The yearly accounts are 1,650. ## m: check || 1,400;1,650 || number-conflict || Odette's email said 1,400 for yearly accounts; now it is 1,650. || Fee differs from the quote in the notes.
+me: Hm, your email said fourteen hundred. Did something change?
+them@Odette: Did it? Let me look. Ah, yes, 1,650 includes payroll. Without payroll it is 1,400.
+me: And do I need payroll, if it is only me?
+them@Odette: For your own salary, yes, somebody has to run it. You can do it yourself, but it is a bit boring. ## m: prompt || payroll;month || vague-advice || Ask what running payroll yourself involves each month, before choosing. || Makes the choice between two fees concrete.
+me: What would I have to do each month, if I did it myself?
+them@Odette: One form a month, about fifteen minutes. Think about it and tell me later.
+.. 15
+me: Okay. When could we start, if I send you the papers this week?
+them@Odette: This week is fine. Then registration takes about ten working days. ## m: check || one or two days;ten || number-conflict || Earlier it was one or two days; now ten working days. Ask why. || Conflicts with an earlier statement in the call.
+me: Earlier you said one or two days, no?
+them@Odette: Sorry, yes. The registration is a day or two. The tax number takes the ten days.
+me: Ah, okay. So I wait with the first invoice until I have both. ## m: prompt || bank account || planned-question || Ask whether the company needs its own bank account before the first invoice. || Planned question not asked yet; it affects the first invoice.
+me: And the bank account, do I need a new one for that?
+them@Odette: Yes, a separate one in the company name. Open it as soon as you have the registration paper.
+.. 12
+them@Odette: I think we covered the main things. Anything else on your side? ## m: prompt || laptop;camera || planned-question || Still open from your notes: what happens with your laptop and camera? || Last planned question before the call ends.
+me: Yes, my laptop and camera. Do they stay mine or do they move to the company?
+them@Odette: You can sell them to the company at a fair price. Send me the receipts and I will look.
+me: Great. I will send the receipts with the papers. Thank you, Odette. ## mem: c:Dan>send the receipts for the laptop and camera / n:yearly accounts=1,650 with payroll, 1,400 without
+them@Odette: You are welcome. Bye, Dan. ## chk: receipts;1,650;list of papers;74,000 ## ask: What does Odette charge for the yearly accounts? || 1,650 with payroll, or 1,400 without payroll.

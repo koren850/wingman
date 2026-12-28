@@ -228,7 +228,7 @@ test("frame.ts: no model call, no module-level kind, the kind list lives in sess
   const names = Object.keys(frameModule);
   for (const gone of ["runFrame", "frameSystem", "frameUserMessage", "resetTrackedKind", "KINDS"])
     assert.ok(!names.includes(gone), `${gone} is gone from frame.ts`);
-  assert.deepEqual([...KINDS], ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"]);
+  assert.deepEqual([...KINDS], createRequire(import.meta.url)("../shared/callkinds.js").KINDS, "the windows and the engine know the same kinds");
   for (const k of KINDS) assert.ok(kindLabel(k, "en") && kindLabel(k, "he"), k);
   // the agency check takes the kind from its caller: the same text, two kinds, two answers, in either order (no state carried between calls)
   const q = "how many sites do you host";

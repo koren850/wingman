@@ -84,7 +84,6 @@ const LEGACY: Record<string, number> = {
   "selfcheck.ts": 2,
   "session/ask.ts": 1,
   "session/patch.ts": 4,
-  "session/prompt.ts": 1,
   "session/render.ts": 2,
   "session/types.ts": 2,
   "session/useredit.ts": 2,

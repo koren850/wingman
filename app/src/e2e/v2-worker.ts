@@ -38,11 +38,17 @@ async function main() {
   // scripted fake, which the real provider cannot serve: those calls were neither recorded nor found again (in a recorded run: 126 of 984 calls missing on replay).
   const recorded = !!(opts.record || opts.replay);
   let brief: string | undefined;
+  const chosen = g.callKind ? [`Call kind: ${g.callKind}`] : []; // what the user picked in the plan; it is part of the meeting, with or without notes
   if (opts.prep) delete process.env.WINGMAN_EXAMPLE_PACK; // the example pack is about another business
-  if (opts.prep === "notes" || opts.prep === "wrong-notes") {
-    const from = opts.prep === "notes" ? g : loadSplit("dev").find((x) => x.lang === g.lang && x.type !== g.type && x.context && x.context !== g.context);
+  if (opts.prep === "notes" || opts.prep === "wrong-notes" || chosen.length) {
+    const from =
+      !opts.prep || opts.prep === "none"
+        ? undefined
+        : opts.prep === "notes"
+          ? g
+          : loadSplit("dev").find((x) => x.lang === g.lang && x.type !== g.type && x.context && x.context !== g.context);
     brief = join(mkdtempSync(join(tmpdir(), "wingman-prep-")), "plan.yaml");
-    writeFileSync(brief, JSON.stringify({ title: "Prepared", notes: [from?.context ?? ""] })); // JSON is YAML
+    writeFileSync(brief, JSON.stringify({ title: "Prepared", notes: [...chosen, ...(from ? [from.context ?? ""] : [])] })); // JSON is YAML
   }
   const e = await setupEngine(
     {

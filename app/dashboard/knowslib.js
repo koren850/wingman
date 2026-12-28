@@ -13,10 +13,10 @@
     live: ["soFar", "past", "decisions", "open", "promises", "mustCover"],
   };
   const MAX_TEXT = 200;
-  /** The call kinds the engine knows (src/session/memory.ts MemoryKind). Anything else shows as nothing, never as a guess. */
-  const KINDS = ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"];
+  /** The call kinds the engine knows (shared/callkinds.js). Anything else shows as nothing, never as a guess. */
+  const { KINDS } = typeof require === "function" ? require("../shared/callkinds.js") : root.WingmanKinds;
   /** A built-in kind, or the id of a custom mode (letters, digits, dash, underscore; the call mode picker lists those). */
-  const kindOk = (k) => typeof k === "string" && (KINDS.includes(k) || /^[A-Za-z0-9_-]{1,20}$/.test(k));
+  const kindOk = (k) => typeof k === "string" && (KINDS.includes(k) || /^[A-Za-z0-9_-]{1,24}$/.test(k));
   /** The kind of a model, or "" when it has none or an unknown one. Read only: the person cannot change it here yet. */
   const kindOf = (model) => (model && kindOk(model.kind) ? model.kind : "");
   const clean = (t) =>

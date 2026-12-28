@@ -104,6 +104,8 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [96](#adr-96-a-card-quotes-the-users-own-line-behind-it-and-never-says-not-in-your-notes) | A card quotes the user's own line behind it, and never says "not in your notes" |
 | [97](#adr-97-a-card-must-add-something-to-the-call-and-leaves-when-the-user-has-said-it) | A card must add something to the call, and leaves when the user has said it |
 | [98](#adr-98-a-card-must-change-the-next-ten-seconds) | A card must change the next ten seconds |
+| [100](#adr-100-two-waits-before-a-card-are-shorter) | Two waits before a card are shorter |
+| [110](#adr-110-more-kinds-of-call-and-limits-for-hiring) | More kinds of call, and limits for hiring |
 
 ---
 
@@ -1531,3 +1533,31 @@ Date: 2026-12-26
 **Alternatives.** Filter empty lines in code (that needs word lists per language). Keep the order to always answer (it made the 55 empty cards).
 
 **Consequences.** The static rules grow by about 190 estimated tokens (cached). The recording no longer matches these prompts, so its numbers say nothing about them. In a trial of 60 recorded situations a small model answered with the old and the new rules in the same setup (15 situations per session, not the app's own calls), and a second model judged the replies without knowing which was which: 40 good with the old rules, 50 with the new. Empty or needless cards went from 19 to 7, wrong ones from 0 to 3. A new recording must confirm it. More direct questions may get no card, which lowers the count of answered questions while the answered ones should get better.
+
+## ADR 100: Two waits before a card are shorter
+
+Date: 2026-12-26
+
+**Context.** In the recording of 26 Dec (32 invented meetings, real AI) the first card to a direct question came 1.0 s after the final text in the middle case and 3.4 s in the slow cases (p95). The model was not the slow part: its first words came after 0.8 s (p95 1.4 s) and the line to say 0.2 s later. The slow cards waited in Wingman. A request without a "?" in a busy minute waited 2.5 s before it could use one of the calls kept for important triggers. When a reply was blocked by the guards, the second look came only after 2 s of silence, and only when the rest of the blocked reply had been read.
+
+**Decision.** A waiting line may use the reserved calls after 1 s (was 2.5 s). A reply that the guards or the language check block starts the second look at once. The cap of 6 observer calls a minute stays.
+
+**Why.** Both waits protected nothing at that moment: the calls were free, and the user had an empty screen.
+
+**Alternatives.** Send a request without a "?" to the fast path by its words (rejected in ADR 56). A second model call when the first one is slow: simulated on the recorded times it costs 6 percent more calls and does not move the p95. A shorter prompt: the first words come after 0.8 s with about half of the prompt read from the cache, so little is left to win there.
+
+**Consequences.** The same recording replayed with the changes of ADR 94 in both runs: p95 3.6 to 2.2 s, p90 2.2 to 2.0 s, the middle case stays 1.0 s, 46 of 56 questions with a card in both, the same 74 cards an hour, 2 more model calls in 1223. A few second looks now run before a memory update, so the recording has no exact reply for them; there the replay used the recorded reply to the same line. All times start at the final text. The speech service needs about 0.8 s more after the end of speech ([ADR 77](#adr-77-speed-shorter-speech-to-text-backstops-a-model-warm-up-and-early-start-stays-off-measured)), so the goal of 1.5 s after the question is not reached yet; that part is the next one to shorten.
+
+## ADR 110: More kinds of call, and limits for hiring
+
+Date: 2026-12-26
+
+**Context.** Wingman knew eight kinds of call. A status meeting with a client, a presentation, a one-to-one and a hiring interview had no kind of their own, so they got the rules of a client or a team call. The same call-specific texts were kept in four places. A user could not choose the kind while preparing a meeting.
+
+**Decision.** (1) New kinds: `project`, `present`, `one2one` and `hiring`. `personal` now means a private call. (2) One list (`app/shared/callkinds.js`) holds the kinds, the summary headings, the suggested points and which kinds get a follow-up email. The engine and the windows read it. (3) The meeting form has a kind. What the user chooses wins over every guess, also in Prepare. (4) `hiring` and `interview` are set only by the user, never by the model. (5) In a hiring call the user is the interviewer. The rules tell the model not to score, rank or judge the candidate, not to say who to hire, and not to raise age, family, health, religion or origin. The summary follows the same rules, and there is no follow-up email. (6) A custom mode whose id is now a built-in kind is kept as `my-<id>`.
+
+**Why.** What helps depends on the meeting: a missing owner matters in a status meeting, and a card about it in a private call is noise. A wrong guess of `hiring` would change what is written about a person, so a person must choose it.
+
+**Alternatives.** One general set of rules for every call (too vague for a small model). Custom modes only (most people never write one). Leaving hiring out: people hold these calls anyway, and the rules of a client call have no limits on what is said about a candidate.
+
+**Consequences.** This does not change [ADR 35](#adr-35-scope-no-real-job-interviews-or-exams): Wingman is not for a candidate in a real interview or exam. The hiring limits are instructions to a model. No code check enforces them. Ten dev meetings cover the new kinds, consult included, with scripted replies. That proves the plumbing, not that the real model writes good cards for these kinds: that needs a recording. The dev set is larger, so a recording of it costs more.

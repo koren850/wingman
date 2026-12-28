@@ -24,9 +24,10 @@ import { parseFrame, missedMust, frameText, isAgencyKind, type Frame, type Kind 
 import { errText, eventError } from "./errtext.ts";
 import { ht, type UiLang } from "./htext.ts";
 import { callLanguage, type CallLang } from "./calllang.ts";
+import { modeSummaryShape } from "./moments/modes.ts";
 import { CAPS } from "./session/caps.ts";
 import { loadMemory } from "./session/store.ts";
-import type { SessionMemory } from "./session/types.ts";
+import { knownKind, type SessionMemory } from "./session/types.ts";
 import { coachingForCall, type Coaching } from "./session/coaching.ts";
 
 // System prompt for the summary call. Product behaviour: the no-prices/no-dates/no-promises rules are enforced again in code by guardEmail().
@@ -61,13 +62,21 @@ export type NextStep = { who: string; what: string; when?: string };
 
 /** Extra instructions per call kind. Client and support calls keep the original prompt unchanged. */
 export function kindGuidance(kind: Kind | undefined): string {
-  if (!kind || isAgencyKind(kind)) return "";
+  if (!kind || kind === "client" || kind === "support") return "";
+  // these may well be about the user's own customer, so only the shape changes
+  if (kind === "project")
+    return `\n\nCALL KIND: a project meeting. Adapt: "summary" = where the project stands: what is done, what is late, what changed; "decisions" = what was decided, scope changes included; "nextSteps" = action items with each OWNER'S NAME in "who"; "openQuestions" = risks, and tasks that were left without an owner or a date. followUpEmail = a short recap to everyone with the action items and owners.`;
+  if (kind === "present")
+    return `\n\nCALL KIND: ${userName()} gave a presentation or a demo. Adapt: "summary" = what was shown and how the audience responded, as said; "openQuestions" = questions of the audience that were not answered. followUpEmail = a short thank-you that answers nothing new and lists what will be sent or answered later.`;
   const u = userName();
   const head = `\n\nCALL KIND: this was NOT a call with ${u}'s own client (kind: ${kind}). The other side is labelled in the transcript by name or "הצד השני". Where the rules above say "the client", read "the other side". In nextSteps use "who": "${ME_LABEL}" or the person's name (from ${u}'s notes first) or role, never "לקוח".`;
   const by: Record<string, string> = {
     vendor: ` Adapt: "summary" = what the supplier offered and on which terms (as said), "decisions" = what was agreed, "openQuestions" = what the supplier did not answer or ${u} still has to ask or compare. followUpEmail = a short email from ${u} to the supplier that thanks them, confirms what was understood and asks the open questions.`,
     team: ` Adapt: "summary" = what was discussed, "decisions" = what the team decided, "nextSteps" = action items with each OWNER'S NAME in "who" and the "what", "openQuestions" = blockers and undecided points. followUpEmail = a short recap message to the team with the action items and owners.`,
     consult: ` Adapt: "summary" = the advice and the key points, in order; "decisions" = what ${u} decided to do; "openQuestions" = what must still be checked with the professional or verified elsewhere; nextSteps = what ${u} (or the advisor) will do. followUpEmail = a short thank-you email from ${u} to the advisor confirming the points and any documents to send.`,
+    one2one: ` Adapt: "summary" = the topics, in a neutral tone; "nextSteps" = what each of the two promised; "openQuestions" = what to come back to next time. Never describe anyone's mood, motivation or performance. Leave health and family matters out. followUpEmail = a short friendly note with what each one promised.`,
+    hiring: ` Adapt: ${u} interviewed a job candidate. "summary" = what the candidate said about their experience, by topic, with their examples; "nextSteps" = only what was promised about the process; "openQuestions" = planned questions that were not asked or not answered. Report what was said. Never rate, rank or recommend, and never judge personality or "fit". Leave out anything about age, family, pregnancy, health, religion, origin, military service, politics or sexual orientation, even if the candidate said it. followUpEmail = "" (an empty string).`,
+    interview: ` Adapt: this was PRACTICE for a job interview and ${u} was the candidate. "summary" = which questions came up and how each answer went: what was clear, what was missing (an example, a result, a direct answer); "decisions" = [] unless something was decided; "nextSteps" = at most 3 things for ${u} to practise; "openQuestions" = questions worth answering again. Be specific and kind, and use only what was said. followUpEmail = "" (an empty string).`,
     personal: ` Adapt: keep it short and human. "summary" 1 to 3 lines, no decisions unless real ones were made. nextSteps only if someone promised something. followUpEmail = "" (an empty string): no email is needed.`,
     other: ` Adapt: summarise what was actually discussed; use nextSteps and openQuestions only for what was really said. followUpEmail = "" if an email would not make sense.`,
   };
@@ -154,8 +163,11 @@ export function parseSummary(input: unknown, ctx: { frame?: Frame } = {}): Field
         when = str(n?.when, 80);
       if (!what) return [];
       const whoRaw = str(n?.who, 40);
-      let who: NextStep["who"] =
-        /^(לקוח|client|them)$/i.test(whoRaw) || /לקוח|client/i.test(whoRaw) ? "לקוח" : !whoRaw || isMeLabel(whoRaw) ? ME_LABEL : whoRaw;
+      let who: NextStep["who"] = /^(?:the\s+)?(?:client|customer|them)$|^ה?לקוח(?:ה|ות)?$/i.test(whoRaw)
+        ? "לקוח"
+        : !whoRaw || isMeLabel(whoRaw)
+          ? ME_LABEL
+          : whoRaw;
       if (offClient && who === "לקוח") who = otherName(ctx.frame!); // not the user's customer: never "לקוח"
       return [{ who, what, ...(when ? { when } : {}) }];
     })
@@ -357,6 +369,7 @@ export async function runSummary(o: RunOpts): Promise<RunResult> {
     // usage.jsonl role "call-summary": the role name "summary" there is already the end-of-call totals row.
     o.write("usage", { role: "call-summary", model, usage: r.usage, usd: c.usd });
     r.fields.followUpEmail = fixGreeting(r.fields.followUpEmail, o.data.lines.map((l) => l.text).join("\n"), o.data.contextNotes);
+    if (!modeSummaryShape(o.data.frame?.kind).followUp) r.fields.followUpEmail = ""; // the model may write one anyway
     const g = guardEmail(r.fields.followUpEmail, o.data.contextNotes.join("\n"), lang);
     // Must-cover checklist items nobody got to become open questions (the follow-up should ask them).
     const missed = missedMust(o.data.frame)
@@ -439,10 +452,10 @@ const readRows = (dir: string, f: string): Row[] => {
 /** What the call memory knows, in the shape the summary reads: the kind, the topic, the other people and the must-cover list. Undefined while the
  *  kind is only unknown and nothing has to be covered. */
 export function frameFromMemory(mem: SessionMemory): Frame | undefined {
-  const kind = mem.kind === "interview" ? "other" : mem.kind;
-  if (kind === "other" && !mem.kindLocked && !mem.mustCover.length) return undefined;
+  const kind = knownKind(mem);
+  if (!kind && !mem.mustCover.length) return undefined;
   return {
-    kind,
+    kind: kind ?? "client", // nobody said what kind of call it is: the neutral wording, which is the one for a customer (kindGuidance)
     topic: mem.topic.now,
     goal: "",
     people: mem.roster.filter((p) => p.side === "them").map((p) => ({ who: p.name, role: p.role ?? "" })),

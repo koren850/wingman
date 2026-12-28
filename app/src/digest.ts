@@ -25,7 +25,7 @@ import type { generateText } from "ai";
 export const DIGEST_MARK = "You prepare a pre-meeting brief";
 export const DIGEST_INSTRUCTIONS = `${DIGEST_MARK} for a live meeting assistant. The user pasted notes, an agenda, an email or files about a meeting that has not happened yet. They are in <trigger>. A mark "¶" in them stands for a line break; "[file: name]" starts a file.
 Answer with ONE JSON object and nothing else, with these keys:
-- "kind": one of client, support, vendor, team, consult, personal, interview, other.
+- "kind": one of client (selling to or advising a customer), support (a customer has a problem), vendor (the user buys), project (status or kickoff of a project), present (the user presents or gives a demo), team (a team meeting), one2one (the user and their manager, report or mentee), hiring (the user interviews a candidate), consult (the user asks a professional), personal (friends or family), interview (the user is the candidate), other.
 - "roster": up to 12 people on the call: {"name", "side": "me" or "them", "role"}. Only people named in the text. "me" is the user.
 - "agenda": up to 10 short items the user wants to cover.
 - "facts": up to 20 facts worth knowing during the call: {"text": one short sentence, "source": the line of the text it comes from, copied word for word}.
@@ -141,12 +141,7 @@ const str = (v: unknown, max: number) => cleanText(v, max);
  * Model text -> digest, or undefined when it is not usable. Every list is capped and every string cleaned. `haystack` is the squashed input:
  * a fact needs a source line that really is in it. Returns how many facts were dropped for that.
  */
-export function parseDigest(
-  text: string,
-  haystack: string,
-  fallbackKind?: MemoryKind,
-  own: string = haystack,
-): { digest: Digest; dropped: number } | undefined {
+export function parseDigest(text: string, haystack: string, userKind?: MemoryKind, own: string = haystack): { digest: Digest; dropped: number } | undefined {
   const a = text.indexOf("{"),
     b = text.lastIndexOf("}");
   if (a < 0 || b <= a) return undefined;
@@ -160,7 +155,7 @@ export function parseDigest(
   const r = o as Record<string, unknown>;
   const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
   const d = emptyDigest();
-  const kind = typeof r.kind === "string" && (KINDS as readonly string[]).includes(r.kind) ? (r.kind as MemoryKind) : fallbackKind;
+  const kind = userKind ?? (typeof r.kind === "string" && (KINDS as readonly string[]).includes(r.kind) ? (r.kind as MemoryKind) : undefined);
   if (kind) d.kind = kind;
   for (const p of list(r.roster).slice(0, 12)) {
     const x = (p && typeof p === "object" ? p : { name: p }) as Record<string, unknown>;
@@ -249,7 +244,7 @@ export async function runDigest(input: DigestInput, env: DigestEnv): Promise<Dig
         .map((p) => p.text)
         .join(" "),
     );
-    const p = parseDigest(String(r.out.text ?? ""), hay, input.kind, own);
+    const p = parseDigest(String(r.out.text ?? ""), hay, input.kind, own); // the kind the user chose wins over the model's
     if (!p) return raw("garbage", { usage, record: ctx.record });
     const digest: Digest = { ...p.digest, chunks: rawChunks(parts) };
     return {
