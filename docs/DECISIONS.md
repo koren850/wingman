@@ -913,6 +913,8 @@ Date: 2026-11-09
 
 Date: 2026-11-09
 
+Superseded in part by [ADR 94](#adr-94-an-unsure-answer-to-a-direct-question-takes-the-main-place): an unsure answer to a direct question now takes the main place.
+
 **Context.** Even with scripted replies about one card in three was noise: precision 0.68 to 0.70, 7.6 percent duplicates, 93 cards an hour. A tool that must not distract loses trust faster from noise than from a missed card.
 
 **Decision.** (1) The moment reply has two more lines: `CONF: high | low` and `ABOUT` (at most 8 words). A `low` confidence or a VALUE of 1 is shown as a chip and never takes the hero seat. A Check card keeps its exemption from the per-minute cap. (2) `LABEL` is always asked for. If it is missing, the label is the bank card title, then the memory topic, then nothing. The first words of the line are never a label. (3) Fact cards carry the value itself. (4) The same words again inside 20 seconds are a repeat. (5) A "fewer like this" rating raises that kind's bar at once for the rest of the call. (6) `learn.json` keeps counts per kind: only after at least 3 negative ratings on at least 2 different calls does the bar rise by 1 (never more), and it falls back after 5 calls without a negative. It stores counts, no text, with mode 600, and a corrupt file starts empty. It never goes below the mode's own bar.
@@ -1442,3 +1444,22 @@ Date: 2026-12-26
 **Alternatives.** Go back to reminders at any time in the call (7 useful cards for 45 useless ones). Ask the model again whether an item is still open (one more call for each card, and nobody waits for it).
 
 **Consequences.** Replayed on that recording with the v0.0.1 code, 84 cards become 79, precision goes from 19.0 to 20.3 percent, recall stays 5.5 percent, and no useful card is lost. Open questions and promises are still under **Context**, in the summary and in the follow-up draft. A promise that was really forgotten gets no card in the call.
+
+## ADR 94: An unsure answer to a direct question takes the main place
+
+Date: 2026-12-26
+
+**Context.** In the recording of 32 invented dev meetings (26 December 2026, real AI, each meeting with its own notes) the AI replied to all 56 direct questions, and 9 replies became the main answer. 27 were a small chip, mostly because the AI marked them as unsure; 11 were blocked by the guard, some only for a word such as "this year"; 9 stood in the main place as a suggestion ("Ask: ..."). The mark says little about quality: the model judge called 50 percent of the unsure replies to questions useful, and 60 percent of the cards in the main place.
+
+**Decision.**
+- An unsure ANS or REPLY to a direct question takes the main place and is marked **Not sure**. It stays a chip when a card for the same question is already up, and when its VALUE is 1.
+- A REPLY to a direct question is an answer card.
+- The guard lets a day or period pass when the question named it and that part of the line commits to nothing: the speaker does not know, asks back for a detail, or tells about the past in the running period. Prices, promises and numbers are checked as before.
+- The evaluation counts guard breaches as the app checks them: lines to say, against the notes and the user's own words.
+
+**Why.** Somebody waits for the user to answer. A marked guess can be read and refused; a chip is not opened in time.
+
+**Alternatives.** Keep unsure answers as chips (the user sees nothing in the main place for half of the questions). Drop every unsure chip of the observer (most of the suggested replies among them were useful). Drop the small fact cards nobody asked for (tried: about 4 fewer cards an hour, but in the scripted meetings the share of wanted facts that is shown fell from 84 to 28 percent).
+
+**Consequences.** Replayed on that recording, 73 more unsure answers reach the main place: the judge called 35 useful and 38 not. Right answers on the main card within 2.5 seconds go from 7 to 16 of 56 (method 3), and main cards outside the labelled questions from 22 to 34 an hour (the limit is 40). The numbers come from the set the rules were made on, so a new recording and real calls must confirm them. The slowest answers, to questions without a question mark, are as slow as before.
+

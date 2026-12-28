@@ -242,6 +242,17 @@ test("scheduler: a low-confidence card is a chip and never takes the hero", () =
   assert.equal(d.replaces, undefined);
 });
 
+test("scheduler: an unsure answer to a direct question is shown, unless a card for that question is already up", () => {
+  const s = newSchedulerState(1000);
+  const m = (o: Partial<ScheduledMoment>) => decide(M({ conf: "low", source: "direct", ...o }), s);
+  assert.equal(m({}).reason, "unsure-answer");
+  assert.equal(m({ tag: "REPLY" }).action, "show");
+  assert.equal(m({ answered: true }).action, "chip");
+  assert.equal(m({ source: "observer" }).action, "chip", "nobody asked the user");
+  assert.equal(m({ tag: "PROMPT" }).action, "chip");
+  assert.equal(m({ value: 1 }).action, "chip");
+});
+
 test("scheduler: VALUE 1 is a chip even when a mode or the setting lets it through the minimum", () => {
   const cfg = { ...DEFAULT_SCHEDULER, minValue: { default: 1 } };
   const d = decide(M({ value: 1 }), newSchedulerState(), cfg);
