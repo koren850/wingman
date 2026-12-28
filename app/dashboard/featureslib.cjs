@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const Trust = require("./trustlib.js");
 
-const KINDS = ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"];
+const { KINDS } = require("../shared/callkinds.js");
 const ID_RE = /^[0-9A-Za-z_-]{8,40}$/;
 const HELD_FILE = "heldback.json";
 const MAX_BYTES = 64 * 1024;
@@ -18,7 +18,7 @@ const MAX_BYTES = 64 * 1024;
 function modeArg(kind, custom) {
   if (typeof kind !== "string") return null;
   if (kind === "auto" || KINDS.includes(kind)) return kind;
-  return (Array.isArray(custom) ? custom : []).some((m) => m && m.id === kind) && /^[A-Za-z0-9_-]{1,20}$/.test(kind) ? kind : null;
+  return (Array.isArray(custom) ? custom : []).some((m) => m && m.id === kind) && /^[A-Za-z0-9_-]{1,24}$/.test(kind) ? kind : null;
 }
 
 /** Sends the mode to the running call through the controller (control socket command "mode"). The engine refuses a model change when the kind is locked; the user's choice always wins. */

@@ -1,6 +1,7 @@
 // The golden meeting file  as a zod schema, plus the plain type. Used by the loader, the builder and the tests.
 // Extensions over the plan (all optional): `scripted` on the file, `tags` and `direct` on a moment, `q` on an ask script entry.
 import { z } from "zod";
+import { KINDS as CALL_KINDS } from "../src/session/types.ts";
 
 export const KINDS = ["answer", "prompt", "check", "fact"] as const;
 /** The eight core meeting types: each has three meetings (EN, HE and one held-out). Counts in src/golden.test.ts are about these. */
@@ -8,6 +9,8 @@ export const TYPES = ["sales", "pricing", "support", "vendor", "standup", "one2o
 /** Extra types of the r2 corpus. "noq": the card must show for a line with no "?" and no question word. The others are variety: a long talk by one
  *  person, people talking over each other, three speakers, speech-to-text errors, and a meeting where the right behaviour is silence. */
 export const EXTRA_TYPES = ["noq", "monologue", "crosstalk", "threeway", "asr", "silence"] as const;
+/** Types for the kinds of call added after the first corpus. Each has an English and a Hebrew dev meeting, and is played with its `callKind` chosen. */
+export const KIND_TYPES = ["one2one-lead", "project", "present", "hiring", "consult"] as const;
 export const SPLITS = ["dev", "test", "test-b", "test-c"] as const;
 export type Split = (typeof SPLITS)[number];
 /** Splits that are held out: they load only with { final: true } and only when their lock file matches. test-c also needs { ship: true }. */
@@ -53,10 +56,12 @@ export const GoldenSchema = z
     id: z.string().regex(/^(dev|test)-[a-z0-9-]+$/),
     split: z.enum(SPLITS),
     lang: z.enum(["en", "he", "mixed"]),
-    type: z.enum([...TYPES, ...EXTRA_TYPES]),
+    type: z.enum([...TYPES, ...EXTRA_TYPES, ...KIND_TYPES]),
     variant: z.enum(["clean", "noisy"]),
     scripted: z.boolean().optional(),
     context: z.string().optional(),
+    /** The kind of call the user chose in the plan. Absent: the engine starts on Auto, as in every meeting of the first corpus. */
+    callKind: z.enum(CALL_KINDS).optional(),
     profile: z.object({ userName: z.string(), aliases: z.array(z.string()).optional() }).optional(),
     lines: z.array(Line).min(10),
     moments: z.array(Moment),

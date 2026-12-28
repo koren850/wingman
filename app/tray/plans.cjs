@@ -92,7 +92,7 @@ function createPlanStore(o) {
         title: clean(j.title, LIMITS.title),
         who: clean(j.who, LIMITS.who),
         goal: clean(j.goal, LIMITS.goal),
-        kind: clean(j.kind, 20),
+        kind: clean(j.kind, 24),
         topic: clean(j.topic, LIMITS.topic),
         notes: items(j.notes),
         mustCover: items(j.mustCover),
@@ -202,7 +202,7 @@ function createPlanStore(o) {
         title: brief ? "" : "Imported background files",
         who: clean(brief && brief.who, LIMITS.who),
         goal: clean(brief && brief.goal, LIMITS.goal),
-        kind: clean(kind, 20),
+        kind: clean(kind, 24),
         topic: clean(topic, LIMITS.topic),
         notes,
         mustCover: items(brief && brief.mustCover),
@@ -367,7 +367,7 @@ function createPlanStore(o) {
     if (f.who !== undefined) out.who = clean(f.who, LIMITS.who);
     if (f.goal !== undefined) out.goal = clean(f.goal, LIMITS.goal);
     if (f.topic !== undefined) out.topic = clean(f.topic, LIMITS.topic);
-    if (f.kind !== undefined) out.kind = clean(f.kind, 20);
+    if (f.kind !== undefined) out.kind = clean(f.kind, 24);
     if (f.notes !== undefined) out.notes = items(f.notes);
     if (f.mustCover !== undefined) out.mustCover = items(f.mustCover);
     if (f.at !== undefined) out.at = typeof f.at === "number" ? (f.at > 0 ? Math.round(f.at) : 0) : P.parseAt(f.at, now());

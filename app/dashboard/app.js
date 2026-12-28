@@ -1281,6 +1281,10 @@ function tFollowup(pane, d) {
       typeof afterMemory === "function" ? afterMemory(d) : null, // the open loops and a draft from the call notes, even when no summary was written
     );
   } else {
+    // the headings fit the kind of call: "Blockers" for a team, "Ticket facts" for support (shared/callkinds.js)
+    const kind = (d.callFrame && d.callFrame.frame.kind) || (d.memory && d.memory.kind) || "";
+    const heads = WingmanKinds.headings(kind);
+    const head = (k, lang = WingmanI18n.lang) => heads[k][lang === "he" ? "he" : "en"];
     const list = (items) =>
       h(
         "ul",
@@ -1330,13 +1334,13 @@ function tFollowup(pane, d) {
     const phN = (email.match(/\[(?:להשלים|fill in)[^\]\n]*\]/g) || []).length || s.guardReplaced || 0;
     const summaryText = () =>
       [
-        ["fu.summary", s.summary.join("\n")],
-        ["fu.decisions", s.decisions.map((x) => "- " + x).join("\n")],
-        ["fu.nextSteps", stepsText()],
-        ["fu.open", s.openQuestions.map((x) => "- " + x).join("\n")],
+        ["summary", s.summary.join("\n")],
+        ["decisions", s.decisions.map((x) => "- " + x).join("\n")],
+        ["nextSteps", stepsText()],
+        ["openQuestions", s.openQuestions.map((x) => "- " + x).join("\n")],
       ]
         .filter(([, body]) => body)
-        .map(([key, body]) => WingmanI18n.t(callLang, key) + ":\n" + body)
+        .map(([key, body]) => head(key, callLang) + ":\n" + body)
         .join("\n\n");
     const todo = allCards(d)
       .filter((c) => rateable(c) && !d.tags[c.id])
@@ -1365,6 +1369,7 @@ function tFollowup(pane, d) {
         { class: "postcall" },
         email ? copyBtn(T("fu.copyEmail"), () => email, { cls: "primary lg", what: T("cv.email") }) : null,
         copyBtn(T("fu.copySummary"), summaryText, { cls: "lg", what: T("cv.summaryWhat") }),
+        !d.callFrame && WingmanKinds.isKind(kind) ? chip(T("kind." + kind), "info", { dot: true }) : null,
       ),
       h(
         "div",
@@ -1372,21 +1377,21 @@ function tFollowup(pane, d) {
         h(
           "div",
           { class: "fu-main" },
-          sec(T("fu.summary"), s.summary.length ? list(s.summary) : none(T("fu.none"))),
-          sec(T("fu.decisions"), s.decisions.length ? list(s.decisions) : none(T("fu.noDecisions")), s.decisions.length || null),
+          sec(head("summary"), s.summary.length ? list(s.summary) : none(T("fu.none"))),
+          sec(head("decisions"), s.decisions.length ? list(s.decisions) : none(T("fu.noDecisions")), s.decisions.length || null),
           h(
             "section",
             {},
             h(
               "div",
               { class: "rowh" },
-              h("h2", {}, T("fu.nextSteps"), s.nextSteps.length ? progress : null),
+              h("h2", {}, head("nextSteps"), s.nextSteps.length ? progress : null),
               h("span", { class: "grow" }),
               s.nextSteps.length ? copyBtn(T("fu.copySteps"), stepsText, { cls: "ghost sm", what: T("cv.nextStepsWhat") }) : null,
             ),
             s.nextSteps.length ? stepsUl : none(T("fu.noSteps")),
           ),
-          sec(T("fu.open"), s.openQuestions.length ? list(s.openQuestions) : none(T("fu.noOpen")), s.openQuestions.length || null),
+          sec(head("openQuestions"), s.openQuestions.length ? list(s.openQuestions) : none(T("fu.noOpen")), s.openQuestions.length || null),
           frameSection(d),
           typeof afterMemory === "function" ? afterMemory(d) : null, // the notes behind it, after what the user came for
           capturesSection(d),
@@ -1418,16 +1423,6 @@ function tFollowup(pane, d) {
   if (cs || fs) box.append(h("div", { class: "fu-main", style: false }, fs, cs));
 }
 /** What the call turned out to be about, and how much of its checklist was covered (6/8, with the missed items). */
-const KIND_EN = {
-  client: "Client",
-  support: "Support",
-  vendor: "Vendor",
-  team: "Team",
-  consult: "Consult",
-  personal: "Personal",
-  interview: "Interview",
-  other: "Other",
-};
 function frameSection(d) {
   const cf = d.callFrame;
   if (!cf) return null;
@@ -1447,7 +1442,7 @@ function frameSection(d) {
     h(
       "div",
       { class: "fr-line" },
-      chip(T("kind." + (f.kind in KIND_EN ? f.kind : "other")), "info", { dot: true }),
+      chip(T("kind." + (WingmanKinds.isKind(f.kind) ? f.kind : "other")), "info", { dot: true }),
       h("span", { class: "fr-topic", dir: dirOf(topic), lang: langOf(topic) }, rich(topic)),
     ),
     f.goal ? h("div", { class: "fr-goal muted", dir: dirOf(f.goal), lang: langOf(f.goal) }, rich(f.goal)) : null,

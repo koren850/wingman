@@ -31,7 +31,7 @@ COMMANDS
                                --offline: no audio, no network, no cost.
   plan list                    The prepared meetings, soonest first (id, time, checklist and file counts). --json: {"plans":[{id,name,title,who,goal,kind,topic,notes,mustCover,at,atText,attachments,expiresInMin}]}
   plan show [id]               One meeting in full. Without an id: the only meeting, or the list when there are several.
-  plan new|set [--id <id>] [--title ..] [--at "2026-11-03 14:30"|none] [--who ..] [--goal ..] [--kind client|support|vendor|team|consult|personal|other|interview] [--topic ..]
+  plan new|set [--id <id>] [--title ..] [--at "2026-11-03 14:30"|none] [--who ..] [--goal ..] [--kind client|support|vendor|project|present|team|one2one|hiring|consult|personal|other|interview] [--topic ..]
                [--note ..]... [--add-note ..]... [--must ..]... [--add-must ..]... [--fresh]
                                new = a new meeting. set --id <id> = edit that one (fields you leave out are kept; --fresh starts its fields over).
                                set without --id and without --new: makes the first meeting, edits the only one, and with several it REFUSES (exit 2): name one with --id.

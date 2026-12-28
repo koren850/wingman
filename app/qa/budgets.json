@@ -4,53 +4,53 @@
   "scripted": {
     "basis": "scripted",
     "source": "scripted replies, policy fake, dev",
-    "hours": 3.792468,
-    "perHour": 0.031054,
+    "hours": 4.862428,
+    "perHour": 0.038253,
     "roles": {
       "ask": {
-        "calls": 14,
-        "usdPerCall": 0.00035,
-        "usdPerHour": 0.001292
+        "calls": 24,
+        "usdPerCall": 0.000355,
+        "usdPerHour": 0.001755
       },
       "compact": {
-        "calls": 20,
-        "usdPerCall": 0.000263,
-        "usdPerHour": 0.001384
+        "calls": 30,
+        "usdPerCall": 0.000269,
+        "usdPerHour": 0.00166
       },
       "me": {
-        "calls": 90,
-        "usdPerCall": 0.000216,
-        "usdPerHour": 0.005115
+        "calls": 196,
+        "usdPerCall": 0.000166,
+        "usdPerHour": 0.006672
       },
       "memory": {
-        "calls": 395,
-        "usdPerCall": 0.000074,
-        "usdPerHour": 0.00773
+        "calls": 592,
+        "usdPerCall": 0.000075,
+        "usdPerHour": 0.009173
       },
       "moment": {
-        "calls": 187,
-        "usdPerCall": 0.000086,
-        "usdPerHour": 0.004671
+        "calls": 273,
+        "usdPerCall": 0.000098,
+        "usdPerHour": 0.005483
       },
       "observer": {
-        "calls": 467,
-        "usdPerCall": 0.000096,
-        "usdPerHour": 0.011839
+        "calls": 630,
+        "usdPerCall": 0.000104,
+        "usdPerHour": 0.01351
       }
     },
     "paths": {
       "direct": {
-        "n": 71,
+        "n": 139,
         "p50": 900,
         "p95": 1500
       },
       "observer": {
-        "n": 176,
+        "n": 204,
         "p50": 1500,
         "p95": 4000
       }
     },
-    "cacheReadShare": 0.682022
+    "cacheReadShare": 0.656791
   },
   "oneShot": {
     "digest": 0.000131,

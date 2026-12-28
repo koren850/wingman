@@ -19,8 +19,8 @@
     "engine": "v2",
     "split": "dev",
     "scripted": true,
-    "meetings": 32,
-    "moments": 292,
+    "meetings": 42,
+    "moments": 419,
     "floor": {
       "%": 0.005,
       "ms": 1,
@@ -30,112 +30,112 @@
     },
     "metrics": {
       "card.recall": {
-        "value": 0.84589,
-        "n": 292
+        "value": 0.81862,
+        "n": 419
       },
       "card.precision": {
-        "value": 0.79935,
-        "n": 309
+        "value": 0.89556,
+        "n": 383
       },
       "recall.answer": {
         "value": 1,
-        "n": 68
+        "n": 113
       },
       "recall.prompt": {
-        "value": 0.77358,
-        "n": 106
+        "value": 0.74497,
+        "n": 149
       },
       "recall.check": {
-        "value": 0.81395,
-        "n": 86
+        "value": 0.74336,
+        "n": 113
       },
       "recall.fact": {
-        "value": 0.84375,
-        "n": 32
+        "value": 0.79545,
+        "n": 44
       },
       "precision.answer": {
-        "value": 0.70833,
-        "n": 96
+        "value": 0.74026,
+        "n": 154
       },
       "precision.prompt": {
-        "value": 0.78095,
-        "n": 105
+        "value": 1,
+        "n": 110
       },
       "precision.check": {
         "value": 1,
-        "n": 70
+        "n": 84
       },
       "precision.fact": {
-        "value": 0.71053,
-        "n": 38
+        "value": 1,
+        "n": 35
       },
       "direct.recall": {
         "value": 1,
-        "n": 56
+        "n": 101
       },
       "noq.recall": {
         "value": 0.87838,
         "n": 74
       },
       "recall.en": {
-        "value": 0.84932,
-        "n": 146
+        "value": 0.82381,
+        "n": 210
       },
       "recall.he": {
-        "value": 0.84247,
-        "n": 146
+        "value": 0.8134,
+        "n": 209
       },
       "ttc.p50": {
         "value": 1500,
-        "n": 247
+        "n": 343
       },
       "ttc.p95": {
         "value": 4000,
-        "n": 247
+        "n": 343
       },
       "silent.cpm": {
-        "value": 0.01787,
-        "n": 112
+        "value": 0.01,
+        "n": 125
       },
       "wrong.card": {
         "value": 0.005,
-        "n": 248
+        "n": 343
       },
       "dup.rate": {
-        "value": 0.00968,
-        "n": 310
+        "value": 0.00521,
+        "n": 384
       },
       "wrong.lang": {
-        "value": 0.00645,
-        "n": 310
+        "value": 0.01042,
+        "n": 384
       },
       "guard.rate": {
         "value": 0.005,
-        "n": 164
+        "n": 240
       },
       "memory.pass": {
-        "value": 0.9,
-        "n": 20
+        "value": 0.86667,
+        "n": 30
       },
       "rubric.pass": {
-        "value": 0.87419,
-        "n": 310
+        "value": 0.92708,
+        "n": 384
       },
       "noisy.delta": {
-        "value": 0.02532,
-        "n": 79
+        "value": 0.005,
+        "n": 106
       },
       "cost.perHour": {
-        "value": 0.03105,
-        "n": 1233
+        "value": 0.03825,
+        "n": 1928
       },
       "calls.perHour": {
-        "value": 325.11812,
-        "n": 1233
+        "value": 396.50975,
+        "n": 1928
       },
       "cards.perHour": {
-        "value": 81.74097,
-        "n": 310
+        "value": 78.9729,
+        "n": 384
       }
     }
   }

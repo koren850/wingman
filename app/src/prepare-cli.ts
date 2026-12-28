@@ -15,14 +15,15 @@ import { ModelRegistry, parseModelRef } from "./providers/llm.ts";
 import { expandHome, loadSettings } from "./settings.ts";
 import { cleanDigest, writeDigestFile } from "./session/digest-file.ts";
 import { indexFinishedCalls, namesForCall, pastFactsFor, PEOPLE_FILE } from "./session/people.ts";
+import { KINDS, type MemoryKind } from "./session/types.ts";
 import { emptyDigest, type Digest } from "./session/seed.ts";
 
 const { keyNear } = createRequire(import.meta.url)("../shared/digestkey.cjs") as typeof import("../shared/digestkey.cjs");
 const out = (o: unknown) => process.stdout.write(JSON.stringify(o) + "\n");
 const MAX_CHARS = 60_000;
-type Plan = { title?: string; who?: string; goal?: string; notes?: string; mustCover?: string };
+type Plan = { title?: string; who?: string; goal?: string; notes?: string; mustCover?: string; kind?: string };
 type Input = { text: string; lang: "he" | "en"; mustCover: string; who: string; goal: string };
-type Parts = { text: string; files: { name: string; text: string; theirs?: boolean }[] };
+type Parts = { kind?: MemoryKind; text: string; files: { name: string; text: string; theirs?: boolean }[] };
 
 /** The real digest: one model call through runDigest. No key or a down model gives a raw digest (chunks only), which is reported as "raw". */
 async function realDigest(i: Parts): Promise<unknown> {
@@ -48,6 +49,7 @@ async function main() {
     p.notes && `Notes: ${p.notes}`,
     p.mustCover && `Must cover: ${p.mustCover}`,
   ].filter(Boolean);
+  const kind = KINDS.find((k) => k === p.kind); // the user's choice, when it is a built-in kind
   const inputs = keyNear(input.out); // before reading: a change while the model works makes this digest out of date
   const files = loadAttachments(MAX_CHARS);
   const text = [...head, ...files.map((f) => `--- ${f.name}\n${f.text}`)].join("\n").slice(0, MAX_CHARS);
@@ -67,7 +69,7 @@ async function main() {
       const mod = (await import(spec).catch(() => undefined)) as { runDigest?: (i: Record<string, unknown>) => Promise<unknown> } | undefined;
       if (!mod || typeof mod.runDigest !== "function") reason = "no-digest";
       else res = await mod.runDigest({ ...payload });
-    } else res = await realDigest({ text: head.join("\n"), files });
+    } else res = await realDigest({ text: head.join("\n"), files, ...(kind ? { kind } : {}) });
     if (!reason) {
       const r = res as { digest?: unknown; source?: string; why?: string; cut?: string[] } | null;
       if (r?.cut?.length) {

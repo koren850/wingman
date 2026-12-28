@@ -2,6 +2,7 @@
 import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { KINDS } from "./session/types.ts";
 import { createRequire } from "node:module";
 import { readFileSync, existsSync, mkdtempSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -297,7 +298,7 @@ test("v2 strings: both languages have every v2 key; every tr() key in v2view.js 
   for (const k of ["answer", "prompt", "check", "fact"]) used.add("v2.kind." + k);
   for (const k of ["answered", "topic", "time"]) used.add("v2.dim." + k);
   for (const k of ["v2.list.open", "v2.list.promises", "v2.list.cover", "v2.age.s", "v2.age.min"]) used.add(k);
-  for (const k of ["client", "support", "vendor", "team", "consult", "personal", "other"]) used.add("kind." + k);
+  for (const k of KINDS) used.add("kind." + k);
   for (const k of used) assert.ok(k in strings.STRINGS.en, "unknown key " + k);
   for (const f of ["overlay/v2view.js", "overlay/v2.js", "overlay/qa-check.js", "overlay/index.html"]) {
     const code = read(f)

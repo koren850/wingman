@@ -1,13 +1,13 @@
 "use strict";
-// Call mode picker, data side (pure functions, no DOM). The mode is the kind of call: client, support, vendor, team, consult, personal, interview, other, or a custom mode of the user.
+// Call mode picker, data side (pure functions, no DOM). The mode is the kind of call (shared/callkinds.js) or a custom mode of the user.
 //   pickerState(view, custom)   what the picker shows: { value: "auto" | id, shown: id, locked, guess }
-//   options(custom)             [{ id, builtin }] in the order of the list: auto, the eight kinds, then the custom modes (at most 6)
+//   options(custom)             [{ id, builtin }] in the order of the list: auto, the built-in kinds, then the custom modes (at most 6)
 //   cleanModes(raw)             custom modes from the main process: [{ id, label }], plain text, at most 6
 //   labelOf(id, T, custom)      words for a mode id in the window language (a custom mode keeps its own label)
 // `view` is a MemoryView or a knows model: { kind, kindLocked }. Auto = the model's guess (kindLocked false). Locked = the user chose it (or a prepared meeting did).
 (function (root) {
-  const KINDS = ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"];
-  const ID = /^[A-Za-z0-9_-]{1,20}$/;
+  const { KINDS } = typeof require === "function" ? require("../shared/callkinds.js") : root.WingmanKinds;
+  const ID = /^[A-Za-z0-9_-]{1,24}$/;
   const clip = (s, n) =>
     String(s == null ? "" : s)
       .replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, " ")

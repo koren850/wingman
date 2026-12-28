@@ -27,7 +27,7 @@ import https from "node:https";
 import childProcess from "node:child_process";
 
 const tmp = (n: string) => mkdtempSync(join(tmpdir(), `wm-r2modes-${n}-`));
-const NEW_MODES: MemoryKind[] = ["client", "support", "team", "personal", "consult"];
+const NEW_MODES: MemoryKind[] = ["client", "support", "vendor", "project", "present", "team", "one2one", "hiring", "personal", "consult"];
 
 // ---------------------------------------------------------------- modes
 test("modes: each new mode has instructions, a profile and a summary shape; the others stay neutral", () => {
@@ -37,7 +37,7 @@ test("modes: each new mode has instructions, a profile and a summary shape; the 
     assert.ok(Object.keys(modeProfile(k)).length >= 3, `${k} has a profile`);
     assert.ok(modeSummaryShape(k).heading.summary.en && modeSummaryShape(k).heading.summary.he);
   }
-  for (const k of ["vendor", "other"] as const) {
+  for (const k of ["other"] as const) {
     assert.equal(modeInstructions(k), "");
     assert.deepEqual(modeProfile(k), {});
   }

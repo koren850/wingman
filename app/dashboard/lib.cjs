@@ -410,6 +410,7 @@ function cleanPlan(p) {
   if (!PLAN_KEYS.some((k) => o[k])) return null;
   // The meeting it came from, so deleting that meeting takes this copy too (tray/plans.cjs).
   if (typeof p.id === "string" && /^m[0-9a-z]{6,12}$/.test(p.id)) o.id = p.id;
+  if (typeof p.kind === "string" && /^[A-Za-z0-9_-]{1,24}$/.test(p.kind)) o.kind = p.kind;
   return o;
 }
 // Two plans with the same "who|goal" count as the same plan (the newer one replaces the older in the recent list).

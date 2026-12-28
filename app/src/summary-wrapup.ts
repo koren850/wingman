@@ -10,10 +10,11 @@ import { buildContext } from "./context/build.ts";
 import { DEFAULT_BUDGETS, type Budgets } from "./context/budget.ts";
 import { renderMemory } from "./session/render.ts";
 import { CAPS } from "./session/caps.ts";
+import { modeSummaryShape } from "./moments/modes.ts";
 import { sameName } from "./session/people.ts";
 import { voiceNumber } from "./speakers.ts";
 import { wordCount } from "./text-util.ts";
-import { isEmptyMemory, withArchive, type SessionMemory } from "./session/types.ts";
+import { isEmptyMemory, knownKind, withArchive, type SessionMemory } from "./session/types.ts";
 import { eventError } from "./errtext.ts";
 import { callLanguage, type CallLang } from "./calllang.ts";
 
@@ -28,6 +29,7 @@ import {
   coachingField,
   fieldsSchema,
   fixGreeting,
+  frameFromMemory,
   gapNote,
   kindGuidance,
   parseSummary,
@@ -152,7 +154,7 @@ export function localWrapFields(mem: SessionMemory, lang: CallLang): Fields {
     decisions: loops.decisions.slice(0, CAPS.summaryItems),
     nextSteps: loops.nextSteps.slice(0, CAPS.summaryItems),
     openQuestions: loops.openQuestions.slice(0, CAPS.summaryItems),
-    followUpEmail: loops.decisions.length || loops.nextSteps.length || asked.length ? lines.join("\n") : "",
+    followUpEmail: modeSummaryShape(mem.kind).followUp && (loops.decisions.length || loops.nextSteps.length || asked.length) ? lines.join("\n") : "",
   };
 }
 
@@ -234,6 +236,7 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
   const timeoutMs = TUNING.summaryTimeoutMs;
   const t0 = Date.now();
   const tail = o.lines.slice(-WRAP_TAIL_LINES);
+  const frame = frameFromMemory(o.mem);
   const memText = renderMemory(o.mem, 2400);
   const lang = callLanguage([memText, ...tail.map((l) => l.text)].join("\n"), o.S.stt.language);
   let fields: Fields | undefined;
@@ -242,10 +245,9 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
   if (o.cost.llmState() === "capped") modelFailed = "cost-cap";
   else {
     try {
-      const kind = o.mem.kind === "interview" ? "other" : o.mem.kind;
       const ctx = buildContext({
         role: "wrapup",
-        roleInstructions: summarySystem(lang) + kindGuidance(kind) + WHO_SPEAKS,
+        roleInstructions: summarySystem(lang) + kindGuidance(knownKind(o.mem)) + WHO_SPEAKS,
         memory: o.mem,
         rawLines: tail.map((l) => ({ side: l.ch, text: l.text, ...(l.who ? { name: l.who } : {}) })),
         trigger: `${gapNote(o.gaps)}The call is over. Write the JSON object now.`,
@@ -272,7 +274,7 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
         call.catch(() => {});
         const r = await Promise.race([call, hard]);
         const cut = r.finishReason === "length"; // reading `output` of a cut answer throws in the SDK
-        fields = (cut ? undefined : parseSummary(r.output)) ?? parseSummary(r.text);
+        fields = (cut ? undefined : parseSummary(r.output, { frame })) ?? parseSummary(r.text, { frame });
         if (!fields) modelFailed = cut ? "truncated" : "unusable-output";
         const c = o.cost.addLlm("wrapup", model, r.usage ?? r.totalUsage, r.providerMetadata);
         usd = c.usd;
@@ -288,6 +290,7 @@ export async function runWrapup(o: WrapupOpts): Promise<RunResult> {
   if (o.signal?.aborted) return { ok: false, skipped: "user" };
   if (modelFailed) o.write("events", { type: "wrapup.model-failed", reason: modelFailed });
   const merged = mergeWrapFields(fields, o.mem, lang);
+  if (!modeSummaryShape(o.mem.kind).followUp) merged.followUpEmail = ""; // the model may write one anyway
   const notes = o.contextNotes ?? [];
   const trusted = ownText(notes, o.mem, o.lines);
   const tailText = tail.map((l) => l.text).join("\n");

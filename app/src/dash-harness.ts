@@ -22,6 +22,7 @@ export type Dash = { ctx: vm.Context; g: Record<string, any>; run: (code: string
 export function loadDash(files: string[], globals: Record<string, any> = {}): Dash {
   const target: Record<string, any> = {
     WingmanHome: req(`${ROOT}/dashboard/homelib.js`),
+    WingmanKinds: req(`${ROOT}/shared/callkinds.js`),
     WingmanSetup: req(`${ROOT}/dashboard/setuplib.js`),
     document: { querySelectorAll: () => [], querySelector: () => null, getElementById: () => null, addEventListener() {}, contains: () => false },
     T: (k: string) => k,

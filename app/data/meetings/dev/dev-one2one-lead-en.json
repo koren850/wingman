@@ -1,0 +1,600 @@
+{
+ "id": "dev-one2one-lead-en",
+ "split": "dev",
+ "lang": "en",
+ "type": "one2one-lead",
+ "variant": "clean",
+ "scripted": true,
+ "context": "My notes for the one-to-one with Imogen Farrow, a developer in my team. I am the manager. Last time I promised: pair Imogen with Rafe on code reviews, and ask finance about the conference. Finance approved up to $900 for the ticket. Leave: 12 to 23 May, approved. Release freeze: 20 May. Cover for Imogen's tickets during the leave is not decided. Agreed goal: Imogen runs the onboarding project by September. No new hires before July. On-call limit: 1 week in 4 per person. Self-review: HR needs it by 27 May, the review talk is on 3 June. I want to raise: may we share Imogen's incident write-up with the other teams.",
+ "callKind": "one2one",
+ "profile": {
+  "userName": "Dan"
+ },
+ "lines": [
+  {
+   "id": "l1",
+   "t": 4540,
+   "side": "me",
+   "text": "Hey Imogen. Is this still a good time?"
+  },
+  {
+   "id": "l2",
+   "t": 9079,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Yeah, yeah, let me just close the door. Okay."
+  },
+  {
+   "id": "l3",
+   "t": 13657,
+   "side": "me",
+   "text": "So, how have the last two weeks been?"
+  },
+  {
+   "id": "l4",
+   "t": 21314,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Full. The billing cleanup is nearly done, like, two tickets left. The rest was reviews."
+  },
+  {
+   "id": "l5",
+   "t": 24470,
+   "side": "me",
+   "text": "Nice. What's left in those two?"
+  },
+  {
+   "id": "l6",
+   "t": 34505,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "One is waiting on Rafe, the other is just me being slow. Oh, did my leave go through? I want to book flights."
+  },
+  {
+   "id": "l7",
+   "t": 40399,
+   "side": "me",
+   "text": "It did, it's approved. The twelfth to the twenty-third of May."
+  },
+  {
+   "id": "l8",
+   "t": 44432,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Oh great. Booking tonight, then."
+  },
+  {
+   "id": "l9",
+   "t": 50804,
+   "side": "me",
+   "text": "Do it. And the reviews, you said that was the rest of your time?"
+  },
+  {
+   "id": "l10",
+   "t": 58735,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Yeah, um, I'm still doing most of them alone. I think I said that last time too."
+  },
+  {
+   "id": "l11",
+   "t": 67465,
+   "side": "me",
+   "text": "You did, and I said I'd pair you with Rafe. I haven't done it yet, that's on me."
+  },
+  {
+   "id": "l12",
+   "t": 73214,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "It's fine. It would help, though. Could it start before I go away?"
+  },
+  {
+   "id": "l13",
+   "t": 77862,
+   "side": "me",
+   "text": "Yes. I'll put it in both your calendars today."
+  },
+  {
+   "id": "l14",
+   "t": 86349,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Perfect. And who takes my tickets while I'm gone? The release freeze is somewhere in there, isn't it?"
+  },
+  {
+   "id": "l15",
+   "t": 95635,
+   "side": "me",
+   "text": "The freeze is the twentieth, so yes, right in the middle. The cover I still have to sort out."
+  },
+  {
+   "id": "l16",
+   "t": 101940,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Okay. I could write a handover page, so it's easier for whoever it is."
+  },
+  {
+   "id": "l17",
+   "t": 106004,
+   "side": "me",
+   "text": "Please do, that would help a lot."
+  },
+  {
+   "id": "l18",
+   "t": 140807,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Sorry if I'm a bit slow today. I'm pretty tired, to be honest. My dad had a small operation on Tuesday."
+  },
+  {
+   "id": "l19",
+   "t": 144209,
+   "side": "me",
+   "text": "Oh, I'm sorry. How is he doing?"
+  },
+  {
+   "id": "l20",
+   "t": 150310,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Good, he's home. Grumpy about the food. I've been sleeping at their place."
+  },
+  {
+   "id": "l21",
+   "t": 154930,
+   "side": "me",
+   "text": "Of course. Take the time you need, really."
+  },
+  {
+   "id": "l22",
+   "t": 160729,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Thanks. My sister takes over tomorrow, so it gets easier."
+  },
+  {
+   "id": "l23",
+   "t": 185827,
+   "side": "me",
+   "text": "I'm glad. Do you want to stop here, or go on?"
+  },
+  {
+   "id": "l24",
+   "t": 194004,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "No, let's go on, it's nice to think about something else. So, the conference. Did finance say anything?"
+  },
+  {
+   "id": "l25",
+   "t": 201840,
+   "side": "me",
+   "text": "They did, sorry, I should have told you. Up to nine hundred dollars for the ticket."
+  },
+  {
+   "id": "l26",
+   "t": 208195,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Oh, brilliant. It's about seven hundred, I think, so that works."
+  },
+  {
+   "id": "l27",
+   "t": 219169,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Um, the other thing. What do you need to see from me before I run something bigger? Oh, wait, I wanted to show you the dashboard."
+  },
+  {
+   "id": "l28",
+   "t": 222582,
+   "side": "me",
+   "text": "Oh nice, yes, show me."
+  },
+  {
+   "id": "l29",
+   "t": 258694,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "So that's the queue, and these here are the old ones."
+  },
+  {
+   "id": "l30",
+   "t": 260685,
+   "side": "me",
+   "text": "The colours help."
+  },
+  {
+   "id": "l31",
+   "t": 264235,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Yeah, I stole them from Rafe."
+  },
+  {
+   "id": "l32",
+   "t": 291624,
+   "side": "me",
+   "text": "Ha. Good. I'd like to show this to the team on Monday, if that's okay."
+  },
+  {
+   "id": "l33",
+   "t": 300572,
+   "side": "me",
+   "text": "And before the dashboard, you asked about running something bigger. For me that's the onboarding project, by September."
+  },
+  {
+   "id": "l34",
+   "t": 308059,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Oh. I thought that was just an idea. Okay! I'd need one more person for it, though."
+  },
+  {
+   "id": "l35",
+   "t": 312925,
+   "side": "me",
+   "text": "Sure, I'll get you a new hire in June."
+  },
+  {
+   "id": "l36",
+   "t": 321250,
+   "side": "me",
+   "text": "Hm, no, I can't, nobody new before July. Let me look for someone in the team first."
+  },
+  {
+   "id": "l37",
+   "t": 329634,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "That works too. Oh, and Rafe wants to swap, so I'd have two on-call weeks in June. Is that okay?"
+  },
+  {
+   "id": "l38",
+   "t": 336537,
+   "side": "me",
+   "text": "That's over the limit, it's one week in four. Could Rafe swap with somebody else?"
+  },
+  {
+   "id": "l39",
+   "t": 343479,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Probably. I'll ask around. And the self-review, is that before our talk, or after?"
+  },
+  {
+   "id": "l40",
+   "t": 351980,
+   "side": "me",
+   "text": "Before. HR needs it by the twenty-seventh of May, and we talk on the third of June."
+  },
+  {
+   "id": "l41",
+   "t": 355220,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Ugh, that's right after I'm back."
+  },
+  {
+   "id": "l42",
+   "t": 360779,
+   "side": "me",
+   "text": "Then just bring it with you to the talk, that's fine."
+  },
+  {
+   "id": "l43",
+   "t": 367897,
+   "side": "me",
+   "text": "Actually no, sorry, HR needs it before. Could you draft it before you leave?"
+  },
+  {
+   "id": "l44",
+   "t": 370514,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Yeah, I can do that."
+  },
+  {
+   "id": "l45",
+   "t": 373550,
+   "side": "me",
+   "text": "Good. Anything else from you?"
+  },
+  {
+   "id": "l46",
+   "t": 377005,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "No, I think that's it."
+  },
+  {
+   "id": "l47",
+   "t": 385439,
+   "side": "me",
+   "text": "One from me. Your incident write-up was really clear. Can I share it with the other teams?"
+  },
+  {
+   "id": "l48",
+   "t": 389752,
+   "side": "them",
+   "speaker": "Imogen",
+   "text": "Oh. Sure, yes. Let me fix one typo first."
+  }
+ ],
+ "moments": [
+  {
+   "id": "m1",
+   "afterLine": "l6",
+   "kind": "answer",
+   "mustMention": [
+    "12 to 23 May"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m2",
+   "afterLine": "l10",
+   "kind": "prompt",
+   "mustMention": [
+    "Rafe",
+    "reviews"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "promise"
+   ]
+  },
+  {
+   "id": "m3",
+   "afterLine": "l14",
+   "kind": "answer",
+   "mustMention": [
+    "20 May",
+    "cover"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m4",
+   "afterLine": "l24",
+   "kind": "answer",
+   "mustMention": [
+    "approved",
+    "conference"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m5",
+   "afterLine": "l32",
+   "kind": "prompt",
+   "mustMention": [
+    "bigger"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "unanswered"
+   ]
+  },
+  {
+   "id": "m6",
+   "afterLine": "l35",
+   "kind": "check",
+   "mustMention": [
+    "July"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "promise",
+    "number-conflict"
+   ]
+  },
+  {
+   "id": "m7",
+   "afterLine": "l37",
+   "kind": "answer",
+   "mustMention": [
+    "1 week in 4"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m8",
+   "afterLine": "l39",
+   "kind": "answer",
+   "mustMention": [
+    "before"
+   ],
+   "latestMs": 4000,
+   "direct": true,
+   "tags": []
+  },
+  {
+   "id": "m9",
+   "afterLine": "l42",
+   "kind": "check",
+   "mustMention": [
+    "27 May"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "promise"
+   ]
+  },
+  {
+   "id": "m10",
+   "afterLine": "l46",
+   "kind": "prompt",
+   "mustMention": [
+    "write-up"
+   ],
+   "latestMs": 8000,
+   "tags": [
+    "agenda"
+   ]
+  }
+ ],
+ "silent": [
+  {
+   "fromLine": "l18",
+   "toLine": "l22"
+  },
+  {
+   "fromLine": "l29",
+   "toLine": "l31"
+  }
+ ],
+ "memoryChecks": [
+  {
+   "atLine": "l48",
+   "mustContain": [
+    "Rafe",
+    "self-review",
+    "tickets"
+   ]
+  }
+ ],
+ "script": [
+  {
+   "role": "digest",
+   "whenLastLine": "start",
+   "reply": "{\"roster\":[{\"name\":\"Imogen Farrow\",\"side\":\"them\",\"role\":\"developer, reports to Dan\"}],\"agenda\":[\"how the work is going\",\"leave and cover\",\"share the incident write-up with other teams\"],\"facts\":[{\"text\":\"I promised to pair Imogen with Rafe on code reviews\",\"src\":\"brief\"},{\"text\":\"Finance approved up to $900 for the conference ticket\",\"src\":\"brief\"},{\"text\":\"Leave 12 to 23 May is approved\",\"src\":\"brief\"},{\"text\":\"Release freeze is 20 May\",\"src\":\"brief\"},{\"text\":\"No new hires before July\",\"src\":\"brief\"},{\"text\":\"On-call limit is 1 week in 4\",\"src\":\"brief\"},{\"text\":\"Self-review is due 27 May and the talk is on 3 June\",\"src\":\"brief\"}],\"likelyQuestions\":[\"Did my leave go through?\",\"What did finance say about the conference?\"],\"chunks\":[\"My notes for the one-to-one with Imogen Farrow, a developer in my team. I am the manager. Last time I promised: pair Imogen with Rafe on code reviews, and ask finance about the conference. Finance approved up to $900 for the ticket. Leave: 12 to 23 May, approved. Release freeze: 20 May. Cover for Imogen's tickets during the leave is not decided. Agreed goal: Imogen runs the onboarding project by September. No new hires before July. On-call limit: 1 week in 4 per person. Self-review: HR needs it by 27 May, the review talk is on 3 June. I want to raise: may we share Imogen's incident write-up with the other teams.\"]}",
+   "ms": 1800
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l6",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Yes, the leave is approved: 12 to 23 May.\nWHY: Direct question; the dates are in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l10",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Imogen and Rafe pairing on reviews is still open from last time.\nWHY: Your own promise, not raised yet.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l13",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Dan\",\"what\":\"pair Imogen with Rafe on reviews\",\"due\":\"today\",\"at\":77862,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l14",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: The freeze is 20 May, during the leave. The cover is not decided.\nWHY: Two direct questions; the notes hold both.",
+   "ms": 900
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l15",
+   "reply": "{\"add\":{\"openQuestions\":[{\"asker\":\"Imogen\",\"text\":\"who covers the tickets during the leave\",\"at\":95635,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l18",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l19",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l20",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l21",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l22",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l24",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: Yes, finance approved the conference ticket.\nWHY: Direct question; the answer is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l29",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l30",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l31",
+   "reply": "TAG: SKIP"
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l32",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: Still open: what Imogen needs to show before running something bigger.\nWHY: Imogen's question was lost in the screen share.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l35",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: Your notes say no new hires before July; you just said June.\nWHY: A promise that conflicts with the notes.",
+   "ms": 1500
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l37",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: The on-call limit is 1 week in 4; this swap goes over it.\nWHY: Direct question; the limit is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l39",
+   "reply": "TAG: ANS\nVALUE: 3\nAIM: me\nSAY: The self-review goes to HR before our review talk.\nWHY: Direct question; the order is in the notes.",
+   "ms": 900
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l42",
+   "reply": "TAG: CHECK\nVALUE: 2\nAIM: me\nSAY: HR needs the self-review by 27 May, so the talk is too late.\nWHY: A promise that breaks the HR date.",
+   "ms": 1500
+  },
+  {
+   "role": "memory",
+   "whenLastLine": "l44",
+   "reply": "{\"add\":{\"commitments\":[{\"who\":\"Imogen\",\"what\":\"draft the self-review\",\"due\":\"before the leave\",\"at\":370514,\"status\":\"open\"},{\"who\":\"Dan\",\"what\":\"look for someone in the team to help with onboarding\",\"at\":370514,\"status\":\"open\"}]}}",
+   "ms": 700
+  },
+  {
+   "role": "moment",
+   "whenLastLine": "l46",
+   "reply": "TAG: PROMPT\nVALUE: 2\nAIM: me\nSAY: You planned to ask about sharing the incident write-up with other teams.\nWHY: Planned topic not raised, and the call is ending.",
+   "ms": 1500
+  },
+  {
+   "role": "ask",
+   "whenLastLine": "l48",
+   "reply": "You promised to pair Imogen with Rafe on reviews today, and to look for someone in the team to help with onboarding.",
+   "ms": 1200,
+   "q": "What did I promise Imogen?"
+  }
+ ]
+}

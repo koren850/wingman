@@ -8,6 +8,7 @@
 const nodeFs = require("node:fs");
 const nodePath = require("node:path");
 const MV = require("../shared/memview.js");
+const Kinds = require("../shared/callkinds.js");
 const ME = require("../shared/memedit.cjs");
 const K = require("./knowslib.js");
 
@@ -81,7 +82,9 @@ function afterCall(callsDir, id, o = {}) {
   const mem = MV.withArchive(saved);
   const loops = MV.openLoops(mem, { meNames: o.meNames });
   const decisions = (mem.decisions || []).map((d) => MV.str(d.text, 200));
-  return { ver: Number(mem.ver) || 0, loops, decisions, empty: MV.draftText({ decisions, loops }).empty };
+  // the kind, unless nobody ever said what it was
+  const kind = Kinds.isKind(mem.kind) && (mem.kind !== "other" || (mem.kindLocked === true && !mem.modeId)) ? mem.kind : "";
+  return { ver: Number(mem.ver) || 0, kind, loops, decisions, empty: MV.draftText({ decisions, loops }).empty };
 }
 
 module.exports = { dirOf, readMemory, knowsLive, editMemory, afterCall, EDITS_FILE, MAX_EDIT_ROWS };

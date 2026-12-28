@@ -17,7 +17,7 @@ after(() => e?.stop());
 const reply = (tag: string, say: string, value = 3, aim = "me") => `${tag}\nVALUE: ${value}\nAIM: ${aim}\nSAY: ${say}\nWHY: test`;
 const calls = (role: string) => e.pm.callsFor(role);
 const setKind = (kind: MemoryKind) => void (e.st.m.mem = { ...e.st.m.mem, kind });
-const MODES: MemoryKind[] = ["client", "support", "team", "personal", "consult"];
+const MODES: MemoryKind[] = ["client", "support", "vendor", "project", "present", "team", "one2one", "hiring", "personal", "consult"];
 
 for (const kind of MODES) {
   test(`mode ${kind}: the moment and observer prompts carry the mode text`, async () => {
