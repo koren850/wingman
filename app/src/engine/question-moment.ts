@@ -28,6 +28,7 @@ import type { RawLine } from "../context/build.ts";
 import { answerInsteadOfCard, momentFromParsed, replyBelowRemark, type ParsedMoment } from "../moments/parse.ts";
 import type { Moment } from "../moments/types.ts";
 import { st } from "./state.ts";
+import { directBlocked } from "./moments-observer.ts";
 import { nameWords } from "../profile.ts";
 import { addressedElsewhere, vocativeOf } from "../moments/floor.ts";
 
@@ -43,7 +44,17 @@ import { TUNING } from "../tuning.ts";
 // when stall lines are on: the stall timer, showStallOrError.
 export function askMoment(t: Turn, usable: string[]): Promise<void> {
   st.m.directBusy++; // the silence look in moments.ts waits for a direct call that is still on its way
-  const done = () => void (st.m.directBusy = Math.max(0, st.m.directBusy - 1));
+  let busy = true;
+  const done = () => {
+    if (!busy) return;
+    busy = false;
+    st.m.directBusy = Math.max(0, st.m.directBusy - 1);
+  };
+  // A blocked reply shows nothing, and the rest of its stream cannot change that: the second look starts now (not when the stream ends, or after 2 s of silence).
+  t.onBlocked = () => {
+    done();
+    if (st.m.directBusy === 0) directBlocked();
+  };
   try {
     return askMomentCall(t, usable).finally(done);
   } catch (e) {
@@ -272,7 +283,8 @@ function presentMoment(t: Turn, m0: Moment) {
       }
       return;
     }
-    return momentSkip(t, ok.why!, "moment.drop", { tag: m.tag });
+    momentSkip(t, ok.why!, "moment.drop", { tag: m.tag });
+    return t.onBlocked?.();
   }
   if (!chip && t.shown?.id === t.stallId && text && overrides) emitCard({ ...t.shown, withdraw: true }); // the real answer replaces the "buy time" line (never both)
   const beside = chip && !!t.shown && !(t.weak && t.shown.badge === "bank"); // a guess is a chip beside the readable card, not instead of it

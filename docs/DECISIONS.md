@@ -99,6 +99,8 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [91](#adr-91-what-an-install-does-once-after-an-update) | What an install does once after an update |
 | [92](#adr-92-an-answer-must-be-seen-belong-to-the-question-and-say-what-was-expected) | An answer must be seen, belong to the question and say what was expected |
 | [93](#adr-93-no-reminders-from-the-call-memory-during-a-call) | No reminders from the call memory during a call |
+| [94](#adr-94-an-unsure-answer-to-a-direct-question-takes-the-main-place) | An unsure answer to a direct question takes the main place |
+| [100](#adr-100-two-waits-before-a-card-are-shorter) | Two waits before a card are shorter |
 
 ---
 
@@ -1463,3 +1465,16 @@ Date: 2026-12-26
 
 **Consequences.** Replayed on that recording, 73 more unsure answers reach the main place: the judge called 35 useful and 38 not. Right answers on the main card within 2.5 seconds go from 7 to 16 of 56 (method 3), and main cards outside the labelled questions from 22 to 34 an hour (the limit is 40). The numbers come from the set the rules were made on, so a new recording and real calls must confirm them. The slowest answers, to questions without a question mark, are as slow as before.
 
+## ADR 100: Two waits before a card are shorter
+
+Date: 2026-12-26
+
+**Context.** In the recording of 26 Dec (32 invented meetings, real AI) the first card to a direct question came 1.0 s after the final text in the middle case and 3.4 s in the slow cases (p95). The model was not the slow part: its first words came after 0.8 s (p95 1.4 s) and the line to say 0.2 s later. The slow cards waited in Wingman. A request without a "?" in a busy minute waited 2.5 s before it could use one of the calls kept for important triggers. When a reply was blocked by the guards, the second look came only after 2 s of silence, and only when the rest of the blocked reply had been read.
+
+**Decision.** A waiting line may use the reserved calls after 1 s (was 2.5 s). A reply that the guards or the language check block starts the second look at once. The cap of 6 observer calls a minute stays.
+
+**Why.** Both waits protected nothing at that moment: the calls were free, and the user had an empty screen.
+
+**Alternatives.** Send a request without a "?" to the fast path by its words (rejected in ADR 56). A second model call when the first one is slow: simulated on the recorded times it costs 6 percent more calls and does not move the p95. A shorter prompt: the first words come after 0.8 s with about half of the prompt read from the cache, so little is left to win there.
+
+**Consequences.** The same recording replayed with the changes of ADR 94 in both runs: p95 3.6 to 2.2 s, p90 2.2 to 2.0 s, the middle case stays 1.0 s, 46 of 56 questions with a card in both, the same 74 cards an hour, 2 more model calls in 1223. A few second looks now run before a memory update, so the recording has no exact reply for them; there the replay used the recorded reply to the same line. All times start at the final text. The speech service needs about 0.8 s more after the end of speech ([ADR 77](#adr-77-speed-shorter-speech-to-text-backstops-a-model-warm-up-and-early-start-stays-off-measured)), so the goal of 1.5 s after the question is not reached yet; that part is the next one to shorten.
