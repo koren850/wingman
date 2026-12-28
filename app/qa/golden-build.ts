@@ -4,6 +4,7 @@
 //
 // Source format (data/meetings/src/<id>.txt):
 //   header:   key: value          id, split, lang, type, variant, user (Name | alias, alias), context (repeatable, joined),
+//                                 kind (optional: the call kind the user chose in the plan, see shared/callkinds.js),
 //                                 roster (Name | me or them | role), agenda, brief (a fact from the pre-meeting text), likely (a likely question)
 //   ---
 //   body:     me: text   |   them@Speaker: text   |   .. 25 (a pause of 25 s)   |   // comment
@@ -192,6 +193,7 @@ export function parseMeeting(src: string, file: string): Golden {
     variant: one("variant") as Golden["variant"],
     scripted: true,
     ...(context ? { context } : {}),
+    ...(hdr.kind ? { callKind: one("kind") as Golden["callKind"] } : {}),
     profile: { userName, ...(aliasS ? { aliases: aliasS.split(",").map((x) => x.trim()) } : {}) },
     lines,
     moments,

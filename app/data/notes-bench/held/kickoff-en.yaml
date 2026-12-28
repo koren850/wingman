@@ -1,0 +1,90 @@
+# Invented: a project kickoff. Held: score only, never tune on it.
+lang: en
+files:
+  - name: scope document
+    text: |
+      # Scope: patient portal for Alderbrook Dental
+
+      ## What we build
+      A portal with four parts: booking, forms, invoices and messages to the clinic.
+      It works in a browser on a phone. There is no app for the app stores in this phase.
+      English and Polish. The clinic writes the Polish text.
+
+      ## What we do not build
+      No x-ray viewer. No link to insurance companies. No payment inside the portal: the invoice has a link to the clinic's own payment page.
+
+      ## Links to other systems
+      The clinic runs DentaBase. We read free slots every 5 minutes and write bookings at once.
+      DentaBase gives us a test account until the end of May. After that it costs the clinic 60 pounds a month.
+
+      ## Dates
+      Kickoff on the 9th of March. First version for the staff on the 20th of April. Open to patients on the 1st of June.
+      The staff version needs the forms from the clinic by the 27th of March. Each week of delay moves the opening by a week.
+
+      ## Money
+      Fixed price of 32,000 pounds in four equal parts. A change request is priced first and starts only after a written yes.
+      Up to 20 hours of small changes are already in the price.
+
+      ## Data
+      Patient data stays in London. We delete a closed account after 90 days. Staff log in with a code sent to their phone.
+      A penetration test is done by an outside company in May, paid by us.
+  - name: people and rhythm
+    text: |
+      Our side
+      Hana leads the project and answers questions on weekdays from 9 to 17.
+      Luca builds the portal. Ingrid does the design, only on Mondays and Thursdays.
+      If Hana is away, Luca decides.
+
+      Their side
+      Dr. Weston signs off everything. Olivia, the practice manager, is our daily contact.
+      Marek at the front desk knows how booking really works, so invite him to the booking workshop.
+      Dr. Weston is on holiday from the 6th to the 17th of April.
+
+      Meetings
+      A 30 minute call every Wednesday at 11. A written update every Friday.
+      Decisions go into the shared log. A decision that is not in the log does not count.
+
+      Risks I see
+      DentaBase was slow to answer us before. It took them 12 days to send the documents.
+      Two receptionists are against the portal: they fear that patients will book the wrong treatment.
+      Idea for that: a booking for anything longer than 45 minutes waits until the desk confirms it.
+  - name: workshop with the desk
+    text: |
+      Notes from the visit to the clinic
+
+      How booking works today
+      About 70 calls a day, half of them before 10 in the morning. One call takes four minutes on average.
+      A check-up is 20 minutes, a filling 40, a root canal 90 in two visits.
+      Emergency patients get one of two slots that are kept open every day, at 8:30 and at 14:00.
+      They must not show in the portal.
+
+      No-shows
+      11 percent of patients do not turn up. The clinic calls them, but does not charge.
+      They want a text message two days before and again in the morning. A text costs about 4 pence.
+
+      Forms
+      New patients fill in three pages on paper. Olivia types them in later, about 6 hours a week.
+      The health form must be signed again every 12 months.
+
+      Children
+      A parent may hold the accounts of children under 16. From 16 the patient has their own login.
+questions:
+  - [direct, "When does it open for patients?", "Open to patients on the 1st of June"]
+  - [paraphrase, "Can people pay their bill in there?", "No payment inside the portal"]
+  - [paraphrase, "Is this going to be on the App Store?", "There is no app for the app stores in this phase"]
+  - [paraphrase, "What if we want something extra halfway through?", "A change request is priced first"]
+  - [direct, "Where is the patient data stored?", "Patient data stays in London"]
+  - [followup, "And who do we call when she is on vacation?", "If Hana is away, Luca decides", { prev: ["So Hana is our main contact.", "Yes, every weekday."] }]
+  - [followup, "How often would that sync?", "We read free slots every 5 minutes", { prev: ["We keep everything in DentaBase.", "The portal will read from it."] }]
+  - [statement, "My girls at reception are worried that people will pick the wrong treatment.", "waits until the desk confirms it"]
+  - [statement, "A lot of patients simply never show up.", "They want a text message two days before"]
+  - [asr, "will denta base charge us for the conection", "After that it costs the clinic 60 pounds a month"]
+  - [paraphrase, "My son is fourteen, can I book for him?", "A parent may hold the accounts of children under 16"]
+  - [paraphrase, "Has anyone checked that hackers can't get in?", "A penetration test is done by an outside company in May"]
+  - [direct, "What do you need from us and by when?", "needs the forms from the clinic by the 27th of March"]
+  - [paraphrase, "Which languages will it have?", "English and Polish"]
+  - [direct, "How long is a root canal appointment?", "a root canal 90 in two visits"]
+  - [crosslang, "מתי זה נפתח למטופלים?", "Open to patients on the 1st of June"]
+  - [absent, "Do you offer a discount if we pay everything up front?", ""]
+  - [absent, "How many other dentists use your system?", ""]
+  - [smalltalk, "Sorry, I was on mute the whole time.", ""]

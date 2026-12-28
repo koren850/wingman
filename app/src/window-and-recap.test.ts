@@ -81,6 +81,7 @@ test("answer window: a recap asked from the menu opens the sheet once; an old ro
   const sandbox = vm.createContext({
     document,
     WingmanV2: require("../overlay/v2.js"),
+    WingmanKinds: require("../shared/callkinds.js"),
     WingmanMemView: anything(),
     WingmanText: anything(),
     setTimeout: () => 0,

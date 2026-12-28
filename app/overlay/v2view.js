@@ -276,6 +276,7 @@ function createV2View(deps) {
     top.append(age);
     if (e.state === "dim") top.append(span("dimwhy", dimLabel(e.reason)));
     else if (e.pinned) top.append(span("pinmark", tr("v2.pin")));
+    if (e.conf === "low" && e.state !== "dim") top.append(span("unsure", tr("v2.unsure")));
     top.append(ctl(e, cd));
     el.append(top);
     const say = div("hsay" + (isExp ? "" : " clamp"), "auto");
@@ -304,7 +305,15 @@ function createV2View(deps) {
       }
       el.append(ul);
     }
-    if (e.about) {
+    if (e.backed) {
+      // a quote of the user's own line, so a glance tells how far it backs the card. No line found shows nothing: the check misses too many to say "not in your notes"
+      const { from, name, line } = e.backed;
+      const b = labelled(div("hback" + (isExp ? " open" : ""), "auto"), tr(name ? `v2.backed.${from}.name` : `v2.backed.${from}`, { name }), line);
+      b.title = line;
+      el.append(b);
+    }
+    if (e.about && (isExp || !e.backed)) {
+      // a closed card keeps its height: the quote takes the row of the topic, or the buttons under them would be cut in a low window
       const ab = div("habout", "auto");
       mixed(ab, tr("v2.about", { t: e.about }));
       el.append(ab);
@@ -558,7 +567,7 @@ function createV2View(deps) {
   }
 
   // ---- the kind of call (read only; the Wingman window changes it) ----
-  const BUILTIN_KINDS = ["client", "support", "vendor", "team", "consult", "personal", "interview", "other"];
+  const BUILTIN_KINDS = WingmanKinds.KINDS;
   /** The pill text for a kind id: a built-in kind in the window language, a custom mode by its own id. */
   const kindWord = (k) => (BUILTIN_KINDS.includes(k) ? tr("kind." + k) : k);
   function drawKindPill() {
@@ -574,9 +583,7 @@ function createV2View(deps) {
   function drawIdle(active, frame) {
     idleBox.replaceChildren();
     const kindKey = view.kind || (frame && frame.kind) || "";
-    const kind = kindKey
-      ? tr("kind." + (["client", "support", "vendor", "team", "consult", "personal", "interview"].includes(kindKey) ? kindKey : "other"))
-      : "";
+    const kind = kindKey ? tr("kind." + (BUILTIN_KINDS.includes(kindKey) ? kindKey : "other")) : "";
     const must = frame && Array.isArray(frame.checklist) ? frame.checklist.filter((c) => c && c.must && !c.done).map((c) => String(c.item)) : [];
     const cover = view.cover.length ? view.cover : must;
     const known = !!(view.topic || view.open.length || cover.length);

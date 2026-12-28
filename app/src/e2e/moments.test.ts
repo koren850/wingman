@@ -258,7 +258,7 @@ test("tags.jsonl rows reach the live scheduler; three 'not useful' on one kind r
   e.pm.reply({ role: "moment", lastLine: "old reporting tool" }, reply("REPLY", "Ask what is behind the question", 2), { ms: 100 });
   e.say("them", "Why would you not simply keep the old reporting tool?");
   await e.vc.advance(2000);
-  const cards = e.screen().filter((c) => c.kind === "prompt");
+  const cards = e.screen().filter((c) => String(c.say).startsWith("Ask what")); // the direct one is an answer card, the others are prompts
   assert.equal(cards.length, 3, JSON.stringify(e.screen()));
   // the overlay wrote tags.jsonl: the whole file, one row per card
   const rows = cards.map((c) => ({ id: c.id, useful: "n", badge: "ai", cardId: c.id, rating: "not_useful" }));

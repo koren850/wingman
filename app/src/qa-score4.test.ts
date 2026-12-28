@@ -48,7 +48,7 @@ function control(make: (a: Ask) => HistoryRow[]) {
 test("the audit's controls that are no answer earn nothing", () => {
   const none = (name: string, make: Parameters<typeof control>[0], method3: "fooled" | "not fooled") => {
     const c = control(make);
-    assert.equal(c.of, 56, "no question left out");
+    assert.equal(c.of, 101, "no question left out");
     assert.equal(c.right, 0, name);
     assert.equal(c.method3 > 0 ? "fooled" : "not fooled", method3, `${name}: method 3 stays as it was (${c.method3})`);
   };

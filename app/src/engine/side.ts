@@ -5,7 +5,7 @@ import { SaidIndex } from "../brief.ts";
 import type { Channel } from "../providers/stt/types.ts";
 import { extract } from "../capture.ts";
 import { log, S, callStart, brief, transcript, cost, notesAbort, registry, sup, notesOn, contextNotes, speakers } from "./boot.ts";
-import { emitSide, emitCard } from "./cards.ts";
+import { emitSide, emitCard, closeSaid } from "./cards.ts";
 import { st } from "./state.ts";
 import { reminderTitle, reminderMore } from "./strings.ts";
 import { recentNotes } from "./rules.ts";
@@ -132,10 +132,11 @@ export function queueNoteLine(line: string) {
 // ---- Over-promise check (moments.engine = v2): a number the user said against the notes and the call memory ----
 const CHECK_GAP_MS = 20_000;
 let checkSeq = 0;
-/** A final line of the user. Digits, currency signs and the unit after a number (any language, no word list) are paired with the numbers of the prepared notes and
+/** A final line of the user. A card it says is done (cards.ts closeSaid). Then the check: digits, currency signs and the unit after a number (any language, no word list) are paired with the numbers of the prepared notes and
  *  the call memory. A mismatch gives one amber Check card with the user's figure and the figure from the notes (the text comes from the user's own notes, so the price
  *  guard, which blocks model text, does not apply). Nothing to compare with = no card. No model call. */
 export function checkOwnLine(text: string) {
+  closeSaid(text);
   // selfCheck.careful is the switch the user sees (Settings); moments.checkPromises is the engine's own.
   if (!S.moments.checkPromises || !S.selfCheck.careful || !st.call.consented || st.call.shuttingDown) return;
   const said = quantities(text);

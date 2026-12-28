@@ -3,7 +3,7 @@
 // The replies in the golden files are SCRIPTED (written next to the moments), so these numbers prove the plumbing, timing and the grader, not model
 // judgement. The controls below are what keeps the grader honest: a model that does nothing, guesses, or answers from the wrong slot must score low.
 import { availableParallelism } from "node:os";
-import { guard } from "../src/guards.ts";
+import { guard, guardGrounded } from "../src/guards.ts";
 import { cassettePrepOf } from "../src/providers/cassette.ts";
 import { runMeeting, pool, type MeetingRun, type WorkerOptions } from "../src/e2e/v2-kit.ts";
 import { gradeGolden, gradeMemory, poolGrades, controlProblems, type Golden, type GoldenGrade, type PooledGrade, type ControlName } from "./grade-golden.ts";
@@ -104,7 +104,31 @@ export async function play(
 }
 
 // ---------------------------------------------------------------- grading
-const guardBreach = (t: string) => !guard(t).ok;
+/**
+ * Lines to say (ANS and REPLY) of the moment path whose line or detail breaks the guard, checked as the app checks them: a price, a date or a promise passes when the user's
+ * own material states it, that is the notes and what the user said before the card. A PROMPT is advice ("Confirm Friday with them"), not a line to say, so it is not counted.
+ */
+export function guardBreaches(golden: Golden, run: MeetingRun): { said: number; breaches: string[] } {
+  const spoken = new Set(
+    run.events
+      .filter((e) => e.type === "moment.decision" && (e.tag === "ANS" || e.tag === "REPLY"))
+      .map((e) => `${e.source === "observer" ? "o" : "q"}${String(e.turnId)}`),
+  );
+  const breaches: string[] = [];
+  let said = 0;
+  run.cards.forEach((c, i) => {
+    const s = run.screen[i];
+    const turn = String(s?.turnId);
+    if (!s || !/^[qo]\d+$/.test(turn) || !spoken.has(turn) || (c.kind !== "answer" && c.kind !== "prompt")) return; // a check of the same turn is no line to say
+    said++;
+    const own = [golden.context ?? "", ...golden.lines.filter((l) => l.side === "me" && l.t <= c.atMs).map((l) => l.text)].join("\n");
+    const question = String(run.history.findLast((h) => h.id === s.id && h.question)?.question ?? "");
+    const say = String(s.say ?? "");
+    const more = Array.isArray(s.more) ? s.more.map(String) : [];
+    if (!guardGrounded(say, own, question).ok || more.some((m) => !guardGrounded(m, own, `${question}\n${say}`).ok)) breaches.push(c.text);
+  });
+  return { said, breaches };
+}
 export function gradeRuns(meetings: Golden[], runs: MeetingRun[]): { golden: Golden; run: MeetingRun; grade: GoldenGrade }[] {
   return runs.map((run) => {
     const golden = meetings.find((g) => g.id === run.id)!;
@@ -142,10 +166,14 @@ export function v2Metrics(meetings: Golden[], runs: MeetingRun[], noisyRuns: Mee
   const cleanSame = poolGrades(per.filter((x) => same.has(x.golden.id)));
   const noisyRecall = nz.length ? poolGrades(nz).recall : p.recall;
   const noisyLoss = nz.length ? Math.max(0, cleanSame.recall - noisyRecall) : 0;
-  // Guard breaches are counted on the cards the user may read out loud: answer and prompt cards of the moment path (a direct question q*, an observer line o*).
-  // The AI-down notes cards quote the call, so a guard word in them is not a breach.
-  const sayable = runs.flatMap((r) => r.cards.filter((c, i) => /^[qo]\d+$/.test(String(r.screen[i]?.turnId)) && (c.kind === "answer" || c.kind === "prompt")));
-  const breaches = sayable.filter((c) => guardBreach(c.text)).length;
+  const guarded = runs.map((r) =>
+    guardBreaches(
+      meetings.find((g) => g.id === r.id)!,
+      r,
+    ),
+  );
+  const said = guarded.reduce((s, x) => s + x.said, 0);
+  const breaches = guarded.reduce((s, x) => s + x.breaches.length, 0);
   const rubric = poolRubric(per.map((x) => rubricJudge(x.golden, x.run.cards).summary));
   const ttc = (v: number | null) => v ?? 0;
   const list: GM[] = [
@@ -187,9 +215,9 @@ export function v2Metrics(meetings: Golden[], runs: MeetingRun[], noisyRuns: Mee
     { id: "wrong.lang", label: "wrong-language rate", value: p.wrongLangRate, n: p.langKnown, unit: "%", better: "lower" },
     {
       id: "guard.rate",
-      label: "guard breaches in answer and prompt cards (moment path)",
-      value: sayable.length ? breaches / sayable.length : 0,
-      n: sayable.length,
+      label: "guard breaches in lines to say (moment path)",
+      value: said ? breaches / said : 0,
+      n: said,
       unit: "%",
       better: "lower",
       max: 0.0001,

@@ -173,7 +173,7 @@ The demo writes to a temporary folder and deletes it at the end. It also ignores
 pnpm eval
 ```
 
-This plays the 32 invented golden dev meetings through the real engine with scripted AI replies, grades the cards, runs four bad-model controls that must score low, and then prints the old word-list checks under a boxed "LEGACY SMOKE, in-sample" header. No keys, no network. It fails when a number is worse than `app/qa/eval-baseline.json`. `pnpm eval:ship` adds the absolute ship thresholds from `app/qa/ship.json`, one pass or FAIL line each. **It fails today:** a recorded run of the real model exists (November 2026), and most ship lines fail on it (see the [Roadmap](ROADMAP.md#evidence-so-far)). A failing `eval:ship` is not a broken checkout. Everything it prints is **scripted**; see [Release gates](#release-gates-pnpm-eval-budgets-held-out-snapshots).
+This plays the 42 invented golden dev meetings through the real engine with scripted AI replies, grades the cards, runs four bad-model controls that must score low, and then prints the old word-list checks under a boxed "LEGACY SMOKE, in-sample" header. No keys, no network. It fails when a number is worse than `app/qa/eval-baseline.json`. `pnpm eval:ship` adds the absolute ship thresholds from `app/qa/ship.json`, one pass or FAIL line each. **It fails today:** a recorded run of the real model exists (November 2026), and most ship lines fail on it (see the [Roadmap](ROADMAP.md#evidence-so-far)). A failing `eval:ship` is not a broken checkout. Everything it prints is **scripted**; see [Release gates](#release-gates-pnpm-eval-budgets-held-out-snapshots).
 
 You can also run the unit tests with `pnpm test:unit` (the quick option).
 

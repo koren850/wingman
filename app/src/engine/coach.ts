@@ -144,7 +144,7 @@ export function tipsTick() {
     return;
   }
   if (!tipGate.can(now, { quiet: st.call.quiet })) return;
-  if (S.tips.talkRatio && now - lastTalkTipAt > 10 * 60_000) {
+  if (S.tips.talkRatio && callKind() !== "present" && now - lastTalkTipAt > 10 * 60_000) {
     const t = interview ? talkTip(talkRatio(transcript, now), 0.85, true, lang) : talkTip(talkRatio(transcript, now), 0.75, false, lang);
     if (t) {
       lastTalkTipAt = now;
@@ -404,7 +404,8 @@ function v2Tick() {
     emitTip(timeLeft, "time");
     return;
   }
-  if (!S.tips.talkRatio || S.coach.nudges || now - lastTalkTipAt <= 10 * 60_000 || !tipGate.can(now, { quiet: st.call.quiet })) return; // with live nudges on, the talk share is a nudge, not a tip
+  if (!S.tips.talkRatio || callKind() === "present" || S.coach.nudges || now - lastTalkTipAt <= 10 * 60_000 || !tipGate.can(now, { quiet: st.call.quiet }))
+    return; // with live nudges on, the talk share is a nudge, not a tip
   const t = interview ? talkTip(talkRatio(transcript, now), 0.85, true, lang) : talkTip(talkRatio(transcript, now), 0.75, false, lang);
   if (t) {
     lastTalkTipAt = now;

@@ -77,7 +77,7 @@ const CASES: { tag: string; line: string; kind: string; badge: string; say: stri
     line: "So we agreed that Lior owns the rollout checklist from now on",
     kind: "fact",
     badge: "ai",
-    say: "Decision: Lior owns the rollout checklist",
+    say: "Lior owns the checklist now; your plan still names Noa for it",
   },
 ];
 for (const c of CASES) {

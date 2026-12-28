@@ -365,11 +365,11 @@ test("an empty call is first class: no memory block, no lines, no files", () => 
   assert.equal(r.record.parts.memory, 0);
 });
 
-test("retrieval: used for moment and ask, not for observer or memory; an unrelated turn adds nothing", () => {
+test("retrieval: used for moment, observer and ask, not for memory; an unrelated turn adds nothing", () => {
   const q = "When does the Eilat warehouse close for the inventory?";
   assert.ok(buildContext(input("moment", { trigger: q })).record.chunks.includes("a"));
   assert.ok(buildContext(input("ask", { trigger: q })).record.chunks.includes("a"));
-  assert.deepEqual(buildContext(input("observer", { trigger: q })).record.chunks, []);
+  assert.ok(buildContext(input("observer", { trigger: q })).record.chunks.includes("a"), "a question can come without a question mark");
   assert.deepEqual(buildContext(input("memory", { trigger: q })).record.chunks, []);
   const quiet = buildContext(input("ask", { trigger: "ok sounds good, thanks", rawLines: [{ side: "them", text: "great, talk soon" }] }));
   assert.deepEqual(quiet.record.chunks, []);

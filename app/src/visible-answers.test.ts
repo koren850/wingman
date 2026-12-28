@@ -53,6 +53,26 @@ test("a low-confidence answer is a chip beside the prepared card, which stays", 
   assert.ok(!e.rows.some((r) => r.id === bank.id && r.withdraw));
 });
 
+test("an unsure answer takes the main place when nothing else is there for the question, and says that it is unsure", async () => {
+  await e.reset();
+  const q = "Which vendor runs the warehouse scanners?";
+  e.pm.reply({ role: "moment", lastLine: q }, reply("I think it is the old vendor, I will check", "CONF: low\n"), { ms: 400 });
+  e.say("them", q);
+  await e.vc.advance(3000);
+  const card = e.screen().find((c) => String(c.say).includes("old vendor"));
+  assert.equal(card?.placement, "hero", JSON.stringify(e.screen()));
+  assert.equal(card?.conf, "low", "the window marks it by this");
+});
+
+test("a suggested reply to a direct question is an answer card", async () => {
+  await e.reset();
+  const q = "Can you review the scanner contract today?";
+  e.pm.reply({ role: "moment", lastLine: q }, reply("Yes, I will read it after this call").replace(/^ANS/, "REPLY"), { ms: 400 });
+  e.say("them", q);
+  await e.vc.advance(3000);
+  assert.equal(e.screen().find((c) => String(c.say).includes("read it"))?.kind, "answer", JSON.stringify(e.screen()));
+});
+
 test("an observer card waits as a chip while a direct answer is fresh; a check may take its place", () => {
   const m = (o: Partial<ScheduledMoment> & { tag: ScheduledMoment["tag"] }): ScheduledMoment => ({
     value: 3,
