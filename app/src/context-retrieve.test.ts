@@ -1,7 +1,7 @@
 // Local BM25 retrieval (src/context/retrieve.ts).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildIndex, chunkText, indexFiles, search, tokenize } from "./context/retrieve.ts";
+import { buildIndex, chunkText, indexFiles, indexPassages, passages, search, searchPassages, tokenize } from "./context/retrieve.ts";
 import { estimateTokens, RETRIEVE } from "./context/budget.ts";
 
 function rng(seed: number) {
@@ -97,4 +97,46 @@ test("search is deterministic and respects topK and the token cap", () => {
 test("an empty index returns nothing", () => {
   assert.deepEqual(search(buildIndex([]), "anything"), []);
   assert.deepEqual(search(indexFiles([{ text: "" }]), "anything"), []);
+});
+
+test("passages keep the headings above them, known by their form in any language", () => {
+  assert.deepEqual(passages("# Prices\n\n## Hosting\nBasic: 45 a month.\n\n## Design\n95 an hour."), [
+    { text: "Basic: 45 a month.", path: ["Prices", "Hosting"] },
+    { text: "95 an hour.", path: ["Prices", "Design"] },
+  ]);
+  assert.deepEqual(passages("לקוח: קפה נמל\nמשלמים 640 שקלים בחודש.\n\nלקוח: דפוס שלהבת\nמשלמים 280 שקלים בחודש."), [
+    { text: "משלמים 640 שקלים בחודש.", path: ["לקוח: קפה נמל"] },
+    { text: "משלמים 280 שקלים בחודש.", path: ["לקוח: דפוס שלהבת"] },
+  ]);
+  assert.deepEqual(passages("We talked.\nTo do:\n- call Ada\n\nThey agreed."), [
+    { text: "We talked.", path: [] },
+    { text: "- call Ada", path: ["To do"] },
+    { text: "They agreed.", path: [] },
+  ]);
+});
+
+test("passages lose no word, stay near the size, and take any input", () => {
+  const text = `Intro\n\n# A\n\nLast words\n\n${filler(8000)}\n\n## Only a heading`;
+  const ps = passages(text);
+  const seen = ps.flatMap((p) => [...p.path, p.text]).join(" ");
+  for (const w of new Set(text.split(/[\s#]+/).filter(Boolean))) assert.ok(seen.includes(w), w);
+  for (const p of ps) assert.ok(estimateTokens(p.text) <= RETRIEVE.passageTokens);
+  assert.deepEqual(passages(""), []);
+  assert.deepEqual(passages("\r\n \r\n"), []);
+});
+
+test("searchPassages: another form of a word and a misheard word still match; the question counts for more than the lines before it", () => {
+  const ix = indexPassages([
+    {
+      source: "a",
+      text: `${filler(20_000)}\n\nShops\nWe build shops on Shopify.\n\nחבילות\nאפשר לעבור לחבילה נמוכה ברבעון הבא.\n\nParking\nThe garage closes at nine.`,
+    },
+  ]);
+  const best = (q: string, before: string[] = []) => searchPassages(ix, q, before, 600)[0]?.chunk.text ?? "";
+  assert.match(best("do you know shoppify"), /Shopify/);
+  assert.match(best("מתי עוברים לחבילות נמוכות"), /לחבילה נמוכה/);
+  assert.match(best("when does the garage close", ["we build shops on Shopify", "Shopify shops are nice"]), /garage/);
+  assert.match(best("and when is that?", ["is there a garage"]), /garage/, "a short question leans on the line before it");
+  assert.deepEqual(searchPassages(ix, "", [], 600), []);
+  assert.deepEqual(searchPassages(indexPassages([]), "garage", [], 600), []);
 });

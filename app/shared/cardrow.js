@@ -47,6 +47,13 @@
     }
     return out.slice(0, MAX_DETAIL);
   }
+  /** Where a line to say is backed: { from, name, line }, or null. Only a row that names a known source and quotes a line counts. */
+  const BACKED = ["notes", "file", "card", "profile", "said"];
+  function backedOf(row) {
+    const b = isObj(row) ? row.backed : null;
+    if (!isObj(b) || !BACKED.includes(b.from) || !fold(b.line)) return null;
+    return { from: b.from, name: fold(b.name), line: fold(b.line) };
+  }
   /** A card row of any age with `kind` and `placement` filled in, or null for a row that is no answer, prompt, check or fact (health, tips, the side list, the start card). */
   function asCard(row) {
     if (!isObj(row) || row.id == null || row.health || (row.type && row.type !== "card") || row.turnId === "side" || row.turnId === "start") return null;
@@ -54,7 +61,7 @@
     return { ...row, kind: kindOf(row), placement: placementOf(row) };
   }
 
-  const api = { KINDS, CLOSES, MAX_DETAIL, kindOf, placementOf, isClosed, mayLead, detailOf, asCard };
+  const api = { KINDS, CLOSES, MAX_DETAIL, kindOf, placementOf, isClosed, mayLead, detailOf, backedOf, asCard };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WingmanCard = api;
 })(typeof window !== "undefined" ? window : globalThis);

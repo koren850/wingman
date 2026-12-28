@@ -78,6 +78,8 @@ export function mismatches(said: Quantity[], refs: RefQuantity[]): Mismatch[] {
       (r) => r.unit === q.unit && comparable(r.value, q.value) && (q.money || q.unit === "%" || r.words.some((w) => q.words.includes(w))),
     );
     if (!paired.length || paired.some((r) => eq(r.value, q.value))) continue;
+    // "from 3.9 to 4.2 on Monday": the word after a number is a guess at its unit, so the same note may hold the said figure under another word. Then it does not contradict it.
+    if (!q.money && q.unit !== "%" && refs.some((r) => r.source === paired[0].source && eq(r.value, q.value))) continue;
     out.push({ said: q, ref: paired[0] });
   }
   return out;

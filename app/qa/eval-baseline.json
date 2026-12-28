@@ -38,15 +38,15 @@
         "n": 383
       },
       "recall.answer": {
-        "value": 1,
+        "value": 0.99115,
         "n": 113
       },
       "recall.prompt": {
-        "value": 0.74497,
+        "value": 0.75839,
         "n": 149
       },
       "recall.check": {
-        "value": 0.74336,
+        "value": 0.73451,
         "n": 113
       },
       "recall.fact": {
@@ -54,35 +54,35 @@
         "n": 44
       },
       "precision.answer": {
-        "value": 0.74026,
-        "n": 154
+        "value": 0.73856,
+        "n": 153
       },
       "precision.prompt": {
         "value": 1,
-        "n": 110
+        "n": 112
       },
       "precision.check": {
         "value": 1,
-        "n": 84
+        "n": 83
       },
       "precision.fact": {
         "value": 1,
         "n": 35
       },
       "direct.recall": {
-        "value": 1,
+        "value": 0.9901,
         "n": 101
       },
       "noq.recall": {
-        "value": 0.87838,
+        "value": 0.85135,
         "n": 74
       },
       "recall.en": {
-        "value": 0.82381,
+        "value": 0.82857,
         "n": 210
       },
       "recall.he": {
-        "value": 0.8134,
+        "value": 0.80861,
         "n": 209
       },
       "ttc.p50": {
@@ -90,7 +90,7 @@
         "n": 343
       },
       "ttc.p95": {
-        "value": 4000,
+        "value": 2500,
         "n": 343
       },
       "silent.cpm": {
@@ -111,7 +111,7 @@
       },
       "guard.rate": {
         "value": 0.005,
-        "n": 240
+        "n": 44
       },
       "memory.pass": {
         "value": 0.86667,
@@ -122,11 +122,11 @@
         "n": 384
       },
       "noisy.delta": {
-        "value": 0.005,
+        "value": 0.0283,
         "n": 106
       },
       "cost.perHour": {
-        "value": 0.03825,
+        "value": 0.03904,
         "n": 1928
       },
       "calls.perHour": {

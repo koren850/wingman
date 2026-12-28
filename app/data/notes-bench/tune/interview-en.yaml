@@ -1,0 +1,95 @@
+# Invented: a candidate's own preparation for a job interview.
+lang: en
+files:
+  - name: my stories
+    text: |
+      # Interview stories
+
+      ## Checkout outage at Pinewheel
+      Situation: on a Friday evening the checkout service returned errors for 47 minutes. About 1,900 orders failed.
+      Task: I was the on call engineer and led the response with two others.
+      Action: I found that a new index had locked the orders table. I rolled the change back and queued the failed payments again.
+      Result: 88 percent of the failed orders were recovered the same night. I wrote the review and we added a rule that schema changes run in a trial copy first.
+
+      ## Disagreement with a product manager
+      Elena wanted live search in the release. I thought it would push us past the date.
+      I made a small prototype in two days and showed the load it put on the database. We agreed on search that runs when you press Enter.
+      The release went out on time and live search came six weeks later, with a cache.
+
+      ## Mentoring
+      I mentored two juniors, Kofi and Lina. We met every week and reviewed one pull request together.
+      Kofi was promoted after 11 months. Lina now runs the mobile build.
+
+      ## A project that failed
+      I spent four months on an internal analytics tool that nobody used. I had never asked the sales team what they needed.
+      What I learned: I now show a paper sketch to three users before I write code.
+
+      ## Speeding up the reports page
+      The page took 14 seconds. I moved the sums to a nightly job and paged the table. It went down to 900 milliseconds.
+      Support tickets about slowness fell by two thirds.
+  - name: facts about me
+    text: |
+      Work history
+      Pinewheel, senior backend engineer, 2021 until now. Team of seven. Payments and orders.
+      Corvid Maps, backend engineer, 2017 to 2021. Routing service, 30 million requests a day.
+      Tallow and Sons, junior developer, 2015 to 2017. Internal tools in PHP.
+
+      Tools
+      Strong: Go, PostgreSQL, Kafka, Terraform.
+      Good: TypeScript, React, Python.
+      Only a little: Kubernetes. I deployed to it, I never ran a cluster.
+      Never used in production: Rust, Cassandra.
+
+      Studies
+      BSc in mathematics, 2015. My final project was about shortest paths in changing graphs.
+
+      Conditions
+      Notice period: two months, can be shortened to six weeks.
+      I want to work from home three days a week. I can come to the office on the other two.
+      Salary: I expect between 105 and 115 thousand a year. The present one is private and I do not share it.
+      I do not need a visa. I am not ready to move to another city this year because of my daughter's school.
+
+      Why I want to leave
+      The company was sold and my product goes into maintenance. I want to build something new again.
+
+      Weak spot
+      I take too long to hand work over. I now set a date for the handover when I start.
+  - name: the company
+    text: |
+      Company: Ferrow Grid
+      Makes software that balances the load of small power networks. 140 people, founded in 2016, offices in Leeds and Porto.
+      They raised 38 million in the spring. Largest customer is a chain of cold stores.
+
+      The role
+      Staff engineer for the forecasting platform. Reports to Priya Nair, head of platform.
+      Stack from the ad: Go, Kafka, Timescale, Kubernetes on AWS.
+      The ad says "you will own reliability", with a target of 99.95 percent.
+
+      The process
+      Four steps: a call with the recruiter, a talk with Priya, a design session of 75 minutes, and a meeting with the founders.
+      The design session is about a system that takes readings from meters. Ask about late data and duplicates.
+
+      Questions I want to ask
+      What did the last person in this role struggle with?
+      How do you decide what does not get built?
+      How often is somebody woken up at night?
+questions:
+  - [paraphrase, "Tell me about a time something broke in production and you had to fix it.", "I found that a new index had locked the orders table"]
+  - [paraphrase, "Describe a conflict you had with a colleague and how you solved it.", "I made a small prototype in two days"]
+  - [direct, "What is your notice period?", "two months, can be shortened to six weeks"]
+  - [paraphrase, "When could you start with us?", "two months, can be shortened to six weeks"]
+  - [direct, "How much experience do you have with Kubernetes?", "I deployed to it, I never ran a cluster"]
+  - [paraphrase, "What are your compensation expectations?", "I expect between 105 and 115 thousand a year"]
+  - [paraphrase, "Would you be open to relocating to Porto?", "I am not ready to move to another city this year"]
+  - [followup, "And what did you learn from that?", "I now show a paper sketch to three users before I write code", { prev: ["Tell me about something that did not work out.", "I built an analytics tool and nobody used it in the end."] }]
+  - [direct, "What did you study at university?", "BSc in mathematics, 2015"]
+  - [statement, "I'm curious what makes you want to leave your current place.", "my product goes into maintenance"]
+  - [statement, "We are pretty strict about being in the office, so tell me how you see that.", "I want to work from home three days a week"]
+  - [asr, "have you worked with cough car or postgress at scale", "Strong: Go, PostgreSQL, Kafka, Terraform"]
+  - [paraphrase, "How do you help less experienced people on the team grow?", "I mentored two juniors, Kofi and Lina"]
+  - [direct, "Do you have any questions for us?", "What did the last person in this role struggle with?"]
+  - [paraphrase, "Can you give an example where you made something a lot faster?", "It went down to 900 milliseconds"]
+  - [paraphrase, "What would you say is your biggest weakness?", "I take too long to hand work over"]
+  - [absent, "Have you ever managed a budget?", ""]
+  - [absent, "Which open source projects do you contribute to?", ""]
+  - [smalltalk, "Can you hear me okay? My headset is a bit strange today.", ""]

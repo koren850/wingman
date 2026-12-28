@@ -24,6 +24,7 @@ import { learnedOffsets } from "../moments/learn.ts";
 import type { CtxRecord } from "../context/record.ts";
 import { langOf, wrongTextLanguage } from "../reflex.ts";
 import { guard, guardDigits, sanitize, type GuardResult } from "../guards.ts";
+import type { BackedBy } from "../support.ts";
 
 /** The place in the answer window: hero = the one large card, chip = a small label that waits. */
 export type Placement = "hero" | "chip";
@@ -61,6 +62,8 @@ export type CardV2Extra = {
   fit?: boolean;
   /** Where a fact comes from: the prepared brief, this call, the user's own words, the notes, or an earlier call. */
   src?: CardSrc;
+  /** ANS and REPLY: the line of the user's own material that says the same (support.ts). Missing when none was found: that says nothing about the claim. */
+  backed?: BackedBy;
 };
 /** Where the content comes from: the prepared meeting, this call, the user, the notes, or a past call. */
 export type CardSrc = "brief" | "call" | "you" | "notes" | "past";
@@ -517,6 +520,8 @@ export function validateRowV2(row: unknown): string[] {
   if (r.about !== undefined && (!isStr(r.about) || (r.about as string).split(/\s+/).length > 8)) bad.push("about");
   if (r.val !== undefined && (!isStr(r.val) || (r.val as string).split(/\s+/).length > 4)) bad.push("val");
   if (r.conf !== undefined && r.conf !== "high" && r.conf !== "low") bad.push("conf");
+  if (r.backed !== undefined && !(r.backed && typeof r.backed === "object" && isStr((r.backed as BackedBy).from) && isStr((r.backed as BackedBy).line)))
+    bad.push("backed");
   if (r.fit !== undefined && typeof r.fit !== "boolean") bad.push("fit");
   if (r.ctx !== undefined) {
     const c = r.ctx as Record<string, unknown> | null;

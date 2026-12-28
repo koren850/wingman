@@ -1,0 +1,83 @@
+# Invented: a manager's notes for one-to-ones and a quarterly review. Held: score only.
+lang: en
+files:
+  - name: team notes
+    text: |
+      Joanna
+      Senior analyst, here for three years. Wants to lead people. I told her in June that a lead post may open in the new year.
+      Her review: "exceeds" for quality, "meets" for communication. She did not agree with the second one.
+      Raise this year: 4 percent, from February. She asked for 8.
+      Conference budget: 1,200 euros, she has used 450.
+      She is off every Friday afternoon until her exam in May.
+
+      Bilal
+      Joined in September. His trial period ends on the 28th of February.
+      Good with customers, slow in SQL. I paid for a course and he finished half of it.
+      He asked for a second screen and a better chair. The chair is ordered.
+      He would like to work from Lisbon for the month of July. HR allows 20 working days abroad a year.
+
+      Sofie
+      Works 80 percent. Wants to go back to full time from April. I have the budget for it.
+      Had a hard autumn with sick leave. Do not bring it up in front of others.
+      She owns the weekly numbers report and wants to hand it to Bilal.
+  - name: policies in short
+    text: |
+      Holiday
+      28 days a year. Up to 5 can move to the next year, and must be used by the end of March.
+      Requests longer than two weeks need six weeks of warning.
+
+      Working hours
+      Everyone is reachable from 10 to 15. The rest is flexible. Overtime is taken back as free time, not paid.
+
+      Learning
+      Each person has 1,200 euros a year. It does not move to the next year. Exams are paid when passed.
+
+      Raises and titles
+      Raises are decided in January, once a year. A promotion can happen in January or July.
+      For a lead post the person must have run one project with at least three others.
+
+      Parental leave
+      16 weeks at full pay for either parent, to be taken in the first year. Tell HR ten weeks ahead.
+
+      Equipment
+      Laptops are replaced every four years. A screen up to 300 euros needs only my approval.
+  - name: quarter review
+    text: |
+      # Quarter review for the analytics team
+
+      ## Results
+      Dashboard use went up from 210 to 340 people a week.
+      Three of five goals were met. The data catalogue slipped to next quarter, because the vendor changed its price.
+      Report errors: 4 this quarter, 13 in the one before.
+
+      ## Hiring
+      One data engineer post is open since October. Two people are in the final round.
+      The post was planned at 68,000. The better candidate wants 74,000.
+
+      ## Money
+      We are 6,000 euros under budget, mostly because of the open post.
+      The licence for the chart tool renews in March for 18,500, up from 16,000.
+      Finance wants to know by the 10th of February if we keep it.
+
+      ## Next quarter
+      Finish the catalogue. Move the nightly jobs to the new server before the old one is shut down on the 30th of April.
+      Marketing asked for a churn forecast. I said we can begin in May, not sooner.
+questions:
+  - [paraphrase, "Why is my raise only that much? I asked for double.", "Raise this year: 4 percent, from February", { with: Joanna, prev: ["Okay Joanna, let's talk about the review.", "Sure."] }]
+  - [direct, "How much is left of my conference budget?", "she has used 450"]
+  - [paraphrase, "What would I need to do to become a team lead?", "must have run one project with at least three others"]
+  - [direct, "Can I take holiday days into next year?", "Up to 5 can move to the next year"]
+  - [paraphrase, "Do we get paid for the extra hours from last week?", "Overtime is taken back as free time, not paid"]
+  - [statement, "I was hoping to spend July in Portugal and work from there.", "HR allows 20 working days abroad a year"]
+  - [statement, "My wife and I are expecting a baby in the summer.", "16 weeks at full pay for either parent"]
+  - [followup, "And the chair?", "The chair is ordered", { prev: ["I still have only one monitor, Bilal says.", "I will approve the screen."] }]
+  - [direct, "When does my trial period end?", "His trial period ends on the 28th of February"]
+  - [paraphrase, "Why was the catalogue project late?", "because the vendor changed its price"]
+  - [direct, "How much does the chart tool licence cost now?", "renews in March for 18,500"]
+  - [asr, "when do they turn of the old sever", "the old one is shut down on the 30th of April"]
+  - [paraphrase, "Are people actually looking at the dashboards?", "Dashboard use went up from 210 to 340 people a week"]
+  - [followup, "What does she want?", "The better candidate wants 74,000", { prev: ["We have two finalists for the data engineer.", "One is clearly better but more expensive."] }]
+  - [paraphrase, "How soon could you build the churn model for marketing?", "I said we can begin in May, not sooner"]
+  - [absent, "Is the office moving to another building?", ""]
+  - [absent, "Do we get a bonus at the end of the year?", ""]
+  - [smalltalk, "I just need a minute to find a quiet room.", ""]

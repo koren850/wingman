@@ -5,7 +5,7 @@
     "basis": "scripted",
     "source": "scripted replies, policy fake, dev",
     "hours": 4.862428,
-    "perHour": 0.038253,
+    "perHour": 0.039041,
     "roles": {
       "ask": {
         "calls": 24,
@@ -29,28 +29,28 @@
       },
       "moment": {
         "calls": 273,
-        "usdPerCall": 0.000098,
-        "usdPerHour": 0.005483
+        "usdPerCall": 0.000099,
+        "usdPerHour": 0.005578
       },
       "observer": {
         "calls": 630,
-        "usdPerCall": 0.000104,
-        "usdPerHour": 0.01351
+        "usdPerCall": 0.00011,
+        "usdPerHour": 0.014203
       }
     },
     "paths": {
       "direct": {
-        "n": 139,
+        "n": 141,
         "p50": 900,
         "p95": 1500
       },
       "observer": {
-        "n": 204,
+        "n": 202,
         "p50": 1500,
-        "p95": 4000
+        "p95": 2500
       }
     },
-    "cacheReadShare": 0.656791
+    "cacheReadShare": 0.663163
   },
   "oneShot": {
     "digest": 0.000131,

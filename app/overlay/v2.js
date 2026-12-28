@@ -18,7 +18,7 @@
 // Sections: constants, card text, the Board, view rows, controls, what the window shows.
 (function (root) {
   // ---- constants (times in ms) ----
-  const { KINDS, CLOSES, kindOf, placementOf, detailOf } = typeof require === "function" ? require("../shared/cardrow.js") : root.WingmanCard;
+  const { KINDS, CLOSES, kindOf, placementOf, detailOf, backedOf } = typeof require === "function" ? require("../shared/cardrow.js") : root.WingmanCard;
   /** Check is never hidden by the cap and wins the hero; Fact is a chip only. */
   const KIND_RANK = { check: 3, answer: 2, prompt: 1, fact: 0 };
   const MAX_HEAD_WORDS = 14;
@@ -174,6 +174,7 @@
       rating: "", // "" | useful | not_useful | fewer
       label: labelOf(row),
       src: SRC.includes(row.src) ? row.src : "",
+      backed: backedOf(row), // the line of the user's own material that says the same, or null
       seen: false, // a rail chip shows a bold "new" dot until it was on the rail for SEEN_MS or was tapped
       railAt: 0,
       dimMs: DIM_MS,

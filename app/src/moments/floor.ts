@@ -47,6 +47,15 @@ export function addressedElsewhere(text: string, others: Iterable<string>, me: I
   return false;
 }
 
+/** The same for a whole line of several sentences: "Fine. Dana, can you pull the invoice?" is for Dana, and a later "Dan, and you?" turns it back. The last sentence
+ *  that opens with a name of the call decides; sentences without one belong to whoever was named before them. */
+export function lineForAnother(text: string, others: Iterable<string>, me: Iterable<string> = []): boolean {
+  const names = [...others].flatMap((n) => [n, n.trim().split(/\s+/u)[0]]); // the memory may hold a full name; people say the first one
+  const mine = [...me];
+  const named = text.split(/(?<=[.!?؟…])\s+/u).filter((s) => addressedElsewhere(s, names, mine) || addressedElsewhere(s, mine));
+  return named.length > 0 && addressedElsewhere(named.at(-1)!, names, mine);
+}
+
 export function floorQuestion(f: TurnFeatures, ctx: FloorCtx): FloorOut {
   const yes = (reason: string, via: FloorOut["via"] = "floor"): FloorOut => ({ isQuestion: true, reason, via });
   if (f.side !== "them" || f.words < 1) return { isQuestion: false, reason: "no-cue", via: "floor" };

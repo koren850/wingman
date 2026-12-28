@@ -15,7 +15,7 @@ import { nameSpeaker } from "./side.ts";
 import { armAsk, askTyped } from "./me.ts";
 import { catchMeUp } from "./askcall.ts";
 import { setCallMode } from "./coach.ts";
-import { ORPHAN_IDLE_MIN, log, contextNotes, UI_LANG } from "./boot.ts";
+import { ORPHAN_IDLE_MIN, log, contextNotes, typedNotes, UI_LANG } from "./boot.ts";
 import { ht } from "../htext.ts";
 import { eventError } from "../errtext.ts";
 
@@ -64,10 +64,9 @@ function toggleQuiet(on = !st.call.quiet) {
   console.log(`\nquiet ${st.call.quiet ? "ON: cards are logged, not shown" : "OFF"}`);
   status("quiet", { on: st.call.quiet });
 }
-const typedNotes: string[] = [],
-  MAX_TYPED_NOTES = 20,
+const MAX_TYPED_NOTES = 20,
   MAX_TYPED_NOTE_CHARS = 4096;
-/** A typed context note for the AI (instant-start mode). Added to every prompt via contextNotes; capped so a long call cannot grow the prompt without bound. */
+/** A typed context note for the AI (instant-start mode). Added to every prompt via contextNotes and typedNotes; capped so a long call cannot grow the prompt without bound. */
 function addNote(text: string) {
   const note = text.trim();
   if (!note) return;
