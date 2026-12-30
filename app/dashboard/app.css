@@ -1390,6 +1390,18 @@ ul.bul li[lang="he"] {
   flex: 1 1 200px;
   accent-color: var(--accent);
 }
+.correctrow {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--line2);
+}
+.correctrow:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
 .audiotime {
   font:
     12px/22px ui-monospace,

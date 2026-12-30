@@ -28,6 +28,7 @@ import { modeSummaryShape } from "./moments/modes.ts";
 import { CAPS } from "./session/caps.ts";
 import { loadMemory } from "./session/store.ts";
 import { knownKind, type SessionMemory } from "./session/types.ts";
+import saved from "../shared/saved-transcript.cjs";
 import { coachingForCall, type Coaching } from "./session/coaching.ts";
 
 // System prompt for the summary call. Product behaviour: the no-prices/no-dates/no-promises rules are enforced again in code by guardEmail().
@@ -475,7 +476,8 @@ export function loadCallData(dir: string): CallData {
     if (typeof r.spk === "number") return (named.has(r.spk) ? named.get(r.spk) : typeof r.name === "string" ? r.name : "") || `Speaker ${r.spk}`;
     return typeof r.name === "string" && r.name ? r.name : undefined;
   };
-  const lines = readRows(dir, "transcript.jsonl")
+  const file = saved.transcriptFile(dir); // the corrected one, when the person chose it
+  const lines = readRows(dir, file)
     .filter((r) => (r.ch === "me" || r.ch === "them") && typeof r.text === "string" && r.text.trim())
     .map((r) => {
       const who = whoOf(r);
@@ -483,7 +485,7 @@ export function loadCallData(dir: string): CallData {
     });
   const events = readRows(dir, "events.jsonl"),
     cards = readRows(dir, "cards.jsonl");
-  const gaps: Gap[] = readRows(dir, "transcript.jsonl")
+  const gaps: Gap[] = readRows(dir, file)
     .filter((r) => r.type === "gap" && typeof r.from === "number" && typeof r.to === "number")
     .map((r) => ({ ch: r.side === "me" ? "me" : "them", from: r.from as number, to: r.to as number }));
   // calls of older versions logged a "frame" event; newer ones keep the same facts in session.json

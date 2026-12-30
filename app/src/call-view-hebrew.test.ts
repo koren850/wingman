@@ -92,7 +92,7 @@ function page() {
   const copied: string[] = [];
   const main = node();
   i18n.setLang("he");
-  const dash = loadDash(["app.js", "after.js", "audio.js"], {
+  const dash = loadDash(["app.js", "after.js", "audio.js", "correct.js"], {
     WingmanI18n: i18n,
     WingmanBidi: req(`${ROOT}/dashboard/bidi.js`),
     T: (k: string, v?: object) => i18n.t("he", k, v),

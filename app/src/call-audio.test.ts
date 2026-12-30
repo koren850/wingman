@@ -82,7 +82,9 @@ test("call audio: the call page gets the recording and the place of each line; t
     writeFileSync(join(d, "audio.opus"), "OggS");
     writeFileSync(join(d, "audio.json"), JSON.stringify({ seconds: 61, deleteAfter: NOW + 30 * DAY }));
     const c = data.getCall(calls, ID(1));
-    assert.deepEqual(c.audio, { seconds: 61, bytes: 4, keep: false, deleteAfter: NOW + 30 * DAY });
+    const { correctUsd, ...audio } = c.audio;
+    assert.deepEqual(audio, { seconds: 61, bytes: 4, keep: false, deleteAfter: NOW + 30 * DAY });
+    assert.ok(correctUsd > 0.012 && correctUsd < 0.014, `a minute of two sides: ${correctUsd}`);
     assert.deepEqual(
       c.transcript.map((r: { audioAt?: number }) => r.audioAt),
       [3.2, undefined],

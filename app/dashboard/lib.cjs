@@ -8,6 +8,7 @@ const feedLib = require("./livefeed.js");
 const memLib = require("./memlib.cjs");
 const Del = require("../shared/delete-call.cjs");
 const { audioInfo } = require("../shared/call-audio.cjs");
+const saved = require("../shared/saved-transcript.cjs");
 const review = require("./reviewlib.js");
 const ID_RE = /^[0-9A-Z]{26}$/;
 // JSONL file -> array of parsed rows; missing file or bad lines give []/skipped, never throw.
@@ -297,6 +298,12 @@ function callSummaryPending(callsDir, id, now = Date.now()) {
   return summaryPending(read(dir, "events.jsonl"), !!readSummary(dir), now);
 }
 
+/** The saved sound, with what correcting the transcript from it costs at most. */
+function soundOf(dir) {
+  const a = audioInfo(dir);
+  return a && { ...a, correctUsd: saved.estimateUsd(a) };
+}
+
 /** Everything the call view needs: summary, meta, call summary, frame, transcript, cards (last version each), captures, events, latency, usage (provider internals removed) and ratings by card id. */
 function getCall(callsDir, id) {
   const dir = callDir(callsDir, id);
@@ -321,7 +328,7 @@ function getCall(callsDir, id) {
     summaryPending: summaryPending(events, !!callSummary), // the engine handed a long call's summary to a background process: it is still being written
     callFrame: readFrame(events),
     memory: memLib.afterCall(callsDir, id), // open loops and decisions from the call memory (null when the call has none)
-    transcript: read(dir, "transcript.jsonl").map((r) =>
+    transcript: read(dir, saved.transcriptFile(dir)).map((r) =>
       r.type === "gap"
         ? { t: r.t, ch: r.side === "me" ? "me" : "them", text: "", gap: { from: Number(r.from) || 0, to: Number(r.to) || 0 } }
         : {
@@ -334,7 +341,8 @@ function getCall(callsDir, id) {
           },
     ),
     speakers: speakerNames(rows),
-    audio: audioInfo(dir), // the saved sound: { seconds, bytes, keep, deleteAfter }, null when there is none
+    audio: soundOf(dir), // the saved sound: { seconds, bytes, keep, deleteAfter }, null when there is none
+    correction: saved.correctionInfo(dir), // the transcript corrected from the sound: { at, use, usd, model }, null when there is none
     cards: [...final.values()],
     captures: rows.filter((c) => c.type === "capture"),
     events,
@@ -372,7 +380,7 @@ function searchCalls(callsDir, q) {
     if (!ID_RE.test(n)) continue;
     try {
       const dir = callDir(callsDir, n);
-      const rows = read(dir, "transcript.jsonl");
+      const rows = read(dir, saved.transcriptFile(dir));
       const line = rows.findIndex((r) => typeof r.text === "string" && r.text.toLowerCase().includes(needle));
       if (line < 0) continue;
       const meta = readJson(dir, "call.json");

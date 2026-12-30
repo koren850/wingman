@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld("wingman", {
   audioKeep: (id, keep) => ipcRenderer.invoke("audio:keep", String(id), !!keep),
   audioExport: (id) => ipcRenderer.invoke("audio:export", String(id)),
   audioDelete: (id) => ipcRenderer.invoke("audio:delete", String(id)),
+  audioCorrect: (id) => ipcRenderer.invoke("audio:correct", String(id)),
+  transcriptUse: (id, corrected) => ipcRenderer.invoke("transcript:use", String(id), !!corrected),
   copyText: (text) => ipcRenderer.invoke("clipboard:write", String(text)),
   settingsText: () => ipcRenderer.invoke("tools:settings"),
   callState: () => ipcRenderer.invoke("call:state"),

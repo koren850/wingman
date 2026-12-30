@@ -1814,6 +1814,11 @@ async function doRate(c, v, advance) {
 }
 
 /* ---------- Transcript ---------- */
+/** The line with this text, or -1. In a corrected transcript the words can differ: then the other side's last line that began before `at` (when the talk ended). */
+function lineOfText(d, text, at, themOnly = false) {
+  const i = d.transcript.findIndex((r) => (!themOnly || r.ch !== "me") && String(r.text).trim() === String(text || "").trim());
+  return i >= 0 || !at || !(d.correction && d.correction.use) ? i : d.transcript.findLastIndex((r) => r.ch !== "me" && !r.gap && r.t <= at);
+}
 /** "Not heard 10:14:05 to 10:19:00 (the other side)": the engine's marker for talk that never reached the speech service. */
 function gapText(r) {
   const at = (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour12: false });
@@ -1844,7 +1849,7 @@ function tTranscript(pane, d, o) {
   const qAt = new Map();
   for (const l of d.latency) {
     if (!l.text) continue;
-    const i = d.transcript.findIndex((r) => r.ch !== "me" && String(r.text).trim() === String(l.text).trim());
+    const i = lineOfText(d, l.text, l.speechEnd, true);
     if (i >= 0 && !qAt.has(i)) qAt.set(i, l);
   }
   const box = h("div", { class: "chat pane", role: "list", "aria-label": T("cv.transcript") });
@@ -1971,7 +1976,7 @@ function tMissed(pane, d) {
         "div",
         { class: "missed", role: "list" },
         items.map((m) => {
-          const line = d.transcript.findIndex((r) => String(r.text).trim() === m.text.trim());
+          const line = lineOfText(d, m.text, m.t);
           const go = line >= 0 ? () => setTab("transcript", { line }, true) : null;
           return h(
             "div",
@@ -2083,7 +2088,7 @@ function tDetails(pane, d, o) {
   draw(state.sub || "review");
 }
 /** Plain names for the cost rows (the file keeps the internal role names). */
-const ROLE_KEYS = { reflex: "reflex", notes: "notes", frame: "frame", tips: "tips", tip: "tips", me: "me", "call-summary": "summary" };
+const ROLE_KEYS = { reflex: "reflex", notes: "notes", frame: "frame", tips: "tips", tip: "tips", me: "me", "call-summary": "summary", correct: "correct" };
 /** The AI's first-line decision, in the answer window's words. Unknown values show as they are. */
 const tagName = (t) => {
   const k = String(t).split(/\s/)[0].toUpperCase();
@@ -2129,7 +2134,7 @@ function subSpeed(out, d) {
           "tbody",
           {},
           rows.map((r) => {
-            const line = d.transcript.findIndex((x) => String(x.text).trim() === String(r.l.text || "").trim()),
+            const line = lineOfText(d, r.l.text, r.l.speechEnd),
               go = line >= 0 ? () => setTab("transcript", { line }, true) : null;
             return h(
               "tr",

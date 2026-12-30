@@ -183,6 +183,8 @@ Wingman saves the sound of your calls, so you can listen again or check a line o
 
 The page of the call then has a player. **Both**, **Me** and **The other side** choose who you hear. Click the time of a transcript line to play from there. The file stays on your computer, about 30 MB for an hour. It is deleted after 30 days, unless you press **Keep**. **Export sound** saves a copy as an `.opus` file, which opens in a browser or in VLC. **Delete sound** removes the sound and keeps the rest of the call.
 
+**Correct transcript** sends the saved sound to Deepgram once more, as one whole recording, and shows the new text. It costs money, so it never runs by itself: the price is next to the button, up to about $0.80 for an hour of call. The original transcript is kept, and **Corrected** and **Original** switch between them. The search, a summary that you write again and the exported files use the one you chose. Names of speakers stay when the voices match. A correction can also be wrong, mostly when several people talk on the other side, so listen to the lines that matter.
+
 If the disk has less than 300 MB free, saving the sound stops and the call goes on.
 
 ### The menu-bar menu

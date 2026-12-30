@@ -11,6 +11,7 @@ const { tt } = require("../tray/menu-text.cjs");
 const catalog = require("../tray/settings-catalog.cjs");
 const data = require("./lib.cjs");
 const callAudio = require("../shared/call-audio.cjs");
+const saved = require("../shared/saved-transcript.cjs");
 const { createLiveTail } = require("./livetail.cjs");
 const memLib = require("./memlib.cjs");
 const prepareLib = require("./prepare.cjs");
@@ -431,6 +432,25 @@ function create(ctx) {
     if (pick.canceled || !pick.filePath) return { ok: false, error: "cancelled" };
     await fs.promises.copyFile(from, pick.filePath);
     return { ok: true, path: path.basename(pick.filePath) };
+  });
+  // "Correct transcript": the saved sound goes to Deepgram once more (src/correct-cli.ts). It costs money, so only this button starts it, and a second click joins the first.
+  const correcting = new Map();
+  handle("audio:correct", (id) => {
+    const dir = audioDir(id);
+    if (fake || SNAP) return { ok: false, reason: "preview" };
+    if (!callAudio.audioInfo(dir)) return { ok: false, reason: "no-audio" };
+    if (!correcting.has(id)) {
+      const p = spawnTool(["src/correct-cli.ts"], JSON.stringify({ id }), {
+        timeout: 11 * 60_000,
+        env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
+      }).finally(() => correcting.delete(id));
+      correcting.set(id, p);
+    }
+    return correcting.get(id).then((r) => (r.ok ? { ok: true } : { ok: false, reason: String(r.reason || "failed") }));
+  });
+  handle("transcript:use", (id, corrected) => {
+    if (typeof corrected !== "boolean") throw new Error("bad argument");
+    return saved.useCorrection(data.callDir(CALLS, id), corrected);
   });
   handle("audio:delete", async (id) => {
     const dir = audioDir(id);
@@ -904,9 +924,9 @@ function create(ctx) {
   // Reads are not queued (but settings:set reads again only after its own write, so the page shows the saved state).
   const writes = require("./serial.cjs").createQueue();
   const child = (args, input) => (args.includes("write") ? writes(() => spawnTool(args, input)) : spawnTool(args, input));
-  const spawnTool = (args, input) =>
+  const spawnTool = (args, input, { timeout = 30_000, env = settingsEnv() } = {}) =>
     new Promise((resolve) => {
-      const p = execTsx(args, { cwd: ROOT, timeout: 30_000, maxBuffer: 2_000_000, env: settingsEnv() }, (err, stdout) => {
+      const p = execTsx(args, { cwd: ROOT, timeout, maxBuffer: 2_000_000, env }, (err, stdout) => {
         const line =
           String(stdout || "")
             .trim()
