@@ -369,6 +369,9 @@ test("first-run readiness lines read in Hebrew (keys, microphone, system audio, 
     assert.ok(HEB.test(h), h);
     assert.equal(E.fixOf(raw).action, action, raw);
   }
+  const killed = "The call engine was killed (SIGKILL).";
+  assert.doesNotMatch(HL.issueText(killed, "en"), /engine|SIGKILL/);
+  assert.ok(HEB.test(HL.issueText(killed, "he")), "a call that was cut off is explained in Hebrew too");
   const st = HL.startState(
     { ok: false, failing: [{ text: "no sound from the microphone: it looks blocked", fix: "" }], warnings: [], at: 1, verdict: "NOT READY" },
     [],

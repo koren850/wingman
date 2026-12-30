@@ -226,10 +226,15 @@
     ],
     [
       /^nothing is deleted by itself/,
-      () => "Wingman deletes nothing by itself. Open Calls and delete the ones you do not need.",
-      () => "Wingman לא מוחק כלום מעצמו. פתח את השיחות ומחק את מה שלא צריך.",
+      () => "Wingman keeps your calls until you delete them. Open Calls and delete the ones you do not need.",
+      () => "השיחות נשמרות עד שתמחק אותן. פתח את השיחות ומחק את מה שלא צריך.",
     ],
     [/^battery (\d+)% and not charging/, (m) => `The battery is at ${m[1]}% and is not charging.`, (m) => `הסוללה על ${m[1]}% ולא נטענת.`],
+    [
+      /^the call engine was killed/i,
+      () => "Wingman stopped listening before the call was over. What it heard until then is saved.",
+      () => "Wingman הפסיק להקשיב לפני סוף השיחה. מה שנשמע עד אז נשמר.",
+    ],
     [/^plug in$/, () => "Plug in the charger.", () => "חבר את המטען."],
     [/^free disk (\d+) MB/, (m) => `The disk is almost full (${m[1]} MB left).`, (m) => `הדיסק כמעט מלא (נשארו ${m[1]} MB).`],
     [/^free some space/, () => "Delete files you do not need.", () => "מחק קבצים שלא צריך."],

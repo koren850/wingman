@@ -897,7 +897,7 @@ function afterCard(s, kind) {
               : s.endedCleanly
                 ? T("after.noSummary")
                 : s.lastError
-                  ? s.lastError.slice(0, 120)
+                  ? niceFix(s.lastError).slice(0, 120)
                   : T("after.check"),
     ),
     s.summaryOk
