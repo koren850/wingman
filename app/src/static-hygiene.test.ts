@@ -168,10 +168,10 @@ test("the keys sheet shows the responsible-use notice with an acknowledgement th
 
 // Why static: Shell scripts, the setup page and the IPC table are wired by text (no Electron or macOS in a unit test); the check keeps the wiring and the no-sudo rule from drifting.
 test("installer scripts: syntax, flags, no sudo, and the launcher shows both dialogs", BASH, () => {
-  for (const f of ["../install.sh", "scripts/make-app.sh", "scripts/wingman.sh", "scripts/wingman-cli.sh"])
+  for (const f of ["../install.sh", "../get-wingman.sh", "scripts/make-app.sh", "scripts/wingman.sh", "scripts/wingman-cli.sh"])
     assert.equal(spawnSync("bash", ["-n", join(ROOT, f)]).status, 0, f);
   const inst = read("../install.sh");
-  assert.doesNotMatch(inst, /(^|[;&|(]\s*)sudo\s/m); // no command runs sudo (the word appears in a message only)
+  for (const s of [inst, read("../get-wingman.sh")]) assert.doesNotMatch(s, /(^|[;&|(]\s*)sudo\s/m); // no command runs sudo (the word appears in a message only)
   for (const flag of ["--check", "--dry-run", "--yes", "--update", "--uninstall", "--purge"]) assert.ok(inst.includes(flag), flag);
   const mk = read("scripts/make-app.sh");
   for (const needle of [

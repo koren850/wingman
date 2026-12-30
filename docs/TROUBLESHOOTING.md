@@ -15,7 +15,7 @@ On Windows, press Ctrl+Alt+Shift where this page says Ctrl+Opt.
 
 Signs: "Wingman Not Opened. Apple could not verify Wingman is free of malware", or "Wingman is damaged and can't be opened".
 
-The app is not signed yet, so macOS blocks the first start. Do this once:
+The app is not signed by a known Apple developer, so macOS blocks the first start of a copy that you downloaded with a browser. The [one-line install](GETTING-STARTED.md#on-a-mac-macos-142-or-newer-apple-silicon) avoids this. Or do this once:
 
 1. Double-click Wingman in Applications. Press **Done** in the warning.
 2. Open **System Settings, Privacy & Security**, scroll to **Security** and press **Open Anyway** next to "Wingman was blocked". Enter your password or use Touch ID, then press **Open Anyway** again.
