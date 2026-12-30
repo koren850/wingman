@@ -71,6 +71,11 @@ function performFix(action, ctx) {
     case "switch-mic":
       viewSettings("mic");
       return true;
+    case "screen":
+      askOneScreen().then((a) => {
+        if (a !== "cancel" && !isRunning()) runCheck(true); // the line goes away, or says what holds now
+      });
+      return true;
     case "retry-check":
       return performErrorAction("check", ctx);
     default:

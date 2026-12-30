@@ -214,7 +214,7 @@ function createV2View(deps) {
     draw();
   }
   /** 0 fresh, 1 stale (3 min). Pinned and dim cards keep their own look. */
-  const staleOf = (e, now) => (e.pinned || e.state === "dim" ? 0 : V.staleLevel(now - e.at));
+  const staleOf = (e, now) => (e.pinned || e.state === "dim" ? 0 : Math.max(e.past ? 1 : 0, V.staleLevel(now - e.at)));
   const agedOf = (e, now) => e.state === "live" && now - e.at >= 60000;
   /** A card has more to show when it has detail lines or its line is long (clamped to 3 lines until More is pressed). */
   const expandable = (e) => e.detail.length > 0 || e.long;
@@ -245,7 +245,7 @@ function createV2View(deps) {
     const isExp = expanded.has(e.id);
     const cd = WingmanText.isLatin(e.head) ? "ltr" : "rtl"; // the card follows the direction of its own text; the rail and pills follow the window language
     const el = div(
-      `hcard k-${e.kind}${e.state === "dim" ? " dim" : ""}${e.pinned ? " pinned" : ""}${isNew ? " pulse" : ""}${flash ? " flash" : ""}${lvl ? " stale" : ""}${agedOf(e, now) ? " aged" : ""}${
+      `hcard k-${e.kind}${e.state === "dim" ? " dim" : ""}${e.pinned ? " pinned" : ""}${isNew ? " pulse" : ""}${flash ? " flash" : ""}${lvl ? " stale" : ""}${e.past && lvl ? " past" : ""}${agedOf(e, now) ? " aged" : ""}${
         menuFor === e.id ? " menu-open" : ""
       }`,
       cd,
@@ -276,6 +276,7 @@ function createV2View(deps) {
     top.append(age);
     if (e.state === "dim") top.append(span("dimwhy", dimLabel(e.reason)));
     else if (e.pinned) top.append(span("pinmark", tr("v2.pin")));
+    else if (e.past) top.append(span("dimwhy", tr("v2.past")));
     if (e.conf === "low" && e.state !== "dim") top.append(span("unsure", tr("v2.unsure")));
     top.append(ctl(e, cd));
     el.append(top);
@@ -767,6 +768,10 @@ function createV2View(deps) {
       board.apply(row, now);
       draw();
       return true;
+    },
+    /** The other side asked a question: a new one fades the answer to the one before. t = when it was asked (0 = now). */
+    asked(text, t) {
+      if (board.asked(text, t || Date.now())) draw();
     },
     handleView(row) {
       view = V.normView(row);

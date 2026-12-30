@@ -340,12 +340,14 @@ function screenPanel() {
         ? btn(T("su.s.turnOff"), {
             id: "su-oneoff",
             cls: "sm",
-            onclick: () => suAct("onescreen", () => api.setupSetOneScreen(false), T("su.s.offMsg")).then(() => loadSetup().then(suRedraw)),
+            onclick: () =>
+              suAct("onescreen", () => (rememberOneScreen("hide"), api.setupSetOneScreen(false)), T("su.s.offMsg")).then(() => loadSetup().then(suRedraw)),
           })
         : btn(T("su.s.allow"), {
             id: "su-oneon",
             cls: "sm",
-            onclick: () => suAct("onescreen", () => api.setupSetOneScreen(true), T("su.s.onMsg")).then(() => loadSetup().then(suRedraw)),
+            onclick: () =>
+              suAct("onescreen", () => (rememberOneScreen("show"), api.setupSetOneScreen(true)), T("su.s.onMsg")).then(() => loadSetup().then(suRedraw)),
           }),
     ),
     suMsg("onescreen"),

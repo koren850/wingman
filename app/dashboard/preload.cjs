@@ -67,7 +67,7 @@ contextBridge.exposeInMainWorld("wingman", {
   // Only the keys the page gives are sent (a missing key leaves that field as it is). `context` is the pasted Meeting context text.
   savePlan: (d) => {
     const o = { id: String(d.id || "") };
-    for (const k of ["title", "who", "goal", "notes", "mustCover", "at", "context"]) if (d[k] !== undefined) o[k] = String(d[k]);
+    for (const k of ["title", "who", "goal", "notes", "mustCover", "at", "context", "kind"]) if (d[k] !== undefined) o[k] = String(d[k]);
     return ipcRenderer.invoke("plans:save", o);
   },
   planContext: (id) => ipcRenderer.invoke("plans:context", String(id || "")),

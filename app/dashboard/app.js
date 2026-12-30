@@ -26,19 +26,17 @@ function windowLangChoice() {
 }
 /** Saves the choice and reloads the window so every text is drawn again in the new language.
  *  The answer window, menu bar and warnings get the same choice (ui.language); they can still be set apart in Settings. */
-async function setWindowLanguage(choice) {
+function setWindowLanguage(choice) {
   try {
     if (choice === "auto") localStorage.removeItem(LANG_KEY);
     else localStorage.setItem(LANG_KEY, choice);
   } catch {
     /* the choice lasts only until the next start */
   }
-  try {
-    await api.setSetting("ui.language", choice === "auto" ? null : choice);
-  } catch {
-    /* the window still changes */
-  }
-  location.replace(location.href.split("?")[0]);
+  // Writing the settings file takes seconds. The main process finishes it by itself, so this window does not wait.
+  api.setSetting("ui.language", choice === "auto" ? null : choice).catch(() => {});
+  keepUnsavedOverReload(); // context.js: text typed in the meeting form
+  location.reload(); // the same page again; any other address is refused (window.cjs, will-navigate)
 }
 
 /* ---------- tiny DOM helpers ---------- */

@@ -115,10 +115,12 @@ test("picker: the window preload sends the mode as a fixed command with a string
   exposed.setMode("support");
   exposed.setPlanKind("m1abcdefg", "standup");
   exposed.rateHeld("01CALL", "d1:2", "wanted");
+  exposed.savePlan({ id: "", title: "T", kind: "interview" });
   assert.deepEqual(calls[0], ["call:cmd", "mode", "[object Object]"], "an object becomes a string the main process refuses");
   assert.deepEqual(calls[1], ["call:cmd", "mode", "support"]);
   assert.deepEqual(calls[2], ["plans:setKind", "m1abcdefg", "standup"]);
   assert.deepEqual(calls[3], ["held:rate", "01CALL", "d1:2", "wanted"]);
+  assert.deepEqual(calls[4], ["plans:save", { id: "", title: "T", kind: "interview" }], "the meeting form saves the kind with the rest");
 });
 
 // ---------------------------------------------------------------- the overlay pill data

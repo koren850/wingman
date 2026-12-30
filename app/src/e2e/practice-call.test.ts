@@ -38,9 +38,13 @@ test("e2e: the Hebrew practice call shows a prepared card for the slow site, the
       },
     });
     assert.equal(r.status, 0, `run.ts exited ${r.status}\n${r.stdout}\n${r.stderr}`);
-    const said = readRows(callDir(join(data, "calls")), "cards.jsonl")
-      .filter((c) => c.badge === "bank")
-      .map((c) => String(c.say));
+    const rows = readRows(callDir(join(data, "calls")), "cards.jsonl");
+    // the last question gets no answer and has no question mark: the answer window is still told, so the price does not stay as if it were the answer
+    assert.ok(
+      rows.some((c) => c.type === "asked" && String(c.text).includes("חשבונית")),
+      "asked",
+    );
+    const said = rows.filter((c) => c.badge === "bank").map((c) => String(c.say));
     assert.equal(said.length, 3, said.join("\n"));
     for (const [i, start] of ["אתר איטי", "כן, אפשר לעבוד עם גיבויים", "המחיר תלוי"].entries()) assert.ok(said[i]!.startsWith(start), said[i]);
   } finally {

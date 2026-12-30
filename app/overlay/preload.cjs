@@ -19,6 +19,7 @@ const EVENTS = [
   ["frame", "onFrame", true],
   ["flow", "onFlow", true],
   ["addressed", "onAddressed", true],
+  ["asked", "onAsked", true], // { text, at }: the other side asked a clear question
   ["checklist", "onChecklist", false],
   ["clear", "onClear", false],
   ["ask", "onAsk", true],

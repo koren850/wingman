@@ -339,7 +339,7 @@ test("first-run readiness lines read in Hebrew (keys, microphone, system audio, 
     ["audio.system.source is off: the client cannot be heard (transcript-only)", "שמע המערכת כבוי"],
     ["ffmpeg not found", "ffmpeg"],
     ["only one display: the answer window stays closed, the call still works", "מסך אחד"],
-    ["connect a second screen, or turn on the one-screen option in the setup (never share that screen)", "מסך אחד"],
+    ["connect a second screen, or turn on the one-screen option in the setup (never share that screen)", "מסך שני"],
   ];
   for (const [raw, want] of lines) {
     const out = HL.issueText(raw, "he");
@@ -348,9 +348,27 @@ test("first-run readiness lines read in Hebrew (keys, microphone, system audio, 
       !/[A-Za-z]{4,} [a-z]{3,} [a-z]{3,}/.test(out.replace(/Wingman|Deepgram|Anthropic|ffmpeg|brew install ffmpeg|Keychain|macOS/g, "")),
       "no English sentence left: " + out,
     );
-    assert.equal(HL.issueText(raw, "en"), HL.niceFix(raw), "English is unchanged");
+    if (!/^only one|^connect a|^audio\.system/.test(raw)) assert.equal(HL.issueText(raw, "en"), HL.niceFix(raw), "English is unchanged");
   }
-  assert.equal(HL.issueText("battery 12% and not charging", "he"), "battery 12% and not charging", "a line with no Hebrew wording stays as the check wrote it");
+  assert.equal(HL.issueText("macOS 26 is new here", "he"), "macOS 26 is new here", "a line with no Hebrew wording stays as the check wrote it");
+  // lines that were written for a terminal: plain words in both languages, and a button that does something about them
+  const plain: Array<[string, string]> = [
+    ["only one screen: the answer window will NOT open (it would show when you share your screen)", "screen"],
+    ["8 saved call(s) older than 30 days", "calls"],
+    ["hourly AI cap 0.05 USD is below a busy hour (about 0.20 USD): the cheapest jobs stop early", "settings"],
+    ["month-to-date $5.20 reached budget.maxUsdPerMonth $5", "settings"],
+    ["battery 12% and not charging", "retry-check"],
+    ["AirPods Pro is the microphone: Bluetooth call audio lowers transcript quality", "switch-mic"],
+    ["deepgram: deepgram: key rejected [auth] deepgram: key rejected", "keys"],
+    ["anthropic:claude-haiku-4-5: anthropic: network problem [network] fetch failed", "retry-check"],
+  ];
+  for (const [raw, action] of plain) {
+    const e = HL.issueText(raw, "en"),
+      h = HL.issueText(raw, "he");
+    assert.ok(!/budget\.|USD|\[|\(s\)|anthropic|deepgram|quality/.test(e), e);
+    assert.ok(HEB.test(h), h);
+    assert.equal(E.fixOf(raw).action, action, raw);
+  }
   const st = HL.startState(
     { ok: false, failing: [{ text: "no sound from the microphone: it looks blocked", fix: "" }], warnings: [], at: 1, verdict: "NOT READY" },
     [],
