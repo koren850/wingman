@@ -82,7 +82,7 @@ audio:
   echo: # speakers mode: no headphones needed (the mic also hears the client from the speakers)
     mode: auto # auto | gate | filter | both | off. auto = "filter" with headphones, "both" on the Mac's speakers. gate = mic sends silence while the client talks; filter = drop "me" lines that repeat the client. With headphones, "filter" keeps your words when you talk over the client. Env: WINGMAN_ECHO
   record: # the sound of your calls, saved only on this computer (audio.opus in the call folder, about 30 MB an hour: you on the left, the other side on the right)
-    enabled: false # true = save it. Deleted after 30 days unless you press Keep on the call's page. The switch in the call panel changes it for one call
+    enabled: true # false = only the transcript is kept, no sound. Saved sound is deleted after 30 days unless you press Keep on the call's page. The switch in the call panel changes it for one call
 
 # ---- Live notes (key things said, every ~30 s) ----
 notes:

@@ -86,7 +86,9 @@ for (const v of KEY_ENV_VARS) delete process.env[v]; // keys now live in `keys` 
 export const registry = new ModelRegistry(keys);
 
 /** S2: consent line. Names the cloud processing and the AI assistant, and offers an opt-out (settings privacy.consentText). */
-export const CONSENT_SAY = S.privacy.consentText || ht(S.stt.language === "en" || S.stt.language === "he" ? S.stt.language : UI_LANG, "consent.line");
+export const CONSENT_SAY =
+  S.privacy.consentText ||
+  ht(S.stt.language === "en" || S.stt.language === "he" ? S.stt.language : UI_LANG, S.audio.record.enabled ? "consent.line.sound" : "consent.line");
 /** True under the menu-bar app: commands come in on stdin and "@@wingman" status lines go out on stdout. */
 export const CONTROL = process.env.WINGMAN_CONTROL === "1";
 if (S.privacy.requireConsentAck && !fileArg && !CONTROL && !process.stdin.isTTY) {

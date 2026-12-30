@@ -1,4 +1,4 @@
-// Saving the sound of a call in the real engine (live mode on a fake ffmpeg): off by default, on by the setting, and changed during the call.
+// Saving the sound of a call in the real engine (live mode on a fake ffmpeg): on by default, off by the setting, and changed during the call.
 import "../test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,8 +33,8 @@ function live(args: string[], env: Record<string, string> = {}) {
 }
 const callJson = (dir: string) => JSON.parse(readFileSync(join(dir, "call.json"), "utf8"));
 
-test("engine (live): no sound is saved by default; the switch turns it on and off during the call", { timeout: 60_000, ...FAKE_BIN }, async () => {
-  const r = live([]);
+test("engine (live): with the setting off no sound is saved; the switch turns it on and off during the call", { timeout: 60_000, ...FAKE_BIN }, async () => {
+  const r = live(["--set", "audio.record.enabled=false"]);
   try {
     await until(() => /"ev":"consented"/.test(r.e.out()), 30_000);
     await sleep(1000);
@@ -60,10 +60,10 @@ test("engine (live): no sound is saved by default; the switch turns it on and of
 });
 
 test(
-  "engine (live): with the setting on the call is saved from the start, and a transcript line knows its place in the file",
+  "engine (live): by default the call is saved from the start, and a transcript line knows its place in the file",
   { timeout: 60_000, ...FAKE_BIN },
   async () => {
-    const r = live(["--set", "audio.record.enabled=true"]);
+    const r = live([]);
     try {
       await until(() => !!r.dir() && readRows(r.dir(), "transcript.jsonl").length > 0, 30_000);
       await sleep(500);
@@ -81,7 +81,7 @@ test(
 );
 
 test("engine (live): with too little disk space the sound is not saved, a bar says so, and the call goes on", { timeout: 60_000, ...FAKE_BIN }, async () => {
-  const r = live(["--set", "audio.record.enabled=true"], { WINGMAN_FREE_BYTES: String(200 * 1024 * 1024) });
+  const r = live([], { WINGMAN_FREE_BYTES: String(200 * 1024 * 1024) });
   try {
     await until(() => !!r.dir() && readRows(r.dir(), "transcript.jsonl").length > 0, 30_000);
     assert.ok(readRows(r.dir(), "cards.jsonl").some((c) => c.id === "health-recording" && c.level === "amber"));

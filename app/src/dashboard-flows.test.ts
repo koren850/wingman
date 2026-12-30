@@ -52,7 +52,7 @@ function home(extra: Record<string, any> = {}) {
   };
   const state: any = { view: "home", calls: [], call: { running: false, phase: "idle", doctor: { ok: true, warnings: [], failing: [], at: 1 } }, gen: 0 };
   const el = () => ({ textContent: "", append() {}, focus() {}, querySelector: () => null });
-  const d = loadDash(["home.js"], {
+  const d = loadDash(extra.files ?? ["home.js"], {
     api,
     state,
     keysMissing: () => [],
@@ -76,6 +76,32 @@ test("the Start flow runs once for a double click and the buttons stay off until
   d.run("startFlow({ noAi: false })");
   await tick();
   assert.equal(calls.start, 2, "a later start works");
+});
+
+test("save the sound: a start waits for a change of the switch, and a failed save goes back, says so and does not start", async () => {
+  const saves: { v: boolean; d: ReturnType<typeof deferred> }[] = [];
+  const failed: string[] = [];
+  const { d, calls } = home({
+    api: { setSetting: (_k: string, v: boolean) => (saves.push({ v, d: deferred() }), saves.at(-1)!.d.promise) },
+    globals: { fail: (m: string) => failed.push(m) },
+    files: ["home.js", "audio.js"],
+  });
+  assert.equal(d.run('recordChoice("x")'), null, "no switch before the settings are read");
+  d.run('recordRead([{ key: "audio.record.enabled", value: true }])');
+  assert.equal(d.run("REC.on"), true);
+  d.run("recordChoose(false)");
+  d.run("recordChoose(true)"); // a second click while the first is saved does nothing
+  d.run("startFlow({ noAi: false })");
+  await tick();
+  assert.deepEqual([saves.map((s) => s.v), calls.start], [[false], 0]);
+  saves[0].d.resolve({ ok: true });
+  for (let i = 0; i < 5; i++) await tick();
+  assert.deepEqual([d.run("REC.on"), calls.start, failed], [false, 1, []]);
+  d.run("recordChoose(true)");
+  d.run("startFlow({ noAi: false })");
+  saves[1].d.resolve({ ok: false });
+  for (let i = 0; i < 5; i++) await tick();
+  assert.deepEqual([d.run("REC.on"), calls.start, failed], [false, 1, ["rec.choice.failed"]]);
 });
 
 test("a refused Start names the real reason, not a word from the meeting title (#12)", async () => {

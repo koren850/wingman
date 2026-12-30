@@ -165,6 +165,26 @@ test("recorder: a full disk or a broken encoder stops the recording once and nev
   c.done();
 });
 
+test("recorder: sides whose first sound comes a moment apart are each placed exactly, also after a pause", async () => {
+  const r = await rig();
+  try {
+    // "them" is heard from 0.3 s, "me" from 0.6 s: a difference that is only jitter later on must not shift a side for the whole call.
+    r.run(3000, (t) => ({ me: t > 600 ? chunk(t === 700 ? 5 : 100) : undefined, them: t > 300 ? chunk(t === 400 ? 7 : 200) : undefined }));
+    r.rec.pause();
+    r.run(1000, () => ({ me: chunk(1), them: chunk(1) }));
+    r.rec.resume();
+    r.run(2000, (t) => ({ me: t > 4300 ? chunk(t === 4400 ? 9 : 100) : undefined, them: chunk(200) }));
+    await r.rec.close();
+    const near = (side: number[], v: number, want: number) => assert.ok(Math.abs(r.first(side, v) - want) < 0.01, `${v} at ${r.first(side, v)}, not ${want}`);
+    near(r.R, 7, 0.3);
+    near(r.L, 5, 0.6);
+    near(r.L, 9, 3.3);
+    assert.equal(r.L.length, 5 * 16000);
+  } finally {
+    r.done();
+  }
+});
+
 test("recorder: the real encoder writes an Ogg Opus stereo file, and a Keep set meanwhile stays", async () => {
   const dir = mkdtempSync(join(tmpdir(), "wm-rec-"));
   const c = { t: 0 };

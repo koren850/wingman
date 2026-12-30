@@ -389,6 +389,7 @@ function loadAiMode() {
     .getSettings()
     .then((r) => {
       H.ai = r && r.ok ? HL.aiMode(r.items, T) : null;
+      recordRead(r && r.ok ? r.items : []);
       if (state.view === "home" && !isRunning()) renderSide();
     })
     .catch(() => {
@@ -603,6 +604,7 @@ function idleCard() {
           h("button", { type: "button", class: "linkbtn", id: "ai-change", onclick: () => viewSettings() }, T("home.changeAi")),
         )
       : null,
+    recordChoice("record-choice"),
     h(
       "div",
       { class: "path prepared", role: "group", "aria-labelledby": "pm-h" },
@@ -707,6 +709,7 @@ async function startFlow(t, anyway) {
       H.reviewOps = rv.ops;
       startTo("starting"); // from reviewing
     } else startTo("starting");
+    if (REC.saving && !(await REC.saving)) return; // "save the sound" was just changed: this call must follow it (a failed save says so itself)
     if (isRunning()) return; // a call was started from the tray while the review was open
     const m = t.planId ? H.plans.find((x) => x.id === t.planId) : null;
     const what = t.planId ? T("home.startNamed", { name: m ? m.title || m.who || "" : "" }) : t.noAi ? T("home.quickNoAi") : T("home.quickCall");

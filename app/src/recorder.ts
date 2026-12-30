@@ -1,4 +1,4 @@
-// Saves the sound of a call as one small stereo file (Ogg Opus: left = me, right = them). Off by default (audio.record.enabled); engine/recording.ts turns it on.
+// Saves the sound of a call as one small stereo file (Ogg Opus: left = me, right = them). On by default (audio.record.enabled); engine/recording.ts starts it.
 // Main idea: both sides share one timeline. Each side's chunks are placed by the time they arrived, a side that sends nothing gets silence, and the two are
 // encoded together, so the file always plays in step even when a source starts late, drops or is rebuilt.
 // The file grows during the call (at most about a second is lost in a crash). A failure here stops the recording only, never the call.
@@ -28,6 +28,8 @@ export type RecorderStop = "space" | "error";
 export interface RecorderOptions {
   /** The call folder. */
   dir: string;
+  /** Phone on speaker: one microphone hears both, so the right side stays silent. */
+  oneSide?: boolean;
   /** Free bytes on that disk (null = unknown). */
   free?: () => number | null;
   /** The recording stopped by itself. Called once. */
@@ -47,6 +49,7 @@ class Side {
   queued = 0;
   fresh: Buffer[] = [];
   freshSamples = 0;
+  placed = false; // has sound in the current stretch
   lastAt = 0;
   add(s: Int16Array) {
     if (!s.length) return;
@@ -112,7 +115,13 @@ export class CallRecorder {
     try {
       if (this.noSpace()) return void (await this.fail("space"));
       const startedAt = this.wall();
-      await writeInfo(this.o.dir, { v: 1, startedAt, deleteAfter: startedAt + TUNING.record.keepDays * DAY_MS, keep: false });
+      await writeInfo(this.o.dir, {
+        v: 1,
+        startedAt,
+        deleteAfter: startedAt + TUNING.record.keepDays * DAY_MS,
+        keep: false,
+        ...(this.o.oneSide ? { oneSide: true } : {}),
+      });
       const file = (this.file = await open(join(this.o.dir, AUDIO_FILE), "a", 0o600));
       const enc = await (this.o.encoder ?? opusStereo)();
       if ((this.state as string) === "closed") {
@@ -205,11 +214,13 @@ export class CallRecorder {
     s.freshSamples = 0;
     const n = pcm.length >> 1;
     const gap = this.sampleAt(s.lastAt) - n - s.len; // > 0: sound is missing before this. < 0: this side runs ahead of the clock
-    if (gap > 0.4 * RATE) s.silence(gap);
+    // The first sound of a stretch is placed exactly, so the two sides are in step. After that, small differences are only delivery jitter.
+    if (gap > (s.placed ? 0.4 * RATE : 0)) s.silence(gap);
     else if (gap < -1.5 * RATE) pcm = pcm.subarray(Math.min(n, -gap - Math.round(0.4 * RATE)) * BYTES);
     const out = new Int16Array(pcm.length >> 1);
     for (let i = 0; i < out.length; i++) out[i] = pcm.readInt16LE(i * 2);
     s.add(out);
+    s.placed = true;
   }
 
   private encode() {
@@ -235,6 +246,7 @@ export class CallRecorder {
     this.lastDrain = this.mono();
     this.t0 = this.lastDrain - (pos * 1000) / RATE;
     this.spans.push({ wall: this.wall(), pos });
+    this.sides.me.placed = this.sides.them.placed = false;
   }
   /** Both sides end at the same sample, so what is saved next starts in step. */
   private endSpan() {

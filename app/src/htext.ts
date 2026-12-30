@@ -262,6 +262,10 @@ const M = {
     "יש לי כלי תמלול ועוזר AI שמעבדים את השיחה בענן, רק בשבילי, כדי לסכם ולהזכיר לי נקודות. זה בסדר מבחינתך? אם לא, אכבה אותו.",
     "I have a transcription tool and an AI assistant that process this conversation in the cloud, only for me, to sum up and remind me of points. Is that all right with you? If not, I will turn it off.",
   ),
+  "consent.line.sound": m(
+    "אני מקליט את השיחה במחשב שלי, ויש לי כלי תמלול ועוזר AI שמעבדים אותה בענן, רק בשבילי, כדי לסכם ולהזכיר לי נקודות. זה בסדר מבחינתך? אם לא, אכבה את זה.",
+    "I am recording this conversation on my computer, and a transcription tool and an AI assistant process it in the cloud, only for me, to sum up and remind me of points. Is that all right with you? If not, I will turn it off.",
+  ),
   "consent.started": m("ההאזנה התחילה. התמלול פעיל.", "Listening has started. Transcription is on."),
   "tip.long": m("התשובה עברה 90 שניות: סכם במשפט אחד ושאל אם להרחיב.", "This answer passed 90 seconds. Sum it up in one sentence and ask if they want more."),
   "side.reminder": m("עוד לא דיברתם על:", "Not covered yet:"),

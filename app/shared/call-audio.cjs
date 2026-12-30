@@ -29,6 +29,7 @@ function audioInfo(dir) {
     seconds: Number(j.seconds) > 0 ? Number(j.seconds) : 0,
     bytes: st.size,
     keep: j.keep === true,
+    ...(j.oneSide === true ? { oneSide: true } : {}), // one microphone heard both: there are no two sides to choose from
     deleteAfter: after > 0 ? after : Math.round(st.mtimeMs) + KEEP_DAYS * 86_400_000,
   };
 }

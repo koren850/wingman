@@ -199,13 +199,15 @@ function audioBar(d, id) {
     h(
       "div",
       { class: "audiorow" },
-      h(
-        "div",
-        { class: "seg", role: "group", id: "audio-sides", "aria-label": T("audio.sides") },
-        ["both", "me", "them"].map((k) =>
-          h("button", { type: "button", "data-side": k, "aria-pressed": k === "both" ? "true" : "false", onclick: () => audioSide(k) }, T("audio." + k)),
-        ),
-      ),
+      d.audio.oneSide
+        ? null
+        : h(
+            "div",
+            { class: "seg", role: "group", id: "audio-sides", "aria-label": T("audio.sides") },
+            ["both", "me", "them"].map((k) =>
+              h("button", { type: "button", "data-side": k, "aria-pressed": k === "both" ? "true" : "false", onclick: () => audioSide(k) }, T("audio." + k)),
+            ),
+          ),
       h("span", { class: "grow" }),
       keep,
       exp,
@@ -215,4 +217,51 @@ function audioBar(d, id) {
   );
   drawKeep();
   return bar;
+}
+
+/* ---------- the choice: save the sound, or only the transcript ---------- */
+const REC_KEY = "audio.record.enabled";
+/** The saved choice (on is undefined until the settings are read), and the save that is under way. */
+const REC = { on: undefined, saving: null };
+/** Reads the choice from the settings rows (loadAiMode in home.js reads them for Home). */
+function recordRead(items) {
+  const it = (items || []).find((x) => x && x.key === REC_KEY);
+  if (it && !REC.saving) REC.on = it.value === true;
+}
+/** The switch on the Start card and at the end of the first run. Null until the choice is known. `id` keeps the two apart. */
+function recordChoice(id) {
+  if (REC.on === undefined) return null;
+  const b = h(
+    "button",
+    {
+      type: "button",
+      id,
+      class: "switch",
+      role: "switch",
+      "aria-checked": REC.on ? "true" : "false",
+      "aria-describedby": id + "-note",
+      onclick: () => recordChoose(!REC.on),
+    },
+    h("span", { class: "knob", "aria-hidden": "true" }),
+    h("span", { class: "sl" }, T("rec.choice")),
+  );
+  return h("div", { class: "liverow recchoice" }, b, h("p", { class: "sub", id: id + "-note" }, T(REC.on ? "rec.choice.on" : "rec.choice.off")));
+}
+/** Saves the choice. A start waits for it (startFlow), so a call never uses the old one. */
+async function recordChoose(on) {
+  if (REC.saving) return;
+  const was = REC.on;
+  REC.on = on;
+  REC.saving = api.setSetting(REC_KEY, on).then(
+    (r) => !!r && r.ok !== false,
+    () => false,
+  );
+  renderSide();
+  const ok = await REC.saving;
+  REC.saving = null;
+  if (!ok) {
+    REC.on = was;
+    fail(T("rec.choice.failed"));
+  } else announce(T(on ? "rec.choice.on" : "rec.choice.off"));
+  if (state.view === "home") renderSide();
 }

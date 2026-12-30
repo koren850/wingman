@@ -1,4 +1,4 @@
-// Saving the sound of this call (audio.record.enabled, or the switch in the call panel). Off unless the user turned it on. Live calls only: a replay or a
+// Saving the sound of this call (audio.record.enabled, or the switch in the call panel). On unless the user turned it off (then only the transcript is kept). Live calls only: a replay or a
 // practice call has nothing to save. The sound is taken before the echo gate, so the file holds what the microphone really heard.
 import { CallRecorder } from "../recorder.ts";
 import { freeBytes } from "../diskspace.ts";
@@ -6,7 +6,7 @@ import { eventError } from "../errtext.ts";
 import { ht } from "../htext.ts";
 import type { Channel, SttResult } from "../providers/stt/types.ts";
 import { CALLS } from "../env.ts";
-import { fileArg, log, S, UI_LANG } from "./boot.ts";
+import { fileArg, log, PHONE, S, UI_LANG } from "./boot.ts";
 import { stops } from "./lifecycle.ts";
 import { health, healthClear, status } from "./out.ts";
 import { st } from "./state.ts";
@@ -29,6 +29,7 @@ export function startRecording() {
   else {
     rec = new CallRecorder({
       dir: log.dir,
+      oneSide: PHONE,
       free: () => freeBytes(CALLS),
       onStop: (why, e) => {
         broken = true;

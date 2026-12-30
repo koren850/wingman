@@ -645,7 +645,7 @@
       "Off: a call starts listening straight away. On: it waits for your click on Start listening (or Ctrl+Opt+Return) before any audio is sent.",
     "set.audio.record.enabled.label": "Save the sound of my calls",
     "set.audio.record.enabled.help":
-      "On: a small sound file of each call is saved on this computer, to listen again and check the transcript. It is deleted after 30 days unless you press Keep. Tell the people on the call: in many places the law asks for it. Off: no sound is saved.",
+      "On: a small sound file of each call is saved on this computer, to listen again or check the transcript. It is deleted after 30 days unless you press Keep. Tell the people on the call, the law often asks for it. Off: only the transcript is kept.",
     "set.stt.deepgram.mipOptOut.label": "Keep my audio out of Deepgram's model training",
     "set.stt.deepgram.mipOptOut.help":
       "On: Deepgram is asked not to use your call audio to improve its models. Deepgram does not publish a price for this, and some users report a higher rate. Off: Deepgram may use the audio.",
@@ -875,6 +875,10 @@
     "call.openFailed": "Could not open this call",
     "call.back": "Calls",
     "call.backTitle": "Back to Calls (Esc)",
+    "rec.choice": "Save the sound of my calls",
+    "rec.choice.on": "On: saved only on this computer, deleted after 30 days. Tell the people on the call that you record it.",
+    "rec.choice.off": "Off: only the transcript is kept.",
+    "rec.choice.failed": "The choice was not saved. Try again.",
     "audio.title": "Sound of this call",
     "audio.play": "Play",
     "audio.pause": "Pause",
@@ -1226,7 +1230,7 @@
     "set.onPage": "On this page",
     "set.engine.note": "These choices decide when Wingman uses the AI and how much it may spend.",
     "set.privacy.note":
-      "The other side does not get your cards or notes. During a call, the sound of both sides goes to your speech service (Deepgram, unless you changed it) to become text, and text goes to your AI service (Anthropic, unless you changed it) for answers and the summary. Calls, notes and keys are saved only on this computer. The sound of a call is not saved unless you turn that on.",
+      "The other side does not get your cards or notes. During a call, the sound of both sides goes to your speech service (Deepgram, unless you changed it) to become text, and text goes to your AI service (Anthropic, unless you changed it) for answers and the summary. Calls, notes and keys are saved only on this computer. The sound of a call is also saved only here, and deleted after 30 days. You can turn that off below.",
     "knows.kind": "Call type",
     "knows.kindNote": "Wingman's guess from your text. You can change it on the meeting or during the call.",
     "review.sub": "Check this before the call. Untick a line to leave it out, or edit it. You can also start now without a review.",

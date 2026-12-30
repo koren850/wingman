@@ -123,7 +123,7 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 |---|---|---|
 | Language the call is heard in | `stt.language` | multi |
 | Ask me before listening starts | `privacy.requireConsentAck` | off |
-| Save the sound of my calls | `audio.record.enabled` | off |
+| Save the sound of my calls | `audio.record.enabled` | on |
 | Keep my audio out of Deepgram's model training | `stt.deepgram.mipOptOut` | off |
 | Ask before a call started from the command line starts listening | `privacy.askBeforeCliStart` | on |
 | Tell me when there is a new version | `updates.check` | on |
@@ -194,7 +194,7 @@ Notes on a few of them:
 - `ui.language`: language of the answer window, the menu and the warnings. `auto` is the system language, and English when `stt.language` is `en`; a call started from a terminal without the app reads `auto` as Hebrew. The Wingman window itself follows the system language; **Settings, Basics, Window language** can change it, and sets `ui.language` to the same choice.
 - `privacy.askBeforeCliStart`: a call started with `wingman start` first asks you in a window in the app. Without your click the start is refused (exit 4). Practice calls never ask. Stopping a call with `--delete` always asks.
 - `privacy.requireConsentAck`: the call waits for **Start listening** before any audio is sent.
-- `audio.record.enabled`: saves the sound of each real call as `audio.opus` in the call folder (Ogg Opus, you on the left and the other side on the right, about 30 MB an hour). It is deleted 30 days after the call unless you press **Keep**. The switch **Save the sound** in the call panel changes it for one call. Practice calls and replays are not saved.
+- `audio.record.enabled`: on by default; off keeps only the transcript. Saves the sound of each real call as `audio.opus` in the call folder (Ogg Opus, you on the left and the other side on the right, about 30 MB an hour). It is deleted 30 days after the call unless you press **Keep**. The switch **Save the sound** in the call panel changes it for one call. Practice calls and replays are not saved.
 - `overlay.allowPrimary`: lets the answer window open on the only screen. Never share that screen.
 - `audio.echo.mode: auto`: on the Mac speakers the microphone is muted while the other side talks and echo lines are dropped; with headphones only echo lines are dropped, so your words are kept when you talk over the other side.
 - `system.sleepGapMs` (5000): a gap longer than this between health ticks means the Mac slept. Wingman shows a warning, restarts the audio and reopens the speech connection. 0 turns the check off.

@@ -40,7 +40,7 @@ const ITEMS = [
     group: "call",
     label: "Save the sound of my calls",
     kind: "bool",
-    help: "On: a small sound file of each call is saved on this computer, to listen again and check the transcript. It is deleted after 30 days unless you press Keep. Tell the people on the call: in many places the law asks for it. Off: no sound is saved.",
+    help: "On: a small sound file of each call is saved on this computer, to listen again or check the transcript. It is deleted after 30 days unless you press Keep. Tell the people on the call, the law often asks for it. Off: only the transcript is kept.",
   },
   {
     key: "stt.deepgram.mipOptOut",

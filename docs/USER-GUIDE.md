@@ -179,7 +179,7 @@ If a summary could not be written, press **Write summary**. If it says that it w
 
 ### Listen to a call again
 
-Wingman can save the sound of your calls, so you can listen again or check a line of the transcript. It is off by default. Turn it on in **Settings, Privacy, Save the sound of my calls**, or for one call with **Save the sound** in the call panel or the menu. The answer window then shows **Saving sound**. Tell the people on the call that you record it: in many places the law asks for that.
+Wingman saves the sound of your calls, so you can listen again or check a line of the transcript. If you want only the transcript, turn off **Save the sound of my calls** on Home, under the Start button (it is also in **Settings, Privacy**). For one call, use **Save the sound** in the call panel or the menu. What was saved before you turned it off stays until you delete it. The answer window then shows **Saving sound**. Tell the people on the call that you record it: in many places the law asks for that.
 
 The page of the call then has a player. **Both**, **Me** and **The other side** choose who you hear. Click the time of a transcript line to play from there. The file stays on your computer, about 30 MB for an hour. It is deleted after 30 days, unless you press **Keep**. **Export sound** saves a copy as an `.opus` file, which opens in a browser or in VLC. **Delete sound** removes the sound and keeps the rest of the call.
 

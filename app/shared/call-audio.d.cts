@@ -1,4 +1,4 @@
-export type AudioInfo = { seconds: number; bytes: number; keep: boolean; deleteAfter: number };
+export type AudioInfo = { seconds: number; bytes: number; keep: boolean; deleteAfter: number; oneSide?: boolean };
 export const AUDIO_FILE: string;
 export const AUDIO_INFO: string;
 export const KEEP_DAYS: number;
