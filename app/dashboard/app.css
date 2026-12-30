@@ -3890,6 +3890,19 @@ button.chip.spk-btn:focus-visible,
 .rate-opt .btn {
   margin-top: 8px;
 }
+/* Transcript and Summary tabs: save the call as a page */
+.saverow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.saverow label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 /* Settings: starter pack picker */
 .su-picks {

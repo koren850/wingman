@@ -72,9 +72,10 @@ COMMANDS
                                On a live call the engine writes it (about 1.5 s) and it is printed here. On a saved call (--id) it is read from session.json, no model.
   followup [id|latest]         The follow-up message draft of a saved call, from the call memory (or the summary email). Sentences with a price, a date or a
                                promise are replaced by [fill in: ...]. Print it, let the user read it, never send it by yourself. Exit 5 when nothing was saved.
-  export <id|latest> [--md | --json]
+  export <id|latest> [--md | --json | --html transcript|summary]
                                A saved call as Markdown (default) or JSON: summary, decisions, next steps, open questions, coaching numbers, the follow-up message
                                and a mailto link (text only: nothing is sent, the user opens it). Read-only, no model call. Exit 5 when there is nothing to export.
+                               --html prints a page for the browser: the transcript as a chat (who, what, when), or the whole meeting on one page.
   live [--follow] [--last N] [--id <call>] [--timeout S]     Transcript with answer cards (NDJSON with --json --follow).
   calls list [--limit N] | show <id|latest> [--lines N] [--no-transcript] | summary <id> [--generate] | email <id>
         | rate <id> <card id> y|n|clear | purge <id> --yes

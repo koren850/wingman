@@ -7,6 +7,7 @@ const path = require("node:path");
 const feedLib = require("./livefeed.js");
 const memLib = require("./memlib.cjs");
 const Del = require("../shared/delete-call.cjs");
+const { callName } = require("../shared/callname.cjs");
 const review = require("./reviewlib.js");
 const ID_RE = /^[0-9A-Z]{26}$/;
 // JSONL file -> array of parsed rows; missing file or bad lines give []/skipped, never throw.
@@ -74,22 +75,6 @@ function costOf(usage) {
   const s = usage.filter((u) => u.role === "summary").at(-1);
   if (s && typeof s.totalUsd === "number") return s.totalUsd;
   return usage.reduce((a, u) => a + (typeof u.usd === "number" ? u.usd : 0), 0);
-}
-
-/** The call's name: call.json "title" (set by hand), else the plan used on a live call, else "". Control and bidi characters stripped, 80 chars max. */
-function callName(meta, events) {
-  const clean = (v) =>
-    typeof v === "string"
-      ? v
-          .replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
-          .trim()
-          .slice(0, 80)
-      : "";
-  const own = clean(meta && meta.title);
-  if (own) return own;
-  if (!meta || meta.mode !== "live") return "";
-  const plan = (events || []).filter((e) => e && e.type === "plan.used").at(-1);
-  return clean(plan && plan.title);
 }
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";

@@ -6,7 +6,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 // Keys: keysSet is the only way a secret goes main-ward; nothing here ever returns one (status gives last 4 characters).
 contextBridge.exposeInMainWorld("wingman", {
   listCalls: () => ipcRenderer.invoke("calls:list"),
-  exportCall: (id, fmt) => ipcRenderer.invoke("calls:export", String(id), String(fmt)),
+  exportCall: (id, fmt, o) => ipcRenderer.invoke("calls:export", String(id), String(fmt), { notes: !(o && o.notes === false) }),
+  openSaved: () => ipcRenderer.invoke("calls:openSaved"),
   getCall: (id) => ipcRenderer.invoke("calls:get", String(id)),
   searchCalls: (q) => ipcRenderer.invoke("calls:search", String(q)),
   setTag: (id, cardId, useful) => ipcRenderer.invoke("calls:setTag", String(id), String(cardId), useful === null ? null : String(useful)),

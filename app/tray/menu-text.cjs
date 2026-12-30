@@ -130,6 +130,10 @@ const T = {
   ],
   delete: ["Delete", "מחק"],
   qCallTitle: ["Delete call", "מחיקת שיחה"],
+  // the names of exported files
+  fileTranscript: ["transcript", "תמלול"],
+  fileSummary: ["summary", "סיכום"],
+  fileWebPage: ["Web page", "דף אינטרנט"],
   qCallAsk: ["Delete “{name}”?", "למחוק את ״{name}״?"],
   qCallAskDate: ["Delete the call of {date}?", "למחוק את השיחה מ-{date}?"],
   qCallAskPlain: ["Delete this call?", "למחוק את השיחה הזאת?"],

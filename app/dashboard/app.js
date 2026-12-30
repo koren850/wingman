@@ -65,6 +65,7 @@ const ICONS = {
     ["circle", { cx: 11, cy: 11, r: 6.5 }],
     ["path", { d: "M20 20l-4.2-4.2" }],
   ],
+  save: [["path", { d: "M12 4v11M7 11l5 5 5-5M5 20h14" }]],
   copy: [
     ["rect", { x: 9, y: 9, width: 11, height: 11, rx: 2 }],
     ["path", { d: "M5 15V6a2 2 0 0 1 2-2h9" }],
@@ -1278,7 +1279,8 @@ function tFollowup(pane, d) {
         d.summaryPending ? h("span", {}, T("fu.writingNote")) : why ? h("span", {}, why) : null,
         d.summaryPending ? null : writeSummaryBtn(),
       ),
-      typeof afterMemory === "function" ? afterMemory(d) : null, // the open loops and a draft from the call notes, even when no summary was written
+      saveRow(d, "summary") || "",
+      (typeof afterMemory === "function" && afterMemory(d)) || "", // the open loops and a draft from the call notes, even when no summary was written
     );
   } else {
     // the headings fit the kind of call: "Blockers" for a team, "Ticket facts" for support (shared/callkinds.js)
@@ -1371,6 +1373,7 @@ function tFollowup(pane, d) {
         copyBtn(T("fu.copySummary"), summaryText, { cls: "lg", what: T("cv.summaryWhat") }),
         !d.callFrame && WingmanKinds.isKind(kind) ? chip(T("kind." + kind), "info", { dot: true }) : null,
       ),
+      saveRow(d, "summary"),
       h(
         "div",
         { class: "fu" },
@@ -1829,6 +1832,7 @@ function tTranscript(pane, d, o) {
         h("span", {}, T("cv.nothingTranscribed")),
       ),
     );
+  pane.append(saveRow(d, "transcript") || "");
   const q = state.hl || "";
   // markers: cards land after the transcript row that precedes them; questions map to the row with the same text
   const cardsAt = new Map();

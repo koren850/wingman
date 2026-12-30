@@ -169,11 +169,13 @@ A call has five tabs:
 
 <img src="ux/call-detail-followup.png" alt="A finished call on the Summary tab, with the Copy follow-up email and Copy summary buttons and the email draft" width="640">
 
-1. **Summary**: the summary, the decisions, the next steps (tick them off when they are done) and the open questions, with **Copy summary** and **Copy follow-up email**. The email is a draft written by the AI. Read it first. Prices, dates and promises are gaps for you to fill in, such as `[fill in: price]`.
+1. **Summary**: the summary, the decisions, the next steps (tick them off when they are done) and the open questions, with **Copy summary**, **Copy follow-up email** and **Save meeting summary as a file**. The email is a draft written by the AI. Read it first. Prices, dates and promises are gaps for you to fill in, such as `[fill in: price]`.
 2. **Rate**: mark each card useful or not useful. This is optional, and it teaches Wingman what helps you.
-3. **Transcript**: what was said. Parts that were not heard are marked.
+3. **Transcript**: what was said. Parts that were not heard are marked. **Save transcript as a file** saves it as a chat, with who said what and when.
 4. **Missed questions**: questions with no card, or a late one.
 5. **Details**: speed, cost, how much you talked, what Wingman learned from your ratings, and **Export as Markdown** or **Export as JSON**.
+
+Both files open in any browser and work without the internet. To make a PDF, print the page and choose **Save as PDF**. The meeting summary has the topic, the decisions, the next steps, the open questions, the key points and, at the end, your own notes. Turn off **Include my notes** before you save a copy for somebody else.
 
 If a summary could not be written, press **Write summary**. If it says that it was made from the call notes, press **Write again with AI**. **Delete call** removes the call and everything saved from it.
 

@@ -155,7 +155,7 @@ The capybara logo with a yuzu on its head, icons and the build script. `scripts/
 | `src/` (top level) | Entry points (`run.ts`, `call.ts`, `doctor.ts`, `synth.ts`, the `*-cli.ts` child processes) and the small shared files listed in the next table. |
 | `src/engine/` | The parts of `run.ts`, each with one job. See "Engine folder" below. |
 | `src/moments/` | The moment engine's pure decision pieces: parse the model reply, intake, hint, floor, observer, scheduler, learning from ratings, modes. No globals, no network. |
-| `src/session/` | The call memory (`session.json`): its types and caps, patches, the compaction safety check, open loops, people from earlier calls, search of past calls, ask and Catch me up (`ask.ts`, `askflow.ts`) with the check of a finished answer (`askcheck.ts`), follow-up draft, export, opt-in lookup. |
+| `src/session/` | The call memory (`session.json`): its types and caps, patches, the compaction safety check, open loops, people from earlier calls, search of past calls, ask and Catch me up (`ask.ts`, `askflow.ts`) with the check of a finished answer (`askcheck.ts`), follow-up draft, export (Markdown and JSON in `export.ts`, the pages for the browser in `pages.ts`), the reader of a saved transcript (`transcript.ts`), opt-in lookup. |
 | `src/context/` | What a model call sees: the prompt builder with its token budgets and cache layout, local search over context files, names, the `ctx` record on each card. |
 | `src/lang/` | One module per spoken language (see ADR 38). |
 | `src/providers/` | Speech (`stt/`) and AI adapters, the provider catalog, the cassette layer and the scripted fakes. |

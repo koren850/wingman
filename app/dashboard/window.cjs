@@ -398,18 +398,42 @@ function create(ctx) {
     data.deleteCall(CALLS, id);
     return true;
   });
-  // Export of one saved call (Markdown or JSON): the user picks the file in a save dialog, a child process (src/export-cli.ts) writes it. The page never sees the text.
-  handle("calls:export", async (id, fmt) => {
+  // A saved call as a file: a page for the browser (the transcript, or the meeting on one page), Markdown or JSON. The user picks the place in a save dialog,
+  // a child process (src/export-cli.ts) writes it. The page never sees the text or the path.
+  let savedPage = ""; // the last page saved here: the only file that "Open the file" opens
+  handle("calls:export", async (id, fmt, o) => {
     data.callDir(CALLS, id); // validates the id
-    if (fmt !== "md" && fmt !== "json") throw new Error("bad format");
+    const EXT = { transcript: "html", summary: "html", md: "md", json: "json" };
+    if (typeof fmt !== "string" || !Object.hasOwn(EXT, fmt)) throw new Error("bad format");
     if (fake || SNAP) return { ok: false, error: "preview" };
+    const ext = EXT[fmt];
     const pick = await dialog.showSaveDialog(win, {
-      defaultPath: `wingman-call-${id}.${fmt}`,
-      filters: [fmt === "md" ? { name: "Markdown", extensions: ["md"] } : { name: "JSON", extensions: ["json"] }],
+      defaultPath: `${exportName(id, fmt)}.${ext}`,
+      filters: [{ name: { html: say("fileWebPage"), md: "Markdown", json: "JSON" }[ext], extensions: [ext] }],
     });
     if (pick.canceled || !pick.filePath) return { ok: false, error: "cancelled" };
-    const r = await spawnTool(["src/export-cli.ts"], JSON.stringify({ id, fmt, out: pick.filePath }));
-    return r && r.ok ? { ok: true, path: path.basename(pick.filePath) } : { ok: false, error: r && r.reason === "no-export" ? "unavailable" : "failed" };
+    const r = await spawnTool(["src/export-cli.ts"], JSON.stringify({ id, fmt, out: pick.filePath, notes: !(o && o.notes === false) }));
+    if (!r || !r.ok) return { ok: false, error: r && r.reason === "empty" ? "empty" : "failed" };
+    if (ext === "html") savedPage = pick.filePath;
+    return { ok: true, path: path.basename(pick.filePath) };
+  });
+  /** "Acme kickoff 2026-12-30 transcript": the name of the call, its day, what is in the file. Characters that a file name cannot hold are left out. */
+  function exportName(id, fmt) {
+    const row = data.summarize(CALLS, id);
+    const d = new Date(row.startedAt);
+    const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+    const what = say(fmt === "transcript" ? "fileTranscript" : "fileSummary");
+    const name = row.name
+      .replace(/[\\/:*?"<>|]+/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/^[. ]+/, "")
+      .trim();
+    return [name || "Wingman", day, what].join(" ");
+  }
+  // Opens the page that was just saved, in the user's browser. The window sends no path.
+  handle("calls:openSaved", async () => {
+    if (!savedPage) return { ok: false };
+    return { ok: !(await shell.openPath(savedPage)) };
   });
   handle("clipboard:write", (text) => {
     if (typeof text !== "string" || !text || text.length > 20000) throw new Error("bad text");
