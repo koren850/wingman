@@ -1256,8 +1256,15 @@ function wipe() {
   pausedNew = 0;
   liveEl.textContent = "";
 }
+/** The sign that the sound of this call is being saved. */
+function drawRecording(on) {
+  const el = document.getElementById("recpill");
+  el.textContent = on ? tr("rec.on") : "";
+  document.body.classList.toggle("recording", on);
+}
 onMain("onReset", () => {
   wipe();
+  drawRecording(false);
   places = new Map(); // another call, or the same one again: nothing "left" the window
   ui.phase = "starting";
   ui.realPhase = false;
@@ -1279,11 +1286,13 @@ onMain("onPhase", (p) => {
   ui.realPhase = true;
   clearTimeout(startTimer);
   liveAt = p.liveAt || 0;
+  drawRecording(!!p.recording);
   ui.phase = p.phase === "live" ? "listening" : p.phase;
   refreshState();
 });
 onMain("onEnded", () => {
   wipe();
+  drawRecording(false);
   ui.phase = "ended";
   refreshState();
 });

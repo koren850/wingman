@@ -1,7 +1,7 @@
 // Input from the user: terminal keys (Enter, q, a, n, y, Ctrl+C) and the menu-bar app's line commands on stdin (WINGMAN_CONTROL=1).
 //
 // IPC contract with the tray app (WINGMAN_CONTROL=1):
-//   stdin  lines: consent | quiet [on|off] | client | ask [text] | recap | mode <kind|custom id|auto> | note <text> | stop | stop-no-summary | skip-summary | stop-delete
+//   stdin  lines: consent | quiet [on|off] | record on|off | client | ask [text] | recap | mode <kind|custom id|auto> | note <text> | stop | stop-no-summary | skip-summary | stop-delete
 //   stdout "@@wingman {json}" lines (see out.ts). Stop sequence: {ev:"stopphase",phase:"saving"} -> "summary" -> "done", then {ev:"ended"}.
 //   call.json in the call folder also carries phase ("starting"|"waiting"|"live"|"ended") and liveAt for the answer window.
 //   The reader starts with the process (run.ts); stop commands run at once, others wait until the consent step.
@@ -15,6 +15,7 @@ import { nameSpeaker } from "./side.ts";
 import { armAsk, askTyped } from "./me.ts";
 import { catchMeUp } from "./askcall.ts";
 import { setCallMode } from "./coach.ts";
+import { setRecording } from "./recording.ts";
 import { ORPHAN_IDLE_MIN, log, contextNotes, typedNotes, UI_LANG } from "./boot.ts";
 import { ht } from "../htext.ts";
 import { eventError } from "../errtext.ts";
@@ -152,6 +153,9 @@ export function runControlCommand(line: string, onConsent?: () => void) {
   const [cmd, ...rest] = line.trim().split(" ");
   if (cmd === "consent") onConsent?.();
   else if (cmd === "quiet") toggleQuiet(rest[0] === "on" ? true : rest[0] === "off" ? false : undefined);
+  else if (cmd === "record") {
+    if (rest[0] === "on" || rest[0] === "off") setRecording(rest[0] === "on");
+  } // save the sound of this call, or stop saving it
   else if (cmd === "hide")
     log.write("cards", { type: "hide", on: rest[0] === "on", req: Number(rest[1]) || 0 }); // "Hide all meeting content": the answer window closes or comes back (overlay/main.cjs)
   else if (cmd === "ask") {

@@ -36,6 +36,13 @@ const ITEMS = [
     help: "Off: a call starts listening straight away. On: it waits for your click on Start listening (or Ctrl+Opt+Return) before any audio is sent.",
   },
   {
+    key: "audio.record.enabled",
+    group: "call",
+    label: "Save the sound of my calls",
+    kind: "bool",
+    help: "On: a small sound file of each call is saved on this computer, to listen again and check the transcript. It is deleted after 30 days unless you press Keep. Tell the people on the call: in many places the law asks for it. Off: no sound is saved.",
+  },
+  {
     key: "stt.deepgram.mipOptOut",
     group: "call",
     label: "Keep my audio out of Deepgram's model training",

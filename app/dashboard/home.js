@@ -933,6 +933,22 @@ function livePanel(s) {
         ),
         h("p", { class: "sub" }, T("live.quietNote")),
       ),
+      ...(s.practice
+        ? []
+        : [
+            h(
+              "div",
+              { class: "liverow" },
+              h(
+                "button",
+                { type: "button", id: "record", class: "switch", role: "switch", "aria-checked": "false", onclick: () => recordToggle() },
+                h("span", { class: "knob", "aria-hidden": "true" }),
+                h("span", { class: "sl" }, T("live.record")),
+                h("span", { class: "faint", id: "record-note" }),
+              ),
+              h("p", { class: "sub" }, T("live.recordNote")),
+            ),
+          ]),
       composerEl(s),
     );
   }
@@ -1098,6 +1114,16 @@ async function quietToggle() {
     H.quietBusy = false;
   }
 }
+/** Save the sound of this call, or stop saving it. The switch shows what the engine says, not what was pressed. */
+async function recordToggle() {
+  if (H.recordBusy) return;
+  H.recordBusy = true;
+  try {
+    await act(() => api.record(!(state.call && state.call.recording)), T("live.record"));
+  } finally {
+    H.recordBusy = false;
+  }
+}
 /** Stop. Sent once per call: a second click before the state says "stopping" does nothing. A refusal lets the person try again. */
 async function stopCall() {
   if (H.stopSent) return;
@@ -1126,6 +1152,12 @@ function patchLive(s) {
     q.setAttribute("aria-checked", s.quiet ? "true" : "false");
     const n = $("quiet-note");
     if (n) n.textContent = s.quiet ? T("live.quietOn") : T("live.quietOff");
+  }
+  const rc = $("record");
+  if (rc) {
+    rc.setAttribute("aria-checked", s.recording ? "true" : "false");
+    rc.disabled = !!s.recordingBroken;
+    $("record-note").textContent = T(s.recordingBroken ? "live.recordBroken" : s.recording ? "live.recordOn" : "live.recordOff");
   }
   const nc = $("note-count");
   if (nc) nc.textContent = s.notes ? WingmanI18n.plural(WingmanI18n.lang, "live.notes", s.notes) : "";

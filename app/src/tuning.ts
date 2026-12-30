@@ -55,6 +55,13 @@ export const TUNING = {
     filterThreshold: 0.8, // share of the "me" line's words found in such a line = echo (lines under 3 words are never dropped)
     filterDelayMs: 700, // "me" lines wait this long so the matching line can arrive first
   },
+  /** Saved call audio (src/recorder.ts). */
+  record: {
+    kbpsPerSide: 32, // Opus: clear speech at about 30 MB an hour for both sides
+    keepDays: 30, // deleted after this unless the user pressed Keep (shared/call-audio.cjs has the same number)
+    minFreeBytes: 300 * 1024 * 1024, // less free space than this: the recording stops, so the transcript still has room
+    sleepGapMs: 10_000, // no work for this long = the computer slept: the gap is left out of the file
+  },
   notesTimeoutMs: 8000, // a live-notes call that takes longer is aborted and the round is skipped
   summaryTimeoutMs: 20_000, // never hold up the end of the call longer than this; the summary then finishes in the background
   reminders: { firstAfterMin: 15, everyMin: 10 }, // uncovered must-cover items

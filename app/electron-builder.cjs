@@ -69,8 +69,9 @@ module.exports = {
     extendInfo: {
       // Menu-bar app: no Dock icon until the window opens (the code calls app.dock.show() then).
       LSUIElement: true,
-      NSMicrophoneUsageDescription: "Wingman listens to your microphone during a call to follow what you say. Audio is not stored.",
-      NSAudioCaptureUsageDescription: "Wingman listens to the other side of your call (system audio) to follow the conversation. Audio is not stored.",
+      NSMicrophoneUsageDescription: "Wingman listens to your microphone during a call to follow what you say. The sound is saved only if you turn that on.",
+      NSAudioCaptureUsageDescription:
+        "Wingman listens to the other side of your call (system audio) to follow the conversation. The sound is saved only if you turn that on.",
     },
   },
   win: {

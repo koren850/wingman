@@ -24,6 +24,7 @@ import { ModelRegistry, parseModelRef } from "../providers/llm.ts";
 import { CardPipe } from "../relay.ts";
 import { readDigestNear } from "../session/digest-file.ts";
 import { CallLog, sweepLive } from "../log.ts";
+import callAudio from "../../shared/call-audio.cjs";
 import { PhoneRouter, isPhoneCall } from "../phone.ts";
 import { loadSettingsOrExit, expandHome, resolveUiLanguage } from "../settings.ts";
 import { ht } from "../htext.ts";
@@ -174,6 +175,7 @@ if (process.env.WINGMAN_OVERLAY_SOCK) {
   pipe.send({ type: "call", id: log.id }); // first: the window follows this id, not the calls/latest link
   log.onCardRow = (row) => pipe.send(row);
 }
+callAudio.sweepAudio(CALLS); // saved sound past its 30 days that nobody kept
 sweepLive(CALLS, log.id); // live.jsonl (interim words) that a hard exit left in an older call folder
 export const cost = new CostMeter(S.budget.prices, S.budget);
 /** Turns failures and delays into the degrade ladder (full, reduced AI, ... off). */

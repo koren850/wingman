@@ -160,6 +160,11 @@ const M = {
     (p) => `כמעט אין מקום בדיסק (${p.mb} MB פנויים). השיחה עלולה לא להישמר. פנה מקום בדיסק עכשיו`,
     (p) => `Almost no disk space (${p.mb} MB free). The call may not be saved. Free some disk space now`,
   ),
+  "rec.space": m(
+    "הקלטת השמע נעצרה: נשאר מעט מקום בדיסק. השיחה עצמה נמשכת ונשמרת",
+    "Saving the sound stopped: the disk is almost full. The call goes on and is saved",
+  ),
+  "rec.error": m("הקלטת השמע נעצרה בגלל תקלה. השיחה עצמה נמשכת ונשמרת", "Saving the sound stopped because of an error. The call goes on and is saved"),
   "disk.amber": m(
     (p) => `מעט מקום בדיסק (${p.mb} MB פנויים). פנה מקום כדי שהשיחה והסיכום יישמרו`,
     (p) => `Low disk space (${p.mb} MB free). Free some space so the call and summary can be saved`,

@@ -24,7 +24,7 @@ const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
 // Why static: Every window must keep its CSP, sender checks and fixed command lists. A regression here is silent at runtime (the page just becomes less safe), so the check reads the source.
 test("CSP is strict and the page loads only its own files", () => {
   const html = read("dashboard/index.html");
-  assert.match(html, /default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'/);
+  assert.match(html, /default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; media-src blob:"/); // blob: = the saved sound, handed over by the main process
   assert.doesNotMatch(html, /https?:\/\//);
   assert.doesNotMatch(read("dashboard/app.css"), /https?:\/\/|@import/);
 });

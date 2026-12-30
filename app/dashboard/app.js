@@ -121,6 +121,7 @@ const ICONS = {
   ],
   phone: [["path", { d: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" }]],
   play: [["path", { d: "M8 5l11 7-11 7z" }]],
+  pause: [["path", { d: "M9 5v14M15 5v14" }]],
   stop: [["rect", { x: 6, y: 6, width: 12, height: 12, rx: 2 }]],
   plan: [
     ["rect", { x: 5, y: 4, width: 14, height: 17, rx: 2 }],
@@ -969,7 +970,7 @@ function renderCall(tab) {
   const isLive = !!(state.call && state.call.running && state.call.callId === state.id && state.call.phase !== "idle");
   const delBtn = isLive ? null : btn(T("call.delete"), { icon: "trash", cls: "danger sm", onclick: deleteCurrent });
   const title = s.name ? `${s.name} · ${fullDay(s.startedAt)}, ${tm(s.startedAt)}` : `${fullDay(s.startedAt)}, ${tm(s.startedAt)}`;
-  if (s.crashed && empty) {
+  if (s.crashed && empty && !d.audio) {
     main.append(
       h("div", { class: "crumb", id: "callview" }, back),
       h(
@@ -1007,6 +1008,8 @@ function renderCall(tab) {
     ),
   );
   renderStats();
+  const sound = isLive ? null : audioBar(d, state.id); // also for a call with no transcript: that is when the sound matters most
+  if (sound) $("callview").append(sound);
   if (empty) {
     $("callview").append(
       h(
@@ -1876,7 +1879,7 @@ function tTranscript(pane, d, o) {
       h(
         "div",
         { class: "row " + (me ? "me" : "them"), role: "listitem", id: "tr-" + i, tabindex: "-1" },
-        h("span", { class: "ts" }, mmss(r.t - t0)),
+        linePlay(r, i, mmss(r.t - t0)) || h("span", { class: "ts" }, mmss(r.t - t0)),
         h("span", {}, chip(me ? T("cv.me") : speakerName(r, d.speakers), me ? "me" : "info")),
         h("div", { class: "tx", dir: dirOf(r.text), lang: langOf(r.text) }, hlNodes(r.text, q)),
         ex.length ? h("div", { class: "ex" }, ex) : null,

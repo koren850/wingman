@@ -10,6 +10,7 @@ const lib = require("../tray/lib.cjs");
 const { tt } = require("../tray/menu-text.cjs");
 const catalog = require("../tray/settings-catalog.cjs");
 const data = require("./lib.cjs");
+const callAudio = require("../shared/call-audio.cjs");
 const { createLiveTail } = require("./livetail.cjs");
 const memLib = require("./memlib.cjs");
 const prepareLib = require("./prepare.cjs");
@@ -411,6 +412,42 @@ function create(ctx) {
     const r = await spawnTool(["src/export-cli.ts"], JSON.stringify({ id, fmt, out: pick.filePath }));
     return r && r.ok ? { ok: true, path: path.basename(pick.filePath) } : { ok: false, error: r && r.reason === "no-export" ? "unavailable" : "failed" };
   });
+  // ---- the saved sound of a call (shared/call-audio.cjs). Not while the call runs: the file still grows. ----
+  const audioDir = (id) => {
+    const refusal = data.deleteRefusal(controller.getState(), id);
+    if (refusal) throw new Error(refusal);
+    return data.callDir(CALLS, id); // validates the id
+  };
+  // The page plays the file from memory: it gets the bytes of this one file, never a path or a way to read others.
+  handle("audio:data", (id) => fs.promises.readFile(path.join(audioDir(id), callAudio.AUDIO_FILE)));
+  handle("audio:keep", (id, keep) => {
+    if (typeof keep !== "boolean") throw new Error("bad argument");
+    return callAudio.setKeep(audioDir(id), keep);
+  });
+  handle("audio:export", async (id) => {
+    const from = path.join(audioDir(id), callAudio.AUDIO_FILE);
+    if (fake || SNAP) return { ok: false, error: "preview" };
+    const pick = await dialog.showSaveDialog(win, { defaultPath: `wingman-call-${id}.opus`, filters: [{ name: "Opus", extensions: ["opus"] }] });
+    if (pick.canceled || !pick.filePath) return { ok: false, error: "cancelled" };
+    await fs.promises.copyFile(from, pick.filePath);
+    return { ok: true, path: path.basename(pick.filePath) };
+  });
+  handle("audio:delete", async (id) => {
+    const dir = audioDir(id);
+    if (fake || SNAP) return false;
+    const { response } = await dialog.showMessageBox(win, {
+      type: "warning",
+      buttons: [say("cancel"), say("delete")],
+      defaultId: 0,
+      cancelId: 0,
+      title: say("qAudioTitle"),
+      message: say("qAudioAsk"),
+      detail: say("qAudioDetail"),
+    });
+    if (response !== 1) return false;
+    callAudio.deleteAudio(dir);
+    return true;
+  });
   handle("clipboard:write", (text) => {
     if (typeof text !== "string" || !text || text.length > 20000) throw new Error("bad text");
     clipboard.writeText(text);
@@ -453,6 +490,9 @@ function create(ctx) {
       case "quiet":
         if (typeof arg !== "boolean") throw new Error("bad argument");
         return { ok: controller.setQuiet(arg) };
+      case "record":
+        if (typeof arg !== "boolean") throw new Error("bad argument");
+        return { ok: controller.setRecording(arg) };
       case "hideAll":
         if (typeof arg !== "boolean") throw new Error("bad argument");
         return { ok: controller.setHideAll(arg) };

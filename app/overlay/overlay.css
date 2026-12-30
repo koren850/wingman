@@ -1636,6 +1636,26 @@ body.paused #watch {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The sound of this call is being saved. */
+#recpill {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-size: max(12px, calc(13px * var(--ui)));
+  font-weight: 600;
+  color: var(--soft);
+  white-space: nowrap;
+}
+#recpill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fault);
+}
+body.recording #recpill {
+  display: inline-flex;
+}
 /* A live nudge: one thin line under the top bar, not a card. It goes away by itself. */
 #nudge {
   display: none;

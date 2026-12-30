@@ -130,7 +130,7 @@ Treat every card as a hint. All numbers, how they were measured and what is stil
 
 - **During a call**, the sound of both sides goes to Deepgram to become text. The text, your meeting notes and the files you attach go to Anthropic for the cards and the summary; notes and files already go when you press **Prepare**.
 - **Deepgram may use the audio to improve its models** unless you turn that off under Settings, Privacy.
-- **Saved only on your computer**: calls, summaries, notes and keys. Audio is never saved. There is no Wingman account and no tracking.
+- **Saved only on your computer**: calls, summaries, notes and keys. The sound of a call is not saved unless you turn that on; then it stays on your computer and is deleted after 30 days, unless you keep it. There is no Wingman account and no tracking.
 - **When the app opens** it asks GitHub for the newest version. You can turn that off.
 - **Only if you use them**, three features contact other addresses: a web page as context, a calendar link, and web lookup.
 
