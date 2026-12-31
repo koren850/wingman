@@ -1,7 +1,7 @@
 {
   "name": "wingman-app",
   "private": true,
-  "version": "0.0.7",
+  "version": "0.0.8",
   "type": "module",
   "description": "Real-time answer cards for live calls on macOS and Windows, in English and Hebrew: hears both sides and shows short answer cards within a second or two. Electron and TypeScript.",
   "author": "koren850",
@@ -101,7 +101,7 @@
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0",
-    "ws": "8.23.1"
+    "ws": "8.23.4"
   },
   "//": "Compilers: ESLint (typescript-eslint) needs the TypeScript 6 JS API, so 'typescript' is aliased to @typescript/typescript6. '@typescript/native' is TypeScript 7 and provides the 'tsc' binary used for type checking."
 }

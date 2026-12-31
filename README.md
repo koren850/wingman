@@ -7,10 +7,10 @@
 
 <p align="center"><b>Short answers from your own notes, on your screen, while you are still on the call.</b></p>
 
-<p align="center"><b>Early version (v0.0.7).</b> It works, but check a price, a date or a promise before you say it. See <a href="#how-good-is-it">How good is it?</a></p>
+<p align="center"><b>Early version (v0.0.8).</b> It works, but check a price, a date or a promise before you say it. See <a href="#how-good-is-it">How good is it?</a></p>
 
 <p align="center">
-  <img alt="Version 0.0.7, early" src="https://img.shields.io/badge/version-0.0.7%20early-orange.svg">
+  <img alt="Version 0.0.8, early" src="https://img.shields.io/badge/version-0.0.8%20early-orange.svg">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Platforms: macOS 14.2+ (Apple Silicon) and Windows 10/11 (beta)" src="https://img.shields.io/badge/platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20beta-lightgrey.svg">
 </p>
