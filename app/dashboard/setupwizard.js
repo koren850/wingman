@@ -441,6 +441,7 @@ function wizReadyStep(v) {
     ),
     noCredit ? h("p", { class: "wiz-err", role: "alert" }, ico("warning"), h("span", {}, T("wiz.ready.nocredit"))) : null,
     v.displays < 2 ? screenPanel() : null,
+    recordChoice("wiz-record"),
     h("p", { class: "wiz-note" }, T("wiz.ready.more")),
     h("p", { class: "wiz-note", id: "wiz-consent" }, T("wiz.ready.consent")),
   );

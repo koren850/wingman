@@ -189,7 +189,7 @@ function fadeCheck() {
 }
 function emptyCheck() {
   fadeCheck();
-  emptyBox.style.display = (cards.size || v2.hasContent()) && !ui.paused && ui.phase !== "ended" ? "none" : "flex";
+  emptyBox.style.display = (cards.size || v2.hasContent()) && !ui.paused && !ui.quiet && ui.phase !== "ended" ? "none" : "flex";
 }
 function clearCards() {
   for (const id of [...cards.keys()]) dropCard(id);
@@ -364,7 +364,7 @@ function setLayout(l) {
 const moreCount = () => (ui.frame ? 1 : 0) + tipEls.size + sides.size + notes.length + caps.size;
 function updateMore() {
   const n = moreCount();
-  moreBtn.replaceChildren(span("mt", tr("more.title", { n })));
+  moreBtn.replaceChildren(span("mt", ui.sheet === "more" ? tr("more.close") : tr("more.title", { n })));
   if (HK.checklist) moreBtn.append(Object.assign(document.createElement("kbd"), { textContent: fmtKey(HK.checklist).split("+").pop() }));
   moreBtn.style.display = LAYOUT === "focus" && n > 0 ? "" : "none";
   moreBtn.setAttribute("aria-expanded", String(ui.sheet === "more"));
@@ -392,7 +392,7 @@ function renderSheets() {
   if (ui.sheet !== "rewind") rNew.style.display = "none";
   recapBox.style.display = ui.sheet === "recap" ? "flex" : "none";
   document.body.classList.toggle("more-open", ui.sheet === "more");
-  moreBtn.setAttribute("aria-expanded", String(ui.sheet === "more"));
+  updateMore(); // the strip says "Hide" while the panel is open
   frameBox.classList.toggle("open", ui.sheet === "checklist");
   fadeCheck();
   reportSize();
@@ -949,6 +949,7 @@ onMain("onLine", (l) => {
   while (lines.length > 400) lines.shift();
   showLast(l.text, l.ch, false, whoLabel(l), l.spk);
 });
+onMain("onAsked", (q) => v2.asked(q.text, q.at));
 onMain("onPartial", (l) => {
   listening();
   showLast(l.text, l.ch, true, whoLabel(l), l.spk);
@@ -1005,7 +1006,7 @@ function barMode() {
   if (!FIT) return false;
   if (folded) return true;
   const sheet = ui.sheet === "rewind" || ui.sheet === "recap" || ui.sheet === "more";
-  return ui.phase === "listening" && !ui.paused && !v2.hasContent() && !cards.size && !sheet;
+  return ui.phase === "listening" && !ui.paused && !sheet && (ui.quiet || (!v2.hasContent() && !cards.size));
 }
 function sheetHeight(el) {
   return Math.ceil(el.scrollHeight) + 4;
@@ -1032,7 +1033,7 @@ function reportPlaces() {
   if (placesRaf || !window.wingman.places) return;
   placesRaf = requestAnimationFrame(() => {
     placesRaf = 0;
-    const now = v2.places(ui.paused || barMode() || ui.sheet === "rewind" || ui.sheet === "recap");
+    const now = v2.places(ui.paused || ui.quiet || barMode() || ui.sheet === "rewind" || ui.sheet === "recap");
     const rows = WingmanV2.placeChanges(places, now);
     places = now;
     if (rows.length) window.wingman.places(rows);
@@ -1256,8 +1257,15 @@ function wipe() {
   pausedNew = 0;
   liveEl.textContent = "";
 }
+/** The sign that the sound of this call is being saved. */
+function drawRecording(on) {
+  const el = document.getElementById("recpill");
+  el.textContent = on ? tr("rec.on") : "";
+  document.body.classList.toggle("recording", on);
+}
 onMain("onReset", () => {
   wipe();
+  drawRecording(false);
   places = new Map(); // another call, or the same one again: nothing "left" the window
   ui.phase = "starting";
   ui.realPhase = false;
@@ -1279,11 +1287,13 @@ onMain("onPhase", (p) => {
   ui.realPhase = true;
   clearTimeout(startTimer);
   liveAt = p.liveAt || 0;
+  drawRecording(!!p.recording);
   ui.phase = p.phase === "live" ? "listening" : p.phase;
   refreshState();
 });
 onMain("onEnded", () => {
   wipe();
+  drawRecording(false);
   ui.phase = "ended";
   refreshState();
 });

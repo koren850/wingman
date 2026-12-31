@@ -16,6 +16,9 @@ importers:
       '@ai-sdk/anthropic':
         specifier: ^4.0.111
         version: 4.0.111(zod@4.6.7)
+      '@audio/encode-opus':
+        specifier: 1.3.3
+        version: 1.3.3
       '@deepgram/sdk':
         specifier: ^5.20.0
         version: 5.20.0
@@ -101,6 +104,14 @@ packages:
   '@ai-sdk/provider@4.0.39':
     resolution: {integrity: sha512-jRvAhvW23+TeMGVCME2WGejP/TjzyDg7TplUep3t8HcEYnC2/8zqhCy9RRrjjVs1ljcygABZ8pQ21MbCRdF01w==}
     engines: {node: '>=22'}
+
+  '@audio/encode-opus@1.3.3':
+    resolution: {integrity: sha512-mh5SidCABPGlI5zxqG6RokJ1l7OpGaIS7k57CGSmOLpFSFhqLSy1fJ7Wpep6CA7cNb8jowWap0HAuhNkV1Kn+Q==}
+    engines: {node: '>=18'}
+
+  '@audio/resample-polyphase@1.1.1':
+    resolution: {integrity: sha512-7Pxn/OlWXJ+PI6gIQ7E6IerXioNy9b5Ur9v0r/x6pzhJcDFIj6hMoYhUqqbAMOT07JUOtN5yE10Tc9vlgzOohw==}
+    engines: {node: '>=18'}
 
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
@@ -1822,6 +1833,12 @@ snapshots:
   '@ai-sdk/provider@4.0.39':
     dependencies:
       json-schema: 0.4.0
+
+  '@audio/encode-opus@1.3.3':
+    dependencies:
+      '@audio/resample-polyphase': 1.1.1
+
+  '@audio/resample-polyphase@1.1.1': {}
 
   '@cacheable/memory@2.2.0':
     dependencies:

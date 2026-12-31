@@ -57,7 +57,8 @@ const lines = (x: unknown, max: number): string[] =>
         .slice(0, max)
     : [];
 
-function readJson(dir: string, name: string): Record<string, unknown> | undefined {
+/** A JSON object file of the call folder, undefined when it is missing or broken. */
+export function readJson(dir: string, name: string): Record<string, unknown> | undefined {
   const f = join(dir, name);
   if (!existsSync(f)) return undefined;
   try {

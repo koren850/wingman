@@ -12,14 +12,26 @@ const { tt } = require("./menu-text.cjs");
 const running = require("../shared/running-call.cjs");
 
 /** The complete list of things that can ever be written to a call's stdin. Notes are cleaned and capped before they get here. */
-const COMMANDS = Object.freeze(["consent", "quiet on", "quiet off", "ask", "recap", "stop", "stop-delete", "stop-no-summary", "skip-summary"]);
+const COMMANDS = Object.freeze([
+  "consent",
+  "quiet on",
+  "quiet off",
+  "record on",
+  "record off",
+  "ask",
+  "recap",
+  "stop",
+  "stop-delete",
+  "stop-no-summary",
+  "skip-summary",
+]);
 
 /**
  * Builds the controller. o: { root, spawn (child_process.spawn-like), lib?, fs?, path?, bin?, logPath?, tmpDir?, env?, plans?,
  * runningFile? (shared/running-call.cjs), callEnded?(id), notify?(title, body, kind?), uiLanguage?() ("en" or "he"), onChange?(), canStart?() (false while the app quits), setTimeout?, kill?, platform?, doctorTimeoutMs? } (fs/spawn/timers are injectable for tests).
  * State lives in lib.reduce; every change calls onChange so the tray and window can redraw. Only one call child at a time.
  * @param {any} o Options as listed above.
- * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setHideAll, askWingman, recap, note, ask, speaker, mode,
+ * @returns {object} The controller API: getState, isRunning, start, practice, consent, setQuiet, setRecording, setHideAll, askWingman, recap, note, ask, speaker, mode,
  *   stop, stopDelete, stopNoSummary, skipSummary, briefSaved, briefCleared, boot, refreshPlans, runDoctor, adopt, shutdown, logLine.
  */
 const QUIT_GRACE_MS = 3000; // quit: a call asked to stop longer ago than this and still alive is killed at once
@@ -560,6 +572,8 @@ function createController(o) {
     consent: () => !!slot.child && state.phase === "waiting" && send("consent"),
     /** Turns quiet mode on or off during a live call. */
     setQuiet: (on) => !!slot.child && state.phase === "live" && send(on ? "quiet on" : "quiet off"),
+    /** Saves the sound of this live call, or stops saving it. A practice call has no sound of its own to save. */
+    setRecording: (on) => !!slot.child && state.phase === "live" && !state.practice && send(on ? "record on" : "record off"),
     /** "Hide all meeting content" on or off, with or without a call. The running answer window is told through the engine; a later one starts hidden. */
     setHideAll: (on) => {
       set({ ev: "hideAll", on: !!on });

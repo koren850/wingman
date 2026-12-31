@@ -2,20 +2,21 @@
 // Deepgram refuses a connection whose terms pass 500 tokens, and advises the 20 to 50 most important ones. So the list is ranked, and cut by an estimate.
 // Pure: text in, terms out. Numbers, addresses and anything that looks like a secret are never picked.
 
-/** Deepgram's limit is 500 tokens for all terms together. Its tokenizer is not published, so the estimate below is on the high side and the budget keeps a margin. */
-export const KEYTERM_TOKENS = 400;
+/** Deepgram's limit is 500 tokens for all terms together. Measured on 31 Dec 2026: about 487 are left for the terms, and each term costs about 3 on top of its words. The budget keeps a margin. */
+export const KEYTERM_TOKENS = 410;
+const PER_TERM = 3;
 /** At most this many words are taken from the notes of a meeting, so that the user's own list keeps its place. */
 export const MAX_NOTE_TERMS = 30;
 
 const HEBREW = /[א-ת]/;
-/** Tokens of one term, estimated high: Latin letters 3 to a token (capitals 2), any other letter one each. */
+/** Tokens of one term with its fixed cost. The tokenizer is not published, so words are estimated high: 3 Latin letters to a token (2 for capitals), 4 for 3 letters of another script. */
 export function estimateTokens(term: string): number {
-  let n = 0;
+  let n = PER_TERM;
   for (const w of term.split(/\s+/).filter(Boolean)) {
-    if (!/^[\x20-\x7e]+$/.test(w)) n += Array.from(w).length;
+    if (!/^[\x20-\x7e]+$/.test(w)) n += Math.ceil((Array.from(w).length * 4) / 3);
     else n += Math.ceil(w.length / (w === w.toUpperCase() ? 2 : 3));
   }
-  return Math.max(1, n);
+  return n;
 }
 
 /** The terms in order, without repeats (also not in another case), cut at `max` terms and at the token budget. A term too long for the rest of the budget is skipped. */

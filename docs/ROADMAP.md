@@ -1,6 +1,6 @@
 # Early release status
 
-Wingman is an early release (v0.0.5). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
+Wingman is an early release (v0.0.6). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
 
 Every number is labelled **scripted** (the model replies are fixtures) or **recorded** (the real AI answered). A scripted number checks the plumbing and the grader, not the AI's judgement.
 
@@ -24,7 +24,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 
 ## Evidence so far
 
-The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again since, and the later changes to the call memory and the guards mean they may not describe it. 0.0.4 (0.0.5 finds its answers in the same way) ran only in short test calls with the real services and an invented customer (a computer voice): in five calls on 23 December 2026, 25 of 28 questions got a useful answer in time and none got a wrong price, date or promise; two answers came too late, and one began with "Yes" although the customer had named a plan that does not exist. The last two calls ran on the final code (10 of 11). In the round before the 0.0.4 fixes it was 12 of 17, with one wrong "included". How well it does in calls with real people has not been measured.
+The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again since, and the later changes to the call memory and the guards mean they may not describe it. 0.0.4 ran only in short test calls with the real services and an invented customer (a computer voice): in five calls on 23 December 2026, 25 of 28 questions got a useful answer in time and none got a wrong price, date or promise; two answers came too late, and one began with "Yes" although the customer had named a plan that does not exist. The last two calls ran on the final code (10 of 11). In the round before the 0.0.4 fixes it was 12 of 17, with one wrong "included". 0.0.5 finds its answers in the same way. 0.0.6 has new AI instructions and card rules, and has not been in such calls yet. How well it does in calls with real people has not been measured.
 
 ### A recorded run (November 2026)
 
@@ -127,7 +127,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - **macOS and Windows.** macOS needs 14.2 or newer (Apple Silicon only) for system audio. On Windows 10 or 11 (64-bit) the app records the microphone and the system audio itself (Electron loopback). A CI run built the installer, installed it for the user, found the Start menu shortcut, started the tray app and uninstalled it. The first run of the install check failed on a hanging tool; a fix is in this release but has not been run on Windows again. Windows audio capture, the key store and the tool process have been tested with fakes only. The engine and file replay also run on Linux (tested in CI); there is no Linux app.
 - **English and Hebrew** (and calls that mix them). Other languages are not supported yet: a call in one shows a one-time notice. More languages are possible later; see the roadmap below.
 - Needs **Deepgram and Anthropic keys** and the internet. Costs about $1.50 an hour (an estimate; $1.40 measured in short test calls): about $1.30 to $1.40 for speech with Deepgram add-ons plus roughly 5 to 20 cents for AI. Prices in the config are estimates.
-- Not a recording or consent tool; the user is responsible for telling participants (see [PRIVACY-AND-SECURITY.md](PRIVACY-AND-SECURITY.md)).
+- Not a consent tool; the user is responsible for telling participants (see [PRIVACY-AND-SECURITY.md](PRIVACY-AND-SECURITY.md)).
 - Call files are not encrypted at rest.
 - No signed or notarised build: macOS needs the Open Anyway step and Windows shows SmartScreen on the first start. The app built by `install.sh` runs the repo's code and needs Node 24 at launch; the downloaded .dmg and .exe carry their own engine and need no Node. Permissions attach to the app or terminal that runs it.
 - Answer quality gaps seen in testing: slow-site, talk-over and vendor-hosting scenarios pick the right card less often than the baseline (speech garble and model choices); a Hebrew-English mix misses "גרסה של PHP"; team-call tech questions may get no card.

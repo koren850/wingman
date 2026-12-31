@@ -1365,6 +1365,75 @@ ul.bul li[lang="he"] {
   outline-offset: 2px;
 }
 
+/* the saved sound of a call */
+.audiobar {
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-md);
+  background: var(--s1);
+}
+.audiobar .sub {
+  margin: 0;
+}
+.audiorow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.audiorow input[type="range"] {
+  flex: 1 1 200px;
+  accent-color: var(--accent);
+}
+.correctrow {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--line2);
+}
+.correctrow:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.audiotime {
+  font:
+    12px/22px ui-monospace,
+    Menlo,
+    monospace;
+  color: var(--muted);
+}
+#audio-keep.on {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+button.playline {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+button.playline .ico {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+button.playline:hover {
+  color: var(--text);
+}
+.row.heard {
+  background: var(--accent-soft);
+}
+
 /* transcript */
 .chat {
   max-width: 880px;
@@ -3890,6 +3959,19 @@ button.chip.spk-btn:focus-visible,
 .rate-opt .btn {
   margin-top: 8px;
 }
+/* Transcript and Summary tabs: save the call as a page */
+.saverow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.saverow label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 /* Settings: starter pack picker */
 .su-picks {
@@ -4603,4 +4685,7 @@ body.covered {
   background-position:
     10px 9px,
     15px 9px;
+}
+.recchoice {
+  margin-top: 12px;
 }

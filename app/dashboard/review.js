@@ -3,6 +3,7 @@
 //   Moments    how many moments did not become a card, and why (the moment.* rows of events.jsonl; reviewlib.js counts them)
 //   Coaching   talk share, longest time without a break, questions asked, pace, interruptions (summary.json `coaching`, numbers only, no score)
 //   Export     Markdown or JSON of the call, saved where the user chooses (the main process asks for the place and writes the file)
+// Also the "Save as a file" row of the Transcript and Summary tabs (saveRow): the same export, as a page that opens in any browser.
 // All text goes in with textContent. Classic script, loaded after after.js (uses h, T, btn, chip, ico, announce, state, api, WingmanReview).
 
 /** Words for one reason, in the window's language when the catalog has them. */
@@ -69,32 +70,59 @@ function reviewCoaching(d) {
   return sec;
 }
 
-function reviewExport() {
-  const sec = h("section", { class: "rev-block", id: "rev-export", "aria-labelledby": "rev-export-h" });
-  sec.append(h("h2", { id: "rev-export-h" }, T("rev.export.title")));
-  const note = h("p", { class: "sub", id: "rev-export-note", role: "status" });
-  const go = async (fmt, b) => {
+/** A button that saves the call as a file. `note` says how it went; with a page it also gets a button that opens it. `opts()` is read at the press. */
+function exportBtn(fmt, label, note, o = {}) {
+  const id = state.id;
+  const b = btn(label, { id: o.id, cls: o.cls, icon: o.icon });
+  b.addEventListener("click", async () => {
     b.disabled = true;
     note.textContent = T("rev.export.working");
     let r;
     try {
-      r = await api.exportCall(state.id, fmt);
-    } catch (x) {
+      r = await api.exportCall(id, fmt, o.opts ? o.opts() : {});
+    } catch {
       r = { ok: false, error: "failed" };
     }
     b.disabled = false;
-    note.textContent =
-      r && r.ok
-        ? T("rev.export.saved", { name: r.path })
-        : T("rev.export." + (r && ["unavailable", "cancelled", "preview"].includes(r.error) ? r.error : "failed"));
-    announce(note.textContent);
-  };
-  const mk = (fmt) => {
-    const b = btn(T("rev.export." + fmt), { id: "rev-export-" + fmt });
-    b.addEventListener("click", () => go(fmt, b));
-    return b;
-  };
-  sec.append(h("div", { class: "actions" }, mk("md"), mk("json")), note);
+    const why = r && ["empty", "cancelled", "preview"].includes(r.error) ? r.error : "failed";
+    const text = r && r.ok ? T("rev.export.saved", { name: r.path }) : T("rev.export." + why);
+    note.replaceChildren(h("span", { dir: "auto" }, text));
+    if (r && r.ok && o.open)
+      note.append(
+        " ",
+        btn(T("save.open"), {
+          cls: "sm",
+          onclick: async () => {
+            const x = await api.openSaved().catch(() => null);
+            if (!x || !x.ok) fail(T("save.openFailed"));
+          },
+        }),
+      );
+    announce(text);
+  });
+  return b;
+}
+
+/** "Save as a file" on the Transcript tab (what: "transcript") and on the Summary tab ("summary"). Null when the call has nothing to put in the file. */
+function saveRow(d, what) {
+  if (what === "transcript" ? !d.transcript.some((r) => !r.gap) : !d.callSummary && !d.memory) return null;
+  const note = h("span", { class: "sub", id: "save-note", role: "status" });
+  const notes = what === "summary" ? h("input", { type: "checkbox", id: "save-notes" }) : null;
+  if (notes) notes.checked = true;
+  return h(
+    "div",
+    { class: "saverow", id: "save-" + what },
+    exportBtn(what, T("save." + what), note, { id: "save-go", icon: "save", open: true, opts: () => ({ notes: !notes || notes.checked }) }),
+    notes ? h("label", { for: "save-notes" }, notes, h("span", {}, T("save.notes"))) : null,
+    note,
+  );
+}
+
+function reviewExport() {
+  const sec = h("section", { class: "rev-block", id: "rev-export", "aria-labelledby": "rev-export-h" });
+  const note = h("p", { class: "sub", id: "rev-export-note", role: "status" });
+  const mk = (fmt) => exportBtn(fmt, T("rev.export." + fmt), note, { id: "rev-export-" + fmt });
+  sec.append(h("h2", { id: "rev-export-h" }, T("rev.export.title")), h("div", { class: "actions" }, mk("md"), mk("json")), note);
   return sec;
 }
 

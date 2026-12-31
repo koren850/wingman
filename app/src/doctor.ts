@@ -42,6 +42,8 @@ const warn = (m: string, fix?: string) => {
   console.log(`  ⚠️  ${m}${fix ? `\n     fix: ${fix}` : ""}`);
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** A note for people who work with files and settings. In a terminal it is a warning. In the app nobody can act on it (and nothing is wrong), so it only passes. */
+const tech = (m: string, fix?: string) => (IS_APP ? ok(m) : warn(m, fix));
 const dev = (t: string) => (IS_APP ? "" : t); // terminal-only hints stay out of the app's text
 const section = (t: string) => console.log(`\n${t}`);
 
@@ -138,7 +140,7 @@ try {
   const P = checkProfile();
   P.name || P.spellings.length
     ? ok(`profile: ${P.name || P.spellings[0]} (address: ${P.address})${packPath("bank.yaml")?.startsWith(EXAMPLE_PACK) ? ", example pack in use" : ""}`)
-    : warn(
+    : tech(
         "no user profile (name detection and the Hebrew address form are off)",
         `wingman profile set --name <name> --address male|female|neutral  (${profileFile()})`,
       );
@@ -150,13 +152,13 @@ const NO_PACK_FILE: Record<string, string> = {
   "keyterms.txt": "only names from the plan help the speech service",
   "topics.txt": "nothing counts as about your services",
 };
-for (const f of packMissing()) warn(`your pack has no ${f}: ${NO_PACK_FILE[f] ?? "that part is empty"}`, `add ${f} to ${packDirs()[0]} (docs/PACK-FORMAT.md)`);
+for (const f of packMissing()) tech(`your pack has no ${f}: ${NO_PACK_FILE[f] ?? "that part is empty"}`, `add ${f} to ${packDirs()[0]} (docs/PACK-FORMAT.md)`);
 const terms = effectiveKeyterms(S, undefined, { names: [getProfile().name] }); // a meeting adds the names of its people and products
 S.stt.keyterms.enabled === "off"
   ? ok("keyterms off by setting")
   : terms.length
     ? ok(`${terms.length} keyterms (max ${S.stt.keyterms.max})`)
-    : warn("no keyterms loaded", `check ${S.stt.keyterms.file || "the pack's keyterms.txt"}`);
+    : tech("no keyterms loaded", `check ${S.stt.keyterms.file || "the pack's keyterms.txt"}`);
 S.privacy.requireConsentAck && ok('"Ask me before listening starts" is on: listening starts after you confirm');
 guard("זה עולה 500 ₪").ok === false && guard("נסיים עד יום חמישי").ok === false
   ? ok(`guards block price and date bait${dev(" (full corpus: pnpm test)")}`)
@@ -215,12 +217,12 @@ else if (S.overlay.enabled) {
     ? ok(`${displays} displays: overlay goes to the second`)
     : displays === 1
       ? S.overlay.allowPrimary
-        ? warn("one display and overlay.allowPrimary: the overlay will be on the shared screen")
-        : warn(
+        ? tech("one display and overlay.allowPrimary: the overlay will be on the shared screen")
+        : tech(
             "only one display: the answer window stays closed, the call still works",
             "connect a second screen, or turn on the one-screen option in the setup (never share that screen)",
           )
-      : warn("could not count displays");
+      : tech("could not count displays"); // in the app the section "Screens" below says it, once
 }
 
 section("Budget and data hygiene");
@@ -262,13 +264,13 @@ section("Budget and data hygiene");
             `hourly AI cap ${cap} USD is below a busy hour (about 0.20 USD): the cheapest jobs stop early (memory clean-up at 60%, live reading at 80%)${tail}`,
             "raise budget.maxLlmUsdPerHour, or set it to 0 for no hourly cap",
           );
-    if (on && !S.memory.enabled) warn("memory.enabled is off: the New help engine has no call memory (cards still work, but know less)");
+    if (on && !S.memory.enabled) tech("memory.enabled is off: the New help engine has no call memory (cards still work, but know less)");
   }
   const missingPrice = [...llmRefs, S.memory.model, S.digest.model].filter(
     (r, i, a) => a.indexOf(r) === i && !r.startsWith("scripted:") && !S.budget.prices.llm[r],
   );
   missingPrice.length
-    ? warn(
+    ? tech(
         `no price in budget.prices.llm for ${missingPrice.join(", ")}: cost and caps count it at a high stand-in price`,
         "add the model to budget.prices.llm",
       )
@@ -290,7 +292,7 @@ section("Prompt cache (usage of the last 5 calls)");
     const { blockAReport, formatBlockA } = await import("./cost.ts");
     for (const l of formatBlockA(blockAReport(rows, (role) => cacheMinTokens(modelOf(role))))) console.log(`     ${l}`);
     const adv = cacheAdvice(rep, (role) => cacheMinTokens(modelOf(role)));
-    adv.length ? adv.forEach((a) => warn(a)) : ok("cache reads and the token estimate look right");
+    adv.length ? adv.forEach((a) => (simulated ? ok(`${a} (test data)`) : tech(a))) : ok("cache reads and the token estimate look right");
   }
   for (const m of [...new Set([S.llm.reflex.model, S.memory.model])]) {
     const min = cacheMinTokens(m);
@@ -320,9 +322,10 @@ section("Screens and audio devices");
         }),
   );
   if (screens === -2) ok("screen count: not checked on this system");
-  else if (screens < 0) warn("could not count screens");
+  else if (screens < 0) tech("could not count screens");
   else if (screens >= 2) ok(`${screens} screens: the answer window opens on the second one`);
-  else if (S.overlay.allowPrimary) warn("only one screen: the answer window opens on it (overlay.allowPrimary). Do NOT share this screen");
+  // The person chose this and saw the same warning then: in the app it is not a problem to fix.
+  else if (S.overlay.allowPrimary) tech("only one screen: the answer window opens on it (overlay.allowPrimary). Do NOT share this screen");
   else warn("only one screen: the answer window will NOT open (it would show when you share your screen)", "connect the second screen before the call");
 }
 
@@ -438,7 +441,7 @@ for (const [i, id] of sttIds.entries()) {
     if (r2.ok) {
       r = r2;
       note = "opens only WITHOUT keyterms (set stt.keyterms.enabled: off)";
-      warn(`${id}: keyterms rejected`);
+      tech(`${id}: keyterms rejected`);
     }
   }
   r.ok
@@ -492,7 +495,7 @@ if (!S.run.noAi) {
               if (i === 2)
                 read > 0
                   ? ok("prompt cache works")
-                  : warn(
+                  : tech(
                       "cache read is 0 on call 2: the prefix may be under the model's cache minimum",
                       IS_APP ? "safe to ignore: calls just cost a little more" : "pad buildPrefix() in src/reflex.ts (safe to ignore)",
                     );

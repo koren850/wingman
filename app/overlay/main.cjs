@@ -479,6 +479,8 @@ function handleCardRow(c) {
         : [],
       topic: typeof c.topic === "string" ? c.topic.slice(0, 160) : "",
     });
+  else if (c.type === "asked")
+    win.webContents.send("asked", { text: typeof c.text === "string" ? c.text.slice(0, 200) : "", at: Number(c.at) || 0 }); // the other side asked something: an older answer fades
   else if (c.type === "addressed")
     win.webContents.send("addressed", {
       who: typeof c.who === "string" ? c.who.slice(0, 40) : "",
@@ -557,7 +559,7 @@ function pollOnce() {
     } catch {}
     const p = callPhase(raw);
     if (p) {
-      const key = p.phase + ":" + p.liveAt;
+      const key = p.phase + ":" + p.liveAt + ":" + !!p.recording;
       if (key !== phaseKey) {
         phaseKey = key;
         win.webContents.send("phase", p);

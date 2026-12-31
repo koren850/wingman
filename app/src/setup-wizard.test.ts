@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./env.ts";
+import { runScript } from "./dash-harness.ts";
 
 const req = createRequire(import.meta.url);
 const S = req("../dashboard/setuplib.js");
@@ -224,6 +225,10 @@ function loadWindow(o: { platform?: string; mic?: string; missing?: string[]; au
     WingmanSetup: S,
     api: o.api ?? {},
   };
+  // The switch "save the sound" is the real one (dashboard/audio.js), as in the page.
+  const rec = runScript("dashboard/audio.js", { h, T: stubs.T }, "({ recordRead, recordChoice })");
+  rec.recordRead([{ key: "audio.record.enabled", value: true }]);
+  stubs.recordChoice = rec.recordChoice;
   Object.assign(g, stubs);
   const path = req.resolve("../dashboard/setupwizard.js");
   delete req.cache[path];
@@ -270,7 +275,7 @@ test("the window draws every example state with texts that exist in English and 
     "allow-blocked": ["wiz-mic-btn", "wiz-sys-ack"],
     "allow-win": ["wiz-mic-btn", "wiz-mic-check", "wiz-back"],
     "allow-mac-done": ["wiz-next", "wiz-back"],
-    ready: ["wiz-practice", "wiz-start", "wiz-later", "wiz-consent"],
+    ready: ["wiz-practice", "wiz-start", "wiz-later", "wiz-record", "wiz-consent"],
     "ready-win": ["wiz-practice", "wiz-start", "wiz-later"],
   };
   assert.deepEqual(Object.keys(W.WZ_PREVIEWS).sort(), Object.keys(want).sort());

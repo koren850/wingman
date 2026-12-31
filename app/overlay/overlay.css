@@ -1130,6 +1130,13 @@ body.focus.more-open #morebox {
 body.focus.more-open #stage {
   flex: 1 1 0;
 }
+/* The window that sizes itself to its content: the stage must stay as tall as what is in it, or the answers and this panel shrink to nothing. */
+body.fit.focus.more-open #stage {
+  flex: 0 0 auto;
+}
+body.fit.focus.more-open #morebox {
+  max-height: 340px;
+}
 body.focus #morebox #frame {
   margin: 0;
 }
@@ -1636,6 +1643,26 @@ body.paused #watch {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The sound of this call is being saved. */
+#recpill {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-size: max(12px, calc(13px * var(--ui)));
+  font-weight: 600;
+  color: var(--soft);
+  white-space: nowrap;
+}
+#recpill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fault);
+}
+body.recording #recpill {
+  display: inline-flex;
+}
 /* A live nudge: one thin line under the top bar, not a card. It goes away by itself. */
 #nudge {
   display: none;
@@ -1884,6 +1911,14 @@ body.fit.bar #morebtn {
 body.fit.bar #wrap {
   gap: 6px;
 }
+/* Quiet mode: also the cards that were on screen when it was switched on go. They come back with it off. */
+body.quiet #hero,
+body.quiet #watch,
+body.quiet #cards,
+body.quiet #morebtn,
+body.quiet #morebox {
+  display: none !important;
+}
 
 /* ======== Light theme ========
    Tokens (shared/tokens.css) already switch for light; this block re-tints the answer window's own denser neutrals and the few fixed colours. */
@@ -2002,6 +2037,10 @@ body.fit.bar #wrap {
 .hcard.stale .hwhy {
   opacity: 0.6;
   color: var(--stale-fg);
+}
+/* a newer question came after this card: it is still readable, but no longer the thing to say */
+.hcard.past .hsay {
+  font-size: calc(var(--hero-pt) * 20 / 28 * var(--ui));
 }
 .hage.warn {
   color: var(--warn-fg);

@@ -24,7 +24,7 @@ const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
 // Why static: Every window must keep its CSP, sender checks and fixed command lists. A regression here is silent at runtime (the page just becomes less safe), so the check reads the source.
 test("CSP is strict and the page loads only its own files", () => {
   const html = read("dashboard/index.html");
-  assert.match(html, /default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'/);
+  assert.match(html, /default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; media-src blob:"/); // blob: = the saved sound, handed over by the main process
   assert.doesNotMatch(html, /https?:\/\//);
   assert.doesNotMatch(read("dashboard/app.css"), /https?:\/\/|@import/);
 });
@@ -106,7 +106,7 @@ test("overlay: preload bridge functions return nothing; page script is external;
     Mod._load = orig;
   }
   const subs = Object.keys(api).filter((k) => k.startsWith("on"));
-  assert.equal(subs.length, 24); // overlay-ux added onRestore and onNote; features added onNudge; the pins channel added onPins
+  assert.equal(subs.length, 25); // overlay-ux added onRestore and onNote; features added onNudge; the pins channel added onPins; onAsked fades an old answer
   assert.deepEqual(
     Object.keys(api).filter((k) => !k.startsWith("on")),
     ["size", "copy", "shown", "places", "act"],
@@ -119,7 +119,7 @@ test("overlay: preload bridge functions return nothing; page script is external;
       "a bridge function must not return the ipcRenderer proxy",
     );
   }
-  assert.equal(Object.keys(registered).length, 24);
+  assert.equal(Object.keys(registered).length, 25);
   const seen: unknown[][] = [];
   const expectSeen = (want: unknown[][], why: string) => assert.deepEqual(seen as unknown[], want as unknown[], why);
   api.onCard!((...a: unknown[]) => seen.push(a));
@@ -316,6 +316,7 @@ test("static: key values can only reach memory; no logging or persistence path t
     "src/cli/pack-cmd.ts",
     "src/cli/digest-cmd.ts",
     "src/prepare-cli.ts",
+    "src/correct-cli.ts", // the Deepgram key goes into the Authorization header of one request to api.deepgram.com (or a test server on this computer), nowhere else (asserted below)
     "tray/app-entry.cjs", // `--wingman-smoke` only: a made-up key in a scratch folder, never the real store (asserted in windows-build.test.ts)
   ]; // cli/digest-cmd.ts and prepare-cli.ts (the window's Prepare): same as pack-cmd, hands the keys to the model registry; cli/status.ts: `wingman keys status`, present/missing only (asserted in cli.test.ts); cli/pack-cmd.ts: hands the keys to the model registry, nothing else
   const walk = (d: string): string[] =>
@@ -332,6 +333,12 @@ test("static: key values can only reach memory; no logging or persistence path t
       !/^dashboard\/(keys-ipc|window)\.cjs$|^src\/(keychain|securestore|keycheck)\.cjs$/.test(f)
     )
       assert.fail(`${f} touches keys and is not on the reviewed list`);
+  }
+  {
+    const t = read("src/correct-cli.ts");
+    assert.equal(t.match(/\$\{key\}/g)?.length, 1, "the key is put into text once: the header");
+    assert.doesNotMatch(t, /console\./);
+    assert.match(t, /\^http:\\\/\\\/127\\\.0\\\.0\\\.1:/, "another address is only accepted on this computer");
   }
   // 2. The key modules never log or persist anything themselves, and the window host never logs IPC args.
   for (const f of ["src/keychain.cjs", "src/securestore.cjs", "src/keycheck.cjs", "dashboard/keys-ipc.cjs"])

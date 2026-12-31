@@ -160,6 +160,11 @@ const M = {
     (p) => `כמעט אין מקום בדיסק (${p.mb} MB פנויים). השיחה עלולה לא להישמר. פנה מקום בדיסק עכשיו`,
     (p) => `Almost no disk space (${p.mb} MB free). The call may not be saved. Free some disk space now`,
   ),
+  "rec.space": m(
+    "הקלטת השמע נעצרה: נשאר מעט מקום בדיסק. השיחה עצמה נמשכת ונשמרת",
+    "Saving the sound stopped: the disk is almost full. The call goes on and is saved",
+  ),
+  "rec.error": m("הקלטת השמע נעצרה בגלל תקלה. השיחה עצמה נמשכת ונשמרת", "Saving the sound stopped because of an error. The call goes on and is saved"),
   "disk.amber": m(
     (p) => `מעט מקום בדיסק (${p.mb} MB פנויים). פנה מקום כדי שהשיחה והסיכום יישמרו`,
     (p) => `Low disk space (${p.mb} MB free). Free some space so the call and summary can be saved`,
@@ -256,6 +261,10 @@ const M = {
   "consent.line": m(
     "יש לי כלי תמלול ועוזר AI שמעבדים את השיחה בענן, רק בשבילי, כדי לסכם ולהזכיר לי נקודות. זה בסדר מבחינתך? אם לא, אכבה אותו.",
     "I have a transcription tool and an AI assistant that process this conversation in the cloud, only for me, to sum up and remind me of points. Is that all right with you? If not, I will turn it off.",
+  ),
+  "consent.line.sound": m(
+    "אני מקליט את השיחה במחשב שלי, ויש לי כלי תמלול ועוזר AI שמעבדים אותה בענן, רק בשבילי, כדי לסכם ולהזכיר לי נקודות. זה בסדר מבחינתך? אם לא, אכבה את זה.",
+    "I am recording this conversation on my computer, and a transcription tool and an AI assistant process it in the cloud, only for me, to sum up and remind me of points. Is that all right with you? If not, I will turn it off.",
   ),
   "consent.started": m("ההאזנה התחילה. התמלול פעיל.", "Listening has started. Transcription is on."),
   "tip.long": m("התשובה עברה 90 שניות: סכם במשפט אחד ושאל אם להרחיב.", "This answer passed 90 seconds. Sum it up in one sentence and ask if they want more."),

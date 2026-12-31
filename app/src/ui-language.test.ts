@@ -81,6 +81,9 @@ test("the consent line has a built-in text per language and a user's own text st
   writeFileSync(userFile, 'privacy:\n  consentText: "This call is being noted."\n');
   assert.equal(loadSettings({ userFile, env: {}, argv: [] }).settings.privacy.consentText, "This call is being noted.");
   rmSync(dir, { recursive: true, force: true });
-  assert.ok(!/[֐-׿]/.test(ht("en", "consent.line")));
-  assert.ok(/[֐-׿]/.test(ht("he", "consent.line")));
+  for (const k of ["consent.line", "consent.line.sound"] as const) {
+    assert.ok(!/[֐-׿]/.test(ht("en", k)));
+    assert.ok(/[֐-׿]/.test(ht("he", k)));
+  }
+  assert.match(ht("en", "consent.line.sound"), /recording/);
 });

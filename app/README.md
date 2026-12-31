@@ -29,7 +29,7 @@ Most people start calls from the app (Home, **Start a call**). `pnpm start` runs
 | `pnpm overlay` | Answer window on the second screen. Content protection is on but **untested with Zoom; use the second screen**. With one display it refuses to open unless `overlay.allowPrimary` (or `WINGMAN_ALLOW_PRIMARY=1`) is on. Ctrl+Opt+C = clear, Ctrl+Opt+P = pause, Ctrl+Opt+R = last 30 s as text, Ctrl+Opt+K = copy the newest captured phone/email/domain |
 | `pnpm start` | Live call: system audio = the other side, mic = you. Wear headphones. Listening starts right away (turn on "Ask me before listening starts" in Settings to confirm with `Enter` first). Keys: `q` quiet on/off (cards logged, not shown), `a` ask Wingman (same as Ctrl+Opt+A in the app), Ctrl+C stop. Max ~3 new cards per 60 s |
 | `pnpm start --discard` | Delete the call folder when the call ends (without it, Ctrl+C asks) |
-| `pnpm purge <id>` / `--older-than N` / `--all` | Delete saved calls (transcripts and cards; audio is never saved) |
+| `pnpm purge <id>` / `--older-than N` / `--all` | Delete saved calls (transcripts, cards, and the saved sound if there is any) |
 | `pnpm banktest` | Bank top-1 accuracy on 40 held-out utterances |
 | `pnpm gate --count N` / `--ids t01,t02` / `--no-keyterms` | Score only the sentences you recorded (default all 40); A/B without keyterms |
 | `pnpm start --file data/synthetic/call1.wav` | Replay a stereo recording (L = me, R = them) in real time |
@@ -123,6 +123,7 @@ Invalid settings stop the start with the file, the key and the allowed values, e
 |---|---|---|
 | Language the call is heard in | `stt.language` | multi |
 | Ask me before listening starts | `privacy.requireConsentAck` | off |
+| Save the sound of my calls | `audio.record.enabled` | on |
 | Keep my audio out of Deepgram's model training | `stt.deepgram.mipOptOut` | off |
 | Ask before a call started from the command line starts listening | `privacy.askBeforeCliStart` | on |
 | Tell me when there is a new version | `updates.check` | on |
@@ -193,6 +194,7 @@ Notes on a few of them:
 - `ui.language`: language of the answer window, the menu and the warnings. `auto` is the system language, and English when `stt.language` is `en`; a call started from a terminal without the app reads `auto` as Hebrew. The Wingman window itself follows the system language; **Settings, Basics, Window language** can change it, and sets `ui.language` to the same choice.
 - `privacy.askBeforeCliStart`: a call started with `wingman start` first asks you in a window in the app. Without your click the start is refused (exit 4). Practice calls never ask. Stopping a call with `--delete` always asks.
 - `privacy.requireConsentAck`: the call waits for **Start listening** before any audio is sent.
+- `audio.record.enabled`: on by default; off keeps only the transcript. Saves the sound of each real call as `audio.opus` in the call folder (Ogg Opus, you on the left and the other side on the right, about 30 MB an hour). It is deleted 30 days after the call unless you press **Keep**. The switch **Save the sound** in the call panel changes it for one call. Practice calls and replays are not saved.
 - `overlay.allowPrimary`: lets the answer window open on the only screen. Never share that screen.
 - `audio.echo.mode: auto`: on the Mac speakers the microphone is muted while the other side talks and echo lines are dropped; with headphones only echo lines are dropped, so your words are kept when you talk over the other side.
 - `system.sleepGapMs` (5000): a gap longer than this between health ticks means the Mac slept. Wingman shows a warning, restarts the audio and reopens the speech connection. 0 turns the check off.

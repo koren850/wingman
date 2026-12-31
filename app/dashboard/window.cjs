@@ -10,6 +10,8 @@ const lib = require("../tray/lib.cjs");
 const { tt } = require("../tray/menu-text.cjs");
 const catalog = require("../tray/settings-catalog.cjs");
 const data = require("./lib.cjs");
+const callAudio = require("../shared/call-audio.cjs");
+const saved = require("../shared/saved-transcript.cjs");
 const { createLiveTail } = require("./livetail.cjs");
 const memLib = require("./memlib.cjs");
 const prepareLib = require("./prepare.cjs");
@@ -241,7 +243,10 @@ function create(ctx) {
     protect(); // hidden from capture only during a call (see protect())
     // The window only ever shows the local page: no popups, no navigation away (a stray link cannot load remote content).
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    win.webContents.on("will-navigate", (e) => e.preventDefault());
+    // Only loading the same page again is allowed (a change of language).
+    win.webContents.on("will-navigate", (e, url) => {
+      if (url !== win.webContents.getURL()) e.preventDefault();
+    });
     watch(win);
     win.on("closed", () => {
       win = undefined;
@@ -398,18 +403,97 @@ function create(ctx) {
     data.deleteCall(CALLS, id);
     return true;
   });
-  // Export of one saved call (Markdown or JSON): the user picks the file in a save dialog, a child process (src/export-cli.ts) writes it. The page never sees the text.
-  handle("calls:export", async (id, fmt) => {
+  // A saved call as a file: a page for the browser (the transcript, or the meeting on one page), Markdown or JSON. The user picks the place in a save dialog,
+  // a child process (src/export-cli.ts) writes it. The page never sees the text or the path.
+  let savedPage = ""; // the last page saved here: the only file that "Open the file" opens
+  handle("calls:export", async (id, fmt, o) => {
     data.callDir(CALLS, id); // validates the id
-    if (fmt !== "md" && fmt !== "json") throw new Error("bad format");
+    const EXT = { transcript: "html", summary: "html", md: "md", json: "json" };
+    if (typeof fmt !== "string" || !Object.hasOwn(EXT, fmt)) throw new Error("bad format");
     if (fake || SNAP) return { ok: false, error: "preview" };
+    const ext = EXT[fmt];
     const pick = await dialog.showSaveDialog(win, {
-      defaultPath: `wingman-call-${id}.${fmt}`,
-      filters: [fmt === "md" ? { name: "Markdown", extensions: ["md"] } : { name: "JSON", extensions: ["json"] }],
+      defaultPath: `${exportName(id, fmt)}.${ext}`,
+      filters: [{ name: { html: say("fileWebPage"), md: "Markdown", json: "JSON" }[ext], extensions: [ext] }],
     });
     if (pick.canceled || !pick.filePath) return { ok: false, error: "cancelled" };
-    const r = await spawnTool(["src/export-cli.ts"], JSON.stringify({ id, fmt, out: pick.filePath }));
-    return r && r.ok ? { ok: true, path: path.basename(pick.filePath) } : { ok: false, error: r && r.reason === "no-export" ? "unavailable" : "failed" };
+    const r = await spawnTool(["src/export-cli.ts"], JSON.stringify({ id, fmt, out: pick.filePath, notes: !(o && o.notes === false) }));
+    if (!r || !r.ok) return { ok: false, error: r && r.reason === "empty" ? "empty" : "failed" };
+    if (ext === "html") savedPage = pick.filePath;
+    return { ok: true, path: path.basename(pick.filePath) };
+  });
+  /** "Acme kickoff 2026-12-30 transcript": the name of the call, its day, what is in the file. Characters that a file name cannot hold are left out. */
+  function exportName(id, fmt) {
+    const row = data.summarize(CALLS, id);
+    const d = new Date(row.startedAt);
+    const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+    const what = say(fmt === "transcript" ? "fileTranscript" : "fileSummary");
+    const name = row.name
+      .replace(/[\\/:*?"<>|]+/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/^[. ]+/, "")
+      .trim();
+    return [name || "Wingman", day, what].join(" ");
+  }
+  // Opens the page that was just saved, in the user's browser. The window sends no path.
+  handle("calls:openSaved", async () => {
+    if (!savedPage) return { ok: false };
+    return { ok: !(await shell.openPath(savedPage)) };
+  });
+  // ---- the saved sound of a call (shared/call-audio.cjs). Not while the call runs: the file still grows. ----
+  const audioDir = (id) => {
+    const refusal = data.deleteRefusal(controller.getState(), id);
+    if (refusal) throw new Error(refusal);
+    return data.callDir(CALLS, id); // validates the id
+  };
+  // The page plays the file from memory: it gets the bytes of this one file, never a path or a way to read others.
+  handle("audio:data", (id) => fs.promises.readFile(path.join(audioDir(id), callAudio.AUDIO_FILE)));
+  handle("audio:keep", (id, keep) => {
+    if (typeof keep !== "boolean") throw new Error("bad argument");
+    return callAudio.setKeep(audioDir(id), keep);
+  });
+  handle("audio:export", async (id) => {
+    const from = path.join(audioDir(id), callAudio.AUDIO_FILE);
+    if (fake || SNAP) return { ok: false, error: "preview" };
+    const pick = await dialog.showSaveDialog(win, { defaultPath: `wingman-call-${id}.opus`, filters: [{ name: "Opus", extensions: ["opus"] }] });
+    if (pick.canceled || !pick.filePath) return { ok: false, error: "cancelled" };
+    await fs.promises.copyFile(from, pick.filePath);
+    return { ok: true, path: path.basename(pick.filePath) };
+  });
+  // "Correct transcript": the saved sound goes to Deepgram once more (src/correct-cli.ts). It costs money, so only this button starts it, and a second click joins the first.
+  const correcting = new Map();
+  handle("audio:correct", (id) => {
+    const dir = audioDir(id);
+    if (fake || SNAP) return { ok: false, reason: "preview" };
+    if (!callAudio.audioInfo(dir)) return { ok: false, reason: "no-audio" };
+    if (!correcting.has(id)) {
+      const p = spawnTool(["src/correct-cli.ts"], JSON.stringify({ id }), {
+        timeout: 11 * 60_000,
+        env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
+      }).finally(() => correcting.delete(id));
+      correcting.set(id, p);
+    }
+    return correcting.get(id).then((r) => (r.ok ? { ok: true } : { ok: false, reason: String(r.reason || "failed") }));
+  });
+  handle("transcript:use", (id, corrected) => {
+    if (typeof corrected !== "boolean") throw new Error("bad argument");
+    return saved.useCorrection(data.callDir(CALLS, id), corrected);
+  });
+  handle("audio:delete", async (id) => {
+    const dir = audioDir(id);
+    if (fake || SNAP) return false;
+    const { response } = await dialog.showMessageBox(win, {
+      type: "warning",
+      buttons: [say("cancel"), say("delete")],
+      defaultId: 0,
+      cancelId: 0,
+      title: say("qAudioTitle"),
+      message: say("qAudioAsk"),
+      detail: say("qAudioDetail"),
+    });
+    if (response !== 1) return false;
+    callAudio.deleteAudio(dir);
+    return true;
   });
   handle("clipboard:write", (text) => {
     if (typeof text !== "string" || !text || text.length > 20000) throw new Error("bad text");
@@ -453,6 +537,9 @@ function create(ctx) {
       case "quiet":
         if (typeof arg !== "boolean") throw new Error("bad argument");
         return { ok: controller.setQuiet(arg) };
+      case "record":
+        if (typeof arg !== "boolean") throw new Error("bad argument");
+        return { ok: controller.setRecording(arg) };
       case "hideAll":
         if (typeof arg !== "boolean") throw new Error("bad argument");
         return { ok: controller.setHideAll(arg) };
@@ -864,9 +951,9 @@ function create(ctx) {
   // Reads are not queued (but settings:set reads again only after its own write, so the page shows the saved state).
   const writes = require("./serial.cjs").createQueue();
   const child = (args, input) => (args.includes("write") ? writes(() => spawnTool(args, input)) : spawnTool(args, input));
-  const spawnTool = (args, input) =>
+  const spawnTool = (args, input, { timeout = 30_000, env = settingsEnv() } = {}) =>
     new Promise((resolve) => {
-      const p = execTsx(args, { cwd: ROOT, timeout: 30_000, maxBuffer: 2_000_000, env: settingsEnv() }, (err, stdout) => {
+      const p = execTsx(args, { cwd: ROOT, timeout, maxBuffer: 2_000_000, env }, (err, stdout) => {
         const line =
           String(stdout || "")
             .trim()
