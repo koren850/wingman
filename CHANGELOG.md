@@ -4,6 +4,34 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.0.8 - 2026-12-31
+
+Easier updates, a window that fits any screen, and better hearing. The updates were tried with real installs on a Mac and on Windows, the hearing with the real speech service and recorded voices, and the window on Linux. None of it was measured in calls with real people yet.
+
+On a Mac, macOS may ask for the microphone and the system sound once more after this update. From this version on, every Mac version carries the same signature of our own, so later updates should keep these permissions.
+
+### Added
+
+- **Updates are easier.** Wingman downloads a new version by itself, never during a call, and installs it with one click. It tells you what is new, and why if an update did not work. **Tell me when there is a new version** in Settings turns off both the question and the download.
+- **Install on a Mac with one line in Terminal**, without the "Open Anyway" steps. See the README.
+- **Names from your meeting reach the speech service:** your own name, the people that Prepare found, and product and company names in your notes. In a test with recorded voices, English technical words inside Hebrew were right 55 percent of the time instead of 33. The names go to Deepgram, and calls that sent no words before cost about $0.16 an hour more. The setting `stt.keyterms.enabled: off` stops it.
+
+### Changed
+
+- **The main window fits any size:** two columns on a wide screen, one on a small one, and nothing cut off.
+- **Home lists the meetings that are coming first** and folds the past ones.
+- **Stop call stays in one place** during a call, also when a notice appears.
+
+### Fixed
+
+- **Quiet speakers are no longer cut up.** A quiet voice was taken for silence in the middle of a sentence.
+- **A dropped connection to the speech service comes back sooner**, so fewer words are lost.
+- **An answer that corrects the other side is no longer held back:** "3 hours a month, not 5" shows when your notes say 3.
+- **A right line in Hebrew with "השנה" (this year)** is no longer replaced by "I will check".
+- Titles and names that mix Hebrew and English read in the right order.
+- Wingman starts from a folder with Hebrew or accented letters in its name.
+- Security updates of the parts that Wingman is built with, among them the one that holds the connection to the speech service (`ws`).
+
 ## 0.0.7 - 2026-12-31
 
 0.0.6 was built and tested on a Mac with the real services, but not published: the faults marked with (0.0.7) were found there. Everything else here is new since 0.0.5.
