@@ -14,7 +14,7 @@ export const TUNING = {
   /** The answer call: every model of llm.reflex uses these. */
   reflex: {
     timeoutMs: 6000, // hard abort when there is no complete answer by then
-    maxTokens: 200,
+    maxTokens: 320, // a full reply in Hebrew takes about 250 (a letter costs more there than in English); at 200 most lost the end of their extra lines
     maxRetries: 0, // SDK retries (0: a late answer is worthless)
     effort: "low" as "low" | "medium" | "high",
     thinking: false as boolean,

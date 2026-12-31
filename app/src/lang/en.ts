@@ -259,6 +259,7 @@ export const en: Language = {
     price: PRICE,
     date: DATE,
     promise: PROMISE,
+    did: /(?<!\b(?:once|after|when|until|before|if|unless|as soon as)\s)\b(?:i|we)(?:['’]ve| have)?\s+(?:just\s+|already\s+)?(?:checked|looked (?:at|into)|verified|fixed|renewed|restored|repaired)\b/iu,
     salaryWords: /(salary|compensation|gross|net pay)/i,
     unknown: /\b(?:(?:do not|don['’]?t) (?:yet )?know|(?:am|are|['’]m|['’]re) not (?:yet )?sure|not known yet)\b/iu,
     asksBack: /^(?:which|who|whose|where)\b/iu,

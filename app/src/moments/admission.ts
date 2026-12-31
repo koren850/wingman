@@ -98,7 +98,10 @@ export function createAdmission(p: AdmissionPorts) {
           done = true;
           const shown = { ...sm, ...as };
           p.shown?.(cardId, shown.tag);
-          if (d.action === "show") p.state.set(recordShown({ ...p.state.get(), now: p.now() }, shown, cardId, d));
+          const now = { ...p.state.get(), now: p.now() };
+          if (d.action === "show") p.state.set(recordShown(now, shown, cardId, d));
+          // It was good enough for the main place, which the answer has: the same card must not come up again for the next line.
+          else if (d.reason === "beside-answer") p.state.set({ ...recordShown(now, shown, cardId, d), hero: now.hero });
         },
       };
     },

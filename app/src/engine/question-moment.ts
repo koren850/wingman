@@ -1,12 +1,12 @@
 // Live reading (moments.engine = v2): the moment call for a direct question. question.ts decides that a question gets a turn and shows the local card (bank, calc);
 // this file runs the model call and turns its verdict into a card.
-import { stallSay, modelMayOverrideBank, STALL_TIER } from "../bank.ts";
+import { modelMayOverrideBank, STALL_TIER } from "../bank.ts";
 import { resolveBankId } from "../reflex.ts";
 import { ProviderError } from "../providers/errors.ts";
 import { errBrief } from "./out.ts";
 import { emitCard, recordLatency, noteModel, type Emitted } from "./cards.ts";
 import { placementOf } from "./cards-v2.ts";
-import { stall, log, bank, sup, registry, speakers, interview } from "./boot.ts";
+import { log, bank, sup, registry, speakers, interview } from "./boot.ts";
 import {
   momentContext,
   rawTail,
@@ -34,7 +34,22 @@ import { addressedElsewhere, vocativeOf } from "../moments/floor.ts";
 
 // st.q: turnSeq, reflexErrors (consecutive model failures: 2 in a row raise the "AI not answering" bar, 1 for an ask by the user; a success clears it)
 // and bankShownAt (per-call state, see state.ts).
-import { type Turn, askKind, fresh, meSpokeSince, stallCardFor, onReflexError, showStallOrError, countReflexFailure, takeOver } from "./turn.ts";
+import {
+  type Turn,
+  askKind,
+  fresh,
+  meSpokeSince,
+  stallCardFor,
+  commitKind,
+  commitSay,
+  commitStallGone,
+  commitStallDue,
+  commitStallShown,
+  onReflexError,
+  showStallOrError,
+  countReflexFailure,
+  takeOver,
+} from "./turn.ts";
 import { TUNING } from "../tuning.ts";
 
 // ---------------------------------------------------------------- v2: the moment call for a direct question (a strong hint)
@@ -62,7 +77,6 @@ export function askMoment(t: Turn, usable: string[]): Promise<void> {
     throw e;
   }
 }
-const COMMIT_STALL_MS = 60_000;
 const SHORT_GAP_MS = 10_000;
 const CUT_GAP_MS = 5000;
 /**
@@ -151,17 +165,19 @@ function onMomentPartial(t: Turn, p: ParsedMoment, final: boolean) {
   presentMoment(t, momentFromParsed(p.tag, f));
 }
 
-/** The model stays silent: the stall line (if one was shown) and a weak local card go away, the reason is logged. */
+/** The model stays silent: the stall line (if one was shown) and a weak local card (or one found by likeness) go away, the reason is logged. */
 function momentSkip(t: Turn, why: string, rowType: "moment.skip" | "moment.drop" = "moment.skip", extra: Record<string, unknown> = {}) {
   t.mskip = true;
   clearTimeout(t.stallTimer);
   if (t.shown?.id === t.stallId) {
     emitCard({ ...t.shown, withdraw: true });
+    commitStallGone(t);
     log.write("events", { type: "withdraw", turnId: t.id, why: "stall-then-skip" });
     t.shown = undefined;
   }
-  if (t.weak && t.shown?.badge === "bank" && t.shown.turnId === t.id) {
+  if ((t.weak || t.likeBank) && t.shown?.badge === "bank" && t.shown.turnId === t.id) {
     emitCard({ ...t.shown, withdraw: true });
+    if (st.q.prepared === t.r.text) st.q.prepared = "";
     log.write("events", { type: "withdraw", turnId: t.id, why: "haiku-skip" });
   }
   logMomentRow(rowType, t.id, "direct", why, { latencyMs: Date.now() - Number(t.lat.reqAt), ...extra });
@@ -249,21 +265,21 @@ function presentMoment(t: Turn, m0: Moment) {
   }
   if (m.tag === "STALL") {
     // The setting that turns stall lines off hides the general one, not the one for a price, a date or a promise: the user would see nothing at all.
-    // At most once a minute: the user chose to see few of these lines.
-    const commits = !!m.stall && m.stall !== "other" && !interview && !askedOfSomeoneElse(t) && Date.now() - st.q.commitStallAt >= COMMIT_STALL_MS;
+    const asks = commitKind(m.stall, t.asked ?? t.r.text);
+    const commits = !interview && !askedOfSomeoneElse(t) && commitStallDue(asks);
     if (!t.shown && (!t.noStall || commits) && fresh(t)) {
       t.shown = {
-        ...momentCard({ ...m, say: stallSay(stall, st.q.turnSeq, t.lang) }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place }),
+        ...momentCard({ ...m, say: commitSay(asks, t.lang ?? "he") }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place }),
         badge: "stall",
       };
       const out = emitCard(t.shown);
       t.shownVisible = out.visible;
-      if (t.noStall) st.q.commitStallAt = Date.now();
+      if (t.noStall && t.shownVisible) commitStallShown((t.commit = asks));
       admit(d, out);
       t.lat.stallAt = Date.now();
     } else if (t.shown?.id === t.stallId && t.shownVisible)
       d.commit(t.stallId); // the line is already up
-    else if (!t.shown) logMomentRow("moment.drop", t.id, "direct", fresh(t) ? "stall-off" : "stale-answer", { tag: m.tag });
+    else if (!t.shown) logMomentRow("moment.drop", t.id, "direct", fresh(t) ? "stall-off" : "stale-answer", { tag: m.tag, stall: asks });
     return;
   }
   // A text card. ANS and REPLY are lines the user may say aloud: they pass the guards (price, date, promise) and the language check.
