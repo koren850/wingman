@@ -238,6 +238,7 @@ function picture(name) {
 
 /* ---------- steps that scenarios share ---------- */
 const ready = () => until("the new version to be downloaded and offered", () => state().up?.fetched && /ready/.test(state().card) && state(), 90);
+const stopped = () => until("the background download to stop", () => /background download stopped/.test(fs.readFileSync(path.join(DATA, "calls", "tray.log"), "utf8")), 60);
 async function becomesNew(pid, seconds = 120) {
   const t0 = Date.now();
   await until(`version ${NEW} to be installed and running`, () => version() === NEW && pids().some((p) => p !== pid), seconds);
@@ -304,8 +305,7 @@ const scenarios = {
     await install(A());
     offer(B(), { mode: "cut" });
     start();
-    await until("the background download to break", () => gh.downloads === 1 && state().up?.phase === "available" && !cached().length, 60);
-    await sleep(2000);
+    await stopped();
     eq([state().card, state().up.phase, cached()], ["", "available", []], "it says nothing and leaves nothing");
     eq(await click("update-btn"), "clicked", "the button");
     const s = await until("the reason", () => state().up.phase === "failed" && state(), 60);
@@ -320,7 +320,7 @@ const scenarios = {
     await install(A());
     offer(B(), { mode: "wrong" });
     start();
-    await until("the background download to be refused", () => /background download stopped/.test(fs.readFileSync(path.join(DATA, "calls", "tray.log"), "utf8")), 60);
+    await stopped();
     eq([state().up.fetched, cached()], [false, []], "not kept");
     eq(await click("update-btn"), "clicked", "the button");
     const s = await until("the reason", () => state().up.phase === "failed" && state(), 60);
