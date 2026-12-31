@@ -34,8 +34,10 @@ close_image() {
 cleanup() {
   trap '' INT TERM HUP # a second Ctrl+C must not stop the cleaning
   close_image
-  # Stopped half way through the swap: the old app goes back.
-  [ -n "$OLD" ] && [ -e "$OLD" ] && [ ! -e "$DEST" ] && mv "$OLD" "$DEST"
+  # Stopped half way through the swap: the old app goes back, or it is deleted when the new one is already in its place.
+  if [ -n "$OLD" ] && [ -e "$OLD" ]; then
+    if [ -e "$DEST" ]; then rm -rf "$OLD"; else mv "$OLD" "$DEST"; fi
+  fi
   [ -n "$STAGED" ] && rm -rf "$STAGED"
   [ -n "$WORK" ] && rm -rf "$WORK"
   return 0
