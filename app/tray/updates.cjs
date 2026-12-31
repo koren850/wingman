@@ -153,11 +153,12 @@ class Refused extends Error {
 
 /**
  * d: { version, platform, arch, packaged, execPath, pid, tmpDir, cacheDir, fetch, fs, execFile(file, args, opts) -> Promise<{stdout, stderr}>, spawn, enabled() -> Promise<boolean>,
- *      readable?() -> Promise<boolean> (this version reads the user's files), busy() -> boolean (a call or a check runs), quit(), openPage(url), onChange(), log(line), now() }
+ *      readable?() -> Promise<boolean> (this version reads the user's files), busy() -> boolean (a call or a check runs), inCall?() -> boolean (only a call; it stops the background work), quit(), openPage(url), onChange(), log(line), now() }
  */
 function createUpdater(d) {
   const fs = d.fs;
   const now = d.now || Date.now;
+  const inCall = d.inCall || d.busy;
   /** @type {ReturnType<typeof pickRelease>} what pickRelease found */
   let offer = null;
   let phase = "none"; // none | available | downloading | ready | installing | failed
@@ -274,7 +275,7 @@ function createUpdater(d) {
   /** Looks for a newer version. Never throws and never bothers the user: no network simply means no button. */
   function check(every = RECHECK_MS) {
     if (checking) return checking;
-    if (d.busy() || now() - lastCheck < every || phase === "downloading" || phase === "ready" || phase === "installing") return Promise.resolve();
+    if (inCall() || now() - lastCheck < every || phase === "downloading" || phase === "ready" || phase === "installing") return Promise.resolve();
     checking = ask()
       .catch((e) => d.log(`update check: ${short(e)}`))
       .finally(() => {
@@ -286,7 +287,7 @@ function createUpdater(d) {
   /** The background work: look for a new version, then fetch it. Never throws, and never bothers the user before the file is there. */
   async function tick(every = RECHECK_MS) {
     await check(every);
-    if (!offer || phase !== "available" || fetched === offer.version || getting || !canInstall() || d.busy() || now() < retryAt) return;
+    if (!offer || phase !== "available" || fetched === offer.version || getting || !canInstall() || inCall() || now() < retryAt) return;
     try {
       if (!(await d.enabled())) return;
       await obtain(offer);
@@ -341,7 +342,7 @@ function createUpdater(d) {
     let whole = false;
     try {
       for await (const chunk of r.body) {
-        if (!clicked && d.busy()) throw new Refused("busy", "a call started");
+        if (!clicked && inCall()) throw new Refused("busy", "a call started");
         got += chunk.length;
         if (got > o.size) throw new Refused("verify", "the file is larger than the release says");
         hash.update(chunk);

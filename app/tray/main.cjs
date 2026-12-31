@@ -490,6 +490,7 @@ function start() {
       // Can this version read the user's settings and profile? Only then is the new one asked the same before it replaces this one.
       readable: async () => !!(await readForUpdates())?.ok && !!(await readProfile())?.ok,
       busy: () => ctl.isRunning() || !!state().doctorRunning,
+      inCall: () => ctl.isRunning(), // the readiness check at every start of the window must not stop the background download
       quit: () => quitApp(),
       openPage: (url) => void shell.openExternal(url),
       onChange: () => {

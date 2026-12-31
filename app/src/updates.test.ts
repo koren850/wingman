@@ -107,7 +107,7 @@ function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
     phases: [] as string[],
     log: [] as string[],
   };
-  const world = { busy: false, clock: 1e9 };
+  const world = { busy: false, checkRuns: false, clock: 1e9 };
   if (o.pending) {
     fs.mkdirSync(cache);
     fs.writeFileSync(join(cache, "pending.json"), JSON.stringify({ version: o.pending }));
@@ -166,7 +166,8 @@ function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
       return c;
     },
     enabled: async () => o.enabled ?? true,
-    busy: () => world.busy,
+    busy: () => world.busy || world.checkRuns,
+    inCall: () => world.busy,
     readable: async () => o.readable ?? true,
     quit: () => void seen.quits++,
     openPage: (url: string) => void seen.pages.push(url),
@@ -461,6 +462,10 @@ test("in the background: the new version is fetched once and waits for the click
 
 test("a call stops the background download, and it starts again after the call", async (t) => {
   let call = true;
+  const ready = setup(t, { platform: HERE });
+  ready.world.checkRuns = true; // the readiness check that runs when the window opens is no call
+  await ready.u.tick();
+  assert.equal(ready.u.state().fetched, true);
   const x = setup(t, { platform: HERE, chunk: (i, w) => i === 1 && call && (w.busy = true) });
   await x.u.tick();
   assert.deepEqual([x.u.state().phase, x.u.state().fetched, x.cached()], ["available", false, []]);
