@@ -63,6 +63,14 @@ export type MomentRun = {
 /** How long to wait for the SDK's usage after an abort before giving up. */
 export const ABORT_USAGE_WAIT_MS = 300;
 
+/** The reply hit the output limit. The line it stopped in is left out when it is one of the extra lines: "After the renewal w" under a card helps nobody. */
+export function withoutCutLine(reply: string): string {
+  const at = reply.lastIndexOf("\n");
+  if (at < 0) return reply;
+  const [whole, last] = [reply.slice(0, at), reply.slice(at + 1)];
+  return /^[\s>#]*MORE\s*[:=]/im.test(whole) || /^[\s>#]*(?:MORE|WHY)\s*[:=]/i.test(last) ? whole : reply;
+}
+
 /** Tries `models` in order. Resolves with the model that answered; throws a ProviderError. */
 export async function runMoment(o: MomentRun): Promise<string> {
   let started = false;
@@ -158,7 +166,7 @@ async function runOne(o: MomentRun, ref: string, h: MomentRunHandlers): Promise<
   const finish = await Promise.resolve(result.finishReason).catch(() => undefined);
   const bad = classifyFinish(provider, finish, buf);
   if (bad) throw bad;
-  const fin = parseMomentStream(buf, true);
+  const fin = parseMomentStream(finish === "length" ? withoutCutLine(buf) : buf, true);
   if (o.signal.aborted) return ref;
   h.onDone({
     moment: fin.moment!,

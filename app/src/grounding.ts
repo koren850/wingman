@@ -1164,19 +1164,28 @@ export const subjectOf = (s: string) => tokens(s).filter((w) => !NOT_SUBJECT.has
 /**
  * "Yes, restores are included" when the notes never mention a restore: there is no figure for the other checks to look at. Returns the subject that the notes
  * do not know. Only for a question that asks whether something is free, included or covered, and only for notes in the language of the line.
+ * Notes in another language that say what is included may well say it about this thing, so a sure line passes; a guess (`strict`) does not.
+ * `strict` (the model is not sure): it is not enough that the notes mention the thing, they must say about it that it is included.
  */
-export function uncovered(text: string, own: string, asked = ""): string | undefined {
+export function uncovered(text: string, own: string, asked = "", strict = false): string | undefined {
   if (endOf((c) => c.asksCovered, asked) < 0) return undefined;
   const mine = parsedOwn(own);
   const hebrew = /[א-ת]/;
   const same = (s: string) => hebrew.test(s) === hebrew.test(text);
-  if (!mine.some((s) => same(s.text)) || mine.some((s) => !same(s.text) && endOf((c) => c.covered, s.text) >= 0)) return undefined;
-  const known = mine.flatMap((s) => s.words);
+  if (!mine.some((s) => same(s.text)) || (!strict && mine.some((s) => !same(s.text) && endOf((c) => c.covered, s.text) >= 0))) return undefined;
+  /** In any part of its sentence, so a list ("the plan includes backups, updates and SSL") counts for each thing in it. */
+  // "Let's Encrypt is a free certificate" does not say that the certificate is part of the hosting
+  const plain = (t: string) => (CLAIMS.some((c) => c.free.test(text)) ? t : CLAIMS.reduce((u, c) => u.replace(c.free, " "), t));
+  const says = (s: Statement) =>
+    [s, ...s.group].some((x) => [(c: ClaimWords) => c.covered, (c: ClaimWords) => c.includes].some((p) => endOf(p, plain(x.text)) >= 0));
+  const known = mine.filter((s) => !strict || says(s)).flatMap((s) => s.words);
   const q = subjectOf(asked);
   for (const c of statementsOf(text)) {
     const end = endOf((w) => w.covered, c.text);
     if (end < 0 || c.money.length + c.numbers.length || endOf((w) => w.unsure, c.text.slice(0, end)) >= 0) continue; // a hedge counts only before the claim
-    const w = subjectOf(c.text);
+    // "SSL is included with the hosting plan": SSL is the thing, the plan is only where it is in
+    const thing = strict ? subjectOf(c.text.slice(0, end)) : [];
+    const w = thing.length ? thing : subjectOf(c.text);
     const both = w.filter((x) => shareWord([x], q));
     const subject = both.length ? both : w;
     if (subject.length && !shareWord(subject, known)) return subject.join(" ");

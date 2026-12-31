@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import saved from "../shared/saved-transcript.cjs";
-import { correct, correctQuery, linesOf, matchVoices, parseAnswer, spansOf, wallOf, withoutEcho, type Answer, type Row } from "./correct.ts";
+import { correct, correctQuery, linesOf, matchVoices, parseAnswer, spansOf, wallOf, withoutEcho, wordEnd, type Answer, type Row } from "./correct.ts";
 import { correctCall } from "./correct-cli.ts";
 import type { Word } from "./providers/stt/types.ts";
 import { loadCallData } from "./summary.ts";
@@ -51,6 +51,24 @@ test("correct: a line ends at a pause, at another voice and after a long sentenc
   assert.deepEqual(texts(answerAlone), ["ready now?", "Yes.", "good then"], "a one-word answer between pauses is a line of its own");
   const long = Array.from({ length: 12 }, (_, i) => say("this is a long sentence number.", i * 2.1)).flat();
   assert.ok(texts(long).length > 1 && texts(long).every((t) => t.length < 300 && t.endsWith(".")));
+});
+
+test("correct: a word that the service stretches over a silence does not hide the pause, so the other side's turn stays between two lines", () => {
+  // As the recorded service answers: starts are right, the last word of a turn "ends" where the next one starts.
+  const stretched = (...turns: Word[][]) => {
+    const all = turns.flat();
+    return all.map((w, i) => (all[i + 1] ? { ...w, end: all[i + 1].start } : w));
+  };
+  const me = stretched(say("I will check it.", 0), say("Yes, automatic backups.", 6));
+  const them = stretched(say("Do you have a backup?", 3), say("How much is it?", 9));
+  const { lines } = parseAnswer(answer(me, them), false);
+  assert.deepEqual(
+    lines.map((l) => `${l.ch}: ${l.text}`),
+    ["me: I will check it.", "them: Do you have a backup?", "me: Yes, automatic backups.", "them: How much is it?"],
+  );
+  assert.ok(lines[0].end < 3, "the line ends where the talk ended, not at the next word");
+  assert.equal(wordEnd("150", 0, 1.4), 1.4, "a number takes longer to say than its digits show");
+  assert.equal(wordEnd("ok", 5, 5.2), 5.2, "a normal word keeps its end");
 });
 
 test("correct: an answer without two channels is refused, never read as a transcript", () => {
