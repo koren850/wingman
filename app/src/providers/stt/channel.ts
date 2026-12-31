@@ -36,7 +36,7 @@ export type ChannelOpts = {
 /** idle | opening (first open) | switching (to the next provider) | failback (to the primary) | reopen (same provider) | closed. */
 type ChannelOp = { k: "idle" | "opening" | "switching" | "failback" | "reopen" | "closed" };
 
-/** Events: result · gap {from,to} (wall ms of talk that never reached the service) · disconnected · reconnected · switched {from,to,kind,reason} · exhausted (ProviderError) · stt_error (ProviderError) · keyterms_off */
+/** Events: result · gap {from,to} (wall ms of talk that never reached the service) · disconnected · reconnected · switched {from,to,kind,reason} · exhausted (ProviderError) · stt_error (ProviderError) · keyterms_off · open_reduced · keyterms_refused */
 export class SttChannel extends EventEmitter {
   private idx = 0;
   private stream?: SttStreamLike;
@@ -139,6 +139,12 @@ export class SttChannel extends EventEmitter {
     return (this.o.now ?? (() => performance.now()))();
   }
 
+  /** Other keyterms from now on: the running stream takes them if it can, and every later connection opens with them. */
+  setKeyterms(terms: string[]) {
+    this.o.base = { ...this.o.base, keyterms: terms };
+    this.stream?.setKeyterms?.(terms);
+  }
+
   /** Open the first provider in the chain that works; a switchProvider failure moves on, others throw. */
   async open(): Promise<void> {
     const run = this.exec("opening", () => this.openChain());
@@ -172,6 +178,7 @@ export class SttChannel extends EventEmitter {
       key = this.o.keyOf(p.id);
     if (!key) throw classifySttError(p.id, Object.assign(new Error("API key missing"), { statusCode: 401 }));
     if (this.closed) return;
+    const { keyterms } = this.o.base;
     const s = p.create({ ...this.o.base, apiKey: key, channel: this.o.channel, baseUrl: this.o.baseUrls?.[p.id] ?? this.o.base.baseUrl });
     this.wire(s, p.id);
     const limit = this.o.openTimeoutMs ?? STT_OPEN_TIMEOUT_MS;
@@ -196,6 +203,7 @@ export class SttChannel extends EventEmitter {
     }
     this.idx = idx;
     this.stream = s;
+    if (this.o.base.keyterms && this.o.base.keyterms !== keyterms) s.setKeyterms?.(this.o.base.keyterms); // they changed while this stream was opening
     this.streamSince = this.mono();
     this.startLiveness();
     this.recover();
@@ -293,7 +301,7 @@ export class SttChannel extends EventEmitter {
         r = { ...r, speechEndWall: undefined };
       this.emit("result", r);
     });
-    s.on("keyterms_off", (e) => this.emit("keyterms_off", e));
+    for (const ev of ["keyterms_off", "open_reduced", "keyterms_refused"]) s.on(ev, (e) => this.emit(ev, e));
     s.on("reconnected", (d) => {
       if (s !== this.stream) return;
       this.clearDead();

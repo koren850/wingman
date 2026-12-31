@@ -671,7 +671,7 @@
     "set.changed": "changed",
     "set.stt.language.label": "Language the call is heard in",
     "set.stt.language.help":
-      "Mixed catches English words (WordPress, DNS, SSL) inside Hebrew sentences. Hebrew only is steadier on short Hebrew sentences and never invents text in other scripts. Pick it when nobody switches to English.",
+      "Mixed catches English words (WordPress, DNS, SSL) inside Hebrew sentences. When the whole call is in one language, pick that language: it hears more words right, and Hebrew only never invents text in other scripts.",
     "set.stt.language.opt.multi": "Hebrew and English mixed",
     "set.stt.language.opt.he": "Hebrew only",
     "set.stt.language.opt.en": "English only",
