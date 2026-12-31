@@ -168,8 +168,8 @@ function fromDmg(dmg, to) {
   sh("ditto", [path.join(mnt, "Wingman.app"), to]);
   sh("hdiutil", ["detach", mnt, "-force"]);
 }
-const sign = (app) => sh("codesign", ["--force", "--deep", "--sign", "-", app]);
-async function install(file) {
+const sign = (app, who = "-") => sh("codesign", ["--force", "--deep", "--sign", who, app]);
+async function install(file, who) {
   await stop();
   if (MAC) {
     quiet("chflags", ["-R", "nouchg", APP]);
@@ -182,17 +182,17 @@ async function install(file) {
   }
   rm(CACHE);
   fs.appendFileSync(path.join(CODE, "tray", "main.cjs"), DRIVER);
-  if (MAC) sign(APP);
+  if (MAC) sign(APP, who);
 }
-/** A new version with a fault, as a disk image. */
-function broken(name, file, code) {
+/** The new version with a fault (code at the start of a file) or with another signature, as a disk image. */
+function variant(name, { file = "", code = "", who }) {
   const dir = path.join(TMP, name);
   fs.mkdirSync(dir);
   const app = path.join(dir, "Wingman.app");
   fromDmg(path.resolve(arg("b")), app);
   const f = path.join(app, "Contents", "Resources", "app", "tray", file);
-  fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace('"use strict";', `"use strict";\n${code}`));
-  sign(app);
+  if (file) fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace('"use strict";', `"use strict";\n${code}`));
+  sign(app, who);
   const dmg = path.join(TMP, `${name}.dmg`);
   sh("hdiutil", ["create", "-srcfolder", dir, "-format", "UDZO", "-volname", "Wingman", dmg]);
   return dmg;
@@ -352,7 +352,7 @@ const scenarios = {
     ? {
         "the new version does not start: the old one comes back and says so": async () => {
           await install(A());
-          offer(broken("crash", "main.cjs", 'if (!process.argv.includes("--wingman-boot-check")) process.exit(1);'));
+          offer(variant("crash", { file: "main.cjs", code: 'if (!process.argv.includes("--wingman-boot-check")) process.exit(1);' }));
           start();
           const { pid } = await ready();
           await click("update-now");
@@ -364,12 +364,36 @@ const scenarios = {
         },
         "the new version fails its own check: nothing is replaced": async () => {
           await install(A());
-          offer(broken("nocheck", "app-entry.cjs", "process.exit(1);"));
+          offer(variant("nocheck", { file: "app-entry.cjs", code: "process.exit(1);" }));
           start();
           const { pid } = await ready();
           await click("update-now");
           const s = await until("the reason", () => state().up.phase === "failed" && state(), 180);
           eq([s.up.error, s.pid, version() === NEW, beside()], ["verify", pid, false, []], "refused, and the same app still runs");
+        },
+        "from an ad hoc signature to our own certificate, and on to the next version with it": async () => {
+          const own = process.env.E2E_CERT;
+          const signed = variant("own", { who: own });
+          for (const who of ["-", own]) {
+            await install(A(), who);
+            offer(signed);
+            start();
+            const { pid } = await ready();
+            await click("update-now");
+            await becomesNew(pid);
+            await cleanAfter();
+          }
+        },
+        "signed with our own certificate: a version signed by somebody else, or ad hoc, is refused": async () => {
+          for (const file of [variant("other", { who: process.env.E2E_CERT_OTHER }), B()]) {
+            await install(A(), process.env.E2E_CERT);
+            offer(file);
+            start();
+            const { pid } = await ready();
+            await click("update-now");
+            const s = await until("the reason", () => state().up.phase === "failed" && state(), 120);
+            eq([s.up.error, s.pid, version() === NEW, beside()], ["verify", pid, false, []], "refused");
+          }
         },
         "macOS does not let the app be replaced": async () => {
           await install(A());

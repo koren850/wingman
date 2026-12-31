@@ -386,6 +386,14 @@ function createUpdater(d) {
       const team = async (app) => /^TeamIdentifier=([A-Z0-9]+)$/m.exec(String((await run("/usr/bin/codesign", ["-dv", app])).stderr))?.[1] || "";
       const mine = await team(bundle);
       if (mine && (await team(next)) !== mine) throw new Refused("verify", "the new version is signed by somebody else");
+      // Signed with our own certificate (no team): the new app must meet the same requirement, which names that certificate. An ad hoc copy has only its hash.
+      const own = /^designated => (.*\bcertificate leaf = H"[0-9a-f]{40}".*)$/m.exec(
+        String((await run("/usr/bin/codesign", ["-d", "-r-", bundle])).stdout),
+      )?.[1];
+      if (own)
+        await run("/usr/bin/codesign", ["--verify", `-R=${own}`, next]).catch(() => {
+          throw new Refused("verify", "the new version is signed by somebody else");
+        });
       const readable = d.readable ? await d.readable() : false;
       const smoke = await run(path.join(next, "Contents", "MacOS", "Wingman"), ["--wingman-smoke", ...(readable ? ["--wingman-user-files"] : [])], 90_000);
       const bad = readable && userFilesOf(smoke.stdout);

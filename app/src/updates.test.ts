@@ -79,6 +79,8 @@ type Opts = {
   enabled?: boolean;
   packaged?: boolean;
   team?: [string, string];
+  /** this copy is signed with our own certificate; is the new one? */
+  own?: boolean;
   version?: string;
   smoke?: boolean;
   spawnError?: boolean;
@@ -153,6 +155,18 @@ function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
         return { stdout: `WINGMAN-SMOKE ${JSON.stringify({ ok: true, userFiles })}\n`, stderr: "" };
       }
       if (cmd === "PlistBuddy") return { stdout: args[1]!.includes("Identifier") ? "com.wingman.app\n" : `${o.version ?? "0.2.0"}\n`, stderr: "" };
+      if (cmd === "codesign" && args[1] === "-r-")
+        return {
+          stdout:
+            o.own === undefined
+              ? '# designated => cdhash H"b8f1e26d2c66d1c05eed5824a39597e256e999b8"\n'
+              : `designated => identifier "com.wingman.app" and certificate leaf = H"${"ab".repeat(20)}"\n`,
+          stderr: "",
+        };
+      if (cmd === "codesign" && args[1]!.startsWith("-R=")) {
+        assert.equal(args[1], `-R=identifier "com.wingman.app" and certificate leaf = H"${"ab".repeat(20)}"`);
+        if (!o.own) throw new Error("does not satisfy its requirement");
+      }
       if (cmd === "codesign" && args[0] === "-dv") {
         const team = args[1]!.endsWith("/Wingman.app") ? o.team?.[0] : o.team?.[1];
         return { stdout: "", stderr: `Identifier=com.wingman.app\nTeamIdentifier=${team ?? "not set"}\n` };
@@ -232,6 +246,14 @@ test(
   },
 );
 
+test("Mac: a copy signed with our own certificate takes a new version signed with the same one", { skip: process.platform === "win32" }, async (t) => {
+  const { u, seen, tick } = setup(t, { own: true });
+  await u.check();
+  await u.install();
+  await tick();
+  assert.equal(seen.quits, 1);
+});
+
 test("Windows: the checked installer runs silently and starts Wingman again", async (t) => {
   const { u, seen, tick } = setup(t, { platform: "win32" });
   await u.check();
@@ -250,6 +272,7 @@ test("a file that is not the listed one, or an app that fails a check, is delete
     ["another version inside", { version: "0.1.0" }],
     ["signed by somebody else", { team: ["AAAAAAAAAA", "BBBBBBBBBB"] }],
     ["signature lost", { team: ["AAAAAAAAAA", ""] }],
+    ["not signed with our own certificate any more", { own: false }],
     ["the new app does not start", { smoke: false }],
   ];
   for (const [why, o] of bad) {

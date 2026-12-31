@@ -189,8 +189,6 @@ jobs:
         working-directory: app
     env:
       WINGMAN_SKIP_APP: "1"
-      # The Mac build needs the downloaded Electron (its license files); on Windows electron-builder downloads its own, as in release.yml.
-      ELECTRON_SKIP_BINARY_DOWNLOAD: ${{ matrix.os == 'windows-latest' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -221,6 +219,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p ../e2e/a ../e2e/b ../e2e/old
+          if [ "$RUNNER_OS" = macOS ]; then node node_modules/electron/install.js; fi # its license files go into the app
           pnpm dist
           mv dist/Wingman-*.dmg dist/Wingman-Setup-*.exe ../e2e/a/ 2>/dev/null || true
           node -e '
@@ -233,6 +232,15 @@ jobs:
           mv dist/Wingman-*.dmg dist/Wingman-Setup-*.exe ../e2e/b/ 2>/dev/null || true
           gh release download --repo "$GITHUB_REPOSITORY" --dir ../e2e/old --pattern "${{ matrix.os == 'macos-latest' && '*.dmg' || '*.exe' }}"
           ls -l ../e2e/*
+
+      - name: Two certificates of our own (Mac)
+        if: matrix.os == 'macos-latest'
+        run: |
+          for n in E2E_CERT E2E_CERT_OTHER; do
+            scripts/signing-cert.sh make "$RUNNER_TEMP/$n"
+            hash="$(WINGMAN_SIGN_P12="$(base64 -i "$RUNNER_TEMP/$n/wingman-signing.p12")" WINGMAN_SIGN_P12_PASSWORD="$(cat "$RUNNER_TEMP/$n/wingman-signing-password.txt")" scripts/signing-cert.sh import)"
+            [ "${#hash}" = 40 ] && echo "$n=$hash" >> "$GITHUB_ENV"
+          done
 
       - name: Real updates
         run: node ../.github/scripts/update-e2e/run.mjs --a ../e2e/a/Wingman-* --b ../e2e/b/Wingman-* --old ../e2e/old/Wingman-* --out ../e2e-out

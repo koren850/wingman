@@ -108,6 +108,7 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [110](#adr-110-more-kinds-of-call-and-limits-for-hiring) | More kinds of call, and limits for hiring |
 | [115](#adr-115-the-sound-of-a-call-is-saved-and-can-be-turned-off) | The sound of a call is saved, and can be turned off |
 | [125](#adr-125-an-update-downloads-by-itself-and-installs-on-one-click) | An update downloads by itself and installs on one click |
+| [126](#adr-126-our-own-certificate-for-the-mac-app) | Our own certificate for the Mac app |
 
 ---
 
@@ -1607,3 +1608,17 @@ Date: 2026-12-31
 **Alternatives.** Unpacking and test-starting the new app in the background too: the click would be some seconds faster, but it starts a second app at a moment nobody chose and leaves a whole copy in Applications.
 
 **Consequences.** Everyone with the setting on downloads each version once, also people who then press Later. The file is hashed again before use, because it can wait for days. `updates.check` turns off the question and the download.
+
+## ADR 126: Our own certificate for the Mac app
+
+Date: 2026-12-31
+
+**Context.** The owner does not want an Apple Developer account, so the Mac app is signed ad hoc. macOS ties the microphone and system-audio permissions to the signature, and an ad hoc one is new with every build: after each update macOS asked again, and a call could stay silent until somebody noticed.
+
+**Decision.** Releases can be signed with one certificate that we made ourselves (`scripts/signing-cert.sh`). `release.yml` uses it when the repository has the two secrets, and signs ad hoc when it has not. A copy that is signed with it takes only a new version that is signed with it too (`tray/updates.cjs`).
+
+**Why.** Measured on macOS 26.7 with a test app that asked for both permissions (`.github/scripts/update-e2e/signature.sh`): with the same certificate the second version still had both, with ad hoc signatures it had neither. It costs nothing. It also protects installed copies somewhat if a release is replaced by somebody who does not have the certificate.
+
+**Alternatives.** An Apple Developer ID: also removes the warning at the first install, refused by the owner. Staying ad hoc and asking users to check the sound after each update.
+
+**Consequences.** macOS asks one last time at the update to the first version signed like this. A lost or changed certificate means that installed copies refuse the next version, which people then have to install by hand, so a copy of the certificate is kept outside GitHub. The same holds for a later move to a Developer ID. The certificate is valid for 25 years.
