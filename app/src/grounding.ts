@@ -1174,7 +1174,10 @@ export function uncovered(text: string, own: string, asked = "", strict = false)
   const same = (s: string) => hebrew.test(s) === hebrew.test(text);
   if (!mine.some((s) => same(s.text)) || (!strict && mine.some((s) => !same(s.text) && endOf((c) => c.covered, s.text) >= 0))) return undefined;
   /** In any part of its sentence, so a list ("the plan includes backups, updates and SSL") counts for each thing in it. */
-  const says = (s: Statement) => [s, ...s.group].some((x) => endOf((c) => c.covered, x.text) >= 0 || endOf((c) => c.includes, x.text) >= 0);
+  // "Let's Encrypt is a free certificate" does not say that the certificate is part of the hosting
+  const plain = (t: string) => (CLAIMS.some((c) => c.free.test(text)) ? t : CLAIMS.reduce((u, c) => u.replace(c.free, " "), t));
+  const says = (s: Statement) =>
+    [s, ...s.group].some((x) => [(c: ClaimWords) => c.covered, (c: ClaimWords) => c.includes].some((p) => endOf(p, plain(x.text)) >= 0));
   const known = mine.filter((s) => !strict || says(s)).flatMap((s) => s.words);
   const q = subjectOf(asked);
   for (const c of statementsOf(text)) {

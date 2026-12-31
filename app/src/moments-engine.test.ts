@@ -824,13 +824,14 @@ test("a line that tells what the user did shows only when the user said it", asy
   }
 });
 
-test("stall lines off: a demand for a written guarantee gets its line also when the model calls it 'other'", async () => {
+test("stall lines off: a demand for a written guarantee gets its line also when the model calls it 'price', right after a price line", async () => {
   const { S } = await import("./engine/boot.ts");
   const before = S.reflex.stall;
   try {
     S.reflex.stall = false;
     await e.reset();
-    e.pm.reply({ role: "observer" }, "STALL other\nVALUE: 3\nAIM: me\nCONF: high\nSAY: אבדוק.\n");
+    e.st.q.commitStallAt.set("price", Date.now());
+    e.pm.reply({ role: "observer" }, "STALL price\nVALUE: 3\nAIM: me\nCONF: high\nSAY: אבדוק.\n");
     e.say("them", "אני רוצה אחריות כתובה על זה.");
     await e.vc.advance(6000);
     assert.ok(

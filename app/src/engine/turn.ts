@@ -118,9 +118,10 @@ export const stallCardFor = (t: Turn): Card => ({
 const COMMIT_STALL_MS = 20_000;
 export const commitStallDue = (kind: StallKind | undefined, now = Date.now()): boolean =>
   !!kind && kind !== "other" && now - (st.q.commitStallAt.get(kind) ?? -Infinity) >= COMMIT_STALL_MS;
-/** The kind of commitment that is asked for. The model often writes "other" for one that the words themselves name ("I want a written guarantee"). */
+/** The kind of commitment that is asked for. The words decide where they name it: for "Promise me that it is done this month" the model writes
+ *  "other", "price" or "timeline", and that line may have been up a moment ago. */
 export function commitKind(kind: StallKind | undefined, question: string): StallKind | undefined {
-  if (kind !== "other") return kind;
+  if (!kind) return kind;
   const id = matchBankFor(question, bank, questionLang(question) ?? st.m.lang ?? "he")?.card.id;
   return id && STALL_TIER.has(id) ? (id.slice("stall-".length) as StallKind) : kind;
 }
