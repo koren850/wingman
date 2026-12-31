@@ -10,6 +10,8 @@ export type GuardPatterns = {
   date: RegExp[];
   /** First-person promises and unhedged certainty. */
   promise: RegExp[];
+  /** The user says that they did something ("I checked", "we renewed"). Not "after I check" or "I did not check". */
+  did: RegExp;
   /** Practice mode: a word that marks a salary talk (a figure next to it is blocked). */
   salaryWords: RegExp;
   /** The speaker does not know: "I do not know yet who prepares it". No commitment, so a day of the question may be named in it. */

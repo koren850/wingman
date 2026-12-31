@@ -8,6 +8,7 @@ import { packPath } from "../../pack.ts";
 import { briefTerms, type Brief } from "../../brief.ts";
 import { deepgram } from "./deepgram.ts";
 import { script } from "../scripted.ts";
+import { fitKeyterms } from "./keyterms.ts";
 import type { SttProvider } from "./types.ts";
 import type { SttId } from "../catalog.ts";
 
@@ -39,6 +40,6 @@ export function loadKeyterms(s: Settings): string[] {
  *  The connection, the cost and the readiness check all use this list. */
 export function effectiveKeyterms(s: Settings, plan: Brief | undefined): string[] {
   if (s.stt.keyterms.enabled === "off") return [];
-  return [...new Set([...briefTerms(plan), ...loadKeyterms(s)])].slice(0, s.stt.keyterms.max);
+  return fitKeyterms([...briefTerms(plan), ...loadKeyterms(s)], s.stt.keyterms.max);
 }
 export type { SttProvider, SttStreamLike, SttResult, SttOptions, Word, Channel } from "./types.ts";

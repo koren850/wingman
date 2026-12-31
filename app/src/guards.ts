@@ -25,6 +25,16 @@ const PROMISE = LANGUAGES.flatMap((l) => l.guards.promise);
 /** `rule`: what was hit ("price", "date", "promise", "number", ...). Set only when `ok` is false. */
 export type GuardResult = { ok: boolean; rule?: string };
 
+const DID = LANGUAGES.map((l) => l.guards.did);
+/** "I checked: the certificate expired" when nobody did: a line to say may tell what the user did only when the user's own words or notes tell it. */
+export function guardDid(text: string, mine: string): GuardResult {
+  const said = DID.map((r) => r.exec(text)?.[0]).find(Boolean);
+  const told = DID.flatMap((r) => [...mine.matchAll(new RegExp(r.source, `${r.flags}g`))].map((m) => m[0]));
+  return said && !told.some((x) => sameDeed(x, said)) ? { ok: false, rule: "not-done" } : { ok: true };
+}
+/** The same verb, whoever did it with the user: "I have checked" and "we checked". */
+const sameDeed = (a: string, b: string) => a.toLowerCase().split(/\s+/).at(-1) === b.toLowerCase().split(/\s+/).at(-1);
+
 /** Promises only (a promise is never allowed, even where a price or a date is: guardMe checks this first). */
 export function guardPromise(text: string): GuardResult {
   for (const r of PROMISE) if (r.test(text)) return { ok: false, rule: "promise" };

@@ -165,6 +165,7 @@ function openTurn(r: SttResult, reason: string, given?: QScope): Turn {
     noStall: false,
     weak: false,
     weakBank: false,
+    likeBank: false,
     bgBank: false,
     bankOnly: reason.startsWith("problem"),
     allowAns: false, // a "problem" is a guessed question (not a clear one): never an AI answer on it
@@ -221,6 +222,7 @@ function pickBank(t: Turn) {
 function smartHit(t: Turn): BankHit | undefined {
   const sm = matchBankSmart(t.r.text, bank, t.lang);
   t.cands = toCandidates(sm.candidates);
+  t.likeBank = sm.via === "scorer";
   return sm.hit;
 }
 
@@ -287,5 +289,6 @@ function showBank(t: Turn, hit: BankHit) {
   t.shownVisible = emitCard(t.shown).visible;
   t.lat.bankAt = Date.now();
   t.lat.bankId = hit.card.id;
+  if (t.shownVisible && !t.weak) st.q.prepared = t.r.text;
   if (t.shownVisible) st.q.bankShownAt.set(hit.card.id, Date.now()); // hidden (quiet mode, the limit per minute): the next time it is asked is still the first
 }

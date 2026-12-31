@@ -84,7 +84,7 @@ Keep it short. Long files cost money on every call.
 
 One term per line. Every non-empty line counts, so do not add comment lines. These are sent to the speech service as hints. Put in the English product names and tech words that appear inside your calls (for example `WordPress`, `Cloudflare`).
 
-At most `stt.keyterms.max` terms are sent (100 by default). To use a file somewhere else, set `stt.keyterms.file` to a path (absolute, or starting with `~/`; a relative path is read from the `app/` folder).
+At most `stt.keyterms.max` terms are sent (100 by default). The speech service also takes only 500 tokens in one request (about 60 terms), so the end of a longer list is left out: put the most important terms first. To use a file somewhere else, set `stt.keyterms.file` to a path (absolute, or starting with `~/`; a relative path is read from the `app/` folder).
 
 ## topics.txt
 

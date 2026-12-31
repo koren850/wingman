@@ -26,6 +26,10 @@ export type Row = {
 export type Span = { wall: number; pos: number; end?: number };
 
 const SPLIT_PAUSE_S = 0.8; // a pause this long starts a new line
+// The recorded service stretches the last word before a silence over the whole silence, so its "end" hides the pause. This is the longest a word can really take:
+// a slow reading of its letters (a digit counts as four, "150" is three words).
+const WORD_BASE_S = 0.4;
+const WORD_LETTER_S = 0.09;
 const LONG_LINE = 240; // a line longer than this ends at the next end of a sentence
 const MAX_LINE = 1200; // and here in any case
 const MIN_VOICE_WORDS = 2; // fewer words than this in another voice are taken as a slip of the voice detection
@@ -48,6 +52,12 @@ export function correctQuery(o: {
   if (o.mipOptOut) q.set("mip_opt_out", "true");
   for (const k of o.keyterms.slice(0, 100)) q.append("keyterm", k);
   return q;
+}
+
+/** Where a word really ends at the latest, see WORD_BASE_S. */
+export function wordEnd(word: string, start: number, end: number): number {
+  const letters = (word.match(/[\p{L}\p{N}]/gu) ?? []).reduce((n, c) => n + (/\p{N}/u.test(c) ? 4 : 1), 0);
+  return Math.min(end, start + WORD_BASE_S + letters * WORD_LETTER_S);
 }
 
 /** What Wingman reads of Deepgram's answer to a recorded file. */
@@ -107,7 +117,8 @@ export function parseAnswer(a: Answer, oneSide: boolean): { lines: Line[]; secon
         ...(Number.isInteger(w.speaker) ? { speaker: w.speaker } : {}),
         ...(typeof w.confidence === "number" ? { confidence: w.confidence } : {}),
       }))
-      .filter((w) => w.word && Number.isFinite(w.start) && Number.isFinite(w.end));
+      .filter((w) => w.word && Number.isFinite(w.start) && Number.isFinite(w.end))
+      .map((w) => ({ ...w, end: wordEnd(w.word, w.start, w.end) }));
     return linesOf(oneSide || i === 1 ? "them" : "me", words);
   });
   return { lines: lines.sort((x, y) => x.start - y.start), seconds: Number(a.metadata?.duration) || Math.max(0, ...lines.map((l) => l.end)) };

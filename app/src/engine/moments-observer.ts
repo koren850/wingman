@@ -19,6 +19,8 @@ import { detect } from "../detector.ts";
 import { runMoment, type MomentDone } from "../moments/run.ts";
 import type { ParsedMoment } from "../moments/parse.ts";
 import type { ObserverWindow } from "../moments/observer.ts";
+import { questionLang } from "../bank.ts";
+import { commitCardUp, commitKind, commitSay, commitStallDue, commitStallShown } from "./turn.ts";
 import { resolveBankId } from "../reflex.ts";
 import { isAgencyKind, isAgencyTopic } from "../frame.ts";
 import { ProviderError } from "../providers/errors.ts";
@@ -270,7 +272,7 @@ async function runObserver(w: ObserverWindow): Promise<void> {
       role: "observer",
       ctx: c,
       cfg: { ...TUNING.reflex, timeoutMs: Math.min(TUNING.reflex.timeoutMs, 5000) },
-      maxTokens: 200,
+      maxTokens: TUNING.reflex.maxTokens,
       signal,
       onFail: (m, e) => noteMomentFail(m, e),
       onSwitch: (a, b, e) => noteMomentSwitch(turnId, a, b, e),
@@ -381,7 +383,8 @@ function presentObserver(m: Moment, o: ObsPresent) {
   const num = Number(o.turnId.slice(1));
   // Only a line that is a question can be another question. Under a statement the observer repeats an older answer, and there the topic rule must hold.
   const asked = m.tag === "ANS" && detect(o.question).isQuestion ? o.question : undefined;
-  const d = decideMoment(m, { source: "observer", turnId: num, cardId: o.cardId, lineAt: o.lineAt, ...(asked ? { asked } : {}) });
+  const answered = !!o.question && o.question === st.q.prepared; // the prepared card of this very question is on screen
+  const d = decideMoment(m, { source: "observer", turnId: num, cardId: o.cardId, lineAt: o.lineAt, answered, ...(asked ? { asked } : {}) });
   o.lat.value = m.value;
   if (d.action === "drop") {
     logMomentRow("moment.drop", o.turnId, "observer", d.reason, { tag: m.tag, value: m.value, aim: m.aim });
@@ -392,6 +395,7 @@ function presentObserver(m: Moment, o: ObsPresent) {
   if (chip) logMomentRow("moment.chip", o.turnId, "observer", d.reason, { tag: m.tag, value: m.value });
   const q = o.question;
   let card: Card | undefined;
+  let shownKind: Moment["stall"];
   if (m.tag === "BANK") {
     const c = resolveBankId(m.bankId, bank, st.m.lang);
     if (!c) return logMomentRow("moment.drop", o.turnId, "observer", "unknown-bank-id", { bankId: m.bankId });
@@ -406,14 +410,18 @@ function presentObserver(m: Moment, o: ObsPresent) {
       agencyRecent: Date.now() - st.turn.lastAgencyTopicAt < 60_000,
       stallEnabled: S.reflex.stall,
     });
-    if (gate.noStall) return logMomentRow("moment.drop", o.turnId, "observer", "stall-off", { tag: m.tag });
+    // "Promise me that it never goes down": no question, so it comes here, and the user needs the line as much as under a question.
+    const asks = commitKind(m.stall, q);
+    const commits = gate.noStall && !interview && commitStallDue(asks) && !commitCardUp(asks);
+    if (gate.noStall && !commits) return logMomentRow("moment.drop", o.turnId, "observer", "stall-off", { tag: m.tag, stall: asks });
     // The observer is never an emergency, so it has no canned stall line: "I want to check that properly and come back to you" under a question it did not
     // answer helps nobody (the model judge of a recorded run called 20 of 22 such cards useless). The card shows the model's own words, a line the user can say
     // while checking, when it wrote one and the guard allows it. Else there is no card.
-    const own = m.say.trim();
+    const own = commits ? commitSay(asks, questionLang(q) ?? st.m.lang ?? "he") : m.say.trim();
     if (!own) return logMomentRow("moment.drop", o.turnId, "observer", "stall-generic", { tag: m.tag });
-    const ok = sayAllowed({ ...m, tag: "REPLY" }, q);
+    const ok = commits ? { ok: true } : sayAllowed({ ...m, tag: "REPLY" }, q); // the prepared line commits to nothing
     if (!ok.ok) return logMomentRow("moment.drop", o.turnId, "observer", ok.why ?? "guard", { tag: m.tag });
+    shownKind = commits ? asks : undefined;
     card = { ...momentCard({ ...m, say: own }, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, place }), badge: "stall" };
   } else {
     if (m.tag === "ANS" && !S.reflex.allowAns) return logMomentRow("moment.drop", o.turnId, "observer", "ans-off", { tag: m.tag });
@@ -433,6 +441,7 @@ function presentObserver(m: Moment, o: ObsPresent) {
   const out = emitCard(card);
   if (out.visible) {
     d.commit(out.id);
+    commitStallShown(shownKind);
     const shownBank = m.tag === "BANK" ? resolveBankId(m.bankId, bank, st.m.lang) : undefined;
     if (shownBank) st.q.bankShownAt.set(shownBank.id, Date.now());
   }

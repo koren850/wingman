@@ -729,11 +729,134 @@ test("stall lines off: a price the model cannot back still gets a line to say, i
       if (shown) {
         e.say("them", asked.replace("?", " today?"));
         await e.vc.advance(3000);
-        assert.equal(e.screen().filter((c) => c.badge === "stall" && c.turnId !== lines[0]!.turnId).length, 0, "once a minute");
+        assert.equal(e.screen().filter((c) => c.badge === "stall" && c.turnId !== lines[0]!.turnId).length, 0, "not while the first one is in view");
       }
     }
   } finally {
     S.reflex.stall = before;
+  }
+});
+
+test("stall lines off: a demand for a promise is no question, and still gets a line to say; a discount right after it is another kind", async () => {
+  const { S } = await import("./engine/boot.ts");
+  const before = S.reflex.stall;
+  const verdict = (kind: string, say: string) => `STALL ${kind}\nVALUE: 3\nAIM: me\nCONF: high\nSAY: ${say}\n`;
+  try {
+    S.reflex.stall = false;
+    await e.reset();
+    e.pm.reply({ role: "observer" }, verdict("guarantee", "I will put what we can promise in writing."));
+    e.pm.reply({ role: "moment" }, verdict("price", "The offer will show the exact figure."));
+    e.say("them", "I need you to tell me in writing that nothing will ever go down.");
+    await e.vc.advance(6000);
+    const stalls = () => e.screen().filter((c) => c.badge === "stall");
+    assert.equal(stalls().length, 1, JSON.stringify(e.screen().map((c) => c.say)));
+    const promise = stalls()[0]!;
+    assert.match(String(promise.say), /^[^\u05d0-\u05ea]+$/, "in the language of the line");
+    e.say("them", "Which percentage would you take off if we sign today?");
+    await e.vc.advance(3000);
+    assert.ok(
+      stalls().some((c) => c.turnId !== promise.turnId),
+      "a price is not a promise",
+    );
+    await e.vc.advance(26_000);
+    const shown = stalls().length;
+    e.say("them", "And I want it in writing that nobody can break in either.");
+    await e.vc.advance(6000);
+    assert.equal(stalls().length, shown + 1, "half a minute later the next promise gets a line again");
+  } finally {
+    S.reflex.stall = before;
+  }
+});
+
+test("stall lines off: the observer does not repeat a prepared price card that has just gone up", async () => {
+  const { S } = await import("./engine/boot.ts");
+  const before = S.reflex.stall;
+  try {
+    S.reflex.stall = false;
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "STALL price\nVALUE: 3\nAIM: me\nCONF: high\nSAY: The offer will show it.\n");
+    e.pm.reply({ role: "moment" }, "STALL price\nVALUE: 3\nAIM: me\nCONF: high\nSAY: The offer will show it.\n");
+    e.say("them", "כמה זה עולה בחודש?");
+    await e.vc.advance(8000);
+    const cards = e.screen().filter((c) => c.badge === "bank" || c.badge === "stall");
+    assert.deepEqual(
+      cards.map((c) => c.badge),
+      ["bank"],
+      JSON.stringify(cards.map((c) => c.say)),
+    );
+    assert.ok(e.pm.callsFor("observer").length, "the observer did read the line");
+  } finally {
+    S.reflex.stall = before;
+  }
+});
+
+test("a question to ask back goes as a chip beside the prepared card of the same question, never as a second full card", async () => {
+  await e.reset();
+  e.pm.reply({ role: "observer" }, "SKIP");
+  e.pm.reply({ role: "moment" }, "PROMPT\nVALUE: 3\nAIM: me\nCONF: high\nSAY: מתי צריך את זה?\n");
+  e.say("them", "כמה זה עולה?");
+  await e.vc.advance(4000);
+  const cards = e.screen().filter((c) => c.badge !== "stall");
+  assert.equal(cards.length, 2, JSON.stringify(cards));
+  assert.deepEqual(
+    cards.map((c) => [c.badge, c.placement]),
+    [
+      ["bank", "hero"],
+      ["ai", "chip"],
+    ],
+  );
+});
+
+test("a line that tells what the user did shows only when the user said it", async () => {
+  for (const told of [false, true]) {
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "SKIP");
+    e.pm.reply({ role: "moment" }, "ANS\nVALUE: 3\nAIM: me\nCONF: high\nSAY: I checked, the disk of the server was full.\n");
+    if (told) e.say("me", "I checked the server this morning.");
+    await e.vc.advance(1000);
+    e.say("them", "Why did the export job stop?");
+    await e.vc.advance(4000);
+    assert.equal(
+      e.screen().some((c) => /disk of the server/.test(String(c.say))),
+      told,
+      JSON.stringify(e.screen().map((c) => c.say)),
+    );
+  }
+});
+
+test("stall lines off: a demand for a written guarantee gets its line also when the model calls it 'price', right after a price line", async () => {
+  const { S } = await import("./engine/boot.ts");
+  const before = S.reflex.stall;
+  try {
+    S.reflex.stall = false;
+    await e.reset();
+    e.st.q.commitStallAt.set("price", Date.now());
+    e.pm.reply({ role: "observer" }, "STALL price\nVALUE: 3\nAIM: me\nCONF: high\nSAY: אבדוק.\n");
+    e.say("them", "אני רוצה אחריות כתובה על זה.");
+    await e.vc.advance(6000);
+    assert.ok(
+      e.screen().some((c) => /התחייבות/.test(String(c.say))),
+      JSON.stringify(e.screen().map((c) => c.say)),
+    );
+  } finally {
+    S.reflex.stall = before;
+  }
+});
+
+test("a prepared card that was found by likeness goes away when the model says it is no answer; one found by its own word stays", async () => {
+  for (const [asked, stays] of [
+    ["אתם עובדים עם ואורדי פרס?", false],
+    ["יש לכם גיבוי?", true],
+  ] as const) {
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "SKIP");
+    e.pm.reply({ role: "moment" }, "SKIP\nWHY: no card answers this\n");
+    e.say("them", "אנחנו רוצים לחדש את האתר שלנו."); // a customer call: a prepared card is a sure one
+    await e.vc.advance(5000);
+    e.say("them", asked);
+    assert.equal(e.screen().filter((c) => c.badge === "bank" && c.placement === "hero").length, 1, `at once: ${asked}`);
+    await e.vc.advance(3000);
+    assert.equal(e.screen().filter((c) => c.badge === "bank").length, stays ? 1 : 0, asked);
   }
 });
 

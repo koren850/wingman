@@ -7,10 +7,10 @@
 
 <p align="center"><b>Short answers from your own notes, on your screen, while you are still on the call.</b></p>
 
-<p align="center"><b>Early version (v0.0.6).</b> It works, but check a price, a date or a promise before you say it. See <a href="#how-good-is-it">How good is it?</a></p>
+<p align="center"><b>Early version (v0.0.7).</b> It works, but check a price, a date or a promise before you say it. See <a href="#how-good-is-it">How good is it?</a></p>
 
 <p align="center">
-  <img alt="Version 0.0.6, early" src="https://img.shields.io/badge/version-0.0.6%20early-orange.svg">
+  <img alt="Version 0.0.7, early" src="https://img.shields.io/badge/version-0.0.7%20early-orange.svg">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="Platforms: macOS 14.2+ (Apple Silicon) and Windows 10/11 (beta)" src="https://img.shields.io/badge/platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20beta-lightgrey.svg">
 </p>
@@ -119,7 +119,8 @@ No Mac at hand? (On Windows, use the [PowerShell steps](docs/DEVELOPMENT.md#buil
 
 This is an early version. How well it does in calls with real people has not been measured yet. What we know:
 
-- **Test calls with 0.0.4** (not repeated since, and 0.0.6 decides on its answers in a new way; real speech service, real AI, an invented customer with a computer voice, 23 December 2026): in five calls, 25 of 28 questions got a useful answer in time, and no wrong price, date or promise was shown. Two answers came too late, on a very busy computer. One said "Yes, the business plan is $180" when the customer had asked about a "premium" plan that does not exist. Five calls are a small test, and real voices are harder.
+- **Test calls with 0.0.7** (real speech service, real AI, invented meetings with computer voices and the example notes, 31 December 2026): 31 calls ran without a crash. Eight of them were played again after the last fixes and read by hand: 29 of 38 questions got a card that fits, usually within a second, 6 got a card that does not quite answer the question and 3 got none. No price, date or guarantee was made up.
+- **Test calls with 0.0.4** (other meetings, and older rules for the answers; real speech service, real AI, an invented customer with a computer voice, 23 December 2026): in five calls, 25 of 28 questions got a useful answer in time, and no wrong price, date or promise was shown. Two answers came too late, on a very busy computer. One said "Yes, the business plan is $180" when the customer had asked about a "premium" plan that does not exist. Five calls are a small test, and real voices are harder.
 - **Speed:** a card usually shows 1 to 2 seconds after the question.
 - **Hearing:** in older tests with computer voices, about 92 percent of the words were right in English, and 77 to 83 percent in Hebrew. Check numbers you hear in Hebrew.
 - **Where it is still weak:** prices in tables or CSV lists are often not matched. In Hebrew, write "לקוח:" before a client's name above their prices, or the price can be taken for another client's. In a larger test with v0.0.1, only a quarter to a third of all cards were rated useful, and that test was not repeated.

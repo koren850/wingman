@@ -759,3 +759,27 @@ test("a count that the notes state as an estimate may be said; another count, a 
   ] as const)
     assert.equal(guardGrounded(say, own, Q).ok, ok, `${say} | ${own}`);
 });
+
+test("an unsure answer needs a note that says the thing is included; that the notes mention the thing is not enough", () => {
+  const ask = "What about the SSL certificate? Is it included?";
+  const own = "We do hosting, DNS and SSL.\nBackups are included in every plan.";
+  assert.equal(uncovered("Yes, SSL is included with the hosting plan.", own, ask), undefined, "a sure answer: as before");
+  assert.ok(uncovered("Yes, SSL is included with the hosting plan.", own, ask, true));
+  assert.equal(uncovered("Yes, backups are included.", own, "Are backups included?", true), undefined);
+  // the note about another thing in the same plan does not vouch for SSL
+  const plan = "A hosting plan usually covers updates, backups and support.\nSSL encrypts the connection.";
+  assert.ok(uncovered("Yes, SSL is included with the hosting plan, I'll confirm the details.", plan, "Is it included?", true));
+  for (const thing of ["Updates", "Backups", "Support"]) assert.equal(uncovered(`${thing} is included.`, plan, "Is it included?", true), undefined, thing);
+  const he = "חבילת התחזוקה כוללת עדכונים, גיבויים ותמיכה.\nSSL מצפין את החיבור.";
+  assert.ok(uncovered("כן, תעודת SSL כלולה בחבילת התחזוקה.", he, "זה כלול?", true));
+  assert.equal(uncovered("כן, גיבויים כלולים בחבילה.", he, "גיבויים כלולים?", true), undefined);
+});
+
+test("an unsure 'included' is no more allowed because notes in the other language say what is included in something", () => {
+  const own = "We do hosting and SSL.\nחבילת תחזוקה: עדכונים וגיבויים כלולים בחבילה.";
+  assert.ok(uncovered("Yes, SSL is included with the hosting; I'll confirm the details.", own, "Is it included?", true));
+  assert.equal(uncovered("Yes, SSL is included with the hosting.", own, "Is it included?"), undefined, "a sure line: the Hebrew note may say it");
+  const free = "SSL: Let's Encrypt is a common free certificate.";
+  assert.ok(uncovered("Yes, SSL is included with the hosting.", free, "Is it included?", true), "free is not the same as part of our plan");
+  assert.equal(uncovered("Yes, the SSL certificate is free.", free, "Is it free?", true), undefined);
+});
