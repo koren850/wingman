@@ -19,6 +19,8 @@ import { detect } from "../detector.ts";
 import { runMoment, type MomentDone } from "../moments/run.ts";
 import type { ParsedMoment } from "../moments/parse.ts";
 import type { ObserverWindow } from "../moments/observer.ts";
+import { questionLang } from "../bank.ts";
+import { commitSay, commitStallDue, commitStallShown } from "./turn.ts";
 import { resolveBankId } from "../reflex.ts";
 import { isAgencyKind, isAgencyTopic } from "../frame.ts";
 import { ProviderError } from "../providers/errors.ts";
@@ -392,6 +394,7 @@ function presentObserver(m: Moment, o: ObsPresent) {
   if (chip) logMomentRow("moment.chip", o.turnId, "observer", d.reason, { tag: m.tag, value: m.value });
   const q = o.question;
   let card: Card | undefined;
+  let commitKind: Moment["stall"];
   if (m.tag === "BANK") {
     const c = resolveBankId(m.bankId, bank, st.m.lang);
     if (!c) return logMomentRow("moment.drop", o.turnId, "observer", "unknown-bank-id", { bankId: m.bankId });
@@ -406,14 +409,17 @@ function presentObserver(m: Moment, o: ObsPresent) {
       agencyRecent: Date.now() - st.turn.lastAgencyTopicAt < 60_000,
       stallEnabled: S.reflex.stall,
     });
-    if (gate.noStall) return logMomentRow("moment.drop", o.turnId, "observer", "stall-off", { tag: m.tag });
+    // "Promise me that it never goes down": no question, so it comes here, and the user needs the line as much as under a question.
+    const commits = gate.noStall && !interview && commitStallDue(m.stall);
+    if (gate.noStall && !commits) return logMomentRow("moment.drop", o.turnId, "observer", "stall-off", { tag: m.tag });
     // The observer is never an emergency, so it has no canned stall line: "I want to check that properly and come back to you" under a question it did not
     // answer helps nobody (the model judge of a recorded run called 20 of 22 such cards useless). The card shows the model's own words, a line the user can say
     // while checking, when it wrote one and the guard allows it. Else there is no card.
-    const own = m.say.trim();
+    const own = commits ? commitSay(m.stall, questionLang(q) ?? st.m.lang ?? "he") : m.say.trim();
     if (!own) return logMomentRow("moment.drop", o.turnId, "observer", "stall-generic", { tag: m.tag });
-    const ok = sayAllowed({ ...m, tag: "REPLY" }, q);
+    const ok = commits ? { ok: true } : sayAllowed({ ...m, tag: "REPLY" }, q); // the prepared line commits to nothing
     if (!ok.ok) return logMomentRow("moment.drop", o.turnId, "observer", ok.why ?? "guard", { tag: m.tag });
+    commitKind = commits ? m.stall : undefined;
     card = { ...momentCard({ ...m, say: own }, { id: o.cardId, turnId: o.turnId, question: q, ctx: o.ctx, place }), badge: "stall" };
   } else {
     if (m.tag === "ANS" && !S.reflex.allowAns) return logMomentRow("moment.drop", o.turnId, "observer", "ans-off", { tag: m.tag });
@@ -433,6 +439,7 @@ function presentObserver(m: Moment, o: ObsPresent) {
   const out = emitCard(card);
   if (out.visible) {
     d.commit(out.id);
+    commitStallShown(commitKind);
     const shownBank = m.tag === "BANK" ? resolveBankId(m.bankId, bank, st.m.lang) : undefined;
     if (shownBank) st.q.bankShownAt.set(shownBank.id, Date.now());
   }

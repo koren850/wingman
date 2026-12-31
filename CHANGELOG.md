@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## 0.0.7 - 2026-12-31
 
-0.0.6 was built and tested on a Mac with the real services, but not published: the two faults marked with (0.0.7) were found there. Everything else here is new since 0.0.5.
+0.0.6 was built and tested on a Mac with the real services, but not published: the faults marked with (0.0.7) were found there. Everything else here is new since 0.0.5.
 
 Easier for people who are not technical, the sound of your calls, and answers that use your whole notes. The way Wingman decides on answers changed a lot since 0.0.5. That was checked with scripted and recorded meetings, and with 31 invented calls through the real speech service and the real AI, not yet in calls with real people. Check a price, a date or a limit before you say it.
 
@@ -21,6 +21,9 @@ Easier for people who are not technical, the sound of your calls, and answers th
 ### Fixed
 
 - (0.0.7) **A long word list no longer keeps all your words from the speech service.** Deepgram refuses a request with too many words, and then Wingman went on without any of them. Now the end of a long list is left out. This fault was in earlier versions too.
+- (0.0.7) **A demand for a promise, a guarantee or a discount always gets a line to say.** "Promise me that it never goes down" is not a question, and got nothing. Now your prepared line shows, at most once a minute for a price, a date and a promise each.
+- (0.0.7) **"Yes, it is included" from an unsure answer** shows only when your notes say that it is included. Before, it was enough that they mentioned the thing.
+- (0.0.7) **A prepared card that only resembles the question goes away** when the AI says that it does not answer it. In the example pack, the card about domains and hosting no longer comes up for every question with one of these words, and questions about the launch date get the card about dates.
 - **A saved meeting is no longer overwritten.** With the empty meeting form open, a click on another meeting's pencil showed blank fields, and Save then replaced that meeting. Now each meeting keeps its own text.
 - **Typed text is not lost.** Escape, or opening another meeting, asks first: save it, or not. A visit to Settings or a change of language brings the text back.
 - **The kind of meeting is saved** when you choose it in the meeting form, and choosing it after Prepare no longer throws the prepared notes away.

@@ -737,6 +737,49 @@ test("stall lines off: a price the model cannot back still gets a line to say, i
   }
 });
 
+test("stall lines off: a demand for a promise is no question, and still gets a line to say; a discount right after it is another kind", async () => {
+  const { S } = await import("./engine/boot.ts");
+  const before = S.reflex.stall;
+  const verdict = (kind: string, say: string) => `STALL ${kind}\nVALUE: 3\nAIM: me\nCONF: high\nSAY: ${say}\n`;
+  try {
+    S.reflex.stall = false;
+    await e.reset();
+    e.pm.reply({ role: "observer" }, verdict("guarantee", "I will put what we can promise in writing."));
+    e.pm.reply({ role: "moment" }, verdict("price", "The offer will show the exact figure."));
+    e.say("them", "I need you to tell me in writing that nothing will ever go down.");
+    await e.vc.advance(6000);
+    const stalls = () => e.screen().filter((c) => c.badge === "stall");
+    assert.equal(stalls().length, 1, JSON.stringify(e.screen().map((c) => c.say)));
+    const promise = stalls()[0]!;
+    assert.match(String(promise.say), /^[^\u05d0-\u05ea]+$/, "in the language of the line");
+    e.say("them", "Which percentage would you take off if we sign today?");
+    await e.vc.advance(3000);
+    assert.ok(
+      stalls().some((c) => c.turnId !== promise.turnId),
+      "a minute has not passed, but a price is not a promise",
+    );
+  } finally {
+    S.reflex.stall = before;
+  }
+});
+
+test("a prepared card that was found by likeness goes away when the model says it is no answer; one found by its own word stays", async () => {
+  for (const [asked, stays] of [
+    ["אתם עובדים עם ואורדי פרס?", false],
+    ["יש לכם גיבוי?", true],
+  ] as const) {
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "SKIP");
+    e.pm.reply({ role: "moment" }, "SKIP\nWHY: no card answers this\n");
+    e.say("them", "אנחנו רוצים לחדש את האתר שלנו."); // a customer call: a prepared card is a sure one
+    await e.vc.advance(5000);
+    e.say("them", asked);
+    assert.equal(e.screen().filter((c) => c.badge === "bank" && c.placement === "hero").length, 1, `at once: ${asked}`);
+    await e.vc.advance(3000);
+    assert.equal(e.screen().filter((c) => c.badge === "bank").length, stays ? 1 : 0, asked);
+  }
+});
+
 test("a short question in the other language after a Hebrew line still gets its answer", async () => {
   await e.reset();
   e.pm.reply({ role: "observer" }, "SKIP");

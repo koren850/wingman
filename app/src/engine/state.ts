@@ -40,8 +40,8 @@ export const st = {
   cards: { lastThemCardAt: 0 },
   /** The running answer for the other side; a new question aborts it (`held`: left running under a short line that has no answer yet). */
   turn: { current: undefined as AbortController | undefined, held: [] as AbortController[], lastAgencyTopicAt: 0 },
-  /** Per-call state of the question path (engine/question.ts): turn counter, consecutive model failures, when each prepared card was last shown. */
-  q: { turnSeq: 0, reflexErrors: 0, bankShownAt: new Map<string, number>(), commitStallAt: 0 },
+  /** Per-call state of the question path (engine/question.ts): turn counter, consecutive model failures, when each prepared card, and each kind of "do not commit yet" line, was last shown. */
+  q: { turnSeq: 0, reflexErrors: 0, bankShownAt: new Map<string, number>(), commitStallAt: new Map<string, number>() },
   /** Moment engine (engine/moments.ts, moments.engine = v2): model call counter, the newest direct and observer call (an older stream cannot show a card), the
    *  scheduler state, the call memory every model call reads (the memory updater replaces it; a failed update keeps the last good one) and the "AI paused" reason. */
   m: {

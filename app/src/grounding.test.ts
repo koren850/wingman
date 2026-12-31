@@ -759,3 +759,11 @@ test("a count that the notes state as an estimate may be said; another count, a 
   ] as const)
     assert.equal(guardGrounded(say, own, Q).ok, ok, `${say} | ${own}`);
 });
+
+test("an unsure answer needs a note that says the thing is included; that the notes mention the thing is not enough", () => {
+  const ask = "What about the SSL certificate? Is it included?";
+  const own = "We do hosting, DNS and SSL.\nBackups are included in every plan.";
+  assert.equal(uncovered("Yes, SSL is included with the hosting plan.", own, ask), undefined, "a sure answer: as before");
+  assert.ok(uncovered("Yes, SSL is included with the hosting plan.", own, ask, true));
+  assert.equal(uncovered("Yes, backups are included.", own, "Are backups included?", true), undefined);
+});

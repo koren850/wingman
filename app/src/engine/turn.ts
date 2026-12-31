@@ -1,6 +1,6 @@
 // What every answer path of a question shares: the cancel scope, the Turn record, the "buy time" line and the failure count. The three paths are
 // question.ts (routing, bank, calc), question-moment.ts (Live reading) and question-classic.ts (the Classic rollback).
-import { stallSay, type BankHit } from "../bank.ts";
+import { localizeCard, stallSay, type BankHit } from "../bank.ts";
 import { isFresh } from "./rules.ts";
 import type { SttResult } from "../providers/stt/types.ts";
 import { ProviderError } from "../providers/errors.ts";
@@ -8,8 +8,8 @@ import { chosenKind, type MemoryKind } from "../session/types.ts";
 import { health, errBrief } from "./out.ts";
 import { ht } from "../htext.ts";
 import { emitCard, recordLatency, type Card } from "./cards.ts";
-import { stall, log, S, UI_LANG } from "./boot.ts";
-import type { Moment } from "../moments/types.ts";
+import { bank, stall, log, S, UI_LANG } from "./boot.ts";
+import type { Moment, StallKind } from "../moments/types.ts";
 import type { BankCandidate } from "../moments/prompt.ts";
 import type { ContextOutput } from "../context/build.ts";
 import { st } from "./state.ts";
@@ -52,6 +52,8 @@ export interface Turn {
   noStall: boolean;
   weak: boolean;
   weakBank: boolean;
+  /** The prepared card was found by likeness, not by one of its own trigger words: it shows at once, and goes away when the model says that it is no answer. */
+  likeBank: boolean;
   bgBank: boolean;
   bankOnly: boolean;
   allowAns: boolean;
@@ -106,6 +108,18 @@ export const stallCardFor = (t: Turn): Card => ({
   facts: [],
   at: Date.now(),
 });
+
+/** A price, a date or a promise that the notes do not back. This line shows also when the general "buy time" line is off: the user would see nothing at all.
+ *  At most once a minute for each kind: a price question right after one about the date is another question. */
+const COMMIT_STALL_MS = 60_000;
+export const commitStallDue = (kind: StallKind | undefined, now = Date.now()): boolean =>
+  !!kind && kind !== "other" && now - (st.q.commitStallAt.get(kind) ?? -Infinity) >= COMMIT_STALL_MS;
+export const commitStallShown = (kind: StallKind | undefined) => void (kind && st.q.commitStallAt.set(kind, Date.now()));
+/** What to say: the user's own prepared card for a price, a date or a promise ("I do not want to commit before I check"), else the general line. */
+export function commitSay(kind: StallKind | undefined, lang: "he" | "en"): string {
+  const own = kind && kind !== "other" ? bank.find((c) => c.id === `stall-${kind}`) : undefined;
+  return stallSay(own && localizeCard(own, lang) ? own : stall, st.q.turnSeq, lang);
+}
 
 /** The reflex call failed. */
 export function onReflexError(t: Turn, e: ProviderError) {

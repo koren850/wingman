@@ -366,7 +366,7 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
   const mine = ownMaterial();
   // "Included" or "free" about our own offer needs the notes, however sure the model is. What it knows about others ("Cloudflare includes SSL") and a
   // candidate's own story in an interview only need it to be sure.
-  if (m.tag === "ANS" && uncovered(m.say, mine, question) && (m.conf === "low" || !(interview || elsewhere(m.say, mine, question))))
+  if (m.tag === "ANS" && uncovered(m.say, mine, question, m.conf === "low") && (m.conf === "low" || !(interview || elsewhere(m.say, mine, question))))
     return { ok: false, why: "guard:uncovered" };
   const own = guardGrounded(m.say, mine, question);
   return own.ok ? { ok: true } : { ok: false, why: `guard:${own.rule}` };
