@@ -16,6 +16,7 @@ import { ht } from "../htext.ts";
 import { chans, st } from "./state.ts";
 import { safe, healthClear, health } from "./out.ts";
 import { TUNING } from "../tuning.ts";
+import { recordChunk } from "./recording.ts";
 
 /** One audio start gets this long before the call goes on without it (the source keeps retrying in the background). Under the 10 s hard shutdown timer. */
 export const SOURCE_START_TIMEOUT_MS = 8000;
@@ -194,6 +195,7 @@ export async function startLiveSources() {
     safe("mic pcm", (b: Buffer) => {
       if (!st.call.consented) return;
       noteMicFrame(peakOf(b));
+      recordChunk("me", b); // before the echo gate: the recording holds what was really said
       phone?.recordMic(b);
       chans.me.send(gateMic(b));
     }),
@@ -213,7 +215,9 @@ export async function startLiveSources() {
       "pcm",
       safe("sys pcm", (b: Buffer) => {
         gate.noteThemPeak(peakOf(b));
-        if (st.call.consented) chans.them.send(b);
+        if (!st.call.consented) return;
+        recordChunk("them", b);
+        chans.them.send(b);
       }),
     );
     wireSource(

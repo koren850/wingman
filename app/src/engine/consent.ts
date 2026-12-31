@@ -5,6 +5,7 @@ import { transition } from "./phase.ts";
 import { st, mono } from "./state.ts";
 import { emitCard, type Card } from "./cards.ts";
 import { startMicWatch } from "./watchdogs.ts";
+import { startRecording } from "./recording.ts";
 import { consentTitle, consentSayIt, consentStop, consentStart, consentStarted } from "./strings.ts";
 
 /** Consent card: re-emitted every 20 s until confirmed (the answer window may start late and would miss a single one). */
@@ -48,6 +49,7 @@ export function startConsent(listen: (startForwarding: () => void) => void, conn
     st.call.consentedMono = mono();
     transition("live", { liveAt: consentedAt });
     if (!fileArg) startMicWatch();
+    startRecording();
   };
   if (needAck) emitCard(consentCard());
   if (needAck) {

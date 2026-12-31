@@ -2,7 +2,7 @@
 
 For anyone who will use Wingman on a real call, and for anyone judging whether it is safe to run. Wingman listens to calls. Read this before you use it on one.
 
-In short: during a call, audio goes to Deepgram and text goes to Anthropic. Outside a call, text goes to Anthropic when you press **Prepare** on a meeting or ask for a summary again, and both get a small request when a key or your setup is checked. By default nothing else is sent about you or your calls. When the app opens it asks GitHub for the newest version (you can turn this off). Three features that you turn on yourself contact the addresses you give them (see the table). Nothing is saved as audio. Your transcripts and notes stay on your computer, and you can delete them any time. Keys are in the Keychain (Mac) or encrypted for your Windows account.
+In short: during a call, audio goes to Deepgram and text goes to Anthropic. Outside a call, text goes to Anthropic when you press **Prepare** on a meeting or ask for a summary again, and both get a small request when a key or your setup is checked. By default nothing else is sent about you or your calls. When the app opens it asks GitHub for the newest version (you can turn this off). Three features that you turn on yourself contact the addresses you give them (see the table). The sound of a call is saved only on your computer and deleted after 30 days; you can turn that off. Your transcripts and notes stay on your computer, and you can delete them any time. Keys are in the Keychain (Mac) or encrypted for your Windows account.
 
 **For everyone:** [Your responsibility](#your-responsibility) · [What leaves your computer](#what-leaves-your-computer) · [What is stored](#what-is-stored-on-your-computer) · [Delete your data](#delete-your-data) · [Screen sharing](#the-answer-window-and-screen-sharing) · [Known gaps](#known-gaps)
 
@@ -11,7 +11,8 @@ In short: during a call, audio goes to Deepgram and text goes to Anthropic. Outs
 ## Your responsibility
 
 - **Tell the people on your call** that a transcription and AI tool is running, if the law or good manners require it. Recording, transcription and cloud processing of calls are regulated differently in different countries and states, and some require consent from everyone on the call.
-- Wingman is **not a recording or consent tool** and gives no legal advice. By default it starts listening as soon as you start a call and it does not ask for consent. If you want a pause first, turn on **Settings, Privacy, Ask me before listening starts**: then nothing is sent to the cloud until you press **Start listening**.
+- **Saving the sound of a call is recording it.** It is on by default. Turn it off with the switch on Home or in **Settings, Privacy**, and only the transcript is kept. When it is on, tell everyone on the call before you start: in many places recording without the consent of everyone is not allowed. Wingman shows a sign to you only. It tells nobody else.
+- Wingman does **not manage consent** and gives no legal advice. By default it starts listening as soon as you start a call and it does not ask for consent. If you want a pause first, turn on **Settings, Privacy, Ask me before listening starts**: then nothing is sent to the cloud until you press **Start listening**.
 - Do not use it where hidden AI help is not allowed, such as real job interviews or exams. The interview mode is a practice coach.
 - Do not use it on calls covered by an NDA or a client policy that forbids cloud processing.
 
@@ -42,7 +43,7 @@ Your data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPD
 | What | Where | How long | Protection |
 |---|---|---|---|
 | Per call: `call.json`, `events.jsonl`, `transcript.jsonl`, `cards.jsonl`, `exposure.jsonl` (which card was on screen and when; no text), `latency.jsonl`, `usage.jsonl`, `summary.json`, `tags.jsonl`, `session.json` (the call memory) and `user-edits.jsonl` (your changes to it) | `<data folder>/calls/<id>/` | Until you delete it. The Readiness check lists calls older than `privacy.retentionDays` (30) as a reminder; it deletes nothing. | Owner-only file permissions (mode 600, umask 077). **Not encrypted**: use FileVault. |
-| **Audio** | Nowhere | Never saved (there is no setting for it) | n/a |
+| **Sound of a call**: `audio.opus` and `audio.json` (its dates). Not saved when **Save the sound of my calls** is off (Home or **Settings, Privacy**; `audio.record.enabled`, on by default). **Save the sound** in the call panel changes it for one call | `<data folder>/calls/<id>/` | Deleted 30 days after the call, unless you press **Keep** on the call's page. Wingman deletes it when it is open, so an old file can stay until you open Wingman again. | Mode 600. **Not encrypted**: use FileVault. It is not sent anywhere from this file. |
 | Prepared meetings and their background files | `<data folder>/briefs/` (each meeting in `briefs/plans/<id>/`, with its files in `files/`) | A meeting never expires and a call does not use it up. You can delete it any time. Housekeeping removes a meeting, with its files, after 180 days with no edit and no call. | Mode 600 |
 | What Wingman remembers about the people you met (the other side's names, the last topic, open promises, a few search words) | `<data folder>/people.json` | Until you delete it. Deleting a call removes that call's entries; **Settings, Privacy** lists the rest and lets you forget a person or a call. | Mode 600 |
 | Which kinds of card you rated down (counts only: no card text, no names) | `<data folder>/learn.json` | Until you reset it: open a finished call, **Details**, **What Wingman learned from your ratings** | Mode 600 |
@@ -59,7 +60,9 @@ The data folder is also where Electron keeps its own files (cache, local storage
 
 ## Delete your data
 
-**One call:** open it under **Calls** and press **Delete call**, or during a call choose **Stop and delete this call** in the menu-bar menu. From source also `wingman calls purge <id> --yes` or `pnpm purge <id> | --older-than N | --all`. Each of them removes the call folder (transcript, cards, summary), its rescue copies and what `people.json` remembers from it, and then looks whether everything is gone. If a part could not be removed, Wingman says so instead of "deleted", and the same action tries again.
+**One call:** open it under **Calls** and press **Delete call**, or during a call choose **Stop and delete this call** in the menu-bar menu. From source also `wingman calls purge <id> --yes` or `pnpm purge <id> | --older-than N | --all`. Each of them removes the call folder (transcript, cards, summary, saved sound), its rescue copies and what `people.json` remembers from it, and then looks whether everything is gone. If a part could not be removed, Wingman says so instead of "deleted", and the same action tries again.
+
+**Only the sound:** open the call and press **Delete sound**. The transcript, cards and summary stay. A copy that you made with **Export sound** is yours to delete.
 
 **Everything:** press **Remove** for each key in **Settings, Keys**, quit Wingman, and delete the two folders named above. Removing the app alone keeps your data ([steps](USER-GUIDE.md#uninstall)). From source, `wingman uninstall --purge` removes the data folder, `~/.config/wingman` and the stored keys, after you type `DELETE`. Plain `wingman uninstall` removes only the app and the command link.
 

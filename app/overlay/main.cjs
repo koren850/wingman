@@ -559,7 +559,7 @@ function pollOnce() {
     } catch {}
     const p = callPhase(raw);
     if (p) {
-      const key = p.phase + ":" + p.liveAt;
+      const key = p.phase + ":" + p.liveAt + ":" + !!p.recording;
       if (key !== phaseKey) {
         phaseKey = key;
         win.webContents.send("phase", p);

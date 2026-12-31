@@ -33,6 +33,8 @@ function initialState() {
     startedAt: 0,
     liveAt: 0,
     quiet: false,
+    recording: false, // the sound of this call is being saved (the engine says so)
+    recordingBroken: false, // it stopped by itself (disk full, error): it cannot come back in this call
     hideAll: false, // "Hide all meeting content": kept over the end of the call and into the next one
     hideReq: 0, // the number of the last Hide or Show again. It never goes back, so an answer to an older press, or from an older window, is not taken for this one
     hideFailed: false, // the answer window did not say in time that it is hidden
@@ -175,6 +177,10 @@ function reduce(s, m) {
     case "quiet":
       n.quiet = !!m.on;
       break;
+    case "recording":
+      n.recording = !!m.on;
+      n.recordingBroken = !!m.broken;
+      break;
     case "note":
       n.notes = m.count | 0;
       break;
@@ -246,6 +252,7 @@ function reduce(s, m) {
       n.health = {};
       n.overlayDown = "";
       n.quiet = false;
+      n.recording = false;
       n.left = false;
       break;
     case "brief":
@@ -311,6 +318,7 @@ function view(s, now, lang = "en") {
       s.askArmed ? t("stAsk") + (askT ? ` · ${t("askLeft", { left: askT })}` : "") : "",
       s.practice ? t("stPractice") : "",
       t("stLive"),
+      s.recording ? t("stRecording") : "",
       s.notes ? t("stNotes", { n: s.notes }) : "",
     ]
       .filter(Boolean)
@@ -455,6 +463,8 @@ function menuKey(s, running, now = 0) {
     s.overlayDown,
     s.phase,
     s.quiet,
+    s.recording,
+    s.recordingBroken,
     hideState(s),
     s.askArmed,
     s.briefReady,

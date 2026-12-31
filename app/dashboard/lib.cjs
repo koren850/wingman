@@ -7,6 +7,7 @@ const path = require("node:path");
 const feedLib = require("./livefeed.js");
 const memLib = require("./memlib.cjs");
 const Del = require("../shared/delete-call.cjs");
+const { audioInfo } = require("../shared/call-audio.cjs");
 const review = require("./reviewlib.js");
 const ID_RE = /^[0-9A-Z]{26}$/;
 // JSONL file -> array of parsed rows; missing file or bad lines give []/skipped, never throw.
@@ -327,11 +328,13 @@ function getCall(callsDir, id) {
             t: r.t,
             ch: r.ch,
             text: r.text,
+            ...(Number(r.audioAt) >= 0 ? { audioAt: Number(r.audioAt) } : {}), // where the line starts in the saved sound, in seconds
             ...(Number.isInteger(r.spk) && r.spk >= 1 && r.spk <= 20 ? { spk: r.spk } : {}),
             ...(cleanName(r.name) ? { name: cleanName(r.name) } : {}),
           },
     ),
     speakers: speakerNames(rows),
+    audio: audioInfo(dir), // the saved sound: { seconds, bytes, keep, deleteAfter }, null when there is none
     cards: [...final.values()],
     captures: rows.filter((c) => c.type === "capture"),
     events,

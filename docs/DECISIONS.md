@@ -106,6 +106,7 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [98](#adr-98-a-card-must-change-the-next-ten-seconds) | A card must change the next ten seconds |
 | [100](#adr-100-two-waits-before-a-card-are-shorter) | Two waits before a card are shorter |
 | [110](#adr-110-more-kinds-of-call-and-limits-for-hiring) | More kinds of call, and limits for hiring |
+| [115](#adr-115-the-sound-of-a-call-is-saved-and-can-be-turned-off) | The sound of a call is saved, and can be turned off |
 
 ---
 
@@ -416,6 +417,8 @@ Date: 2026-11-03
 **Decision.** The first version stores plain JSONL files per call with owner-only permissions. No database. Audio is never saved (`privacy.storeAudio: false`). Retention is manual (`pnpm purge`, "Stop and delete this call"), and the readiness check lists calls older than 30 days.
 
 **Why.** Files are easy to read, back up, delete and debug, and a crash leaves a valid log. Not saving audio removes the most sensitive data.
+
+**Changed later.** [ADR 115](#adr-115-the-sound-of-a-call-is-saved-and-can-be-turned-off) saves the sound, unless the user turns it off.
 
 **Alternatives.** Encrypted storage (planned for later, needed before keeping many real client calls), SQLite as a rebuildable index.
 
@@ -1561,3 +1564,17 @@ Date: 2026-12-26
 **Alternatives.** One general set of rules for every call (too vague for a small model). Custom modes only (most people never write one). Leaving hiring out: people hold these calls anyway, and the rules of a client call have no limits on what is said about a candidate.
 
 **Consequences.** This does not change [ADR 35](#adr-35-scope-no-real-job-interviews-or-exams): Wingman is not for a candidate in a real interview or exam. The hiring limits are instructions to a model. No code check enforces them. Ten dev meetings cover the new kinds, consult included, with scripted replies. That proves the plumbing, not that the real model writes good cards for these kinds: that needs a recording. The dev set is larger, so a recording of it costs more.
+
+## ADR 115: The sound of a call is saved, and can be turned off
+
+Date: 2026-12-30
+
+**Context.** [ADR 22](#adr-22-plain-files-no-database-audio-never-saved) said that audio is never saved. A user then cannot listen to a meeting again, and cannot tell if a wrong line comes from the speech service, the microphone or the echo gate.
+
+**Decision.** `audio.record.enabled` (on) saves one stereo Ogg Opus file for each real call: left is the user, right is the other side, 32 kbps for each. The engine encodes during the call (`src/recorder.ts`, libopus as WebAssembly). The microphone is taken before the echo gate. Both sides share one timeline: a side that sends nothing gets silence. Each transcript line gets its position in the file. The file is deleted 30 days after the call unless the user presses Keep. A switch changes it for one call, and the call panel, the menu and the answer window show when sound is saved. A full disk or an error stops the recording, never the call.
+
+**Why.** Two sides in one file cannot get out of step, and each can still be heard alone. Opus at this rate is clear for speech: 5.6 minutes of Hebrew test speech gave about 29 MB an hour, against 230 for WAV and 60 for FLAC, with about 2 percent of one processor core. On by default is the owner's choice: a recording that was not made cannot be made later, and the need for it shows only after the call. Saving sound is recording, and many countries ask for consent, so the choice is a switch on the Start card and at the end of the first run, not only in Settings; each screen of a call shows it, and the built-in line to say at the start names it. An end date, because the most sensitive file should not stay by accident.
+
+**Alternatives.** Off by default (the first version; safer, but the recording is missing when it is needed). WAV during the call and conversion afterwards (large, and a crash leaves the large file). ffmpeg (not in the installed app). Two mono files (they can be parted and need a player that keeps them in step). 24 kbps or less (smaller, but these files are also meant for checking the transcript).
+
+**Consequences.** One more dependency (`@audio/encode-opus`). The files are not encrypted, like the rest of the call. The timeline follows the arrival of the sound, so a line can start a few tenths of a second early or late. Checked with invented sound and a fake microphone; a real call on a Mac was not recorded yet.

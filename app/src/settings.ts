@@ -100,6 +100,7 @@ export const schema = z.strictObject({
     echo: z.strictObject({
       mode: z.enum(["auto", "gate", "filter", "both", "off"]),
     }),
+    record: z.strictObject({ enabled: z.boolean() }),
   }),
   capture: z.strictObject({ enabled: z.boolean() }),
   notes: z.strictObject({ enabled: z.boolean(), model: modelRef, everyMs: int(10000, 600000), minNewWords: int(5, 500) }),

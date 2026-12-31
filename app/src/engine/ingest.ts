@@ -19,6 +19,7 @@ import { normalize } from "../normalize.ts";
 import { S, log, flow, flowOn, transcript, lineOf, notesOn, speakers, attendees, echo, sup, bank, interview, UI_LANG } from "./boot.ts";
 import { voiceName, flowEvents } from "./flowmode.ts";
 import { st, mono } from "./state.ts";
+import { audioPos } from "./recording.ts";
 import { queueNoteLine, nameSpeaker, capture, checkOwnLine } from "./side.ts";
 import { addWords } from "./coach.ts";
 import { wordCount } from "../text-util.ts";
@@ -377,6 +378,7 @@ function bookLate(r: SttResult) {
     ch: r.channel,
     text: r.text,
     words: r.words,
+    ...audioPos(r),
     late: true,
     ...(who ? { spk: who.spk, ...(who.name ? { name: who.name } : {}) } : {}),
   });
@@ -459,7 +461,13 @@ function acceptResultCore(r: SttResult, checkEcho: boolean) {
         log.write("events", { type: "flow.error", error: eventError(e) });
       }
     addWords(wordCount(r.text));
-    log.write("transcript", { ch: r.channel, text: r.text, words: r.words, ...(who ? { spk: who.spk, ...(who.name ? { name: who.name } : {}) } : {}) });
+    log.write("transcript", {
+      ch: r.channel,
+      text: r.text,
+      words: r.words,
+      ...audioPos(r),
+      ...(who ? { spk: who.spk, ...(who.name ? { name: who.name } : {}) } : {}),
+    });
     // A different voice starts a new turn: never glue two people's words into one question.
     if (who && pending[r.channel] && pending[r.channel]!.spk !== undefined && pending[r.channel]!.spk !== who.spk) flush(r.channel);
     const p = (pending[r.channel] ??= { texts: [], words: [], last: r });

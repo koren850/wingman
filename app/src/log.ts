@@ -1,6 +1,6 @@
 // Plain JSONL call log: calls/<ulid>/{events,transcript,cards,latency,usage}.jsonl plus call.json (metadata).
 // Written by run.ts; read by the answer window (it tails cards.jsonl and call.json via the calls/latest link),
-// the dashboard, the CLI and the summary. Audio is never saved. Files are private to the user (umask 077).
+// the dashboard, the CLI and the summary. The sound of the call is there unless the user turned that off (recorder.ts). Files are private to the user (umask 077).
 // Delete with `pnpm purge`.
 import { mkdirSync, appendFileSync, writeFileSync, renameSync, rmSync, symlinkSync, readdirSync, statSync, existsSync, lstatSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
