@@ -8,24 +8,8 @@ import { describeRung, type Rung } from "../health.ts";
 import { ht } from "../htext.ts";
 import { lifecycle } from "./lifecycle.ts";
 import { health, healthClear, status, safe } from "./out.ts";
-import {
-  sup,
-  log,
-  cost,
-  fileArg,
-  S,
-  ORPHAN_IDLE_MIN,
-  REFLEX_MODELS,
-  noAi,
-  downUntil,
-  breakers,
-  registry,
-  UI_LANG,
-  PHONE,
-  keyterms,
-  momentsV2,
-} from "./boot.ts";
-import { sttSwitchedCh, sttRetryLoop } from "./stt.ts";
+import { sup, log, cost, fileArg, S, ORPHAN_IDLE_MIN, REFLEX_MODELS, noAi, downUntil, breakers, registry, UI_LANG, PHONE, momentsV2 } from "./boot.ts";
+import { sttSwitchedCh, sttRetryLoop, usesKeyterms } from "./stt.ts";
 import { st, mono, chans } from "./state.ts";
 import { isStopping } from "./phase.ts";
 import { liveSources } from "./audio-sources.ts";
@@ -103,7 +87,7 @@ export const sttAddonSeconds = () => {
     for (const [k, v] of Object.entries(c?.audioSecondsByProvider() ?? {})) {
       const o = (out[k] ??= { diarize: 0, keyterms: 0 });
       if ((name === "them" && S.stt.speakers) || (PHONE && name === "me")) o.diarize += v;
-      if (keyterms.length > 0) o.keyterms += v;
+      if (usesKeyterms()) o.keyterms += v;
     }
   return out;
 };

@@ -105,6 +105,7 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [97](#adr-97-a-card-must-add-something-to-the-call-and-leaves-when-the-user-has-said-it) | A card must add something to the call, and leaves when the user has said it |
 | [98](#adr-98-a-card-must-change-the-next-ten-seconds) | A card must change the next ten seconds |
 | [100](#adr-100-two-waits-before-a-card-are-shorter) | Two waits before a card are shorter |
+| [105](#adr-105-tell-the-speech-service-what-to-expect) | Tell the speech service what to expect |
 | [110](#adr-110-more-kinds-of-call-and-limits-for-hiring) | More kinds of call, and limits for hiring |
 | [115](#adr-115-the-sound-of-a-call-is-saved-and-can-be-turned-off) | The sound of a call is saved, and can be turned off |
 
@@ -1550,6 +1551,39 @@ Date: 2026-12-26
 **Alternatives.** Send a request without a "?" to the fast path by its words (rejected in ADR 56). A second model call when the first one is slow: simulated on the recorded times it costs 6 percent more calls and does not move the p95. A shorter prompt: the first words come after 0.8 s with about half of the prompt read from the cache, so little is left to win there.
 
 **Consequences.** The same recording replayed with the changes of ADR 94 in both runs: p95 3.6 to 2.2 s, p90 2.2 to 2.0 s, the middle case stays 1.0 s, 46 of 56 questions with a card in both, the same 74 cards an hour, 2 more model calls in 1223. A few second looks now run before a memory update, so the recording has no exact reply for them; there the replay used the recorded reply to the same line. All times start at the final text. The speech service needs about 0.8 s more after the end of speech ([ADR 77](#adr-77-speed-shorter-speech-to-text-backstops-a-model-warm-up-and-early-start-stays-off-measured)), so the goal of 1.5 s after the question is not reached yet; that part is the next one to shorten.
+
+## ADR 105: Tell the speech service what to expect
+
+Date: 2026-12-26
+
+**Context.** Three things in our own requests cost words.
+- The mixed mode of Nova-3 now covers 55 languages. Wingman understands two and did not say so. Short Hebrew clips came back in other scripts, and those lines are dropped.
+- Deepgram refuses a connection whose keyterms pass 500 tokens. Wingman counted terms, not tokens, and after a refusal it connected with no keyterms at all. Only the names in the Plan's title and "who" were added to the user's list, so the products and people in the notes were not hinted.
+- The SDK waits 1 to 5 seconds at random before it reconnects. The channel keeps 2 seconds of audio, so an ordinary short drop could lose speech.
+
+**Decision.**
+- In mixed mode every connection carries `language_hint=he` and `language_hint=en`.
+- The keyterms are ranked and cut by an estimate of their tokens (410, a margin below the limit, with 3 for each term on top of its words, as measured with the real service): people first, then names typed during the call, names in the meeting's notes and card titles, then the user's list. `providers/stt/keyterms.ts` picks names by their shape, with no word list of products. In a Hebrew sentence every English word counts.
+- When Deepgram refuses the full request, Wingman tries 20 terms, then drops the hints, then the terms.
+- A note typed during the call and a name given to a voice update the running connection (`Configure`), without a reconnect.
+- The first reconnect starts after 250 ms.
+- The stall guard asks Deepgram to finish a line when the voice stops. What counts as a voice now follows the loudness of the speaker and stays above the noise of the room (`providers/stt/voice-level.ts`). It was one fixed limit.
+
+**Why.** All of it is in Deepgram's documentation, needs no second service and adds no delay. The words that matter most in a call are names, and Wingman already knows many of them before it starts.
+
+**Alternatives.**
+- Flux multilingual 1.5 (17 December 2026) also covers Hebrew. Its documentation shows no speaker labels, and it costs more. `pnpm stt:compare` includes it, so numbers can decide.
+- Correct the transcript with the AI model afterwards. It costs time in every line and can make a wrong word look certain.
+- Keep more audio for a longer drop. Deepgram takes at most 1.25 times real time, so the cards would lag behind for a long time after it.
+
+**Measured** with real Deepgram on 31 December 2026 (`pnpm stt:compare`, public recordings of people reading and computer voices, three runs, about $2.06; 1 or 2 points can be chance).
+- Keyterms: English tech terms inside Hebrew sentences 55% right with them, 33% without. 40 terms did as well as the full list. The terms were in the list, so this is the best case.
+- Language hints: no clear gain. 65.3% of the Hebrew words with and without them, 87.2% and 87.4% of the English ones, and lines in Arabic script still come back (4 against 5). They stay because they do no harm and Deepgram advises them.
+- One fixed language: English only 93.1% against 87.2%, Hebrew only 70.7% against 65.3% with no foreign script. But Hebrew only got 23% of the English terms against 55%. So mixed stays the default, and the setting says what each choice is good for.
+- Quiet voices: Deepgram itself hears a voice at -55 dB about as well as a normal one. At -35 dB the old fixed limit cut sentences into 41 extra pieces instead of 7 (Hebrew) and 62 instead of 9 (English), because the soft parts of words looked like silence. In a simulation on the same recordings the new rule finds a silence inside a sentence 9 times instead of 74 (Hebrew) and 13 instead of 94 (English), and it does about as well at normal loudness. At -55 dB it finds more than the old rule, which never fired there. With real Deepgram and the new rule the extra pieces at -35 dB fell from 41 to 10 (Hebrew) and from 62 to 12 (English), and the English words right rose from 84.4% to 89.1%. A normal voice is as before. At -45 and -55 dB the rule changes little.
+- Finalize after 300 or 400 ms cuts more sentences and does not clearly get more words right: 500 ms stays. Flux multilingual cuts none, but its text comes 0.7 to 1.7 seconds after the speech.
+
+**Consequences.** Not measured: the faster reconnect, and names taken from a meeting in a real call. More calls now use keyterms, which Deepgram charges for (about $0.16 an hour for both sides, if none were sent before). Names from the notes reach Deepgram; the setting that turns keyterms off covers them too. The reconnect wait is set on a private field of the SDK; a test fails if an update of the SDK moves it.
 
 ## ADR 110: More kinds of call, and limits for hiring
 
