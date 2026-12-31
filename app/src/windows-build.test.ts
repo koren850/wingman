@@ -68,8 +68,15 @@ test("release workflows: the installer name in the workflow matches the build pl
 
 test("after-pack: fuses for both platforms, ad hoc signing only for an unsigned macOS build", () => {
   const j = (...p: string[]) => p.join("/");
-  assert.deepEqual(afterPack.planFor("darwin", "/o/mac-arm64", "Wingman", {}, j), { target: "/o/mac-arm64/Wingman.app", adHoc: true });
-  assert.deepEqual(afterPack.planFor("darwin", "/o/mac-arm64", "Wingman", { WINGMAN_SIGN: "1" }, j), { target: "/o/mac-arm64/Wingman.app", adHoc: false });
+  assert.deepEqual(afterPack.planFor("darwin", "/o/mac-arm64", "Wingman", {}, j), { target: "/o/mac-arm64/Wingman.app", adHoc: true, identity: "-" });
+  const own = "AB".repeat(20);
+  assert.equal(afterPack.planFor("darwin", "/o", "Wingman", { WINGMAN_SIGN_CERT: own }, j).identity, own);
+  assert.throws(() => afterPack.planFor("darwin", "/o", "Wingman", { WINGMAN_SIGN_CERT: "none" }, j), /SHA-1/, "never a silent ad hoc build");
+  assert.deepEqual(afterPack.planFor("darwin", "/o/mac-arm64", "Wingman", { WINGMAN_SIGN: "1" }, j), {
+    target: "/o/mac-arm64/Wingman.app",
+    adHoc: false,
+    identity: "-",
+  });
   assert.deepEqual(afterPack.planFor("win32", "/o/win-unpacked", "Wingman", {}, j), { target: "/o/win-unpacked/Wingman.exe", adHoc: false });
   assert.equal(afterPack.planFor("linux", "/o/linux-unpacked", "Wingman", {}, j), null);
 });
