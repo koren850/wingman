@@ -2194,6 +2194,27 @@ tbody tr.go .rowlink.q {
 .card-big p {
   margin: 0;
 }
+#update-cards:empty {
+  display: none;
+}
+#update-cards {
+  display: grid;
+  gap: 16px;
+}
+#update-cards .card-big {
+  display: grid;
+  gap: 12px;
+}
+#update-cards .btnrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#update-cards ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
 .sub.faint,
 .help {
   color: var(--faint);

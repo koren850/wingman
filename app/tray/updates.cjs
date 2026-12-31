@@ -1,6 +1,7 @@
 "use strict";
-// The update button: asks GitHub for the newest published release, and on a click downloads it, checks it, installs it and restarts Wingman.
+// Updates: asks GitHub for the newest published release and downloads it in the background; a click checks it, installs it and restarts Wingman.
 //   check()    one request to api.github.com, only when the setting updates.check is on. Nothing about the user or the calls is in it.
+//   tick()     check(), then the download of what it found, never during a call: one that starts stops the download. The file waits in d.cacheDir.
 //   install()  only after a click. The file must have the size and the SHA-256 that GitHub lists for it. On a Mac the new app must also be Wingman, of that
 //              version, with an intact signature (and from the same developer when this copy has one), pass its own install check (which starts its menu-bar
 //              app once, hidden) and read the user's settings and profile, before anything is touched.
@@ -19,6 +20,14 @@ const MAX_BYTES = 1024 * 1024 * 1024;
 const STUCK_MS = 65_000;
 /** Opening the window asks again only after this long. */
 const RECHECK_MS = 60 * 60_000;
+/** The timer looks this often if there is something to do (a download that a call stopped), and asks GitHub again after TIMER_CHECK_MS. */
+const TICK_MS = 30 * 60_000;
+const TIMER_CHECK_MS = 4 * 60 * 60_000;
+/** A background download that failed is not tried again before this. */
+const RETRY_MS = 4 * 60 * 60_000;
+/** In d.cacheDir: the version an install was started for, and why the swap script put the old app back ("place" or "start"). */
+const PENDING = "pending.json";
+const REASON = "reason";
 
 const parse = (v) => {
   const m = /^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/.exec(String(v));
@@ -66,7 +75,7 @@ function userFilesOf(stdout) {
   }
 }
 
-// $1 pid of the running app, $2 new app, $3 installed app, $4 place for the old app while it is swapped
+// $1 pid of the running app, $2 new app, $3 installed app, $4 place for the old app while it is swapped, $5 file for the reason when the old app stays
 const SWAP = `
 n=0
 while kill -0 "$1" 2>/dev/null; do
@@ -80,6 +89,7 @@ if mv "$3" "$4"; then
   if mv "$2" "$3"; then moved=1; else mv "$4" "$3"; fi
 fi
 rm -rf "$2"
+[ -n "$moved" ] || [ -z "$5" ] || echo place > "$5"
 open "$3"
 [ -n "$moved" ] || exit 0
 # The old app is deleted only after the new one said that it started (confirmStart). When it did not, and it does not run, the old one comes back.
@@ -89,6 +99,7 @@ if [ -e "$4.ok" ]; then rm -rf "$4" "$4.ok"; exit 0; fi
 # pgrep reads a pattern: the characters of the path that mean something in one, such as ( ) + $, are taken as they are.
 here=$(printf '%s' "$3" | sed 's/[][\\\\.*^$(){}?+|]/\\\\&/g')
 pgrep -f "$here/Contents/MacOS/" >/dev/null && exit 0
+[ -z "$5" ] || echo start > "$5"
 mv "$3" "$2" && mv "$4" "$3" && rm -rf "$2" && open "$3"
 `;
 
@@ -132,7 +143,7 @@ function confirmStart(o) {
 }
 
 class Refused extends Error {
-  /** @param {string} code download | verify | settings | place | install */
+  /** @param {string} code download | verify | settings | place | start | install | busy */
   constructor(code, message, detail = "") {
     super(message);
     this.code = code;
@@ -141,7 +152,7 @@ class Refused extends Error {
 }
 
 /**
- * d: { version, platform, arch, packaged, execPath, pid, tmpDir, fetch, fs, execFile(file, args, opts) -> Promise<{stdout, stderr}>, spawn, enabled() -> Promise<boolean>,
+ * d: { version, platform, arch, packaged, execPath, pid, tmpDir, cacheDir, fetch, fs, execFile(file, args, opts) -> Promise<{stdout, stderr}>, spawn, enabled() -> Promise<boolean>,
  *      readable?() -> Promise<boolean> (this version reads the user's files), busy() -> boolean (a call or a check runs), quit(), openPage(url), onChange(), log(line), now() }
  */
 function createUpdater(d) {
@@ -159,6 +170,18 @@ function createUpdater(d) {
   let checking = null;
   /** @type {{ file?: string, app?: string } | null} the file on Windows, the app on a Mac: downloaded and checked, waiting for the restart */
   let prepared = null;
+  /** The version whose file is in the cache folder, whole and with the right hash. */
+  let fetched = "";
+  let clicked = false; // the user waits for the download: it shows its progress and a call does not stop it
+  /** @type {{ version: string, done: Promise<string> } | null} the one download that runs */
+  let getting = null;
+  let retryAt = -Infinity;
+  /** The install that an earlier run of the app started and that did not work out: { version, error }. */
+  let earlier = lastTry();
+  if (earlier) {
+    phase = "failed";
+    error = earlier.error;
+  }
   const bundle = d.platform === "darwin" ? macBundle(d.execPath) : "";
   const writable = (dir) => {
     try {
@@ -177,7 +200,53 @@ function createUpdater(d) {
     detail = more.detail || "";
     d.onChange();
   };
-  const state = () => ({ phase, version: offer ? offer.version : "", percent, error, detail, canInstall: canInstall() });
+  const state = () => ({
+    phase,
+    version: offer ? offer.version : earlier ? earlier.version : "",
+    percent,
+    error,
+    detail,
+    fetched: !!offer && fetched === offer.version, // the click installs at once
+    canInstall: canInstall(),
+  });
+
+  /** Did an install that an earlier run started end with this same old version? Then the user must hear why. */
+  function lastTry() {
+    const read = (f) => {
+      try {
+        return fs.readFileSync(path.join(d.cacheDir, f), "utf8").trim();
+      } catch {
+        return "";
+      }
+    };
+    const pending = read(PENDING);
+    if (!pending) return null;
+    let version = "";
+    try {
+      version = String(JSON.parse(pending).version);
+    } catch {
+      /* a broken file says nothing */
+    }
+    if (version === d.version) return null; // it worked: settled() cleans up once this version has run for a while
+    const why = read(REASON);
+    forget();
+    if (!newer(version, d.version)) return null;
+    d.log(`update to ${version} did not happen: ${why || "no reason given"}`);
+    return { version, error: why === "place" || why === "start" ? why : "install" };
+  }
+  function forget() {
+    for (const f of [PENDING, REASON]) fs.rmSync(path.join(d.cacheDir, f), { force: true });
+  }
+  /** This version runs well (called a few seconds after the start): the file it came from is not needed any more. */
+  function settled() {
+    try {
+      const mine = assetName(d.version, d.platform, d.arch);
+      forget();
+      if (mine) fs.rmSync(path.join(d.cacheDir, mine), { force: true });
+    } catch (e) {
+      d.log(`update: could not clean up: ${short(e)}`);
+    }
+  }
 
   async function ask() {
     if (!(await d.enabled())) return;
@@ -191,14 +260,21 @@ function createUpdater(d) {
     if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
     const found = pickRelease(await r.json(), { current: d.version, platform: d.platform, arch: d.arch });
     if (phase !== "none" && phase !== "available" && phase !== "failed") return; // a click came in between
+    if (earlier) {
+      const same = !!found && found.version === earlier.version;
+      const why = earlier.error;
+      offer = found;
+      earlier = null;
+      return set(same ? "failed" : found ? "available" : "none", { error: same ? why : "" });
+    }
     if ((found && found.version) === (offer && offer.version) && phase !== "none") return;
     offer = found;
     set(found ? "available" : "none");
   }
   /** Looks for a newer version. Never throws and never bothers the user: no network simply means no button. */
-  function check() {
+  function check(every = RECHECK_MS) {
     if (checking) return checking;
-    if (d.busy() || now() - lastCheck < RECHECK_MS || phase === "downloading" || phase === "ready" || phase === "installing") return Promise.resolve();
+    if (d.busy() || now() - lastCheck < every || phase === "downloading" || phase === "ready" || phase === "installing") return Promise.resolve();
     checking = ask()
       .catch((e) => d.log(`update check: ${short(e)}`))
       .finally(() => {
@@ -207,31 +283,84 @@ function createUpdater(d) {
     return checking;
   }
 
-  /** Downloads into a new private folder. The hash is taken from the bytes as they are written. */
-  async function download(offer, dir) {
-    const r = await d.fetch(offer.url, { credentials: "omit", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) }).catch((e) => {
+  /** The background work: look for a new version, then fetch it. Never throws, and never bothers the user before the file is there. */
+  async function tick(every = RECHECK_MS) {
+    await check(every);
+    if (!offer || phase !== "available" || fetched === offer.version || getting || !canInstall() || d.busy() || now() < retryAt) return;
+    try {
+      if (!(await d.enabled())) return;
+      await obtain(offer);
+      d.onChange();
+    } catch (e) {
+      if (!(e instanceof Refused && e.code === "busy")) retryAt = now() + RETRY_MS;
+      d.log(`update: background download stopped: ${short(e)}`);
+    }
+  }
+  /** The checked file of an offer: the one already in the cache folder, else a download. One at a time. */
+  async function obtain(/** @type {NonNullable<typeof offer>} */ o) {
+    while (getting && getting.version !== o.version) await getting.done.catch(() => {});
+    if (!getting) {
+      const mine = { version: o.version, done: (async () => ((await kept(o)) ? path.join(d.cacheDir, o.name) : download(o)))() };
+      getting = mine;
+      mine.done
+        .then(() => (fetched = o.version))
+        .catch(() => {})
+        .finally(() => {
+          if (getting === mine) getting = null;
+        });
+    }
+    return getting.done;
+  }
+  /** Is the file of this offer here from before, with the right hash? */
+  async function kept(o) {
+    const file = path.join(d.cacheDir, o.name);
+    try {
+      if (fs.statSync(file).size !== o.size) return false;
+      const hash = createHash("sha256");
+      for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+      return hash.digest("hex") === o.sha256;
+    } catch {
+      return false;
+    }
+  }
+  /** Downloads into the cache folder, which then holds only this file. The hash is taken from the bytes as they are written. */
+  async function download(o) {
+    fs.mkdirSync(d.cacheDir, { recursive: true, mode: 0o700 });
+    for (const f of fs.readdirSync(d.cacheDir).filter((x) => /^Wingman-.*\.(dmg|exe)(\.part)?$/.test(x))) fs.rmSync(path.join(d.cacheDir, f), { force: true });
+    const stop = new AbortController();
+    const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]);
+    const r = await d.fetch(o.url, { credentials: "omit", signal }).catch((e) => {
       throw new Refused("download", short(e));
     });
     if (!r.ok || !r.body) throw new Refused("download", `GitHub answered ${r.status}`);
-    const file = path.join(dir, offer.name);
-    const out = await fs.promises.open(file, "wx", 0o600);
+    const file = path.join(d.cacheDir, o.name);
+    const part = `${file}.part`;
+    const out = await fs.promises.open(part, "wx", 0o600);
     const hash = createHash("sha256");
     let got = 0;
+    let whole = false;
     try {
       for await (const chunk of r.body) {
+        if (!clicked && d.busy()) throw new Refused("busy", "a call started");
         got += chunk.length;
-        if (got > offer.size) throw new Refused("verify", "the file is larger than the release says");
+        if (got > o.size) throw new Refused("verify", "the file is larger than the release says");
         hash.update(chunk);
         await out.writeFile(chunk);
-        const p = Math.floor((100 * got) / offer.size);
-        if (p !== percent) set("downloading", { percent: p });
+        const p = Math.floor((100 * got) / o.size);
+        if (p === percent) continue;
+        percent = p;
+        if (clicked) set("downloading", { percent: p });
       }
+      if (got !== o.size || hash.digest("hex") !== o.sha256) throw new Refused("verify", "the file is not the one the release lists");
+      whole = true;
     } catch (e) {
+      stop.abort();
       throw e instanceof Refused ? e : new Refused("download", short(e));
     } finally {
       await out.close();
+      if (!whole) fs.rmSync(part, { force: true });
     }
-    if (got !== offer.size || hash.digest("hex") !== offer.sha256) throw new Refused("verify", "the file is not the one the release lists");
+    fs.renameSync(part, file);
     return file;
   }
 
@@ -271,9 +400,16 @@ function createUpdater(d) {
     if (d.busy()) return set("ready"); // a call began during the download: the button installs it afterwards
     set("installing");
     const opts = { detached: true, stdio: "ignore" };
+    try {
+      // The next start reads it: the same old version then means that the install did not work.
+      forget();
+      fs.writeFileSync(path.join(d.cacheDir, PENDING), JSON.stringify({ version: offer ? offer.version : "" }), { mode: 0o600 });
+    } catch (e) {
+      d.log(`update: could not note the install: ${short(e)}`);
+    }
     const child =
       d.platform === "darwin"
-        ? d.spawn("/bin/sh", ["-c", SWAP, "wingman-update", String(d.pid), prepared.app, bundle, `${prepared.app}.old`], opts)
+        ? d.spawn("/bin/sh", ["-c", SWAP, "wingman-update", String(d.pid), prepared.app, bundle, `${prepared.app}.old`, path.join(d.cacheDir, REASON)], opts)
         : d.spawn(prepared.file, ["--updated", "/S", "--force-run"], opts); // the installer closes what is left of the app, installs silently and starts it
     // An error (the file is blocked, say) arrives as an event; the app must still be here to say so.
     child.once("error", (e) => fail(new Refused("install", short(e))));
@@ -287,35 +423,50 @@ function createUpdater(d) {
   function fail(e) {
     d.log(`update to ${offer ? offer.version : "?"} failed: ${short(e)}`);
     prepared = null;
+    try {
+      forget();
+    } catch {
+      /* read again, and forgotten, at the next start */
+    }
     set("failed", { error: e instanceof Refused ? e.code : "install", detail: e instanceof Refused ? e.detail : "" });
   }
 
   /** The click. Resolves when the restart has begun, when the release page was opened, or when it failed (see state().error). */
   async function install() {
+    if (d.busy() || clicked) return;
+    if (!offer && earlier) {
+      // An install from an earlier run failed, and GitHub was not asked yet.
+      await ask().catch((e) => d.log(`update check: ${short(e)}`));
+      if (!offer && earlier) return set("failed", { error: "download" });
+    }
     if (!offer || phase === "downloading" || phase === "installing" || phase === "none") return;
-    if (d.busy()) return;
     if (!canInstall()) return void d.openPage(offer.page);
     if (phase === "ready" && prepared) return restart(prepared);
-    set("downloading", { percent: 0 });
+    const o = offer;
+    clicked = true;
     let dir = "";
     try {
-      dir = fs.mkdtempSync(path.join(d.tmpDir, "wingman-update-"));
-      const file = await download(offer, dir);
+      set(fetched === o.version ? "installing" : "downloading", { percent: getting ? percent : 0 });
+      const file = await obtain(o);
       set("installing");
-      prepared = d.platform === "darwin" ? { app: await unpackMac(offer, file, dir) } : { file };
+      if (d.platform === "darwin") {
+        dir = fs.mkdtempSync(path.join(d.tmpDir, "wingman-update-"));
+        prepared = { app: await unpackMac(o, file, dir) };
+      } else prepared = { file };
       restart(prepared);
     } catch (e) {
+      fetched = ""; // looked at again before the next try
       fail(e);
     } finally {
-      // Windows runs the installer from this folder; the system clears it from the temp folder later.
-      if (dir && !(prepared && prepared.file)) fs.rmSync(dir, { recursive: true, force: true });
+      clicked = false;
+      if (dir) fs.rmSync(dir, { recursive: true, force: true });
     }
   }
-  return { check, install, state };
+  return { check, tick, install, state, settled };
 }
 const short = (e) =>
   String((e && e.message) || e)
     .replace(/\s+/g, " ")
     .slice(0, 300);
 
-module.exports = { createUpdater, confirmStart, pickRelease, newer, assetName, macBundle, SWAP, API, RECHECK_MS };
+module.exports = { createUpdater, confirmStart, pickRelease, newer, assetName, macBundle, SWAP, API, RECHECK_MS, TICK_MS, TIMER_CHECK_MS, RETRY_MS };

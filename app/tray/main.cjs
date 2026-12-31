@@ -34,7 +34,7 @@ const { createControlServer } = require("./control-socket.cjs");
 const { createPlanStore } = require("./plans.cjs");
 const { createCaptureHost } = require("./capture-host.cjs");
 const { createCaptureBridge } = require("./capture-bridge.cjs");
-const { createUpdater, confirmStart } = require("./updates.cjs");
+const { createUpdater, confirmStart, TICK_MS, TIMER_CHECK_MS } = require("./updates.cjs");
 const upgrade = require("./upgrade.cjs");
 const { closeUnfinished } = require("./unfinished-calls.cjs");
 const { createKeepAwake } = require("./awake.cjs");
@@ -105,7 +105,7 @@ const logLine = (s) => ctl && ctl.logLine(s);
 const state = () => ctl.getState();
 
 function openWindow(o) {
-  updates && void updates.check(); // at most once an hour
+  updates && void updates.tick(); // asks GitHub at most once an hour
   return host && host.open(o);
 }
 /** Controller state changed: redraw the menu bar and push the new state to the window. */
@@ -481,6 +481,7 @@ function start() {
       execPath: process.execPath,
       pid: process.pid,
       tmpDir: app.getPath("temp"),
+      cacheDir: userPaths.updatesDir(), // a cache folder of the system: a download waits here for the click, also over a restart
       fetch: (url, o) => net.fetch(url, o), // Electron's own: it follows the system's proxy settings
       fs,
       execFile: require("node:util").promisify(execFile),
@@ -514,6 +515,7 @@ function start() {
     controller: ctl,
     plans,
     sound: DRY ? undefined : upgrade.soundCheck({ dataDir: userPaths.dataDir(), version: app.getVersion(), platform: process.platform }),
+    news: DRY ? undefined : upgrade.whatsNew({ dataDir: userPaths.dataDir(), version: app.getVersion(), news: require("./whats-new.cjs") }),
   });
   ctl.refreshPlans();
   ctl.adopt(); // before the keys and the menu: Hide all must know about a call that an app before this one left running
@@ -557,10 +559,18 @@ function start() {
       refresh();
     }, 1000);
   }
-  if (updates && !BOOT) void updates.check();
+  if (updates && !BOOT) {
+    void updates.tick();
+    // Wingman can stay open for days.
+    setInterval(() => void updates.tick(TIMER_CHECK_MS), TICK_MS).unref();
+  }
   if (WANT_WINDOW) host.open({ view: "home" });
   // Last: everything above ran. After a few seconds of running, an update that replaced this app may delete the old copy.
-  if (!DRY) setTimeout(() => confirmStart({ platform: process.platform, execPath: process.execPath, fs, log: logLine }), 5000);
+  if (!DRY)
+    setTimeout(() => {
+      confirmStart({ platform: process.platform, execPath: process.execPath, fs, log: logLine });
+      if (updates) updates.settled();
+    }, 5000);
   if (!DRY)
     setTimeout(() => {
       const cut = closeUnfinished(CALLS_DIR, state().callId);
