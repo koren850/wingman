@@ -1468,6 +1468,7 @@ Date: 2026-12-26
 - An unsure ANS or REPLY to a direct question takes the main place and is marked **Not sure**. It stays a chip when a card for the same question is already up, and when its VALUE is 1.
 - A REPLY to a direct question is an answer card.
 - The guard lets a day or period pass when the question named it and that part of the line commits to nothing: the speaker does not know, asks back for a detail, or tells about the past in the running period. Prices, promises and numbers are checked as before.
+- A line may also deny the figure or day the question just gave ("3 hours, not 5"). The denied end is not looked for in the notes; what the line itself claims (the 3 hours) still must be there.
 - The evaluation counts guard breaches as the app checks them: lines to say, against the notes and the user's own words.
 
 **Why.** Somebody waits for the user to answer. A marked guess can be read and refused; a chip is not opened in time.

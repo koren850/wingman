@@ -52,3 +52,22 @@ test("the evaluation counts a line to say with a figure the notes do not have, a
   assert.equal(run("The renewal is $1,900 per year."), 1);
   assert.equal(run("Confirm Friday with them.", "PROMPT"), 0);
 });
+
+test("a line that corrects the other side passes when the notes back its own figure or day", () => {
+  const notes = "3 support hours per month. Release is planned for Tuesday. Budget: $18,000. 3 שעות תמיכה בחודש. ההשקה ביום שלישי.";
+  const g = (say: string, asked: string) => guardGrounded(say, notes, asked).ok;
+  assert.ok(g("The plan has 3 support hours per month, not 5.", "The plan has five support hours, right?"));
+  assert.ok(g("The release is Tuesday, not Monday.", "The release is Monday, right?"));
+  assert.ok(g("The budget is $18,000, not $25,000.", "I have the budget as $25,000"));
+  assert.ok(g("בחבילה יש 3 שעות תמיכה בחודש, לא 5.", "בחבילה יש חמש שעות תמיכה, נכון?"));
+  assert.ok(g("ההשקה ביום שלישי, לא ביום שני.", "ההשקה ביום שני, נכון?"));
+  assert.ok(!g("The plan has 4 support hours per month, not 5.", "5 hours, right?"), "its own figure is wrong");
+  assert.ok(!g("The release is Friday, not Monday.", "The release is Monday, right?"));
+  assert.ok(!g("The release is Monday, not Tuesday.", "Is it Monday?"));
+  assert.ok(!g("The budget is $15,000, not $25,000.", "I have $25,000"));
+  assert.ok(!g("The budget is $18,000, not $20,000.", "I have $25,000"), "nobody said $20,000");
+});
+
+test("Hebrew 'this year' is no date for the guard: the line is checked as before", () => {
+  assert.ok(guardGrounded("הזמינות השנה הייתה 99.95.", "", "איזו זמינות הייתה לנו השנה?").ok);
+});

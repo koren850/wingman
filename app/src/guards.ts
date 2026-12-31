@@ -13,7 +13,7 @@
 //   SALARY / SALARY_FIGURE / CLAIMABLE   practice-mode only: no salary figure ("25k", "שלושים אלף") and no tool the user's own profile does not name
 
 import { escapeRe } from "./text-util.ts";
-import { contradicted, isPast, samePromise, sameSubject, statesDay, unbacked } from "./grounding.ts";
+import { contradicted, digitWords, isPast, samePromise, sameSubject, statesDay, unbacked } from "./grounding.ts";
 import { denied } from "./coverage.ts";
 import { LANGUAGES, ISO_CODES, CURRENCY_NAMES, PERCENT_NAMES, SCALES, SHARED_PRICE, SHARED_DATE, CLAIMABLE } from "./lang/index.ts";
 
@@ -244,18 +244,46 @@ export function withoutAskedTimes(text: string, asked: string): string {
     const past = !idle && isPast(s);
     if (!idle && !past) return part;
     const list = idle ? DATE : LANGUAGES.map((l) => l.guards.period);
-    return list.reduce((t, r) => t.replace(new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"), (hit) => (holds(heard, squash(hit)) ? " " : hit)), part);
+    return list.reduce(
+      (t, r) =>
+        t.replace(new RegExp(r.source, r.flags.replace(/[gy]/g, "") + "g"), (hit) =>
+          // only what the guard reads as a date: Hebrew "this year" is none, and the line is then checked as before
+          holds(heard, squash(hit)) && DATE.some((d) => d.test(hit)) ? " " : hit,
+        ),
+      part,
+    );
   });
 }
+/**
+ * "3 hours, not 5" without its denied end, when the question gave that figure or day. To deny what the other side just said claims nothing; what is left (the 3 hours) is
+ * checked as always. Only a bare figure or day at the end of a sentence, after a comma, and only when the rest still gives a figure or a day of its own.
+ */
+export function withoutDenied(text: string, asked: string): string {
+  if (!asked) return text;
+  const heard = squash(digitWords(asked));
+  return text.replace(DENIED, (all, thing: string, at: number) => {
+    const sq = squash(digitWords(thing));
+    const before = digitWords(
+      text
+        .slice(0, at)
+        .split(/[.!?]\s/)
+        .at(-1)!,
+    );
+    const bare = !sq.replace(/[\p{Nd}.,\s\p{Sc}%"״]+/gu, "") || DATE.some((r) => r.exec(thing)?.[0].trim() === thing.trim());
+    return bare && holds(heard, sq) && (/\p{Nd}/u.test(before) || DATE.some((r) => r.test(before))) ? "" : all;
+  });
+}
+const DENIED = /,\s*(?:not|לא)\s+([^.,;:!?]*(?:\p{Nd}[.,]\p{Nd}+)*[^.,;:!?]*)(?=[.!?]|$)/gu;
 /** Like `guard`, but a hit passes when the user's own text holds the matched text. A hit with digits: the same text, or (with a currency or percent sign) every figure of it with its sign. A hit with words only: two words or more, or a part of a hit that passed (so "tomorrow" alone never passes). Every number in `text` must also be in `own`. A near miss ($45 for a note with $49) still fails. */
 export function guardGrounded(said: string, mine: string, asked = ""): GuardResult {
   const read = (s: string) => rangeSigns(inFull(signed(ungroup(s))));
   const own = read(mine);
-  const timeless = withoutAskedTimes(said, asked);
+  const line = withoutDenied(said, asked);
+  const timeless = withoutAskedTimes(line, asked);
   const text = withSign(read(timeless), own, read(asked));
   const first = guard(text);
   // The day that was taken out no longer stops the line, so its figures are looked at here: "Uptime this year was 98.5 percent" for a note with 99.95
-  if (timeless !== said && unsupportedNumbers(text, own).length) return { ok: false, rule: "number" };
+  if (timeless !== line && unsupportedNumbers(text, own).length) return { ok: false, rule: "number" };
   // "Yes, we can do 20%" to a question about a price or a discount: the line itself has no price word
   if (first.ok && PERCENT.test(percentSigns(text)) && PRICE.some((r) => r.test(asked)) && unbacked(percentSigns(text), percentSigns(own), asked))
     return { ok: false, rule: "price" };
