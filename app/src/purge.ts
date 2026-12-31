@@ -1,4 +1,4 @@
-// pnpm purge <callId|--older-than N|--all>: delete saved call folders (audio is never saved, but transcripts are).
+// pnpm purge <callId|--older-than N|--all>: delete saved call folders (transcripts, cards, and the sound if it was saved).
 // Top-level script: it runs on import. Exit code 2 on a bad id or usage.
 import { readdirSync, rmSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";

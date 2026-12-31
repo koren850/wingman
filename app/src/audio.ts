@@ -2,7 +2,7 @@
 //  - system: AudioTee (Core Audio tap, macOS 14.2+) -> "them"; or audio.system.source=device: an avfoundation input (e.g. BlackHole) through ffmpeg, same class as the mic
 //  - mic:    ffmpeg avfoundation -> "me"
 //  - file:   a stereo wav (L = me, R = them) paced in real time, for replay and tests ("pcm-me" / "pcm-them")
-// Audio is never written to disk by the engine; only transcripts are saved. Child processes get childEnv() (no API keys).
+// These sources write nothing to disk. The sound of a call is saved by recorder.ts, unless the user turned that off. Child processes get childEnv() (no API keys).
 import { spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { performance } from "node:perf_hooks";

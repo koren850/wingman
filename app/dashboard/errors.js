@@ -49,6 +49,8 @@
     { code: "call-start", match: /did not work right now|could not start|could not be started/i, action: "check" },
     { code: "call-problem", match: /ended with a problem|crash/i, action: "calls" },
     { code: "preview", match: /\bpreview\b/i, action: "dismiss" },
+    { code: "old-calls", match: /saved call\(s\) older than/i, action: "calls" },
+    { code: "spend-limit", match: /hourly AI cap|month-to-date .*reached|budget\.max/i, action: "settings" },
     { code: "generic", match: null, action: "check" },
   ];
   const BY_CODE = new Map(TABLE.map((e) => [e.code, e]));
@@ -77,7 +79,9 @@
     "stt-down": "retry-check",
     "llm-down": "retry-check",
     offline: "retry-check",
-    "one-screen": "allow",
+    "one-screen": "screen", // asks where the answers should show
+    "old-calls": "calls",
+    "spend-limit": "settings",
     "off-itself": "retry-check",
     "call-start": "retry-check",
     generic: "retry-check",

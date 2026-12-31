@@ -52,7 +52,7 @@ function home(extra: Record<string, any> = {}) {
   };
   const state: any = { view: "home", calls: [], call: { running: false, phase: "idle", doctor: { ok: true, warnings: [], failing: [], at: 1 } }, gen: 0 };
   const el = () => ({ textContent: "", append() {}, focus() {}, querySelector: () => null });
-  const d = loadDash(["home.js"], {
+  const d = loadDash(extra.files ?? ["home.js"], {
     api,
     state,
     keysMissing: () => [],
@@ -76,6 +76,32 @@ test("the Start flow runs once for a double click and the buttons stay off until
   d.run("startFlow({ noAi: false })");
   await tick();
   assert.equal(calls.start, 2, "a later start works");
+});
+
+test("save the sound: a start waits for a change of the switch, and a failed save goes back, says so and does not start", async () => {
+  const saves: { v: boolean; d: ReturnType<typeof deferred> }[] = [];
+  const failed: string[] = [];
+  const { d, calls } = home({
+    api: { setSetting: (_k: string, v: boolean) => (saves.push({ v, d: deferred() }), saves.at(-1)!.d.promise) },
+    globals: { fail: (m: string) => failed.push(m) },
+    files: ["home.js", "audio.js"],
+  });
+  assert.equal(d.run('recordChoice("x")'), null, "no switch before the settings are read");
+  d.run('recordRead([{ key: "audio.record.enabled", value: true }])');
+  assert.equal(d.run("REC.on"), true);
+  d.run("recordChoose(false)");
+  d.run("recordChoose(true)"); // a second click while the first is saved does nothing
+  d.run("startFlow({ noAi: false })");
+  await tick();
+  assert.deepEqual([saves.map((s) => s.v), calls.start], [[false], 0]);
+  saves[0].d.resolve({ ok: true });
+  for (let i = 0; i < 5; i++) await tick();
+  assert.deepEqual([d.run("REC.on"), calls.start, failed], [false, 1, []]);
+  d.run("recordChoose(true)");
+  d.run("startFlow({ noAi: false })");
+  saves[1].d.resolve({ ok: false });
+  for (let i = 0; i < 5; i++) await tick();
+  assert.deepEqual([d.run("REC.on"), calls.start, failed], [false, 1, ["rec.choice.failed"]]);
 });
 
 test("a refused Start names the real reason, not a word from the meeting title (#12)", async () => {
@@ -421,4 +447,106 @@ test("the first call state from boot does not replace a newer pushed one (D-9)",
   first.resolve({ running: false, phase: "idle", at: 1 });
   await tick();
   assert.equal(state.call.phase, "live");
+});
+
+/** The editor with a stand-in for the form on screen: `form` holds its fields and the editor it was drawn for. */
+function formPage(api: Record<string, any>) {
+  const { ed } = editorPage(homeApi(api));
+  const form: any = { on: false, tag: "", v: {} as Record<string, string> };
+  const IDS: Record<string, string> = ed.run("FORM_IDS");
+  const field = (id: string) => Object.keys(IDS).find((k) => IDS[k] === id);
+  ed.g.$ = (id: string) => {
+    if (!form.on) return null;
+    if (id === "plan-form") return { getAttribute: () => form.tag, setAttribute: (_: string, t: string) => (form.tag = t) };
+    const k = field(id);
+    return k ? { value: form.v[k] || "", focus() {}, scrollIntoView() {} } : null;
+  };
+  /** What a redraw does: a form for the open editor, with the draft in it. */
+  const draw = () => {
+    form.on = true;
+    form.tag = ed.run("editorTag()");
+    form.v = { ...(ed.run("H.draft") || {}) };
+  };
+  return { ed, form, draw };
+}
+
+test("a form that is still on screen is never read into another meeting", async () => {
+  const { ed, form, draw } = formPage({});
+  ed.run('openEditor("")');
+  await tick();
+  draw(); // the empty "Add a meeting" form
+  ed.run('openEditor("A")');
+  await tick();
+  ed.run("captureDraft()"); // the redraw starts with the old form on screen
+  assert.equal(ed.run("H.editId"), "A");
+  assert.equal(ed.run("H.draft.title"), "Plan A", "not the empty fields of the old form");
+  draw();
+  form.v.title = "Plan A, new name";
+  ed.run("captureDraft()");
+  assert.equal(ed.run("H.draft.title"), "Plan A, new name", "its own form is read");
+});
+
+test("unsaved text: another meeting does not open over it, a visit to another page brings it back, and saving ends it", async () => {
+  const saved: any[] = [];
+  const { ed, form, draw } = formPage({
+    savePlan: async (p: any) => (saved.push(p), { ok: true, plan: { id: "A" } }),
+    plansList: async () => [planOf("A"), planOf("B")],
+  });
+  ed.run('openEditor("A")');
+  await tick();
+  draw();
+  ed.run("H.base = readForm()");
+  ed.run("noteUnsaved()");
+  assert.equal(ed.run("H.unsaved"), null, "nothing typed yet");
+  form.v.context = "typed notes";
+  ed.run("noteUnsaved()");
+  assert.equal(ed.run("H.unsaved.draft.context"), "typed notes");
+  let asked = 0;
+  ed.g.askUnsaved = () => asked++;
+  ed.run('openEditor("B")');
+  await tick();
+  assert.equal(asked, 1, "the person is asked");
+  assert.equal(ed.run("H.editId"), "A");
+  // Home was left and is drawn again
+  form.on = false;
+  ed.run("H.editing = false; H.editId = ''; H.draft = null");
+  assert.equal(await ed.run("restoreUnsaved()"), true);
+  assert.equal(ed.run("H.editId"), "A");
+  assert.equal(ed.run("H.draft.context"), "typed notes");
+  draw();
+  await ed.run("saveFromForm(false)");
+  assert.equal(saved[0].context, "typed notes");
+  assert.equal(ed.run("H.unsaved"), null);
+});
+
+test("one screen: the first real call asks where the answers go; the answer is saved and not asked again", async () => {
+  const store = new Map<string, string>();
+  const localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  };
+  const run = async (status: any, answer: string, set: any = { ok: true }) => {
+    const wrote: boolean[] = [];
+    let asked = 0;
+    const { d, calls } = home({
+      api: { setupStatus: async () => status, setupSetOneScreen: async (on: boolean) => (wrote.push(on), set) },
+      globals: { localStorage, oneScreenSheet: async () => (asked++, answer) },
+    });
+    d.run("startFlow({ noAi: false })");
+    for (let i = 0; i < 5; i++) await tick();
+    return { asked, wrote, started: calls.start, status: d.run("H.start.status") };
+  };
+  const one = { ok: true, displays: 1, allowPrimary: false };
+  assert.deepEqual(await run({ ...one, displays: 2 }, "show"), { asked: 0, wrote: [], started: 1, status: "idle" }, "two screens: no question");
+  assert.deepEqual(await run({ ...one, allowPrimary: true }, "show"), { asked: 0, wrote: [], started: 1, status: "idle" }, "already allowed");
+  assert.deepEqual(await run(one, "cancel"), { asked: 1, wrote: [], started: 0, status: "idle" }, "closed: no call");
+  assert.deepEqual(
+    await run(one, "show", { ok: false, error: "x" }),
+    { asked: 1, wrote: [true], started: 0, status: "idle" },
+    "not saved: no call without answers",
+  );
+  assert.deepEqual(await run(one, "show"), { asked: 1, wrote: [true], started: 1, status: "idle" });
+  assert.deepEqual(await run(one, "hide"), { asked: 1, wrote: [false], started: 1, status: "idle" });
+  assert.deepEqual(await run(one, "show"), { asked: 0, wrote: [], started: 1, status: "idle" }, "the no is remembered");
 });

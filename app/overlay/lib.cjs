@@ -16,8 +16,9 @@ function callPhase(raw) {
   }
   if (!j || typeof j !== "object") return null;
   const liveAt = Number(j.liveAt) > 0 ? Number(j.liveAt) : 0;
+  const rec = j.recording === true ? { recording: true } : {}; // the sound of the call is being saved
   if (j.endedAt) return { phase: "ended", liveAt };
-  if (PHASES.includes(j.phase)) return { phase: j.phase, liveAt };
+  if (PHASES.includes(j.phase)) return { phase: j.phase, liveAt, ...rec };
   return { phase: null, liveAt };
 }
 

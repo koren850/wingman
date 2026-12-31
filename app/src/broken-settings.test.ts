@@ -47,6 +47,23 @@ test("the readiness check names the key", (t) => {
   assert.match(first?.text ?? "", /tips\.removedKey/, r.stdout);
 });
 
+test("in the app the readiness check gives no warning about files and settings that only a developer can change", () => {
+  const home = mkdtempSync(join(tmpdir(), "wm-doctor-"));
+  const run = (app: string) =>
+    lib.doctorSummary(
+      spawnSync(process.execPath, ["--import", "tsx", join(ROOT, "src", "doctor.ts"), "--offline"], {
+        cwd: ROOT,
+        env: { ...process.env, HOME: home, USERPROFILE: home, WINGMAN_APP: app, WINGMAN_PROFILE_FILE: join(home, "none.yaml"), NO_COLOR: "1" },
+        encoding: "utf8",
+        timeout: 60_000,
+      }).stdout,
+    );
+  const technical = /keyterm|house-style|topics\.txt|wingman profile|cache|budget\.prices|overlay\.allowPrimary|count (screens|displays)/i;
+  const lines = (s: any) => s.warnings.map((w: any) => w.text + " " + w.fix).filter((x: string) => technical.test(x));
+  assert.deepEqual(lines(run("1")), []);
+  assert.ok(lines(run("")).length > 0, "a terminal still gets them");
+});
+
 test("the update check runs with a broken file, unless the file switches it off", (t) => {
   const failed = (userFile: string) => ({ ok: false, userFile });
   assert.equal(lib.updatesAllowed(failed(broken(t).file)), true);

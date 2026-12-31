@@ -4,6 +4,52 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.0.6 - 2026-12-31
+
+Easier for people who are not technical, the sound of your calls, and answers that use your whole notes. The way Wingman decides on answers changed a lot since 0.0.5. That was checked with scripted and recorded meetings, not yet in a real call or with the real AI in the app. Check a price, a date or a limit before you say it.
+
+### Added
+
+- **The sound of a call is saved**, on your computer only, so you can listen again and jump to any line. It is on by default and is deleted after 30 days, unless you press Keep. Turn it off in Settings or for one call if you only want the transcript. Tell the people on the call. Practice calls save no sound.
+- **Correct transcript** on a finished call sends its saved sound to Deepgram once more, as one whole recording. It costs money and runs only when you press it; the price is next to the button. The original stays, and you can switch between the two. It is new and has not been tried with the real service yet.
+- **Save a call as a file:** the transcript as a chat, and the meeting summary on one page. Both open in any browser. You can leave your own notes out of the summary.
+- **More kinds of meeting:** project, presentation, one-to-one and hiring. You choose the kind in the meeting form, and the summary has headings that fit it. Private, hiring and practice calls get no follow-up email.
+- **"From your notes: ..."** on a card shows your own line behind the answer.
+
+### Fixed
+
+- **A saved meeting is no longer overwritten.** With the empty meeting form open, a click on another meeting's pencil showed blank fields, and Save then replaced that meeting. Now each meeting keeps its own text.
+- **Typed text is not lost.** Escape, or opening another meeting, asks first: save it, or not. A visit to Settings or a change of language brings the text back.
+- **The kind of meeting is saved** when you choose it in the meeting form, and choosing it after Prepare no longer throws the prepared notes away.
+- **One screen:** before your first real call Wingman asks if the answers should show on it. Before, the call ran with no answers in sight. You can change it in Settings, Screens.
+- **The readiness check speaks plainly**, in English and Hebrew. Notes that only a developer can use are gone from the app, and each line has a button that does something about it.
+- **"More" in the answer window** shows what is behind it. Before, the answers vanished and nothing opened. The same button now hides it again.
+- **Quiet mode** also takes away the cards that are already on screen. They come back when you turn it off.
+- **An old answer steps back.** When the other side asks something new, the answer on screen turns small and says "For the earlier question", until a new one comes.
+- **A new language shows at once**, without a restart.
+- **A call that cannot start has a Stop button**, and says in plain words that there is no internet. A call that was cut off says so in plain words too.
+- **Your whole notes reach the AI.** Attached files of up to about 12,000 tokens (in English roughly 9,000 words) go whole into every answer. Before, it often got one piece of a file, and notes that you typed during the call could be lost.
+- **Your own notes stay as you wrote them.** The call memory could change one of them after the other side said something else.
+- **Right answers are no longer held back** for harmless words such as "this year", or because a note says "expected" or "about".
+- The practice call in Hebrew shows its answer cards.
+- The Summary tab no longer shows the word "null" for a call without a summary.
+
+### Changed
+
+- **Fewer empty cards.** The AI has new instructions: no "I will check and come back", no repeats, and nothing for a question to somebody else. A card closes when you have said it.
+- **An unsure answer to a direct question** takes the main place, marked **Not sure**, instead of waiting as a small chip.
+- **Shorter waits.** A question with a remark behind it, a question without a question mark, and a second try after a blocked answer start sooner.
+- **No reminders in the middle of a call** about promises and open questions. They are under Context, in the summary and in the follow-up draft.
+- **One setup.** The first window is the only place that asks for keys and permissions. Settings, Setup guide opens it again.
+
+### Removed
+
+- The speech services Soniox and Gladia, and the AI from OpenAI, Google, Mistral and Groq. Wingman uses Deepgram and Anthropic. A settings file that names another one still loads, and the default counts.
+- The fact cards and the "Confirm client" box, which needed a list (`entities.json`) that Wingman never made. Your own file is left alone, but no longer read.
+- 48 fine-tuning settings that only the settings file could reach. Old files still load; these values are ignored.
+
+If you go back to 0.0.5, first turn on the saving of sound in Settings: 0.0.5 does not know this setting and stops at it.
+
 ## 0.0.5 - 2026-12-24
 
 Two fixes in the answer window, both seen in the first day of use. How Wingman finds and checks its answers did not change.
@@ -173,7 +219,7 @@ Highlights: a live agent for meetings that builds context as the call goes and s
 - **Command line and installer.** The `wingman` command drives the running app over an owner-only local socket. `install.sh` has check, dry run, update and uninstall modes and never uses sudo. `pnpm dist` builds an unsigned, self-contained `Wingman.app` and `.dmg` on a Mac, and an unsigned per-user `Wingman-Setup-<version>-x64.exe` on Windows (keys kept with Windows data protection, `Wingman --wingman-smoke` install check). The release workflow builds and attaches both on a `v*` tag. If a release has no file for your system, build from source.
 - **Evaluation tools.** `pnpm eval` with a quality baseline and ship thresholds (`pnpm eval:ship`, which fails today on purpose until a recorded run exists); 32 invented dev meetings and three held-out splits; a memory eval of 24 invented calls; a 120-case judgement set; cassette recording and replay (`pnpm morning`, `pnpm replay`); and a bad-model control that must fail the gate. See [docs/RECORDING-EVALS.md](docs/RECORDING-EVALS.md).
 - **Tests and CI.** About 2,000 unit and end-to-end tests on a virtual clock with fake models and streams, snapshot checks for the windows in English and Hebrew, and a CI workflow. Windows CI runs the type check, the unit tests and a packaging check (build, install, start, uninstall); Linux and macOS also run end-to-end tests and `pnpm eval`.
-- **Documentation.** Step-by-step install for macOS and Windows (including the unsigned-app steps), the two-key setup with costs, languages and how to add one, the call memory design, troubleshooting, architecture, 100 architecture decision records, privacy and security guide, user guide, getting started, development guide, troubleshooting, pack format, examples and the roadmap.
+- **Documentation.** Step-by-step install for macOS and Windows (including the unsigned-app steps), the two-key setup with costs, languages and how to add one, the call memory design, troubleshooting, architecture, 102 architecture decision records, privacy and security guide, user guide, getting started, development guide, troubleshooting, pack format, examples and the roadmap.
 
 ### Changed in the last round before release
 

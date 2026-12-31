@@ -57,7 +57,7 @@ const shown = (n: Node): string[] =>
         ...n.childNodes.flatMap(shown),
       ];
 /** English words that stay as they are in Hebrew. */
-const english = (n: Node) => shown(n).filter((s) => /[A-Za-z]{2}/.test(s.replace(/\b(AI|Wingman|p50|p95)\b/g, "")));
+const english = (n: Node) => shown(n).filter((s) => /[A-Za-z]{2}/.test(s.replace(/\b(AI|Wingman|p50|p95|opus|VLC)\b/g, "")));
 
 const detail = () => ({
   meta: { startedAt: "2026-05-01T10:00:00Z" },
@@ -65,10 +65,11 @@ const detail = () => ({
   tags: {},
   cards: [{ id: "c1", t: 2000, badge: "bank", say: "אנחנו מגבים בלילה", question: "מתי הגיבוי?", turnId: "t1", dim: true, hidden: true }],
   transcript: [
-    { t: 1000, ch: "them", text: "מתי הגיבוי?", spk: 2 },
+    { t: 1000, ch: "them", text: "מתי הגיבוי?", spk: 2, audioAt: 1 },
     { t: 3000, ch: "me", text: "בלילה" },
   ],
   latency: [{ t: 1000, turnId: "t1", text: "מתי הגיבוי?", speechEnd: 1000, finalAt: 1500, tag: "BANK" }],
+  audio: { seconds: 60, bytes: 1000, keep: false, deleteAfter: 1_800_000_000_000 } as object | null,
   events: [{ t: 1000, type: "context.note", note: "הלקוח אושר" }],
   captures: [],
   usage: [
@@ -91,7 +92,7 @@ function page() {
   const copied: string[] = [];
   const main = node();
   i18n.setLang("he");
-  const dash = loadDash(["app.js", "after.js"], {
+  const dash = loadDash(["app.js", "after.js", "audio.js", "correct.js", "review.js"], {
     WingmanI18n: i18n,
     WingmanBidi: req(`${ROOT}/dashboard/bidi.js`),
     T: (k: string, v?: object) => i18n.t("he", k, v),
@@ -126,6 +127,7 @@ test("Hebrew call view: summary, rate, transcript, missed, speed and cost tabs s
   dash.run('state.id = "01ARZ3NDEKTSV4RRFFQ69G5FAV"; state.detail = detail; state.filter = "all"');
   for (const code of [
     "tFollowup(pane, detail)",
+    "pane.append(audioBar(detail, state.id))",
     "tTranscript(pane, detail, {})",
     "tMissed(pane, detail)",
     "pane.append(cardEl(detail.cards[0], detail, 0, 1))",
@@ -180,6 +182,8 @@ test("a call that stopped early shows what was saved; only one with nothing in i
   const saved = draw(detail());
   assert.ok(saved.includes(he["call.stoppedEarly"]), saved);
   assert.ok(!saved.includes(he["call.crashedNote"]));
-  const none = draw({ ...detail(), transcript: [], cards: [], events: [] });
+  const none = draw({ ...detail(), transcript: [], cards: [], events: [], audio: null });
   assert.ok(none.includes(he["call.crashedNote"]), none);
+  const onlySound = draw({ ...detail(), transcript: [], cards: [], events: [] });
+  assert.ok(!onlySound.includes(he["call.crashedNote"]), "a call with only its sound has something in it");
 });

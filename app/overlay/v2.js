@@ -119,6 +119,19 @@
   function shouldAnnounce(kind, lastCardAt, now) {
     return kind === "check" || !lastCardAt || now - lastCardAt >= PAUSE_MS;
   }
+  const wordsOf = (t) =>
+    new Set(
+      str(t)
+        .toLowerCase()
+        .match(/[\p{L}\p{N}]{3,}/gu) || [],
+    );
+  /** Is this question another one than the one this card answers? Few of its words are in the card's own question. */
+  function asksAnew(line, e) {
+    const a = wordsOf(line);
+    if (!a.size) return false; // "So?" asks nothing by itself
+    const own = wordsOf(e.question);
+    return [...a].filter((w) => own.has(w)).length / a.size < 0.5;
+  }
   /** What a key does to the card in focus. Returns an action name or "". Modifier keys are never ours. */
   function keyAction(ev) {
     if (!ev || ev.ctrlKey || ev.metaKey || ev.altKey) return "";
@@ -152,6 +165,7 @@
       value,
       rank: rankOf(kind, value),
       placement: placementOf(row),
+      past: false, // the other side asked something new after this card: it fades and any next card may take the seat
       picked: false, // the user made this chip the main card
       pickedAt: 0,
       at: Number(row.at) || now,
@@ -236,6 +250,7 @@
         e.opened = old.opened;
         e.picked = old.picked;
         e.pickedAt = old.pickedAt;
+        e.past = old.past;
         e.placement = old.placement; // an update never moves a card
         if (old.state === "dim") Object.assign(e, { state: "dim", reason: old.reason, dimAt: old.dimAt });
       } else {
@@ -261,6 +276,15 @@
           this.remove(o.id, "merged", now, false);
         }
       }
+    }
+    /** The other side asked a question at `at`. When it is a new one, the main answer is from an earlier one: it is marked `past`. Not a check, not a card the user
+     *  pinned or brought back, and not a card younger than HOLD_MS (it may be the answer to this very question, written while it was spoken). True when it changed. */
+    asked(line, at) {
+      const h = this.hero;
+      if (!h || h.past || h.state !== "live" || h.pinned || h.picked || h.opened || (h.kind !== "answer" && h.kind !== "prompt")) return false;
+      if (at - h.at < HOLD_MS || !asksAnew(line, h)) return false;
+      h.past = true;
+      return true;
     }
     /** Notes when the seat changed hands. */
     _seat(before, now) {
@@ -290,6 +314,10 @@
         }
       }
       if (hero.pinned && e.kind !== "check") return;
+      if (hero.past && !hero.pinned && e.at > hero.at) {
+        this.heroId = e.id;
+        return;
+      }
       if (this._yields(hero, e, this.clock) || e.rank > hero.rank || (e.rank === hero.rank && e.at >= hero.at)) this.heroId = e.id;
     }
     /** Best waiting card for the hero seat: not a fact, not dim; a pinned card first, then the newest check, then rank, then newest. */
@@ -410,6 +438,7 @@
       if (!e || e.kind === "fact") return false;
       e.opened = true; // a card the user brought back does not collapse again
       e.picked = true;
+      e.past = false;
       e.pickedAt = this.clock;
       this.heroAt = this.clock;
       e.collapsed = false;
@@ -429,6 +458,7 @@
       e.dimAt = 0;
       e.seen = false;
       e.railAt = 0;
+      e.past = false;
       e.opened = true; // the user asked for it back: it does not collapse again
       e.pickedAt = now;
       e.collapsed = false;
@@ -443,6 +473,7 @@
       const e = this.cards.get(String(id));
       if (!e) return false;
       e.pinned = !e.pinned;
+      if (e.pinned) e.past = false;
       if (e.pinned) this.pins.add(e.id);
       else this.pins.delete(e.id);
       if (e.pinned && e.state === "dim") {

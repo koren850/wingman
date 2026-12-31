@@ -20,10 +20,93 @@ function readForm() {
 }
 /** Plan edits that were typed but not saved. Kept while the page redraws, never dropped. */
 function captureDraft() {
-  if (!$("plan-form") || H.editor.status === "loading") return; // while loading, the form on screen is not this plan's
+  const f = $("plan-form");
+  // Only the form that was drawn for the open editor counts. The form of an earlier editor can still be on screen: reading it would put its text into this meeting.
+  if (!f || H.editor.status === "loading" || f.getAttribute("data-editor") !== editorTag()) return;
   H.draft = readForm();
   const more = $("ctx-more");
   if (more) H.moreOpen = more.getAttribute("aria-expanded") === "true";
+}
+
+/** Marks a form with the editor it was drawn for. A form drawn while the editor still loads belongs to nobody. */
+const editorTag = () => (H.editor.status === "loading" ? "loading" : String(H.editor.token));
+/** Puts these values in the form. The form on screen is let go first, or the redraw would read it back over them. */
+function fillForm(v) {
+  const f = $("plan-form");
+  if (f) f.setAttribute("data-editor", "");
+  H.draft = v;
+  renderSide();
+}
+
+/* ---------- typed but not saved ----------
+ * H.unsaved = { id, draft } while the form differs from what is saved (H.base), else null. It outlives the form: Home opens it again after a visit to Settings.
+ * It is dropped only by a save, by Cancel, or by "Don't save". */
+const KEEP_KEY = "wingman.unsavedMeeting";
+/** Called on every change in the form. */
+function noteUnsaved() {
+  const f = $("plan-form");
+  if (!f || !H.editing || H.editor.status === "loading" || f.getAttribute("data-editor") !== editorTag()) return;
+  const v = readForm(),
+    base = H.base || {};
+  H.unsaved = Object.keys(v).some((k) => v[k] !== (base[k] || "")) ? { id: H.editId, draft: v } : null;
+}
+/** The window is about to load again (a new language): the text waits in the session store for the next page, which takes it out at once. */
+function keepUnsavedOverReload() {
+  if (!H.unsaved) return;
+  try {
+    sessionStorage.setItem(KEEP_KEY, JSON.stringify(H.unsaved));
+  } catch {
+    /* no store: the text is lost with the page, as before */
+  }
+}
+/** Opens the meeting with the unsaved text again. Returns whether there was one. */
+async function restoreUnsaved() {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEEP_KEY) || "null");
+    sessionStorage.removeItem(KEEP_KEY);
+    if (kept && kept.draft && !H.unsaved) H.unsaved = { id: String(kept.id || ""), draft: kept.draft };
+  } catch {
+    /* nothing kept */
+  }
+  const u = H.unsaved;
+  if (!u || H.editing) return false;
+  await openEditor(H.plans.some((m) => m.id === u.id) ? u.id : "", u.draft); // the meeting is gone: its text opens as a new one
+  return true;
+}
+/** The form has text that is not saved and the person is leaving it: ask in the form. `then` runs after Save or Don't save. */
+function askUnsaved(then) {
+  const err = $("plan-err");
+  if (!err) return then();
+  err.textContent = "";
+  const save = btn(T("ctx.unsaved.save"), {
+    id: "unsaved-save",
+    cls: "sm primary",
+    onclick: async () => {
+      if (!(await saveFromForm(false))) return;
+      closeEditor(false);
+      announce(T("ctx.saved"));
+      then();
+    },
+  });
+  err.append(
+    h(
+      "div",
+      { class: "eb unsaved", role: "alert", id: "unsaved" },
+      ico("warning"),
+      h("div", { class: "eb-text" }, h("div", { class: "eb-what" }, T("ctx.unsaved"))),
+      save,
+      btn(T("ctx.unsaved.drop"), {
+        id: "unsaved-drop",
+        cls: "sm",
+        onclick: () => {
+          closeEditor(true);
+          then();
+        },
+      }),
+    ),
+  );
+  err.scrollIntoView({ block: "center" });
+  save.focus({ preventScroll: true });
 }
 
 /** Draws the file list, meter and message from the store state. */
@@ -90,8 +173,15 @@ function drawContextFiles(st, list, meter) {
 }
 const UI_LOCALE = () => (WingmanI18n.lang === "he" ? "he-IL" : "en");
 
-/** Opens the editor for plan `id` ("" = a new one). Loads its files and its pasted text first. */
-async function openEditor(id) {
+/** Opens the editor for plan `id` ("" = a new one). Loads its files and its pasted text first. typed: unsaved text to put over the saved values.
+ *  Text that is not saved in another open meeting is never dropped: the person is asked first. */
+async function openEditor(id, typed) {
+  if (H.editing && H.unsaved && !typed) {
+    const ta = $("ctx-text");
+    if (id !== H.editId) askUnsaved(() => openEditor(id));
+    else if (ta) ta.focus();
+    return;
+  }
   H.editor = HL.editorBegin(H.editor, id);
   const tok = H.editor.token;
   H.editId = id;
@@ -112,6 +202,12 @@ async function openEditor(id) {
   if (cur) H.draft = { context: ctx, title: cur.title, at: cur.atInput || "", who: cur.who, goal: cur.goal, mustCover: cur.mustCover, kind: cur.kind || "" };
   H.moreOpen = !!(cur && (cur.title || cur.who || cur.goal || cur.mustCover || cur.at));
   renderSide();
+  H.base = $("plan-form") ? readForm() : { ...(H.draft || {}) }; // what is saved, as the form shows it
+  if (typed) {
+    H.moreOpen = H.moreOpen || !!(typed.title || typed.who || typed.goal || typed.mustCover || typed.at);
+    fillForm({ ...typed });
+    H.unsaved = { id, draft: typed };
+  }
   const f = $("ctx-text");
   if (f) {
     f.scrollIntoView({ block: "center" });
@@ -121,6 +217,8 @@ async function openEditor(id) {
 /** Closes the editor. discard: an unsaved new meeting's background files are thrown away. */
 function closeEditor(discard) {
   if (discard && !H.editId) api.discardDraft().catch(() => {});
+  H.unsaved = null;
+  H.base = null;
   H.editor = HL.editorClose(H.editor);
   H.editing = false;
   H.planOpen = false;
@@ -160,9 +258,12 @@ async function saveFromForm(stay) {
     })
     .catch(() => {});
   if (r.warning && err) err.append(errorBox(r.warning, { paste: $("ctx-text") }));
+  H.unsaved = null; // saved
   if (stay) {
     H.editId = r.plan.id;
     H.draft = { ...v };
+    H.base = { ...v };
+    noteUnsaved(); // what was typed while it was being saved
   }
   updateCallPanel(true);
   return r.plan;
@@ -563,7 +664,7 @@ function editorCard() {
 
   const form = h(
     "form",
-    { id: "plan-form", novalidate: true },
+    { id: "plan-form", novalidate: true, "data-editor": editorTag() },
     h("div", { class: "field" }, h("label", { for: "ctx-text", class: "ctx-label" }, T("ctx.label")), ta, count),
     h(
       "div",
@@ -590,6 +691,8 @@ function editorCard() {
     ),
     h("p", { class: "sub" }, T("ctx.saveNote")),
   );
+  form.addEventListener("input", noteUnsaved);
+  form.addEventListener("change", noteUnsaved);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const plan = await saveFromForm(false);
@@ -599,11 +702,13 @@ function editorCard() {
     const sb = $("pm-start-" + plan.id);
     if (sb) sb.focus();
   });
-  // Keyboard: Escape closes the box (the line editor of the panel keeps its own Escape); Ctrl or Cmd + Enter saves.
+  // Keyboard: Escape closes the box, or asks first when there is unsaved text (the line editor of the panel and the "?" bubbles keep their own Escape); Ctrl or Cmd + Enter saves.
   sec.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !e.defaultPrevented && !(e.target.classList && e.target.classList.contains("kn-input"))) {
+    const own = e.target.classList && (e.target.classList.contains("kn-input") || e.target.classList.contains("tip"));
+    if (e.key === "Escape" && !e.defaultPrevented && !own) {
       e.preventDefault();
-      closeEditor(true);
+      if (H.unsaved) askUnsaved(() => {});
+      else closeEditor(true);
     } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       form.requestSubmit();
@@ -634,7 +739,7 @@ function editorCard() {
                   title: T("ctx.recent.fill"),
                   onclick: () => {
                     captureDraft();
-                    H.draft = {
+                    const filled = {
                       ...(H.draft || {}),
                       title: p.title || "",
                       at: p.at || "",
@@ -644,7 +749,8 @@ function editorCard() {
                       kind: p.kind || "",
                     };
                     H.moreOpen = true;
-                    renderSide();
+                    fillForm(filled);
+                    noteUnsaved();
                     const w = $("ctx-text");
                     if (w) w.focus();
                   },

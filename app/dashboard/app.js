@@ -26,19 +26,17 @@ function windowLangChoice() {
 }
 /** Saves the choice and reloads the window so every text is drawn again in the new language.
  *  The answer window, menu bar and warnings get the same choice (ui.language); they can still be set apart in Settings. */
-async function setWindowLanguage(choice) {
+function setWindowLanguage(choice) {
   try {
     if (choice === "auto") localStorage.removeItem(LANG_KEY);
     else localStorage.setItem(LANG_KEY, choice);
   } catch {
     /* the choice lasts only until the next start */
   }
-  try {
-    await api.setSetting("ui.language", choice === "auto" ? null : choice);
-  } catch {
-    /* the window still changes */
-  }
-  location.replace(location.href.split("?")[0]);
+  // Writing the settings file takes seconds. The main process finishes it by itself, so this window does not wait.
+  api.setSetting("ui.language", choice === "auto" ? null : choice).catch(() => {});
+  keepUnsavedOverReload(); // context.js: text typed in the meeting form
+  location.reload(); // the same page again; any other address is refused (window.cjs, will-navigate)
 }
 
 /* ---------- tiny DOM helpers ---------- */
@@ -65,6 +63,7 @@ const ICONS = {
     ["circle", { cx: 11, cy: 11, r: 6.5 }],
     ["path", { d: "M20 20l-4.2-4.2" }],
   ],
+  save: [["path", { d: "M12 4v11M7 11l5 5 5-5M5 20h14" }]],
   copy: [
     ["rect", { x: 9, y: 9, width: 11, height: 11, rx: 2 }],
     ["path", { d: "M5 15V6a2 2 0 0 1 2-2h9" }],
@@ -121,6 +120,7 @@ const ICONS = {
   ],
   phone: [["path", { d: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" }]],
   play: [["path", { d: "M8 5l11 7-11 7z" }]],
+  pause: [["path", { d: "M9 5v14M15 5v14" }]],
   stop: [["rect", { x: 6, y: 6, width: 12, height: 12, rx: 2 }]],
   plan: [
     ["rect", { x: 5, y: 4, width: 14, height: 17, rx: 2 }],
@@ -969,7 +969,7 @@ function renderCall(tab) {
   const isLive = !!(state.call && state.call.running && state.call.callId === state.id && state.call.phase !== "idle");
   const delBtn = isLive ? null : btn(T("call.delete"), { icon: "trash", cls: "danger sm", onclick: deleteCurrent });
   const title = s.name ? `${s.name} · ${fullDay(s.startedAt)}, ${tm(s.startedAt)}` : `${fullDay(s.startedAt)}, ${tm(s.startedAt)}`;
-  if (s.crashed && empty) {
+  if (s.crashed && empty && !d.audio) {
     main.append(
       h("div", { class: "crumb", id: "callview" }, back),
       h(
@@ -1007,6 +1007,8 @@ function renderCall(tab) {
     ),
   );
   renderStats();
+  const sound = isLive ? null : audioBar(d, state.id); // also for a call with no transcript: that is when the sound matters most
+  if (sound) $("callview").append(sound);
   if (empty) {
     $("callview").append(
       h(
@@ -1278,7 +1280,8 @@ function tFollowup(pane, d) {
         d.summaryPending ? h("span", {}, T("fu.writingNote")) : why ? h("span", {}, why) : null,
         d.summaryPending ? null : writeSummaryBtn(),
       ),
-      typeof afterMemory === "function" ? afterMemory(d) : null, // the open loops and a draft from the call notes, even when no summary was written
+      saveRow(d, "summary") || "",
+      (typeof afterMemory === "function" && afterMemory(d)) || "", // the open loops and a draft from the call notes, even when no summary was written
     );
   } else {
     // the headings fit the kind of call: "Blockers" for a team, "Ticket facts" for support (shared/callkinds.js)
@@ -1371,6 +1374,7 @@ function tFollowup(pane, d) {
         copyBtn(T("fu.copySummary"), summaryText, { cls: "lg", what: T("cv.summaryWhat") }),
         !d.callFrame && WingmanKinds.isKind(kind) ? chip(T("kind." + kind), "info", { dot: true }) : null,
       ),
+      saveRow(d, "summary"),
       h(
         "div",
         { class: "fu" },
@@ -1811,6 +1815,11 @@ async function doRate(c, v, advance) {
 }
 
 /* ---------- Transcript ---------- */
+/** The line with this text, or -1. In a corrected transcript the words can differ: then the other side's last line that began before `at` (when the talk ended). */
+function lineOfText(d, text, at, themOnly = false) {
+  const i = d.transcript.findIndex((r) => (!themOnly || r.ch !== "me") && String(r.text).trim() === String(text || "").trim());
+  return i >= 0 || !at || !(d.correction && d.correction.use) ? i : d.transcript.findLastIndex((r) => r.ch !== "me" && !r.gap && r.t <= at);
+}
 /** "Not heard 10:14:05 to 10:19:00 (the other side)": the engine's marker for talk that never reached the speech service. */
 function gapText(r) {
   const at = (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour12: false });
@@ -1829,6 +1838,7 @@ function tTranscript(pane, d, o) {
         h("span", {}, T("cv.nothingTranscribed")),
       ),
     );
+  pane.append(saveRow(d, "transcript") || "");
   const q = state.hl || "";
   // markers: cards land after the transcript row that precedes them; questions map to the row with the same text
   const cardsAt = new Map();
@@ -1841,7 +1851,7 @@ function tTranscript(pane, d, o) {
   const qAt = new Map();
   for (const l of d.latency) {
     if (!l.text) continue;
-    const i = d.transcript.findIndex((r) => r.ch !== "me" && String(r.text).trim() === String(l.text).trim());
+    const i = lineOfText(d, l.text, l.speechEnd, true);
     if (i >= 0 && !qAt.has(i)) qAt.set(i, l);
   }
   const box = h("div", { class: "chat pane", role: "list", "aria-label": T("cv.transcript") });
@@ -1876,7 +1886,7 @@ function tTranscript(pane, d, o) {
       h(
         "div",
         { class: "row " + (me ? "me" : "them"), role: "listitem", id: "tr-" + i, tabindex: "-1" },
-        h("span", { class: "ts" }, mmss(r.t - t0)),
+        linePlay(r, i, mmss(r.t - t0)) || h("span", { class: "ts" }, mmss(r.t - t0)),
         h("span", {}, chip(me ? T("cv.me") : speakerName(r, d.speakers), me ? "me" : "info")),
         h("div", { class: "tx", dir: dirOf(r.text), lang: langOf(r.text) }, hlNodes(r.text, q)),
         ex.length ? h("div", { class: "ex" }, ex) : null,
@@ -1968,7 +1978,7 @@ function tMissed(pane, d) {
         "div",
         { class: "missed", role: "list" },
         items.map((m) => {
-          const line = d.transcript.findIndex((r) => String(r.text).trim() === m.text.trim());
+          const line = lineOfText(d, m.text, m.t);
           const go = line >= 0 ? () => setTab("transcript", { line }, true) : null;
           return h(
             "div",
@@ -2080,7 +2090,7 @@ function tDetails(pane, d, o) {
   draw(state.sub || "review");
 }
 /** Plain names for the cost rows (the file keeps the internal role names). */
-const ROLE_KEYS = { reflex: "reflex", notes: "notes", frame: "frame", tips: "tips", tip: "tips", me: "me", "call-summary": "summary" };
+const ROLE_KEYS = { reflex: "reflex", notes: "notes", frame: "frame", tips: "tips", tip: "tips", me: "me", "call-summary": "summary", correct: "correct" };
 /** The AI's first-line decision, in the answer window's words. Unknown values show as they are. */
 const tagName = (t) => {
   const k = String(t).split(/\s/)[0].toUpperCase();
@@ -2126,7 +2136,7 @@ function subSpeed(out, d) {
           "tbody",
           {},
           rows.map((r) => {
-            const line = d.transcript.findIndex((x) => String(x.text).trim() === String(r.l.text || "").trim()),
+            const line = lineOfText(d, r.l.text, r.l.speechEnd),
               go = line >= 0 ? () => setTab("transcript", { line }, true) : null;
             return h(
               "tr",

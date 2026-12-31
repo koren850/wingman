@@ -45,6 +45,7 @@ const { pt } = require("./prompt-text.js");
 const ROOT = path.join(__dirname, "..");
 const userPaths = require("../shared/paths.cjs");
 const runningCall = require("../shared/running-call.cjs");
+const { sweepAudio } = require("../shared/call-audio.cjs");
 const { ensureUserData } = require("../shared/migrate.cjs");
 const TRAY = require("../shared/platform.cjs").trayIcon(path.join(ROOT, "..", "brand")); // { file, template }: a tinted template image on macOS, the .ico on Windows
 const ICON = TRAY.file;
@@ -302,6 +303,14 @@ function refresh() {
       enabled: s.phase === "live",
       click: (mi) => ctl.setQuiet(mi.checked),
     });
+    if (!s.practice)
+      items.push({
+        label: t("record"),
+        type: "checkbox",
+        checked: !!s.recording,
+        enabled: s.phase === "live" && !s.recordingBroken,
+        click: (mi) => ctl.setRecording(mi.checked),
+      });
     items.push({ type: "separator" });
     items.push({ label: s.phase === "stopping" ? t("stopping") : t("stop"), enabled: s.phase !== "stopping", click: () => ctl.stop() });
     items.push({ type: "separator" });
@@ -557,6 +566,15 @@ function start() {
       const cut = closeUnfinished(CALLS_DIR, state().callId);
       if (cut.length) logLine(`marked as cut off: ${cut.join(", ")}`);
     }, 5000);
+  // Saved sound goes 30 days after the call unless it was kept, also when no call is started: soon after the start, then every 6 hours.
+  if (!DRY) {
+    const sweep = () => {
+      const gone = sweepAudio(CALLS_DIR);
+      if (gone.length) logLine(`saved sound past its date deleted: ${gone.join(", ")}`);
+    };
+    setTimeout(sweep, 5000);
+    setInterval(sweep, 6 * 3600_000).unref();
+  }
   if (BOOT) process.stdout.write("WINGMAN-BOOT ok\n", () => app.exit(0));
 }
 // @ts-expect-error Electron's typings leave out the event argument that this handler needs.

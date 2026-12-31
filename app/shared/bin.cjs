@@ -34,6 +34,7 @@ const PACKED_TOOLS = [
   "prepare-cli",
   "export-cli",
   "features-cli",
+  "correct-cli",
 ];
 
 /** True inside the packaged app: the build writes packaged.json next to the code. A checkout never has it. */

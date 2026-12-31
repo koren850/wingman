@@ -29,6 +29,8 @@ const H = {
   editing: false,
   planOpen: false,
   draft: null,
+  base: null, // the values the open meeting form started with
+  unsaved: null, // { id, draft } while the form differs from them (context.js)
   dismissed: "",
   check: HL.CHECK_IDLE, // the readiness check: {status: idle|running, kind: quick|full, token}. Only the current token's answer is used.
   editor: HL.EDITOR_CLOSED, // the plan editor: {status: closed|loading|open, id, token}; an answer for an older token is dropped
@@ -244,7 +246,11 @@ async function viewHome(focus) {
   updateCallPanel(true);
   renderSide();
   ready();
-  if (focus === "plan") {
+  const back = focus === "review" || focus === "edit" ? false : await restoreUnsaved(); // the text that was typed before a visit to another page
+  if (!current()) return;
+  if (back && focus !== "keys") {
+    // the form has the focus already
+  } else if (focus === "plan") {
     H.planOpen = true;
     H.editId = "";
     renderSide();
@@ -389,6 +395,7 @@ function loadAiMode() {
     .getSettings()
     .then((r) => {
       H.ai = r && r.ok ? HL.aiMode(r.items, T) : null;
+      recordRead(r && r.ok ? r.items : []);
       if (state.view === "home" && !isRunning()) renderSide();
     })
     .catch(() => {
@@ -603,6 +610,7 @@ function idleCard() {
           h("button", { type: "button", class: "linkbtn", id: "ai-change", onclick: () => viewSettings() }, T("home.changeAi")),
         )
       : null,
+    recordChoice("record-choice"),
     h(
       "div",
       { class: "path prepared", role: "group", "aria-labelledby": "pm-h" },
@@ -700,6 +708,7 @@ async function startFlow(t, anyway) {
       if (startTo("gate")) showStartGate(d, t);
       return;
     }
+    if (!(await oneScreenAsked())) return;
     if (t.planId && !t.reviewed) {
       startTo("reviewing");
       const rv = await reviewBeforeStart(t.planId);
@@ -707,6 +716,7 @@ async function startFlow(t, anyway) {
       H.reviewOps = rv.ops;
       startTo("starting"); // from reviewing
     } else startTo("starting");
+    if (REC.saving && !(await REC.saving)) return; // "save the sound" was just changed: this call must follow it (a failed save says so itself)
     if (isRunning()) return; // a call was started from the tray while the review was open
     const m = t.planId ? H.plans.find((x) => x.id === t.planId) : null;
     const what = t.planId ? T("home.startNamed", { name: m ? m.title || m.who || "" : "" }) : t.noAi ? T("home.quickNoAi") : T("home.quickCall");
@@ -716,6 +726,43 @@ async function startFlow(t, anyway) {
       H.start = HL.START_IDLE;
       syncStartButtons();
     }
+  }
+}
+const ONE_SCREEN_KEY = "wingman.oneScreenAnswer"; // "hide" once the person chose to keep the answers off their only screen
+/**
+ * With one screen the answer window stays closed in a real call unless the person allows it. Without this question the first call would show no answers at all.
+ * Asked before a real call until it is answered; Settings, Screens changes the answer later. Resolves to false when the person closed the question (no start).
+ */
+async function oneScreenAsked() {
+  let s = null;
+  try {
+    if (localStorage.getItem(ONE_SCREEN_KEY)) return true;
+    s = await api.setupStatus();
+  } catch {
+    return true; // not known: the call starts, and the call page says when there is no answer window
+  }
+  if (!s || !s.ok || !(s.displays < 2) || s.allowPrimary) return true;
+  return (await askOneScreen()) !== "cancel";
+}
+/** Opens the question and saves the answer. Resolves to "show", "hide" or "cancel" (also when it could not be saved: the error is on the page). */
+async function askOneScreen() {
+  const a = await oneScreenSheet();
+  if (a === "cancel") return a;
+  const r = await api.setupSetOneScreen(a === "show").catch(() => null);
+  if (!r || !r.ok) {
+    showError(r && r.error === "preview" ? "preview" : "could not save");
+    return "cancel";
+  }
+  rememberOneScreen(a);
+  return a;
+}
+/** "hide" is remembered, so the question is not asked before every call. Settings, Screens calls this too. */
+function rememberOneScreen(a) {
+  try {
+    if (a === "hide") localStorage.setItem(ONE_SCREEN_KEY, "hide");
+    else localStorage.removeItem(ONE_SCREEN_KEY);
+  } catch {
+    /* asked again before the next call */
   }
 }
 /**
@@ -853,7 +900,7 @@ function afterCard(s, kind) {
               : s.endedCleanly
                 ? T("after.noSummary")
                 : s.lastError
-                  ? s.lastError.slice(0, 120)
+                  ? niceFix(s.lastError).slice(0, 120)
                   : T("after.check"),
     ),
     s.summaryOk
@@ -933,18 +980,34 @@ function livePanel(s) {
         ),
         h("p", { class: "sub" }, T("live.quietNote")),
       ),
+      ...(s.practice
+        ? []
+        : [
+            h(
+              "div",
+              { class: "liverow" },
+              h(
+                "button",
+                { type: "button", id: "record", class: "switch", role: "switch", "aria-checked": "false", onclick: () => recordToggle() },
+                h("span", { class: "knob", "aria-hidden": "true" }),
+                h("span", { class: "sl" }, T("live.record")),
+                h("span", { class: "faint", id: "record-note" }),
+              ),
+              h("p", { class: "sub" }, T("live.recordNote")),
+            ),
+          ]),
       composerEl(s),
     );
   }
   // Stop is the only button here. A call is deleted afterwards, from Calls (it keeps its own confirmation).
-  if (ph !== "starting")
-    wrap.append(
-      h(
-        "div",
-        { class: "stoprow" },
-        btn(ph === "stopping" ? T("live.stopping") : T("live.stop"), { id: "stop", icon: "stop", cls: "", onclick: () => stopCall() }),
-      ),
-    );
+  // It is there from the first moment: a call that cannot get going (no internet) must have a way out.
+  wrap.append(
+    h(
+      "div",
+      { class: "stoprow" },
+      btn(ph === "stopping" ? T("live.stopping") : T("live.stop"), { id: "stop", icon: "stop", cls: "", onclick: () => stopCall() }),
+    ),
+  );
   if (ph === "stopping") {
     const sv = h("div", { class: "stopsteps", id: "saving" });
     fillStopSteps(sv, s);
@@ -1098,6 +1161,16 @@ async function quietToggle() {
     H.quietBusy = false;
   }
 }
+/** Save the sound of this call, or stop saving it. The switch shows what the engine says, not what was pressed. */
+async function recordToggle() {
+  if (H.recordBusy) return;
+  H.recordBusy = true;
+  try {
+    await act(() => api.record(!(state.call && state.call.recording)), T("live.record"));
+  } finally {
+    H.recordBusy = false;
+  }
+}
 /** Stop. Sent once per call: a second click before the state says "stopping" does nothing. A refusal lets the person try again. */
 async function stopCall() {
   if (H.stopSent) return;
@@ -1111,6 +1184,13 @@ async function stopCall() {
   }
 }
 
+/** A line the engine wrote before the call was live, in plain words: what happened and what to do. A line the errors table does not know stays as it is. */
+function startProblem(raw) {
+  const e = WingmanErrors.classify(/network problem/i.test(raw) ? "offline" : raw); // "stt error me deepgram: network problem (deepgram)"
+  return e.code === "generic" || e.code === "llm-down"
+    ? String(raw).slice(0, 160)
+    : T(`err.${e.code}.what`) + " " + T(e.code === "offline" ? "live.startOffline" : `err.${e.code}.next`);
+}
 /** Update the live panel in place from call state: timers, quiet switch, note count, stop steps, client proposal, and the problem banner. */
 function patchLive(s) {
   const ph = s.phase,
@@ -1126,6 +1206,12 @@ function patchLive(s) {
     q.setAttribute("aria-checked", s.quiet ? "true" : "false");
     const n = $("quiet-note");
     if (n) n.textContent = s.quiet ? T("live.quietOn") : T("live.quietOff");
+  }
+  const rc = $("record");
+  if (rc) {
+    rc.setAttribute("aria-checked", s.recording ? "true" : "false");
+    rc.disabled = !!s.recordingBroken;
+    $("record-note").textContent = T(s.recordingBroken ? "live.recordBroken" : s.recording ? "live.recordOn" : "live.recordOff");
   }
   const nc = $("note-count");
   if (nc) nc.textContent = s.notes ? WingmanI18n.plural(WingmanI18n.lang, "live.notes", s.notes) : "";
@@ -1149,7 +1235,7 @@ function patchLive(s) {
   if (s.offReason) blind.push(T("live.offSelf", { why: s.offReason }));
   for (const hh of Object.values(s.health || {})) (hh.level === "red" ? blind : adv).push(hh.text);
   if (s.overlayDown) adv.push(s.overlayDown === "one-screen" ? T("live.oneScreen") : T("live.overlayClosed"));
-  if (s.lastError && ph !== "live") adv.push(s.lastError.slice(0, 160));
+  if (s.lastError && ph !== "live") adv.push(startProblem(s.lastError));
   // The small status dot next to the timer: red = a blind fault, amber = a notice, green = all good.
   const dot = $("health-dot");
   if (dot) {

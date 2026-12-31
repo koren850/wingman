@@ -155,7 +155,7 @@ The capybara logo with a yuzu on its head, icons and the build script. `scripts/
 | `src/` (top level) | Entry points (`run.ts`, `call.ts`, `doctor.ts`, `synth.ts`, the `*-cli.ts` child processes) and the small shared files listed in the next table. |
 | `src/engine/` | The parts of `run.ts`, each with one job. See "Engine folder" below. |
 | `src/moments/` | The moment engine's pure decision pieces: parse the model reply, intake, hint, floor, observer, scheduler, learning from ratings, modes. No globals, no network. |
-| `src/session/` | The call memory (`session.json`): its types and caps, patches, the compaction safety check, open loops, people from earlier calls, search of past calls, ask and Catch me up (`ask.ts`, `askflow.ts`) with the check of a finished answer (`askcheck.ts`), follow-up draft, export, opt-in lookup. |
+| `src/session/` | The call memory (`session.json`): its types and caps, patches, the compaction safety check, open loops, people from earlier calls, search of past calls, ask and Catch me up (`ask.ts`, `askflow.ts`) with the check of a finished answer (`askcheck.ts`), follow-up draft, export (Markdown and JSON in `export.ts`, the pages for the browser in `pages.ts`), the reader of a saved transcript (`transcript.ts`), opt-in lookup. |
 | `src/context/` | What a model call sees: the prompt builder with its token budgets and cache layout, local search over context files, names, the `ctx` record on each card. |
 | `src/lang/` | One module per spoken language (see ADR 38). |
 | `src/providers/` | Speech (`stt/`) and AI adapters, the provider catalog, the cassette layer and the scripted fakes. |
@@ -355,7 +355,7 @@ Other lifecycle rules: Stop and delete asks first (Cancel is the default); Quit 
 
 The data folder is `~/Library/Application Support/Wingman/` on a Mac and `%APPDATA%\Wingman\` on Windows (override: `WINGMAN_DATA_DIR`; `WINGMAN_CALLS_DIR` and `WINGMAN_BRIEFS_DIR` still work). It holds `calls/` and `briefs/` (prepared meetings in `briefs/plans/<id>/`). It is outside the repo. Older versions kept these in `calls/` and `data/private/` inside the app folder; a one-time migration copies them (never moves). Settings, keys, profile and pack stay in `~/.config/wingman`.
 
-Per call, in `<data folder>/calls/<ulid>/` (owner-only, umask 077; audio is never saved):
+Per call, in `<data folder>/calls/<ulid>/` (owner-only, umask 077):
 
 | File | Content |
 |---|---|
@@ -363,6 +363,8 @@ Per call, in `<data folder>/calls/<ulid>/` (owner-only, umask 077; audio is neve
 | `events.jsonl` | Everything that happened: detections, card decisions, guard hits, provider switches, health ladder changes, frame updates, tips, errors, speed summary. One JSON object per line, flushed per line, so a crash leaves a valid log. |
 | `transcript.jsonl` | Final transcript lines with speaker (`me` or `them`) and time, and `gap` rows (side, from, to) for speech that was not heard. |
 | `session.json` | The call memory, with the `archive` of what its capped lists pushed out. `session.prev.json` is the copy before it. Only the live engine moves a damaged file aside; readers change nothing. |
+| `audio.opus`, `audio.json` | Unless saving the sound is off (`src/recorder.ts`, [ADR 115](DECISIONS.md#adr-115-the-sound-of-a-call-is-saved-and-can-be-turned-off)): stereo Ogg Opus, left `me` (before the echo gate), right `them`. `audio.json` holds the start, the length, the date it is deleted and Keep (`shared/call-audio.cjs`). A transcript line then has `audioAt`, its start in the file in seconds. |
+| `transcript.corrected.jsonl`, `correction.json` | Only after **Correct transcript** (`src/correct.ts`, `src/correct-cli.ts`, [ADR 120](DECISIONS.md#adr-120-a-transcript-can-be-corrected-from-the-saved-sound)): a second, complete transcript with the same rows, where `t` is the start of the line. `correction.json` holds `use`. Readers ask `transcriptFile()` in `shared/saved-transcript.cjs` which file to read; `transcript.jsonl` never changes. |
 | `cards.jsonl` | Every card shown (kind, text, source: bank, AI, stall, for you, fact, tip, note). AI cards also carry the model id and a short prompt id (`prompt`). Since schema 2 every row has `schema`, `seq` (its number in the call) and, for a card, `rev` (its revision). Rows of older calls have none of them. |
 | `exposure.jsonl` | What the answer window showed: `{ v, t, id, rev, place }` when a card changes place (`main`, `expanded`, `chip`, `queue`, `covered`, `gone`) and `{ v, t, window }` when the window is shown or hidden. Ids only, no card text. It says what could be read, not that somebody read it. No file (an older call, no window) means unknown. |
 | `latency.jsonl` | Speech end to bank card / tag / first words, per question. |
