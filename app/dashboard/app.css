@@ -5,6 +5,7 @@
 /* Colours, radii and card-type hues live in ../shared/tokens.css (shared with the answer window). Only theme-specific bits stay here. */
 :root {
   color-scheme: dark;
+  --page: 1520px; /* the widest the page gets; it is centred beyond that */
   --shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
   --pop: 0 8px 24px rgba(0, 0, 0, 0.35);
   --mark: url(assets/mark-night.png);
@@ -350,7 +351,7 @@ button.chip:hover {
   align-items: center;
   gap: 8px;
   height: 100%;
-  max-width: 1184px;
+  max-width: var(--page);
   margin: 0 auto;
   padding: 0 32px;
 }
@@ -407,9 +408,13 @@ nav {
   border-radius: 2px;
 }
 main {
-  max-width: 1184px;
+  max-width: var(--page);
   margin: 0 auto;
   padding: 32px 32px 48px;
+}
+/* a problem that shows during a call covers the bottom edge and moves nothing (see .errslot) */
+body:has(#call-chip) main {
+  padding-bottom: 120px;
 }
 .page-head {
   display: flex;
@@ -881,7 +886,8 @@ code,
   gap: 4px;
   margin: 16px 0 24px;
   border-bottom: 1px solid var(--line);
-  overflow-x: auto;
+  overflow: auto hidden;
+  scrollbar-width: none; /* the tabs are also reached with the arrow keys, and a cut tab shows that there are more */
 }
 .tabs [role="tab"] {
   display: inline-flex;
@@ -925,7 +931,7 @@ code,
   min-height: 240px;
 }
 .pane {
-  max-width: 1120px;
+  max-width: none;
 }
 
 .callcrash {
@@ -1133,11 +1139,11 @@ ul.bul li[lang="he"] {
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
-  max-width: 880px;
   margin: 0 0 16px;
 }
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 2px;
   background: var(--s1);
@@ -1188,10 +1194,10 @@ ul.bul li[lang="he"] {
   gap: 4px;
 }
 .cardlist {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  align-items: start;
   gap: 12px;
-  max-width: 880px;
   margin: 0;
 }
 .card {
@@ -1367,7 +1373,6 @@ ul.bul li[lang="he"] {
 
 /* the saved sound of a call */
 .audiobar {
-  max-width: 880px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1436,13 +1441,12 @@ button.playline:hover {
 
 /* transcript */
 .chat {
-  max-width: 880px;
   display: flex;
   flex-direction: column;
 }
 .row {
   display: grid;
-  grid-template-columns: 56px 96px minmax(0, 72ch);
+  grid-template-columns: 56px 96px minmax(0, 88ch);
   gap: 12px;
   align-items: baseline;
   padding: 8px 0 8px 12px;
@@ -1536,7 +1540,6 @@ button.playline:hover {
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   overflow: clip;
-  max-width: 880px;
 }
 .mrow {
   display: grid;
@@ -1666,7 +1669,7 @@ button.playline:hover {
 
 /* system */
 .sys {
-  max-width: 1120px;
+  max-width: none;
 }
 .doctor {
   background: var(--s1);
@@ -1911,7 +1914,31 @@ pre {
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 560px) {
+/* The header never grows wider than the window: first the space goes, then the words beside an icon, then the end of the call text. */
+#call-slot,
+#update-slot {
+  min-width: 0;
+}
+#top .chip {
+  max-width: 100%;
+}
+#top .chip .ctr,
+#top .chip > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 820px) {
+  .brand {
+    margin-inline-end: 8px;
+  }
+}
+@media (max-width: 720px) {
+  .wm,
+  #hide-all > span {
+    display: none; /* both buttons carry their name in aria-label */
+  }
+}
+@media (max-width: 600px) {
   .navbtn .lab {
     display: none;
   }
@@ -2171,7 +2198,19 @@ tbody tr.go .rowlink.q {
 }
 @media (max-width: 960px) {
   .home {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* a very wide window: the call, the cards, and what Wingman knows with the conversation, side by side */
+@media (min-width: 1400px) {
+  .home:not(.idle) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .home:not(.idle) > #side-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
   }
 }
 .card-big {
@@ -2230,6 +2269,13 @@ tbody tr.go .rowlink.q {
   margin-top: 8px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
+}
+.startmore .btn {
+  height: auto;
+  min-height: 32px;
+  padding-block: 5px;
+  white-space: normal;
+  text-align: start;
 }
 .startmore .opt p {
   color: var(--faint);
@@ -2334,12 +2380,6 @@ tbody tr.go .rowlink.q {
 }
 .noterow input {
   flex: 1 1 260px;
-}
-.stoprow {
-  display: flex;
-  gap: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
 }
 .healthlist {
   list-style: none;
@@ -3387,9 +3427,6 @@ select:active {
 }
 
 /* ---------- live call: stop, delete, progress, problems ---------- */
-.stoprow {
-  align-items: center;
-}
 .stopsteps ul {
   list-style: none;
   margin: 0 0 8px;
@@ -3445,7 +3482,7 @@ select:active {
 }
 .blindbar ul {
   margin: 2px 0 0;
-  padding-inline-start: 18px;
+  padding-inline: 18px; /* both sides: an English line in the Hebrew window has its dot on the left */
   font-size: 14px;
   line-height: 22px;
 }
@@ -3575,6 +3612,8 @@ select:active {
   height: 16px;
   margin-inline-start: 8px;
   padding: 0;
+  anchor-name: --tip;
+  anchor-scope: --tip;
   border-radius: 50%;
   border: 1px solid var(--line2);
   background: transparent;
@@ -3595,10 +3634,13 @@ select:active {
 }
 .tip::after {
   content: attr(data-tip);
-  position: absolute;
+  /* under the "?", to the side that has room; fixed, so that a hidden one never makes the page wider */
+  position: fixed;
   z-index: 60;
-  top: calc(100% + 8px);
-  inset-inline-start: -10px;
+  position-anchor: --tip;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-inline;
+  margin-block-start: 8px;
   width: max-content;
   max-width: 280px;
   padding: 10px 12px;
@@ -3627,8 +3669,7 @@ select:active {
   transform: none;
 }
 .tip.end::after {
-  inset-inline-start: auto;
-  inset-inline-end: -10px;
+  position-area: block-end span-inline-start;
 }
 .waiting .rhead {
   margin-bottom: 8px;
@@ -3801,41 +3842,35 @@ select:active {
   text-overflow: ellipsis;
 }
 
-/* ---- Start card: quick call + prepared meetings ---- */
-.path {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+/* ---- Home: the saved meetings ---- */
+.meetings {
+  container-type: inline-size; /* the rows follow the width of this card, not of the window */
+  padding: 20px 12px 12px;
 }
-.path h3 {
-  font-size: 15px;
-  margin: 0;
+/* the rows reach further out than the words above and below them, so that the marked row has room around its text */
+.meetings > :is(.rhead, .briefnote),
+.pastmeet > summary {
+  padding-inline: 12px;
 }
-.path.prepared {
-  align-items: stretch;
-  margin-top: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+.meetings > .rhead {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }
-.path.prepared .rhead {
-  margin-bottom: 4px;
+.meetings .rhead h2 {
+  font-size: 18px;
 }
 .pmlist {
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  overflow: clip;
 }
 .pm {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "main act" "meta act";
-  gap: 4px 12px;
+  gap: 6px 16px;
   align-items: center;
-  padding: 10px 14px;
+  padding: 12px;
   border-bottom: 1px solid var(--line);
 }
 .pm:last-child {
@@ -3843,6 +3878,7 @@ select:active {
 }
 .pm.next {
   background: var(--accent-soft);
+  border-radius: var(--r-md);
 }
 .pm-main {
   grid-area: main;
@@ -3852,14 +3888,18 @@ select:active {
   align-items: baseline;
   min-width: 0;
 }
-.pm-t {
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* The text keeps its own direction, but every row starts at the same edge as the window does. */
+.pm-t,
+.pm-s {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+:root[dir="rtl"] :is(.pm-t, .pm-s) {
+  text-align: right;
 }
 .pm-s {
-  overflow: hidden;
-  text-overflow: ellipsis;
   font-size: 12px;
+  line-height: 18px;
 }
 .pm-meta {
   grid-area: meta;
@@ -3873,13 +3913,12 @@ select:active {
   gap: 4px;
   align-items: center;
 }
-@media (max-width: 560px) {
+@container (max-width: 460px) {
   .pm {
-    grid-template-columns: 1fr;
-    grid-template-areas: "main" "meta" "act";
+    grid-template-areas: "main act" "meta meta";
+    align-items: start;
   }
 }
-
 /* Speaker rename in the live view: the other side's chip is a button; click swaps it for a small field. */
 button.chip.spk-btn {
   height: 20px;
@@ -3998,6 +4037,14 @@ button.chip.spk-btn:focus-visible,
   top: 0;
   z-index: 20;
   padding: 8px 16px 0;
+}
+/* During a call it lies over the bottom edge: the page does not move, so Stop stays where it is. */
+body:has(#call-chip) .errslot:not(:empty) {
+  position: fixed;
+  inset: auto 0 0;
+  max-width: 760px;
+  margin-inline: auto;
+  padding: 0 16px 16px;
 }
 .eb {
   display: flex;
@@ -4306,7 +4353,29 @@ button.chip.spk-btn:focus-visible,
   white-space: nowrap;
 }
 .home.idle {
-  grid-template-columns: minmax(0, 760px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.home.idle > #side-col,
+.home.idle #call-col:empty {
+  display: none;
+}
+/* Start and readiness | the meetings. In a narrower window they are one column, in the order of the page. */
+.idlegrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 1040px) {
+  .idlegrid {
+    grid-template-columns: minmax(340px, 5fr) minmax(0, 8fr);
+    grid-template-rows: auto 1fr;
+    gap: 16px 24px;
+    align-items: start;
+  }
+  .ig-meetings {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
 }
 .home.idle .hcol {
   min-width: 0;
@@ -4331,11 +4400,36 @@ button.chip.spk-btn:focus-visible,
 .keysline p {
   margin: 0;
 }
-.moreways > summary {
+/* The folded parts of Home: one arrow for all of them. */
+:is(.moreways, .pastmeet, .past-card) > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   cursor: pointer;
+}
+:is(.moreways, .pastmeet) > summary {
   color: var(--muted);
   font-size: 13px;
-  padding: 8px 0;
+  padding-block: 8px;
+}
+:is(.moreways, .pastmeet, .past-card) > summary::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline: 2px 4px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+:root[dir="rtl"] :is(.moreways, .pastmeet, .past-card):not([open]) > summary::before {
+  transform: rotate(135deg);
+}
+:is(.moreways, .pastmeet, .past-card)[open] > summary::before {
+  transform: rotate(45deg);
+}
+:is(.moreways, .pastmeet) > summary:hover {
+  color: var(--text);
 }
 .rate-benefit {
   margin: 0 0 8px;
@@ -4395,10 +4489,25 @@ button.chip.spk-btn:focus-visible,
   margin: 0;
 }
 .livehead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
+}
+.livehead .lh-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.livehead #stop {
+  flex: none;
+}
+@media (max-width: 700px) {
+  .livehead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 16px;
+  }
+  .livehead > :nth-child(2) {
+    grid-row: 2;
+    justify-self: start;
+  }
 }
 .knows.kview-read .kn-act,
 .knows.kview-read .kn-add {
@@ -4581,8 +4690,28 @@ button.chip.spk-btn:focus-visible,
   border: 1px solid var(--input-line);
   border-radius: var(--r-pill, 12px);
 }
-.mode-sel[data-locked="1"] {
-  border-color: var(--accent);
+/* in a meeting row it is one more small fact, quieter than Start */
+.pm-meta .mode-sel {
+  field-sizing: content;
+  height: 20px;
+  line-height: 18px;
+  font-size: 11.5px;
+  color: var(--muted);
+  background-color: var(--s2);
+  background-position:
+    calc(100% - 15px) 7px,
+    calc(100% - 10px) 7px;
+  border-color: transparent;
+  border-radius: var(--r-chip);
+}
+[dir="rtl"] .pm-meta .mode-sel {
+  background-position:
+    10px 7px,
+    15px 7px;
+}
+.pm-meta .mode-sel:hover {
+  color: var(--text);
+  border-color: var(--input-line);
 }
 .mode-sel:focus-visible {
   outline: 2px solid var(--info);
@@ -4688,4 +4817,40 @@ body.covered {
 }
 .recchoice {
   margin-top: 12px;
+}
+
+/* ---------- a small window (it can be put beside a call) ---------- */
+@media (max-width: 700px) {
+  .card-big {
+    padding-inline: 16px;
+  }
+  .meetings {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 540px) {
+  /* the text gets the whole width, and what is beside it goes under it */
+  .keyrow2 {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .keyrow2 .txt {
+    width: 100%;
+  }
+  .keyrow2 .keyside {
+    flex-direction: row;
+    align-items: center;
+  }
+  .afterbar,
+  .eb {
+    flex-wrap: wrap;
+  }
+  .afterbar > .grow,
+  .eb .eb-text {
+    flex: 1 0 70%;
+  }
+  /* "Useful per hour" is in the call itself */
+  .calltable .w-num {
+    display: none;
+  }
 }

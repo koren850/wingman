@@ -94,7 +94,7 @@
     "home.startTip":
       "Start listening to a real call. Choose a quick call, or one of your saved meetings. You can start even when the readiness check failed; Wingman warns you first.",
     "home.quickCall": "Start a call",
-    "home.quickNote": "Starts now, with no meeting context. Add context from a saved meeting below.",
+    "home.quickNote": "Starts now, with no meeting context. To use a saved meeting, press Start next to it.",
     "home.quickNoAi": "Quick call without AI",
     "home.noAiNote": "Prepared cards only. Nothing goes to Anthropic; no summary is written.",
     "home.practice": "Practice call (offline, free)",
@@ -106,6 +106,8 @@
     "home.meetingsTip":
       "A saved meeting holds the context for one call: who it is with, what you want, a checklist, pasted text and files. Pick one to start with it. You can use it again for the next call.",
     "home.addContext": "Add meeting context…",
+    "home.pastMeetings": "Past meetings",
+    "home.noComing": "Nothing coming up. Add meeting context for the next one, or use a past meeting again.",
     "home.noMeetings": "None yet. Add meeting context to help Wingman before a call: paste an invite, an email or your notes. It is optional.",
     "home.listenHint1": "Wingman listens to any call or meeting and helps live. During a call press ",
     "home.listenHint2": " and ask it anything.",

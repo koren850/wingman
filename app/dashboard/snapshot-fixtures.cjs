@@ -153,6 +153,21 @@ if (require.main === module) {
     context: "נועה מנהלת חנות אונליין לנעליים. היא רוצה אתר מהיר יותר ותמיכה בעברית.",
   });
   store.create({ who: "Beta Ltd, Ron Katz", context: "A short check-in. Invented example data only." });
+  // WINGMAN_SNAP_MIXED=1 (the window sizes of snapshot.sh --check): past meetings, and names and titles in both languages and very long ones.
+  if (process.env.WINGMAN_SNAP_MIXED === "1") {
+    const D = 86400_000;
+    for (const o of [
+      { title: "Northwind Trust: yearly report", who: "Northwind Trust (קרן הצפון): Ella Ben-Ami, Tom Halabi; accountant Max Moss", at: Date.now() - 40 * D },
+      { title: "תכנון אתר עם Globex Cloud", who: "יעל, מנהלת מוצר ב-Globex Cloud", at: Date.now() - 20 * D },
+      { title: "סיכום רבעון עם Acme Cloud Platform, גרסה 2.1", who: "דנה לוי (Acme), Ron Katz; טל", at: Date.now() + D },
+      {
+        title: "A long meeting title from a calendar invitation about the yearly infrastructure review",
+        who: "alexandra.verylongname@subdomain.example.com, bartholomew.anotherlongname@example.co.il",
+        at: Date.now() + 3 * D,
+      },
+    ])
+      store.create({ ...o, context: "Invented example." });
+  }
   const m = store.get(a.meeting.id);
   store.markLive(m.id, "01SNAPSHOTCALL");
   store.confirmUsed(m.id, "01SNAPSHOTCALL");

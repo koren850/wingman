@@ -112,8 +112,10 @@ If the answer window has the keyboard, Tab moves between the card, its buttons a
 
 ### Home, before a call
 
+The window fits itself to its size: two columns in a wide window, one in a narrow one. You can make it as narrow as 420 pixels, to stand beside a call.
+
 - **Start a call** starts now, with no notes.
-- **Your meetings** lists the meetings you prepared. Press **Start** on one to use its notes. The next one has a **Next** tag. A meeting stays until you delete it, and you can use it for many calls. One that you do not touch for 180 days is removed.
+- **Your meetings** lists the meetings you prepared. Press **Start** on one to use its notes. The next one is first and has a **Next** tag. Meetings that are over are folded under **Past meetings**. A meeting stays until you delete it, and you can use it for many calls. One that you do not touch for 180 days is removed.
 - **Add meeting context…** prepares a meeting. See [Meeting context](#meeting-context-what-you-can-add).
 - **Practice call (offline, free)** plays an invented call. After your first call it moves to **More ways to start**, next to **Quick call without AI** (prepared cards only, no summary, and nothing goes to Anthropic).
 
@@ -123,13 +125,12 @@ If Wingman is not ready, **Start a call** is off, and the line under it says why
 
 <img src="ux/home-live.png" alt="The Home page during a call, with the timer, quiet mode and a note box" width="640">
 
-1. **Timer and state.** How long the call has run, and whether Wingman is listening.
+1. **Timer and state.** How long the call has run, and whether Wingman is listening. **Stop call** is beside it and stays there: it ends the call, saves it and writes the summary. To stop and delete at once, use **Stop and delete this call** in the menu-bar menu.
 2. **Quiet mode** hides the cards in the answer window. They are saved, so you can see them after the call.
 3. **Note for the AI** gives Wingman background, for example "this is about the shop migration". **Ask Wingman** asks a question. **Past calls** looks in your finished calls.
 4. **So far** and **What Wingman knows** show what it understood. You can correct or remove a line.
 5. **Show conversation.** The live text is hidden at the start of each call.
 6. **Hide all** is at the top of the window.
-7. **Stop call** ends the call, saves it and writes the summary. To stop and delete at once, use **Stop and delete this call** in the menu-bar menu.
 
 ### Hide all, before you share your screen
 

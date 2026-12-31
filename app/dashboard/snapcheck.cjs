@@ -2,10 +2,10 @@
 // Reads the results of `snapshot.sh --check` (one <name>.png.json per snapshot, written by clipcheck.js) and fails on the rules below.
 // Usage: node snapcheck.cjs <outDir>. Exit 0 when every rule holds. Pure file reading: no Electron here (see rules() for the unit test).
 
-/** The problems of one result. name = snapshot name (idle-*, keys-*, live-*, golden-*, ended-*, waiting-*, error-*, settings-*, narrow-*); r = the clipcheck JSON. */
+/** The problems of one result. name = snapshot name (idle-*, keys-*, live-*, golden-*, ended-*, waiting-*, error-*, settings-*; narrow-* and size<width>-* in front); r = the clipcheck JSON. */
 function rules(name, r) {
   const out = [];
-  const base = name.replace(/^narrow-/, "");
+  const base = name.replace(/^(narrow|size\d+)-/, "");
   const he = /-he-/.test(name);
   if (!r || typeof r !== "object") return ["no result"];
   for (const p of r.problems || []) out.push(p);

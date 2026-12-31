@@ -33,7 +33,9 @@
     const slot = $("hide-slot");
     if (slot)
       slot.replaceChildren(
-        ...(running && !on ? [btn(T("hide.all"), { id: "hide-all", cls: "ghost sm", icon: "eye", title: T("hide.title"), onclick: hide })] : []),
+        ...(running && !on
+          ? [btn(T("hide.all"), { id: "hide-all", cls: "ghost sm", icon: "eye", aria: T("hide.all"), title: T("hide.title"), onclick: hide })]
+          : []),
       );
     for (const el of document.querySelectorAll("header, #err-slot, #main, #pop-slot, #live, #alert")) el.inert = on;
     document.body.classList.toggle("covered", on);
