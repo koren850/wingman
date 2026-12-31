@@ -2,6 +2,7 @@
 // The SDK reconnects its own socket; SttChannel (channel.ts) decides when to give up and switch provider.
 import { DeepgramClient } from "@deepgram/sdk";
 import { EventEmitter } from "node:events";
+import { VoiceLevel } from "./voice-level.ts";
 import { classifySttError, ProviderError } from "../errors.ts";
 import { speechEndWall, STT_OPEN_TIMEOUT_MS, type SttOptions, type SttResult, type SttStreamLike, type SttProvider, type Word } from "./types.ts";
 
@@ -72,6 +73,7 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
   private voicedSince = false; // voiced audio sent since the last speech_final / Finalize
   private silentBytes = 0; // consecutive near-silent bytes sent
   private finalizeSent = false;
+  private level = new VoiceLevel();
   constructor(private opts: SttOptions) {
     super();
   }
@@ -258,7 +260,7 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
     return true;
   }
 
-  // Peak over every 4th sample (stride 8 bytes) is enough to tell speech (>= 1500 of 32768) from silence; cheap on the audio path.
+  // Peak over every 4th sample (stride 8 bytes) is enough to tell speech from silence (voice-level.ts); cheap on the audio path.
   private watchSilence(pcm: Buffer) {
     const ms = this.opts.finalizeSilenceMs ?? 500;
     if (!(ms > 0)) return;
@@ -267,7 +269,7 @@ export class DeepgramStream extends EventEmitter implements SttStreamLike {
       const v = Math.abs(pcm.readInt16LE(i));
       if (v > peak) peak = v;
     }
-    if (peak >= 1500) {
+    if (this.level.hears(peak, pcm.length / 32)) {
       this.voicedSince = true;
       this.silentBytes = 0;
       this.finalizeSent = false;
