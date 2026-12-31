@@ -40,7 +40,9 @@ import {
   fresh,
   meSpokeSince,
   stallCardFor,
+  commitKind,
   commitSay,
+  commitStallGone,
   commitStallDue,
   commitStallShown,
   onReflexError,
@@ -169,6 +171,7 @@ function momentSkip(t: Turn, why: string, rowType: "moment.skip" | "moment.drop"
   clearTimeout(t.stallTimer);
   if (t.shown?.id === t.stallId) {
     emitCard({ ...t.shown, withdraw: true });
+    commitStallGone(t);
     log.write("events", { type: "withdraw", turnId: t.id, why: "stall-then-skip" });
     t.shown = undefined;
   }
@@ -262,20 +265,21 @@ function presentMoment(t: Turn, m0: Moment) {
   }
   if (m.tag === "STALL") {
     // The setting that turns stall lines off hides the general one, not the one for a price, a date or a promise: the user would see nothing at all.
-    const commits = !interview && !askedOfSomeoneElse(t) && commitStallDue(m.stall);
+    const asks = commitKind(m.stall, t.asked ?? t.r.text);
+    const commits = !interview && !askedOfSomeoneElse(t) && commitStallDue(asks);
     if (!t.shown && (!t.noStall || commits) && fresh(t)) {
       t.shown = {
-        ...momentCard({ ...m, say: commitSay(m.stall, t.lang ?? "he") }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place }),
+        ...momentCard({ ...m, say: commitSay(asks, t.lang ?? "he") }, { id: t.stallId, turnId: t.id, question: t.r.text, ctx: t.ctxRec, place }),
         badge: "stall",
       };
       const out = emitCard(t.shown);
       t.shownVisible = out.visible;
-      if (t.noStall && t.shownVisible) commitStallShown(m.stall);
+      if (t.noStall && t.shownVisible) commitStallShown((t.commit = asks));
       admit(d, out);
       t.lat.stallAt = Date.now();
     } else if (t.shown?.id === t.stallId && t.shownVisible)
       d.commit(t.stallId); // the line is already up
-    else if (!t.shown) logMomentRow("moment.drop", t.id, "direct", fresh(t) ? "stall-off" : "stale-answer", { tag: m.tag });
+    else if (!t.shown) logMomentRow("moment.drop", t.id, "direct", fresh(t) ? "stall-off" : "stale-answer", { tag: m.tag, stall: asks });
     return;
   }
   // A text card. ANS and REPLY are lines the user may say aloud: they pass the guards (price, date, promise) and the language check.

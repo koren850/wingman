@@ -52,7 +52,7 @@ import { isEmptyMemory } from "../session/types.ts";
 import { evidence, uncovered, whomOf } from "../grounding.ts";
 import { elsewhere } from "../coverage.ts";
 import { OWN_NAME, SOURCE_BREAK, ownHeadings } from "../headings.ts";
-import { guardGrounded } from "../guards.ts";
+import { guardDid, guardGrounded } from "../guards.ts";
 import { backedBy } from "../support.ts";
 import { leakedTag, wrongLanguage, wrongTextLanguage, langOf } from "../reflex.ts";
 import { STALL_TIER, type BankCard } from "../bank.ts";
@@ -368,6 +368,8 @@ export function sayAllowed(m: Moment, question: string, callLang: "he" | "en" | 
   // candidate's own story in an interview only need it to be sure.
   if (m.tag === "ANS" && uncovered(m.say, mine, question, m.conf === "low") && (m.conf === "low" || !(interview || elsewhere(m.say, mine, question))))
     return { ok: false, why: "guard:uncovered" };
+  const did = interview ? { ok: true } : guardDid(m.say, mine); // a candidate tells what they did
+  if (!did.ok) return { ok: false, why: `guard:${did.rule}` };
   const own = guardGrounded(m.say, mine, question);
   return own.ok ? { ok: true } : { ok: false, why: `guard:${own.rule}` };
 }

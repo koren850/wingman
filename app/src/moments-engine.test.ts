@@ -807,6 +807,41 @@ test("a question to ask back goes as a chip beside the prepared card of the same
   );
 });
 
+test("a line that tells what the user did shows only when the user said it", async () => {
+  for (const told of [false, true]) {
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "SKIP");
+    e.pm.reply({ role: "moment" }, "ANS\nVALUE: 3\nAIM: me\nCONF: high\nSAY: I checked, the disk of the server was full.\n");
+    if (told) e.say("me", "I checked the server this morning.");
+    await e.vc.advance(1000);
+    e.say("them", "Why did the export job stop?");
+    await e.vc.advance(4000);
+    assert.equal(
+      e.screen().some((c) => /disk of the server/.test(String(c.say))),
+      told,
+      JSON.stringify(e.screen().map((c) => c.say)),
+    );
+  }
+});
+
+test("stall lines off: a demand for a written guarantee gets its line also when the model calls it 'other'", async () => {
+  const { S } = await import("./engine/boot.ts");
+  const before = S.reflex.stall;
+  try {
+    S.reflex.stall = false;
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "STALL other\nVALUE: 3\nAIM: me\nCONF: high\nSAY: אבדוק.\n");
+    e.say("them", "אני רוצה אחריות כתובה על זה.");
+    await e.vc.advance(6000);
+    assert.ok(
+      e.screen().some((c) => /התחייבות/.test(String(c.say))),
+      JSON.stringify(e.screen().map((c) => c.say)),
+    );
+  } finally {
+    S.reflex.stall = before;
+  }
+});
+
 test("a prepared card that was found by likeness goes away when the model says it is no answer; one found by its own word stays", async () => {
   for (const [asked, stays] of [
     ["אתם עובדים עם ואורדי פרס?", false],

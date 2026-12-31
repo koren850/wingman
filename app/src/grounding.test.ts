@@ -774,3 +774,9 @@ test("an unsure answer needs a note that says the thing is included; that the no
   assert.ok(uncovered("כן, תעודת SSL כלולה בחבילת התחזוקה.", he, "זה כלול?", true));
   assert.equal(uncovered("כן, גיבויים כלולים בחבילה.", he, "גיבויים כלולים?", true), undefined);
 });
+
+test("an unsure 'included' is no more allowed because notes in the other language say what is included in something", () => {
+  const own = "We do hosting and SSL.\nחבילת תחזוקה: עדכונים וגיבויים כלולים בחבילה.";
+  assert.ok(uncovered("Yes, SSL is included with the hosting; I'll confirm the details.", own, "Is it included?", true));
+  assert.equal(uncovered("Yes, SSL is included with the hosting.", own, "Is it included?"), undefined, "a sure line: the Hebrew note may say it");
+});

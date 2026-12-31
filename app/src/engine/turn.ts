@@ -1,6 +1,6 @@
 // What every answer path of a question shares: the cancel scope, the Turn record, the "buy time" line and the failure count. The three paths are
 // question.ts (routing, bank, calc), question-moment.ts (Live reading) and question-classic.ts (the Classic rollback).
-import { localizeCard, stallSay, type BankHit } from "../bank.ts";
+import { localizeCard, matchBankFor, questionLang, stallSay, STALL_TIER, type BankHit } from "../bank.ts";
 import { isFresh } from "./rules.ts";
 import type { SttResult } from "../providers/stt/types.ts";
 import { ProviderError } from "../providers/errors.ts";
@@ -76,6 +76,8 @@ export interface Turn {
   mshown?: Moment;
   mcard?: Card;
   mskip?: boolean;
+  /** v2: the kind of commitment that the line on screen puts off. */
+  commit?: StallKind;
   /** v2: called when the reply was a card and the guards or the language check stopped it. */
   onBlocked?: () => void;
 }
@@ -91,6 +93,7 @@ export function takeOver(t?: Turn) {
 export function dropStall(t: Turn) {
   if (t.shown?.id !== t.stallId || st.call.shuttingDown) return;
   emitCard({ ...t.shown, withdraw: true });
+  commitStallGone(t);
   log.write("events", { type: "withdraw", turnId: t.id, why: "superseded" });
   t.shown = undefined;
 }
@@ -115,6 +118,14 @@ export const stallCardFor = (t: Turn): Card => ({
 const COMMIT_STALL_MS = 20_000;
 export const commitStallDue = (kind: StallKind | undefined, now = Date.now()): boolean =>
   !!kind && kind !== "other" && now - (st.q.commitStallAt.get(kind) ?? -Infinity) >= COMMIT_STALL_MS;
+/** The kind of commitment that is asked for. The model often writes "other" for one that the words themselves name ("I want a written guarantee"). */
+export function commitKind(kind: StallKind | undefined, question: string): StallKind | undefined {
+  if (kind !== "other") return kind;
+  const id = matchBankFor(question, bank, questionLang(question) ?? st.m.lang ?? "he")?.card.id;
+  return id && STALL_TIER.has(id) ? (id.slice("stall-".length) as StallKind) : kind;
+}
+/** The line was taken back before anyone could use it: it does not hold the next one of its kind. */
+export const commitStallGone = (t: Turn) => void (t.commit && st.q.commitStallAt.delete(t.commit));
 /** The prepared card for this kind just went up: the observer reads the same line a few seconds later and would put the same words up again. */
 export const commitCardUp = (kind: StallKind | undefined, now = Date.now()): boolean =>
   now - (st.q.bankShownAt.get(`stall-${kind}`) ?? -Infinity) < COMMIT_STALL_MS;

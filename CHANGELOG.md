@@ -23,6 +23,8 @@ Easier for people who are not technical, the sound of your calls, and answers th
 - (0.0.7) **A long word list no longer keeps all your words from the speech service.** Deepgram refuses a request with too many words, and then Wingman went on without any of them. Now the end of a long list is left out. This fault was in earlier versions too.
 - (0.0.7) **A demand for a promise, a guarantee or a discount always gets a line to say.** "Promise me that it never goes down" is not a question, and got nothing. Now your prepared line shows, and not again while the last one of its kind (price, date or promise) is still fresh.
 - (0.0.7) **One question gets one full card.** What the AI adds to a price, date or promise card that is already up is a small chip beside it, and the same line does not come up twice.
+- (0.0.7) **A card no longer says "I checked" for you** when neither you nor your notes said so. The same goes for "we fixed it" and "we renewed it".
+- (0.0.7) **The extra lines under an answer are whole.** Before, most answers in Hebrew stopped in the middle of the last line.
 - (0.0.7) **"Yes, it is included" from an unsure answer** shows only when your notes say that it is included. Before, it was enough that they mentioned the thing.
 - (0.0.7) **A prepared card that only resembles the question goes away** when the AI says that it does not answer it. In the example pack, the card about domains and hosting no longer comes up for every question with one of these words, and questions about the launch date get the card about dates.
 - **A saved meeting is no longer overwritten.** With the empty meeting form open, a click on another meeting's pencil showed blank fields, and Save then replaced that meeting. Now each meeting keeps its own text.
