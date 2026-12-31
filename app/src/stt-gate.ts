@@ -16,6 +16,7 @@ import { readPack } from "./pack.ts";
 import { DeepgramStream as SttStream } from "./providers/stt/deepgram.ts";
 import type { SttResult } from "./providers/stt/types.ts";
 import { containsPhrase } from "./normalize.ts";
+import { fitKeyterms } from "./providers/stt/keyterms.ts";
 
 const keys = requireKeys(["deepgram"]);
 const allItems = JSON.parse(readFileSync(join(DATA, "gold", "terms.json"), "utf8")) as { id: string; sentence: string; terms: string[] }[];
@@ -36,12 +37,7 @@ const items = idsArg
     ? allItems.slice(0, Math.max(1, Number(countArg) || allItems.length))
     : allItems;
 const useKeyterms = !argv.includes("--no-keyterms");
-const keyterms = useKeyterms
-  ? readPack("keyterms.txt")
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean)
-  : [];
+const keyterms = useKeyterms ? fitKeyterms(readPack("keyterms.txt").split("\n"), 100) : [];
 const fileArgs: string[] = [];
 for (let i = 0; i < argv.length; i++) {
   if (["--count", "--ids", "--language"].includes(argv[i])) i++;

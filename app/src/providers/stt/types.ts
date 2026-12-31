@@ -1,6 +1,7 @@
 // STT provider contract. Every provider returns the same normalized events:
 //   'result' (SttResult) · 'disconnected' ({channel, code, reason, error?}) · 'reconnected' · 'error' (ProviderError) · 'close'
-// Optional: 'keyterms_off' (Deepgram retried without keyterms). Deepgram also emits 'utteranceEnd'; nothing listens for it yet.
+// Optional: 'keyterms_off' (Deepgram retried without keyterms) · 'open_reduced' ({keyterms, hints}: the service refused the full request, this is what it took)
+// · 'keyterms_refused' (an update during the call was refused, the old words stay). Deepgram also emits 'utteranceEnd'; nothing listens for it yet.
 // SttChannel (channel.ts) sits on top and adds provider switching; the adapters here only reconnect their own socket.
 import type { EventEmitter } from "node:events";
 import type { ProviderError } from "../errors.ts";
@@ -31,6 +32,8 @@ export type SttOptions = {
   apiKey: string;
   channel: Channel;
   language?: string;
+  /** The languages to expect in mixed mode (language "multi" or "auto"). A hint, not a filter. */
+  languageHints?: readonly string[];
   keyterms?: string[];
   endpointingMs?: number;
   utteranceEndMs?: number;
@@ -54,6 +57,8 @@ export interface SttStreamLike extends EventEmitter {
   readonly isOpen: boolean;
   readonly audioSeconds: number; // for cost
   dropped: number;
+  /** Replaces the keyterms of the running stream, where the service can do that. Never throws. */
+  setKeyterms?(terms: string[]): void;
   /** Only streams whose service answers while audio flows (even with empty results) set `rxLiveness`. The channel then treats a long
    *  stretch with audio sent and no message back as a dead socket (a half-open connection after sleep or a network change). */
   readonly rxLiveness?: boolean;

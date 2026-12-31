@@ -237,6 +237,8 @@ export function decide(m: ScheduledMoment, state: SchedulerState, cfg: Scheduler
     return d("chip", "low-confidence");
   }
   if (m.value <= 1 && !coaching) return d("chip", "value-1");
+  // The question has its answer on screen, and this card does not take its place (ANS, REPLY and BANK of the direct call do): it goes beside it as a chip, never as a second full card.
+  if (m.answered && (m.source === "observer" || !(m.tag === "ANS" || m.tag === "REPLY" || m.tag === "BANK"))) return d("chip", "beside-answer");
 
   const exempt = isExempt(m);
   const recent = state.shown.filter((r) => state.now - r.at < 60_000 && !r.exempt).length;

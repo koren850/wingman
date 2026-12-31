@@ -94,7 +94,8 @@ export async function setupEngine(sets: Record<string, string | number | boolean
       state.st.m.paused = undefined;
       state.st.m.lastFailKind = undefined;
       state.st.q.bankShownAt.clear();
-      state.st.q.commitStallAt = 0;
+      state.st.q.commitStallAt.clear();
+      state.st.q.prepared = "";
       state.st.q.reflexErrors = 0;
       state.st.voice.lastMeVoiced = 0;
       state.st.turn.current?.abort();

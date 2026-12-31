@@ -89,7 +89,7 @@ staging
 Maple Studio
 ```
 
-One term per line. Every non-empty line counts, so do not add `#` comments here. These are hints sent to the speech service. Put in the English words that appear inside your calls and are easy to mishear. At most 100 are sent (`stt.keyterms.max`).
+One term per line. Every non-empty line counts, so do not add `#` comments here. These are hints sent to the speech service. Put in the English words that appear inside your calls and are easy to mishear. Put the most important ones first: at most 100 are sent (`stt.keyterms.max`), and fewer when they are long.
 
 ### `topics.txt`: "this call is about my work"
 

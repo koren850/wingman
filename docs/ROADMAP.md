@@ -1,6 +1,6 @@
 # Early release status
 
-Wingman is an early release (v0.0.6). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
+Wingman is an early release (v0.0.7). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
 
 Every number is labelled **scripted** (the model replies are fixtures) or **recorded** (the real AI answered). A scripted number checks the plumbing and the grader, not the AI's judgement.
 
@@ -24,7 +24,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 
 ## Evidence so far
 
-The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again since, and the later changes to the call memory and the guards mean they may not describe it. 0.0.4 ran only in short test calls with the real services and an invented customer (a computer voice): in five calls on 23 December 2026, 25 of 28 questions got a useful answer in time and none got a wrong price, date or promise; two answers came too late, and one began with "Yes" although the customer had named a plan that does not exist. The last two calls ran on the final code (10 of 11). In the round before the 0.0.4 fixes it was 12 of 17, with one wrong "included". 0.0.5 finds its answers in the same way. 0.0.6 has new AI instructions and card rules, and has not been in such calls yet. How well it does in calls with real people has not been measured.
+The recorded numbers below were measured on v0.0.1 and before. The later changes to the call memory and the guards mean they may not describe today's version. 0.0.4 ran only in short test calls with the real services and an invented customer (a computer voice): in five calls on 23 December 2026, 25 of 28 questions got a useful answer in time and none got a wrong price, date or promise; two answers came too late, and one began with "Yes" although the customer had named a plan that does not exist. The last two calls ran on the final code (10 of 11). In the round before the 0.0.4 fixes it was 12 of 17, with one wrong "included". 0.0.5 finds its answers in the same way. 0.0.7 has new AI instructions and card rules. On 31 December 2026 it ran in 31 invented meetings with the real services, computer voices and the example notes. Eight were played again after the last fixes and read by hand: 29 of 38 questions got a card that fits, 6 a card that does not quite answer the question, 3 none, and none claimed something the notes do not say about a price, a date or what is included. How well it does in calls with real people has not been measured.
 
 ### A recorded run (November 2026)
 
@@ -140,6 +140,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - Deepgram is the only speech service and Anthropic the only AI provider. When one is down there is no other to switch to.
 - The Haiku prompt-cache minimum may need a longer prefix (the Readiness check reports it).
 - Deepgram keyterm effect for Hebrew is unmeasured (the gate has a `--no-keyterms` A/B).
+- Hebrew and English language hints, and word hints taken from the meeting ([ADR 105](DECISIONS.md#adr-105-tell-the-speech-service-what-to-expect)), were measured with real Deepgram on 31 December 2026: word hints lift English tech terms from 33% to 55% right, language hints made no clear difference. Sentences of quiet speakers are cut up far less (at -35 dB, 62 extra pieces to 12 in English and 41 to 10 in Hebrew).
 - Endpointing is 200 ms. Raise it (350 to 700) if real speech gets questions split at pauses.
 - The "kind" of call is a guess after about 20 words. You can lock it or write your own mode ([ADR 64](DECISIONS.md#adr-64-modes-are-visible-lockable-and-writable-by-the-user)).
 - AirPods and Bluetooth headsets lower transcript quality (a warning is shown). If a device disappears, the audio source restarts and falls back to the default mic.
