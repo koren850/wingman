@@ -289,5 +289,6 @@ function showBank(t: Turn, hit: BankHit) {
   t.shownVisible = emitCard(t.shown).visible;
   t.lat.bankAt = Date.now();
   t.lat.bankId = hit.card.id;
+  if (t.shownVisible && !t.weak) st.q.prepared = t.r.text;
   if (t.shownVisible) st.q.bankShownAt.set(hit.card.id, Date.now()); // hidden (quiet mode, the limit per minute): the next time it is asked is still the first
 }

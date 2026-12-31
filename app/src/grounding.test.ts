@@ -766,4 +766,11 @@ test("an unsure answer needs a note that says the thing is included; that the no
   assert.equal(uncovered("Yes, SSL is included with the hosting plan.", own, ask), undefined, "a sure answer: as before");
   assert.ok(uncovered("Yes, SSL is included with the hosting plan.", own, ask, true));
   assert.equal(uncovered("Yes, backups are included.", own, "Are backups included?", true), undefined);
+  // the note about another thing in the same plan does not vouch for SSL
+  const plan = "A hosting plan usually covers updates, backups and support.\nSSL encrypts the connection.";
+  assert.ok(uncovered("Yes, SSL is included with the hosting plan, I'll confirm the details.", plan, "Is it included?", true));
+  for (const thing of ["Updates", "Backups", "Support"]) assert.equal(uncovered(`${thing} is included.`, plan, "Is it included?", true), undefined, thing);
+  const he = "חבילת התחזוקה כוללת עדכונים, גיבויים ותמיכה.\nSSL מצפין את החיבור.";
+  assert.ok(uncovered("כן, תעודת SSL כלולה בחבילת התחזוקה.", he, "זה כלול?", true));
+  assert.equal(uncovered("כן, גיבויים כלולים בחבילה.", he, "גיבויים כלולים?", true), undefined);
 });

@@ -174,6 +174,7 @@ function momentSkip(t: Turn, why: string, rowType: "moment.skip" | "moment.drop"
   }
   if ((t.weak || t.likeBank) && t.shown?.badge === "bank" && t.shown.turnId === t.id) {
     emitCard({ ...t.shown, withdraw: true });
+    if (st.q.prepared === t.r.text) st.q.prepared = "";
     log.write("events", { type: "withdraw", turnId: t.id, why: "haiku-skip" });
   }
   logMomentRow(rowType, t.id, "direct", why, { latencyMs: Date.now() - Number(t.lat.reqAt), ...extra });

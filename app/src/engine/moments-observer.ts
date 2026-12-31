@@ -20,7 +20,7 @@ import { runMoment, type MomentDone } from "../moments/run.ts";
 import type { ParsedMoment } from "../moments/parse.ts";
 import type { ObserverWindow } from "../moments/observer.ts";
 import { questionLang } from "../bank.ts";
-import { commitSay, commitStallDue, commitStallShown } from "./turn.ts";
+import { commitCardUp, commitSay, commitStallDue, commitStallShown } from "./turn.ts";
 import { resolveBankId } from "../reflex.ts";
 import { isAgencyKind, isAgencyTopic } from "../frame.ts";
 import { ProviderError } from "../providers/errors.ts";
@@ -383,7 +383,8 @@ function presentObserver(m: Moment, o: ObsPresent) {
   const num = Number(o.turnId.slice(1));
   // Only a line that is a question can be another question. Under a statement the observer repeats an older answer, and there the topic rule must hold.
   const asked = m.tag === "ANS" && detect(o.question).isQuestion ? o.question : undefined;
-  const d = decideMoment(m, { source: "observer", turnId: num, cardId: o.cardId, lineAt: o.lineAt, ...(asked ? { asked } : {}) });
+  const answered = !!o.question && o.question === st.q.prepared; // the prepared card of this very question is on screen
+  const d = decideMoment(m, { source: "observer", turnId: num, cardId: o.cardId, lineAt: o.lineAt, answered, ...(asked ? { asked } : {}) });
   o.lat.value = m.value;
   if (d.action === "drop") {
     logMomentRow("moment.drop", o.turnId, "observer", d.reason, { tag: m.tag, value: m.value, aim: m.aim });
@@ -410,7 +411,7 @@ function presentObserver(m: Moment, o: ObsPresent) {
       stallEnabled: S.reflex.stall,
     });
     // "Promise me that it never goes down": no question, so it comes here, and the user needs the line as much as under a question.
-    const commits = gate.noStall && !interview && commitStallDue(m.stall);
+    const commits = gate.noStall && !interview && commitStallDue(m.stall) && !commitCardUp(m.stall);
     if (gate.noStall && !commits) return logMomentRow("moment.drop", o.turnId, "observer", "stall-off", { tag: m.tag });
     // The observer is never an emergency, so it has no canned stall line: "I want to check that properly and come back to you" under a question it did not
     // answer helps nobody (the model judge of a recorded run called 20 of 22 such cards useless). The card shows the model's own words, a line the user can say

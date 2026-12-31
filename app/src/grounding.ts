@@ -1172,12 +1172,16 @@ export function uncovered(text: string, own: string, asked = "", strict = false)
   const hebrew = /[א-ת]/;
   const same = (s: string) => hebrew.test(s) === hebrew.test(text);
   if (!mine.some((s) => same(s.text)) || mine.some((s) => !same(s.text) && endOf((c) => c.covered, s.text) >= 0)) return undefined;
-  const known = mine.filter((s) => !strict || endOf((c) => c.covered, s.text) >= 0).flatMap((s) => s.words);
+  /** In any part of its sentence, so a list ("the plan includes backups, updates and SSL") counts for each thing in it. */
+  const says = (s: Statement) => [s, ...s.group].some((x) => endOf((c) => c.covered, x.text) >= 0 || endOf((c) => c.includes, x.text) >= 0);
+  const known = mine.filter((s) => !strict || says(s)).flatMap((s) => s.words);
   const q = subjectOf(asked);
   for (const c of statementsOf(text)) {
     const end = endOf((w) => w.covered, c.text);
     if (end < 0 || c.money.length + c.numbers.length || endOf((w) => w.unsure, c.text.slice(0, end)) >= 0) continue; // a hedge counts only before the claim
-    const w = subjectOf(c.text);
+    // "SSL is included with the hosting plan": SSL is the thing, the plan is only where it is in
+    const thing = strict ? subjectOf(c.text.slice(0, end)) : [];
+    const w = thing.length ? thing : subjectOf(c.text);
     const both = w.filter((x) => shareWord([x], q));
     const subject = both.length ? both : w;
     if (subject.length && !shareWord(subject, known)) return subject.join(" ");

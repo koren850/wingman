@@ -110,10 +110,14 @@ export const stallCardFor = (t: Turn): Card => ({
 });
 
 /** A price, a date or a promise that the notes do not back. This line shows also when the general "buy time" line is off: the user would see nothing at all.
- *  At most once a minute for each kind: a price question right after one about the date is another question. */
-const COMMIT_STALL_MS = 60_000;
+ *  For each kind not again while the last one is still in view: a price question right after one about the date is another question, and a discount half a minute
+ *  after the price is one too. */
+const COMMIT_STALL_MS = 20_000;
 export const commitStallDue = (kind: StallKind | undefined, now = Date.now()): boolean =>
   !!kind && kind !== "other" && now - (st.q.commitStallAt.get(kind) ?? -Infinity) >= COMMIT_STALL_MS;
+/** The prepared card for this kind just went up: the observer reads the same line a few seconds later and would put the same words up again. */
+export const commitCardUp = (kind: StallKind | undefined, now = Date.now()): boolean =>
+  now - (st.q.bankShownAt.get(`stall-${kind}`) ?? -Infinity) < COMMIT_STALL_MS;
 export const commitStallShown = (kind: StallKind | undefined) => void (kind && st.q.commitStallAt.set(kind, Date.now()));
 /** What to say: the user's own prepared card for a price, a date or a promise ("I do not want to commit before I check"), else the general line. */
 export function commitSay(kind: StallKind | undefined, lang: "he" | "en"): string {

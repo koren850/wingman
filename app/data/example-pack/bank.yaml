@@ -211,7 +211,7 @@
   tags: [stall, pricing]
 - id: stall-timeline
   title: שאלה על לוח זמנים
-  triggers: [מתי זה יהיה מוכן, כמה זמן זה ייקח, תוך כמה זמן, מתי תסיימו, דדליין, לוח זמנים, כמה זמן ייקח, כמה זמן לוקח, כמה זמן זה לוקח, כמה זמן יקח, יהיה מוכן, מתי זה יהיה, תהיה מוכנה, יהיו מוכנים, how long will it take, how long does it take, how long will this take, when will it be ready, when could you launch, when can you launch, when will it launch, when can we launch, timeline, מתי אפשר לעלות לאוויר, מתי עולים לאוויר, מתי האתר יעלה, אתר יעלה לאוויר]
+  triggers: [מתי זה יהיה מוכן, כמה זמן זה ייקח, תוך כמה זמן, מתי תסיימו, דדליין, לוח זמנים, כמה זמן ייקח, כמה זמן לוקח, כמה זמן זה לוקח, כמה זמן יקח, יהיה מוכן, מתי זה יהיה, תהיה מוכנה, יהיו מוכנים, how long will it take, how long does it take, how long will this take, how long would it take, going to take, import take, migration take, move take, site take, website take, project take, work take, when will it be ready, site be ready, website be ready, store be ready, when could you launch, when can you launch, when will it launch, when can we launch, timeline, מתי אפשר לעלות לאוויר, מתי עולים לאוויר, מתי האתר יעלה, אתר יעלה לאוויר]
   say: תלוי, אבדוק ואחזור עם הערכה.
   facts: [תלוי בהיקף, הערכה אחרי בדיקה, לא נותנים תאריך בשיחה]
   tags: [stall, timeline]

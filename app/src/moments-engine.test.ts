@@ -729,7 +729,7 @@ test("stall lines off: a price the model cannot back still gets a line to say, i
       if (shown) {
         e.say("them", asked.replace("?", " today?"));
         await e.vc.advance(3000);
-        assert.equal(e.screen().filter((c) => c.badge === "stall" && c.turnId !== lines[0]!.turnId).length, 0, "once a minute");
+        assert.equal(e.screen().filter((c) => c.badge === "stall" && c.turnId !== lines[0]!.turnId).length, 0, "not while the first one is in view");
       }
     }
   } finally {
@@ -756,11 +756,55 @@ test("stall lines off: a demand for a promise is no question, and still gets a l
     await e.vc.advance(3000);
     assert.ok(
       stalls().some((c) => c.turnId !== promise.turnId),
-      "a minute has not passed, but a price is not a promise",
+      "a price is not a promise",
     );
+    await e.vc.advance(26_000);
+    const shown = stalls().length;
+    e.say("them", "And I want it in writing that nobody can break in either.");
+    await e.vc.advance(6000);
+    assert.equal(stalls().length, shown + 1, "half a minute later the next promise gets a line again");
   } finally {
     S.reflex.stall = before;
   }
+});
+
+test("stall lines off: the observer does not repeat a prepared price card that has just gone up", async () => {
+  const { S } = await import("./engine/boot.ts");
+  const before = S.reflex.stall;
+  try {
+    S.reflex.stall = false;
+    await e.reset();
+    e.pm.reply({ role: "observer" }, "STALL price\nVALUE: 3\nAIM: me\nCONF: high\nSAY: The offer will show it.\n");
+    e.pm.reply({ role: "moment" }, "STALL price\nVALUE: 3\nAIM: me\nCONF: high\nSAY: The offer will show it.\n");
+    e.say("them", "כמה זה עולה בחודש?");
+    await e.vc.advance(8000);
+    const cards = e.screen().filter((c) => c.badge === "bank" || c.badge === "stall");
+    assert.deepEqual(
+      cards.map((c) => c.badge),
+      ["bank"],
+      JSON.stringify(cards.map((c) => c.say)),
+    );
+    assert.ok(e.pm.callsFor("observer").length, "the observer did read the line");
+  } finally {
+    S.reflex.stall = before;
+  }
+});
+
+test("a question to ask back goes as a chip beside the prepared card of the same question, never as a second full card", async () => {
+  await e.reset();
+  e.pm.reply({ role: "observer" }, "SKIP");
+  e.pm.reply({ role: "moment" }, "PROMPT\nVALUE: 3\nAIM: me\nCONF: high\nSAY: מתי צריך את זה?\n");
+  e.say("them", "כמה זה עולה?");
+  await e.vc.advance(4000);
+  const cards = e.screen().filter((c) => c.badge !== "stall");
+  assert.equal(cards.length, 2, JSON.stringify(cards));
+  assert.deepEqual(
+    cards.map((c) => [c.badge, c.placement]),
+    [
+      ["bank", "hero"],
+      ["ai", "chip"],
+    ],
+  );
 });
 
 test("a prepared card that was found by likeness goes away when the model says it is no answer; one found by its own word stays", async () => {
