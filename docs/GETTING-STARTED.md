@@ -20,13 +20,28 @@ Developers can also [build it from source](#build-from-source-developers-only) o
 
 ## Part 1: Install the app
 
-Open the [latest release](https://github.com/koren850/wingman/releases/latest) and download the file for your computer. You install nothing else.
-
-The app is **not signed yet**, so your system shows a warning the first time. This is expected. The steps below get past it once.
-
 ### On a Mac (macOS 14.2 or newer, Apple Silicon)
 
-1. Download `Wingman-<version>-arm64.dmg` and double-click it. A window opens with the Wingman icon and an Applications folder.
+1. Open **Terminal**: press Cmd+Space, type `Terminal` and press Return. A window with text opens.
+2. Copy this line, paste it into that window and press Return:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/koren850/wingman/main/get-wingman.sh | bash
+   ```
+
+3. macOS may say "Possible malware, Paste blocked". It [shows this to people who rarely use Terminal](https://support.apple.com/en-us/127377), for any command copied from a web page. Paste only a line that you trust. To go on, press **Paste Anyway**, then Return.
+4. Wait about a minute. The line downloads the newest Wingman, checks it and puts it in Applications. It never asks for your password.
+5. The Wingman window opens and a small icon appears in the menu bar. You can close Terminal.
+
+If it stops, it says why and what to do, and an older Wingman on your Mac stays as it was.
+
+Next: [the two keys](#the-two-keys).
+
+#### Without Terminal
+
+The app is not signed by a known Apple developer, so macOS blocks a copy that you download with a browser. These steps get past it once.
+
+1. Download `Wingman-<version>-arm64.dmg` from the [latest release](https://github.com/koren850/wingman/releases/latest) and double-click it. A window opens with the Wingman icon and an Applications folder.
 2. Drag **Wingman** onto **Applications**. Eject the disk image.
 3. Open **Applications** and double-click **Wingman**. macOS says "Wingman Not Opened" because it cannot check the app for malware. Press **Done**. Do not press "Move to Bin".
 4. Open **System Settings**, then **Privacy & Security**. Scroll down to the **Security** section. It says "Wingman was blocked to protect your Mac". Press **Open Anyway**. Enter your password or use Touch ID. In the last dialog press **Open Anyway** again.
@@ -46,7 +61,7 @@ Next: [the two keys](#the-two-keys).
 
 Windows is a **beta**. The installer is built and checked by a machine, but nobody has used the app on a real Windows PC yet, and the sound capture was only tested with stand-ins. It may fail. Please [report what you see](TROUBLESHOOTING.md#reporting-a-bug).
 
-1. Download `Wingman-Setup-<version>-x64.exe` and double-click it.
+1. Download `Wingman-Setup-<version>-x64.exe` from the [latest release](https://github.com/koren850/wingman/releases/latest) and double-click it.
 2. Windows may show a blue box, "Windows protected your PC" (SmartScreen), because the installer is not signed yet. Press **More info**, then **Run anyway**.
 3. The installer does everything in one step. It installs for your user only, asks for no administrator rights, adds a **Wingman** shortcut to the Start menu and starts the app.
 4. The Wingman icon is in the notification area at the bottom right. If you do not see it, press the small arrow to show hidden icons.

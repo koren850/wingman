@@ -130,6 +130,24 @@ jobs:
           WINGMAN_DATA_DIR: ${{ runner.temp }}/wingman-data
         run: ./install.sh --dry-run
 
+  # get-wingman.sh with the newest published release on a real Mac: installs, refusals, an update and everything that can go wrong on the way.
+  get-wingman:
+    name: one-line installer (macOS)
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.os == 'all' || inputs.os == 'macos') }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Every case, in a test folder
+        run: .github/scripts/mac-installer-test.sh
+
+      - name: As a user, into /Applications
+        run: |
+          cat get-wingman.sh | bash
+          sleep 10
+          pgrep -f '^/Applications/Wingman.app/Contents/MacOS/Wingman'
+
   # Builds the Windows installer and checks it the way a user meets it: fuses, `Wingman.exe --wingman-smoke` (files, key store, a bundled tool),
   # silent per-user install, Start menu shortcut, tray start, silent uninstall (.github/scripts/windows-smoke.ps1). It runs
   # only when started by hand (any "os" choice except macos and linux).

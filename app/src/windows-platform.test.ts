@@ -8,6 +8,12 @@ const require = createRequire(import.meta.url);
 const guard = require("../shared/entry-guard.cjs");
 const platform = require("../shared/platform.cjs");
 
+test("macOS: ps is asked with a UTF-8 language, or it writes the letters of a Hebrew folder name as codes", () => {
+  const app = "/Users/dana/אפליקציות/Wingman.app/Contents/MacOS/Wingman";
+  const ps = (_file: string, _args: string[], o: { env: Record<string, string> }) => (/UTF-8$/.test(o.env.LC_ALL ?? "") ? `${app}\n` : "/Users/dana/M-W\n");
+  assert.equal(guard.exeOf(4242, "darwin", ps), app);
+});
+
 test("entry guard on Windows: the parent is found by image name (tasklist)", () => {
   const out = (pid: number, name: string) => `"${name}","${pid}","Console","1","90,000 K"\r\n`;
   const run = (_cmd: string, args: string[]) => {

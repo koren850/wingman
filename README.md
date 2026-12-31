@@ -54,19 +54,35 @@ After the call you get a summary, the open promises and a draft of the follow-up
 
 ## Install
 
-**[Download the latest version](https://github.com/koren850/wingman/releases/latest)**. You install nothing else, and later versions show an update button in the app.
-
-The downloads are **not signed yet**, so your system warns you once. This is expected; the steps are below. `SHA256SUMS.txt` on the same page lets you check the file.
+On a Mac, paste one line into Terminal. On Windows, [download the installer](https://github.com/koren850/wingman/releases/latest). You install nothing else, and later versions show an update button in the app.
 
 ### macOS (14.2 or newer, Apple Silicon)
 
-1. Download `Wingman-<version>-arm64.dmg` and open it.
+1. Open **Terminal** (press Cmd+Space, type `Terminal`, press Return).
+2. Paste this line and press Return:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/koren850/wingman/main/get-wingman.sh | bash
+   ```
+
+3. Wait about a minute. Wingman is put in Applications and opens.
+
+If macOS says "Possible malware, Paste blocked", that is its [warning for people who rarely use Terminal](https://support.apple.com/en-us/127377). Paste only a line that you trust. [The script](get-wingman.sh) is short and you can read it first: it downloads the newest release from this page, checks the file against `SHA256SUMS.txt`, and never asks for your password. To go on, press **Paste Anyway**.
+
+The app is **not signed by a known Apple developer**. That is why the normal download below needs extra steps, and the line above does not. To update later, use the button in the app, or quit Wingman and run the line again.
+
+<details>
+<summary><b>Without Terminal: download the .dmg</b></summary>
+
+1. Download `Wingman-<version>-arm64.dmg` from the [latest release](https://github.com/koren850/wingman/releases/latest) and open it.
 2. Drag **Wingman** onto **Applications**.
 3. Open **Applications** and double-click **Wingman**. macOS says it cannot verify the app. Press **Done** (not "Move to Bin").
 4. Open **System Settings, Privacy & Security** and scroll down to **Security**. You see "Wingman was blocked". Press **Open Anyway**, enter your password or use Touch ID, and press **Open Anyway** once more.
 5. Wingman starts and its window opens. You do this once; later starts open normally.
 
 On macOS 15 and newer, right-click, **Open** no longer works for this. If the steps above do not work, run this in Terminal once, then open the app again: `xattr -dr com.apple.quarantine /Applications/Wingman.app`.
+
+</details>
 
 If an update does not start, Wingman puts the version before it back by itself within about a minute. If that did not happen, download the older `.dmg` from the [releases page](https://github.com/koren850/wingman/releases) and drag it onto Applications again. Your calls and settings are kept somewhere else (`~/Library/Application Support/Wingman`) and stay.
 

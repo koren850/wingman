@@ -41,7 +41,9 @@ function exeOf(pid, platform = process.platform, run = cp.execFileSync) {
         .match(/^"([^"]+)","(\d+)"/); // "Wingman.exe","1234",...  (no match: "INFO: No tasks are running ...")
       return m && Number(m[2]) === Number(pid) ? m[1] : "";
     }
-    return run("/bin/ps", ["-o", "comm=", "-p", String(pid)], { encoding: "utf8", timeout: 3000 }).trim();
+    // An app opened from Finder has no language setting, and then the ps of macOS writes the letters of a Hebrew or accented folder name as codes.
+    const env = platform === "darwin" ? { ...process.env, LC_ALL: "en_US.UTF-8" } : process.env;
+    return run("/bin/ps", ["-o", "comm=", "-p", String(pid)], { encoding: "utf8", timeout: 3000, env }).trim();
   } catch {
     return "";
   }
