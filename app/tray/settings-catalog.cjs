@@ -20,7 +20,7 @@ const ITEMS = [
     group: "call",
     label: "Language the call is heard in",
     kind: "select",
-    help: "Mixed catches English words (WordPress, DNS, SSL) inside Hebrew sentences. Hebrew only is steadier on short Hebrew sentences and never invents text in other scripts. Pick it when nobody switches to English. For a call that is all in English, English only hears more words right than mixed.",
+    help: "Mixed catches English words (WordPress, DNS, SSL) inside Hebrew sentences. When the whole call is in one language, pick that language: it hears more words right, and Hebrew only never invents text in other scripts.",
     options: [
       ["multi", "Hebrew and English mixed"],
       ["he", "Hebrew only"],
