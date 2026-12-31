@@ -34,7 +34,17 @@ trap 'exit 130' INT TERM
 install() { local dir="$1"; shift; OUT="$(cat "$SCRIPT" | env WINGMAN_APPS_DIR="$dir" "$@" bash 2>&1)"; CODE=$?; }
 install_quiet() { local dir="$1"; shift; install "$dir" PATH="$T/bin:$PATH" "$@"; }
 # Nothing may stay behind: no hidden app, no temporary folder, no open disk image.
-clean() { [ -z "$(ls -A "$1" | grep '^\.Wingman')" ] && [ -z "$(ls -A "$TMPDIR" | grep wingman-install)" ] && ! hdiutil info | grep -q "$TMPDIR"; }
+clean() {
+  local left
+  left="$(ls -A "$1" | grep '^\.Wingman'; ls -A "$TMPDIR" | grep wingman-install; hdiutil info | grep "$TMPDIR")"
+  [ -z "$left" ] && return 0
+  OUT="$OUT
+left behind: $left"
+  # Cleared here, so that the next case does not fail for it too.
+  hdiutil info | grep -o "$TMPDIR/.*/image\$" | while read -r m; do hdiutil detach "$m" -force >/dev/null 2>&1; done
+  rm -rf "$TMPDIR"/wingman-install.* "$1"/.Wingman*
+  return 1
+}
 # refused <name> <folder> <expected version> <expected words>
 refused() { if [ "$CODE" != 0 ] && [ "$(version "$2")" = "$3" ] && printf '%s' "$OUT" | grep -q "$4" && clean "$2"; then ok "$1"; else bad "$1 (code $CODE, version $(version "$2"))"; fi; }
 
