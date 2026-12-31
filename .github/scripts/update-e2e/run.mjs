@@ -246,7 +246,9 @@ async function becomesNew(pid, seconds = 120) {
 }
 async function cleanAfter() {
   await until("the leftovers to be removed", () => !cached().length && !beside().length, 120);
-  eq(pids().length, 1, "one Wingman runs");
+  // Windows lists a helper that is just starting without its command line, so one look can count too many. One Wingman, five looks in a row.
+  let same = 0;
+  await until("exactly one Wingman to run", () => (same = pids().length === 1 ? same + 1 : 0) >= 5, 60);
 }
 
 const A = () => path.resolve(arg("a"));
