@@ -24,8 +24,7 @@ up() { local n; for n in $(seq 30); do mine >/dev/null && sleep 4 && mine >/dev/
 quit() { local n; mine | xargs kill 2>/dev/null; for n in $(seq 40); do mine >/dev/null || return 0; sleep 0.5; done; mine | xargs kill -9 2>/dev/null; sleep 1; }
 finish() {
   quit
-  hdiutil detach "$SMALL" -force >/dev/null 2>&1
-  hdiutil info | grep -o "$T/.*" | while read -r m; do hdiutil detach "$m" -force >/dev/null 2>&1; done
+  close_images
   # macOS remembers every app that was opened: forget these copies, so that Spotlight, "Open with" and later starts find only the installed one.
   local ls=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
   "$ls" -dump | grep -o "$T/.*\.app" | sort -u | while read -r m; do "$ls" -u "$m" >/dev/null 2>&1; done
@@ -36,6 +35,8 @@ trap 'exit 130' INT TERM
 # install <folder> [VAR=value ...]: as a user runs it, through a pipe. install_quiet: the same with bin/ first on PATH (see below).
 install() { local dir="$1"; shift; OUT="$(cat "$SCRIPT" | env WINGMAN_APPS_DIR="$dir" "$@" bash 2>&1)"; CODE=$?; }
 install_quiet() { local dir="$1"; shift; install "$dir" PATH="$T/bin:$PATH" "$@"; }
+# Closes every disk image that was opened from the test folder.
+close_images() { hdiutil info | awk -v f="$T/" '/^image-path/ { hit = index($0, f) } hit && /^\/dev\/disk/ { print $1; hit = 0 }' | while read -r m; do hdiutil detach "$m" -force >/dev/null 2>&1; done; }
 # Nothing may stay behind: no hidden app, no temporary folder, no open disk image.
 clean() {
   local left
@@ -44,7 +45,7 @@ clean() {
   OUT="$OUT
 left behind: $left"
   # Cleared here, so that the next case does not fail for it too.
-  hdiutil info | grep -o "$TMPDIR/.*/image\$" | while read -r m; do hdiutil detach "$m" -force >/dev/null 2>&1; done
+  close_images
   rm -rf "$TMPDIR"/wingman-install.* "$1"/.Wingman*
   return 1
 }
@@ -132,8 +133,8 @@ stop_after() { # stop_after <seconds> <signal> [VAR=value]
   codesign --verify --deep --strict "$O/Wingman.app" 2>/dev/null && [ -n "$(version "$O")" ] && clean "$O"
 }
 check "Ctrl+C during the download" stop_after 4 INT T_SLOW=1
-for s in 2 3 4 5 6 8; do check "Ctrl+C after $s s" stop_after $s INT; done
-for s in 3 5; do check "the Terminal window closed after $s s" stop_after $s HUP; done
+for s in 2 3 3.5 4 4.5 5 6 8; do check "Ctrl+C after $s s" stop_after $s INT; done
+for s in 3 4 5; do check "the Terminal window closed after $s s" stop_after $s HUP; done
 
 echo "== two at once"
 old "$O"

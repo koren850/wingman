@@ -17,14 +17,23 @@
 set -uo pipefail
 
 REPO="https://github.com/koren850/wingman"
-WORK=""; MOUNTED=0; STAGED=""; OLD=""; DEST=""
+WORK=""; IMAGE=""; STAGED=""; OLD=""; DEST=""
 
 say() { printf '%s\n' "$*"; }
 die() { printf '\nWingman was not installed. %s\n' "$1" >&2; exit 1; }
 
+# By its device, not by its folder: an image can be open without being mounted, when opening it was stopped.
+close_image() {
+  local disk
+  [ -n "$IMAGE" ] || return 0
+  disk="$(hdiutil info | awk -v f="$IMAGE" '/^image-path/ { hit = index($0, f) } hit && /^\/dev\/disk/ { print $1; exit }')"
+  [ -z "$disk" ] || hdiutil detach "$disk" -force >/dev/null 2>&1
+  IMAGE=""
+}
+
 cleanup() {
   trap '' INT TERM HUP # a second Ctrl+C must not stop the cleaning
-  [ "$MOUNTED" = 1 ] && hdiutil detach "$WORK/image" -force >/dev/null 2>&1
+  close_image
   # Stopped half way through the swap: the old app goes back.
   [ -n "$OLD" ] && [ -e "$OLD" ] && [ ! -e "$DEST" ] && mv "$OLD" "$DEST"
   [ -n "$STAGED" ] && rm -rf "$STAGED"
@@ -103,9 +112,15 @@ main() {
   got="$(shasum -a 256 "$file" | awk '{ print $1 }')"
   [ "$got" = "$want" ] || die "The download is not the file on the release page. Run this again. If it repeats, report it: $REPO/issues"
   mkdir "$WORK/image"
-  # Ctrl+C waits for this one command (a second or two). Stopped half way, macOS would still open the image, after the cleaning.
-  MOUNTED=1
-  (trap '' INT TERM HUP; exec hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$WORK/image" "$file") || die "The disk image could not be opened."
+  # Ctrl+C waits for this one command (a second or two), which runs in a process group of its own (set -m), so that the helpers of hdiutil
+  # do not get it either. Stopped half way, the image would stay open.
+  IMAGE="$file"
+  (
+    trap '' INT TERM HUP
+    set -m
+    hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$WORK/image" "$file" &
+    wait $!
+  ) || die "The disk image could not be opened."
   # Checked before the copy: the ditto of macOS 27 reports success on a full disk.
   need="$(du -sk "$WORK/image/Wingman.app" | awk '{ print $1 }')"
   free="$(df -Pk "${DEST%/*}" | awk 'NR == 2 { print $4 }')"
@@ -114,7 +129,7 @@ main() {
   fi
   STAGED="${DEST%/*}/.Wingman-install-$$.app" # next to its place, so that the swap is a rename
   ditto "$WORK/image/Wingman.app" "$STAGED" || die "The app could not be copied to ${DEST%/*}."
-  hdiutil detach "$WORK/image" -force >/dev/null 2>&1 && MOUNTED=0
+  close_image
   if [ "$(plist "$STAGED" CFBundleIdentifier)" != com.wingman.app ] || [ "$(plist "$STAGED" CFBundleShortVersionString)" != "$version" ]; then
     die "The disk image holds another app or version."
   fi

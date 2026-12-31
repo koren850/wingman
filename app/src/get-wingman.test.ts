@@ -30,7 +30,9 @@ case "$url" in
   */SHA256SUMS.txt) printf '%s  Wingman-1.2.3-arm64.dmg\\n%s  Wingman-Setup-1.2.3-x64.exe\\n' "\${T_SHA:-${SHA}}" "${"0".repeat(64)}" >"$out" ;;
   *) [ -n "\${T_FLAKY:-}" ] && [ "$(grep -c dmg "$T_DIR/urls")" -lt 3 ] && exit 56; [ -n "\${T_NO_DMG:-}" ] && exit 22; printf %s "${DMG}" >"$out" ;;
 esac`,
-  hdiutil: `echo "$1" >>"$T_DIR/hdiutil"; [ "$1" = attach ] || exit 0
+  hdiutil: `[ "$1" != info ] || { cat "$T_DIR/image" 2>/dev/null; exit 0; }
+echo "$1" >>"$T_DIR/hdiutil"; [ "$1" = attach ] || { [ "$2" = /dev/disk9 ] && rm "$T_DIR/image"; exit; }
+for f; do :; done; printf 'image-path : /private%s\\n/dev/disk9\\tscheme\\n/dev/disk9s1\\tApple_HFS\\n' "$f" >"$T_DIR/image"
 for a; do [ "$prev" = -mountpoint ] && m="$a"; prev="$a"; done
 mkdir -p "$m/Wingman.app/Contents/MacOS"; echo com.wingman.app >"$m/Wingman.app/id"; echo "\${T_INSIDE:-1.2.3}" >"$m/Wingman.app/version"
 printf '#!/bin/sh\\nexit %s\\n' "\${T_SMOKE:-0}" >"$m/Wingman.app/Contents/MacOS/Wingman"; chmod +x "$m/Wingman.app/Contents/MacOS/Wingman"`,
@@ -73,6 +75,7 @@ function run(env: Record<string, string> = {}, old: string | null = null, part =
     left: [...readdirSync(apps).filter((n) => n !== "Wingman.app"), ...readdirSync(temp)], // nothing may stay behind
     urls: lines("urls"),
     disk: lines("hdiutil"),
+    imageOpen: existsSync(join(dir, "image")),
     opened: lines("opened")[0] === app,
   };
 }
@@ -130,6 +133,7 @@ test("get-wingman.sh: whatever stops it, the old app stays, nothing opens and no
     assert.equal(r.version, "0.0.1", at);
     assert.equal(r.opened, false, at);
     assert.deepEqual(r.left, [], at);
+    assert.equal(r.imageOpen, false, at);
   }
 });
 
