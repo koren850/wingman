@@ -82,6 +82,7 @@ function serve() {
     gh.downloads++;
     const { mode } = gh;
     s.setHeader("content-length", gh.size);
+    s.setMaxListeners(0);
     const half = Math.floor(gh.size / 2);
     let sent = 0;
     for await (const chunk of fs.createReadStream(gh.file, { highWaterMark: 1 << 20 })) {
@@ -449,6 +450,7 @@ try {
     if (arg("only") && process.argv.includes("--only") && !new RegExp(arg("only")).test(name)) continue;
     log(`> ${name}`);
     try {
+      await stop(); // Windows keeps the files of a running app locked
       seed();
       await run();
       results.push(["ok", name]);
