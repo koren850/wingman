@@ -140,7 +140,7 @@ The recorded run above used synthetic voices and invented scripts. Not yet recor
 - Deepgram is the only speech service and Anthropic the only AI provider. When one is down there is no other to switch to.
 - The Haiku prompt-cache minimum may need a longer prefix (the Readiness check reports it).
 - Deepgram keyterm effect for Hebrew is unmeasured (the gate has a `--no-keyterms` A/B).
-- Hebrew and English language hints, and word hints taken from the meeting ([ADR 105](DECISIONS.md#adr-105-tell-the-speech-service-what-to-expect)), were measured with real Deepgram on 31 December 2026: word hints lift English tech terms from 33% to 55% right, language hints made no clear difference. Sentences of quiet speakers are no longer cut up; that fix is checked in a simulation only.
+- Hebrew and English language hints, and word hints taken from the meeting ([ADR 105](DECISIONS.md#adr-105-tell-the-speech-service-what-to-expect)), were measured with real Deepgram on 31 December 2026: word hints lift English tech terms from 33% to 55% right, language hints made no clear difference. Sentences of quiet speakers are cut up far less (at -35 dB, 62 extra pieces to 12 in English and 41 to 10 in Hebrew).
 - Endpointing is 200 ms. Raise it (350 to 700) if real speech gets questions split at pauses.
 - The "kind" of call is a guess after about 20 words. You can lock it or write your own mode ([ADR 64](DECISIONS.md#adr-64-modes-are-visible-lockable-and-writable-by-the-user)).
 - AirPods and Bluetooth headsets lower transcript quality (a warning is shown). If a device disappears, the audio source restarts and falls back to the default mic.
