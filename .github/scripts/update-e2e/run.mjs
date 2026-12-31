@@ -278,7 +278,14 @@ const scenarios = {
     start();
     const s = await until("the button", () => state().up?.phase === "available" && state(), 60);
     const before = userFiles();
-    eq(await click("update-btn"), "clicked", "the button of the published version");
+    // 0.0.5 ignores a click while its readiness check runs (at every opening of the window), so press until it answers, as a person would.
+    let presses = 0;
+    await until("the published version to answer the button", async () => {
+      if (state().up.phase === "available") presses += (await click("update-btn")) === "clicked" ? 1 : 0;
+      await sleep(1000);
+      return state().up.phase !== "available";
+    });
+    log("  presses needed:", presses);
     await becomesNew(s.pid, 180);
     await cleanAfter();
     unchanged(before);

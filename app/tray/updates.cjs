@@ -17,6 +17,7 @@ const API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const CHECK_TIMEOUT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 20 * 60_000;
 const MAX_BYTES = 1024 * 1024 * 1024;
+const CHECK_WAIT_MS = 2 * 60_000;
 const STUCK_MS = 65_000;
 /** Opening the window asks again only after this long. */
 const RECHECK_MS = 60 * 60_000;
@@ -405,7 +406,10 @@ function createUpdater(d) {
     }
   }
 
-  function restart(prepared) {
+  async function restart(prepared) {
+    // A readiness check ends by itself within seconds: the click waits for it.
+    const end = Date.now() + CHECK_WAIT_MS;
+    while (d.busy() && !inCall() && Date.now() < end) await new Promise((r) => setTimeout(r, 250));
     if (d.busy()) return set("ready"); // a call began during the download: the button installs it afterwards
     set("installing");
     const opts = { detached: true, stdio: "ignore" };
@@ -442,7 +446,7 @@ function createUpdater(d) {
 
   /** The click. Resolves when the restart has begun, when the release page was opened, or when it failed (see state().error). */
   async function install() {
-    if (d.busy() || clicked) return;
+    if (inCall() || clicked) return;
     if (!offer && earlier) {
       // An install from an earlier run failed, and GitHub was not asked yet.
       await ask().catch((e) => d.log(`update check: ${short(e)}`));
@@ -450,11 +454,14 @@ function createUpdater(d) {
     }
     if (!offer || phase === "downloading" || phase === "installing" || phase === "none") return;
     if (!canInstall()) return void d.openPage(offer.page);
-    if (phase === "ready" && prepared) return restart(prepared);
     const o = offer;
     clicked = true;
     let dir = "";
     try {
+      if (phase === "ready" && prepared) {
+        set("installing");
+        return await restart(prepared);
+      }
       set(fetched === o.version ? "installing" : "downloading", { percent: getting ? percent : 0 });
       const file = await obtain(o);
       set("installing");
@@ -462,7 +469,7 @@ function createUpdater(d) {
         dir = fs.mkdtempSync(path.join(d.tmpDir, "wingman-update-"));
         prepared = { app: await unpackMac(o, file, dir) };
       } else prepared = { file };
-      restart(prepared);
+      await restart(prepared);
     } catch (e) {
       fetched = ""; // looked at again before the next try
       fail(e);

@@ -141,7 +141,8 @@ function renderUpdateCards() {
   const slot = $("update-cards");
   if (!slot) return;
   const was = document.activeElement && slot.contains(document.activeElement) ? document.activeElement.id : "";
-  slot.replaceChildren(...[updateCard(updateNow), H.news ? newsCard(H.news) : null].filter(Boolean));
+  const news = H.news && updateNow.phase === "none"; // it says "up to date", so it waits while a newer version is offered
+  slot.replaceChildren(...[updateCard(updateNow), news ? newsCard(H.news) : null].filter(Boolean));
   const f = was && $(was);
   if (f) f.focus();
 }

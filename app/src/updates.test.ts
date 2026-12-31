@@ -206,6 +206,18 @@ test("check: one request without anything about the user; the button appears; as
   assert.equal(seen.urls.length, 2);
 });
 
+test("a click during the readiness check is not lost: the install waits for the check, and only for that", async (t) => {
+  const { u, seen, world } = setup(t, { platform: HERE });
+  await u.check();
+  world.checkRuns = true; // it runs at every opening of the window, which is when people press the button
+  const done = u.install();
+  await new Promise((r) => setTimeout(r, 600));
+  assert.deepEqual([u.state().phase, seen.spawned.length], ["installing", 0]);
+  world.checkRuns = false;
+  await done;
+  assert.equal(seen.spawned.length, 1);
+});
+
 test("check: nothing is asked when the setting is off or a call runs; no release and no network mean no button", async (t) => {
   const off = setup(t, { enabled: false });
   await off.u.check();
