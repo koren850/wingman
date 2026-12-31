@@ -89,6 +89,8 @@ type Opts = {
   current?: string;
   pending?: string;
   reason?: string;
+  /** Free bytes of the disk that holds a folder. */
+  free?: (dir: string) => number;
   chunk?: (i: number, world: { busy: boolean; clock: number }, u: ReturnType<typeof U.createUpdater>) => unknown;
 };
 function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
@@ -124,7 +126,7 @@ function setup(t: { after: (f: () => void) => void }, o: Opts = {}) {
     pid: 4242,
     tmpDir: tmp,
     cacheDir: cache,
-    fs,
+    fs: o.free ? { ...fs, promises: { ...fs.promises, statfs: async (dir: string) => ({ bsize: 1, bavail: o.free!(dir) }) } } : fs,
     now: () => world.clock,
     fetch: async (url: string, x: { headers?: unknown }) => {
       seen.urls.push(url);
@@ -419,6 +421,21 @@ test("the new app confirms its start next to the old copy, and touches nothing e
   assert.deepEqual(fs.readdirSync(apps).sort(), ["Other.app.old", "Wingman.app"]);
 });
 
+test("a disk without room is the reason that the user reads, before anything is copied", async (t) => {
+  // no room for the download
+  const a = setup(t, { platform: HERE, free: () => BODY.length - 1 });
+  await a.u.check();
+  await a.u.install();
+  assert.deepEqual([a.u.state().phase, a.u.state().error, a.cached()], ["failed", "space", []]);
+  assert.equal(a.seen.urls.length, 1, "nothing was downloaded");
+  // room for the download, not for the new app beside the old one
+  const b = setup(t, { platform: HERE, free: (dir) => (dir.endsWith("apps") || dir.includes("Wingman.app") ? BODY.length * 2 : 1e12) });
+  await b.u.check();
+  await b.u.install();
+  assert.deepEqual([b.u.state().phase, b.u.state().error, b.seen.spawned.length, b.left()], ["failed", "space", 0, []]);
+  assert.ok(!b.seen.cmds.some((c) => c.startsWith("ditto")));
+});
+
 test("a new app that runs but has not confirmed yet stays, whatever characters its folder has", { skip: process.platform === "win32" }, async (t) => {
   const root = fs.mkdtempSync(join(tmpdir(), "wm-swap-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -432,7 +449,8 @@ test("a new app that runs but has not confirmed yet stays, whatever characters i
     fs.writeFileSync(join(dir, "v"), v);
     return dir;
   };
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WINGMAN_SWAP_WAIT: "5" };
+  // Finder starts apps without a language setting
+  const env = { PATH: `${bin}:${process.env.PATH}`, WINGMAN_SWAP_WAIT: "5" };
   for (const folder of ["plain", "Apps (work)", "a+b [1] {2}", "$x^ `y` | z?*", "back\\slash", "עברית"]) {
     const app = mk(join(root, folder, "Wingman.app"), "old"),
       next = mk(join(root, folder, ".next.app"), "new");

@@ -22,7 +22,7 @@ function updateText(u) {
   if (u.phase === "failed")
     return {
       label: T("update.failed"),
-      title: T(/^(download|verify|settings|start|place)$/.test(u.error) ? `update.failed.${u.error}` : "update.failed.install", { key: u.detail || "" }),
+      title: T(/^(download|space|verify|settings|start|place)$/.test(u.error) ? `update.failed.${u.error}` : "update.failed.install", { key: u.detail || "" }),
       busy: false,
     };
   return u.canInstall

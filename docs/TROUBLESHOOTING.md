@@ -74,7 +74,7 @@ The app is not signed by a known developer, so macOS may ask for the microphone 
 
 ## An update failed, or the new version does not start
 
-- **The update did not work.** Your old version is still there and works. The message on Home says why. "The download did not finish" means the internet connection. If it names a setting, the new version cannot read your settings file: open **Settings** and fix or reset that setting, then try again.
+- **The update did not work.** Your old version is still there and works. The message on Home says why. "The download did not finish" means the internet connection. "Not enough free space" means that the disk is almost full: free about 500 MB. If it names a setting, the new version cannot read your settings file: open **Settings** and fix or reset that setting, then try again.
 - **"The Mac did not let Wingman replace itself."** Open System Settings, Privacy & Security, App Management, turn on Wingman and press **Try again**. If Wingman is not in that list, download the new version from the [releases page](https://github.com/koren850/wingman/releases) and drag it onto Applications.
 - **Mac: the new version does not start.** Wait about a minute. Wingman puts the old version back by itself and opens it.
 - **It did not come back, or you use Windows.** Download the older version from the [releases page](https://github.com/koren850/wingman/releases) and install it over the new one. Your calls and settings stay.

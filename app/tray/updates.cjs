@@ -17,6 +17,8 @@ const API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const CHECK_TIMEOUT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 20 * 60_000;
 const MAX_BYTES = 1024 * 1024 * 1024;
+/** The new app takes about 2.2 times the size of its download, beside the old one. */
+const ROOM = 2.5;
 const CHECK_WAIT_MS = 2 * 60_000;
 const STUCK_MS = 65_000;
 /** Opening the window asks again only after this long. */
@@ -99,7 +101,8 @@ while [ ! -e "$4.ok" ] && [ "$n" -lt "\${WINGMAN_SWAP_WAIT:-300}" ]; do n=$((n+1
 if [ -e "$4.ok" ]; then rm -rf "$4" "$4.ok"; exit 0; fi
 # pgrep reads a pattern: the characters of the path that mean something in one, such as ( ) + $, are taken as they are.
 here=$(printf '%s' "$3" | sed 's/[][\\\\.*^$(){}?+|]/\\\\&/g')
-pgrep -f "$here/Contents/MacOS/" >/dev/null && exit 0
+# An app started from Finder has no language setting, and pgrep may then not know a path with Hebrew or accents. Finding it in any of these is enough.
+for l in en_US.UTF-8 C.UTF-8 C; do LC_ALL=$l pgrep -f "$here/Contents/MacOS/" >/dev/null 2>&1 && exit 0; done
 [ -z "$5" ] || echo start > "$5"
 mv "$3" "$2" && mv "$4" "$3" && rm -rf "$2" && open "$3"
 `;
@@ -144,7 +147,7 @@ function confirmStart(o) {
 }
 
 class Refused extends Error {
-  /** @param {string} code download | verify | settings | place | start | install | busy */
+  /** @param {string} code download | space | verify | settings | place | start | install | busy */
   constructor(code, message, detail = "") {
     super(message);
     this.code = code;
@@ -298,6 +301,12 @@ function createUpdater(d) {
       d.log(`update: background download stopped: ${short(e)}`);
     }
   }
+  /** Says so before a disk gets full: `ditto` reports success for a copy that did not fit, and the user would read that the file is wrong. */
+  async function needRoom(dir, bytes) {
+    const s = await fs.promises.statfs(dir).catch(() => null); // not known: go on
+    if (s && s.bavail * s.bsize < bytes)
+      throw new Refused("space", `${dir} has ${Math.round((s.bavail * s.bsize) / 1e6)} MB free, ${Math.round(bytes / 1e6)} needed`);
+  }
   /** The checked file of an offer: the one already in the cache folder, else a download. One at a time. */
   async function obtain(/** @type {NonNullable<typeof offer>} */ o) {
     while (getting && getting.version !== o.version) await getting.done.catch(() => {});
@@ -329,6 +338,7 @@ function createUpdater(d) {
   async function download(o) {
     fs.mkdirSync(d.cacheDir, { recursive: true, mode: 0o700 });
     for (const f of fs.readdirSync(d.cacheDir).filter((x) => /^Wingman-.*\.(dmg|exe)(\.part)?$/.test(x))) fs.rmSync(path.join(d.cacheDir, f), { force: true });
+    await needRoom(d.cacheDir, o.size);
     const stop = new AbortController();
     const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]);
     const r = await d.fetch(o.url, { credentials: "omit", signal }).catch((e) => {
@@ -357,7 +367,7 @@ function createUpdater(d) {
       whole = true;
     } catch (e) {
       stop.abort();
-      throw e instanceof Refused ? e : new Refused("download", short(e));
+      throw e instanceof Refused ? e : new Refused(e && e.code === "ENOSPC" ? "space" : "download", short(e));
     } finally {
       await out.close();
       if (!whole) fs.rmSync(part, { force: true });
@@ -464,6 +474,7 @@ function createUpdater(d) {
       }
       set(fetched === o.version ? "installing" : "downloading", { percent: getting ? percent : 0 });
       const file = await obtain(o);
+      await needRoom(path.dirname(d.platform === "darwin" ? bundle : d.execPath), o.size * ROOM);
       set("installing");
       if (d.platform === "darwin") {
         dir = fs.mkdtempSync(path.join(d.tmpDir, "wingman-update-"));
