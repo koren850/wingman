@@ -3,7 +3,7 @@ import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { wer, wordsRight } from "../qa/wer.ts";
-import { lineUp, price, report, score, SETUPS, wavToPcm, type Clip } from "../scripts/stt-compare.ts";
+import { atLevel, lineUp, price, report, score, SETUPS, speechLevel, wavToPcm, type Clip } from "../scripts/stt-compare.ts";
 
 test("words right: numbers by value, no punctuation, a Hebrew prefix before an English word in any spelling", () => {
   assert.deepEqual(wer("It costs twenty three dollars.", "it costs $23"), { errors: 0, words: 3 });
@@ -61,4 +61,21 @@ test("the price counts each setup for the audio it hears", () => {
   assert.equal(price({}), 0);
   const he = SETUPS.filter((s) => s.sets.includes("he")).length;
   assert.ok(price({ he: 1 }) > he * 0.0048 && price({ he: 1 }) < he * 0.01);
+});
+
+test("every voice is played equally loud, pauses do not count, and high peaks are not cut off", () => {
+  const tone = (peak: number, sec: number) => {
+    const b = Buffer.alloc(sec * 32_000);
+    for (let i = 0; i < b.length; i += 2) b.writeInt16LE(Math.round(peak * Math.sin(i / 7)), i);
+    return b;
+  };
+  const quiet = Buffer.concat([tone(30, 3), tone(0, 1), tone(200, 6)]); // a very quiet reader with a pause
+  assert.ok(speechLevel(quiet) < -45);
+  for (const db of [-20, -45]) assert.ok(Math.abs(speechLevel(atLevel(quiet, db)) - db) < 1);
+  const click = Buffer.concat([tone(100, 5), tone(20_000, 1)]);
+  const out = atLevel(click, -20);
+  let peak = 0;
+  for (let i = 0; i < out.length; i += 2) peak = Math.max(peak, Math.abs(out.readInt16LE(i)));
+  assert.ok(peak <= 32_000);
+  assert.equal(speechLevel(Buffer.alloc(32_000)), -120);
 });

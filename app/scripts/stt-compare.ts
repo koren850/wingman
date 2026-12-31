@@ -30,7 +30,7 @@ export type SetName = "he" | "en" | "terms" | "questions";
 export const SET_NAMES: readonly SetName[] = ["he", "en", "terms", "questions"];
 /** USD a minute, pay as you go (deepgram.com/pricing, 26 December 2026, promotion prices). */
 const PRICE = { one: 0.0048, multi: 0.0058, flux: 0.0078, keyterms: 0.0013 };
-type Setup = { name: string; sets: readonly SetName[]; keyterms?: number; flux?: boolean; opts?: Partial<SttOptions> };
+type Setup = { name: string; sets: readonly SetName[]; keyterms?: number; flux?: boolean; level?: number; opts?: Partial<SttOptions> };
 const ALL = SET_NAMES;
 /** `today` is what 0.0.5 sends; every other setup changes one thing against `hints`. */
 export const SETUPS: Setup[] = [
@@ -40,11 +40,38 @@ export const SETUPS: Setup[] = [
   { name: "hints, no keyterms", sets: ["terms"] },
   { name: "Hebrew only", sets: ["he", "terms"], keyterms: 100, opts: { language: "he" } },
   { name: "English only", sets: ["en"], keyterms: 100, opts: { language: "en" } },
+  // The same voices played more quietly. If a quiet voice loses words, the app has to raise it before it sends the sound.
+  { name: "hints, voice at -35 dB", sets: ["he", "en"], keyterms: 100, level: -35 },
+  { name: "hints, voice at -45 dB", sets: ["he", "en"], keyterms: 100, level: -45 },
+  { name: "hints, voice at -55 dB", sets: ["he", "en"], keyterms: 100, level: -55 },
   { name: "Finalize 300 ms", sets: ["he", "en", "questions"], keyterms: 100, opts: { finalizeSilenceMs: 300 } },
   { name: "Finalize 400 ms", sets: ["he", "en", "questions"], keyterms: 100, opts: { finalizeSilenceMs: 400 } },
   { name: "endpoint 500 ms", sets: ["he", "en", "questions"], keyterms: 100, opts: { endpointingMs: 500, finalizeSilenceMs: 800 } },
   { name: "Flux multilingual 1.5", sets: ALL, keyterms: 100, flux: true },
 ];
+
+/** How loud every voice is played, in dB below full scale. Half of the FLEURS readers are at about -60 dB, and Deepgram misses whole phrases of those. */
+export const LEVEL_DB = -20;
+/** How loud the speech in a clip is: the 80th percentile of its tenths of a second, so that pauses do not count. */
+export function speechLevel(pcm: Buffer): number {
+  const step = BYTES_PER_SEC / 10;
+  const rms: number[] = [];
+  for (let at = 0; at + step <= pcm.length; at += step) {
+    let sum = 0;
+    for (let i = at; i < at + step; i += 2) sum += (pcm.readInt16LE(i) / 32768) ** 2;
+    rms.push(Math.sqrt(sum / (step / 2)));
+  }
+  return 20 * Math.log10(Math.max(1e-6, pct(rms, 80) ?? 0));
+}
+/** The clip with its speech at `db`. A clip with high peaks stays a little lower, so that nothing is cut off. */
+export function atLevel(pcm: Buffer, db = LEVEL_DB): Buffer {
+  let peak = 1;
+  for (let i = 0; i + 1 < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)));
+  const gain = Math.min(10 ** ((db - speechLevel(pcm)) / 20), 32_000 / peak);
+  const out = Buffer.alloc(pcm.length & ~1);
+  for (let i = 0; i < out.length; i += 2) out.writeInt16LE(Math.round(pcm.readInt16LE(i) * gain), i);
+  return out;
+}
 
 /** The clips of one set as one recording, with the place of each clip in it (seconds). */
 export function lineUp(clips: readonly Clip[]): { pcm: Buffer; at: { from: number; to: number }[] } {
@@ -77,20 +104,24 @@ export type Row = {
 
 const pct = (a: number[], p: number) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor((p / 100) * a.length))];
 
+type Place = { from: number; to: number };
+const clipAt = (at: readonly Place[], t: number) =>
+  Math.max(
+    0,
+    at.findLastIndex((x) => t >= x.from - 0.3),
+  );
+/** What was heard of each clip. */
+function heardOf(at: readonly Place[], pieces: readonly Piece[]): string[] {
+  const heard = at.map(() => [] as string[]);
+  for (const p of pieces) for (const w of p.words) heard[clipAt(at, w.start)]!.push(w.word);
+  return heard.map((w) => w.join(" "));
+}
+
 /** Scores what one setup heard. Every word goes to the clip it was said in; a word in the gap goes to the clip before it. */
-export function score(setup: string, set: SetName, clips: readonly Clip[], at: readonly { from: number; to: number }[], pieces: readonly Piece[]): Row {
-  const clipOf = (t: number) =>
-    Math.max(
-      0,
-      at.findLastIndex((x) => t >= x.from - 0.3),
-    );
-  const heard = clips.map(() => [] as string[]);
+export function score(setup: string, set: SetName, clips: readonly Clip[], at: readonly Place[], pieces: readonly Piece[]): Row {
   const ends = clips.map(() => 0);
-  for (const p of pieces) {
-    for (const w of p.words) heard[clipOf(w.start)]!.push(w.word);
-    if (p.end && p.words.length) ends[clipOf(p.words.at(-1)!.start)]!++;
-  }
-  const said = heard.map((w) => w.join(" "));
+  for (const p of pieces) if (p.end && p.words.length) ends[clipAt(at, p.words.at(-1)!.start)]!++;
+  const said = heardOf(at, pieces);
   const wers: Wer[] = clips.map((c, i) => wer(c.text, said[i]!));
   const asks = clips.flatMap((c, i) => (c.text.trim().endsWith("?") ? [said[i]!] : []));
   const terms = clips.flatMap((c, i) => (c.terms ?? []).map((t) => containsPhrase(said[i]!, t)));
@@ -299,13 +330,18 @@ async function flux(apiKey: string, terms: string[], heard: (p: Piece) => void, 
 /** Plays one set to all its setups at the same moment. A setup that fails is left out with a line that says why. */
 export async function play(apiKey: string, set: SetName, clips: Clip[], terms: string[], baseUrl?: string): Promise<Row[]> {
   const { pcm, at } = lineUp(clips);
+  const sound = new Map<number, Buffer>();
+  const soundAt = (db: number) => {
+    if (!sound.has(db)) sound.set(db, lineUp(clips.map((c) => ({ ...c, pcm: atLevel(c.pcm, db) }))).pcm);
+    return sound.get(db)!;
+  };
   const runs = await Promise.all(
     SETUPS.filter((s) => s.sets.includes(set)).map(async (s) => {
       const pieces: Piece[] = [];
       const words = s.keyterms ? fitKeyterms(terms, s.keyterms) : [];
       try {
         const ear = s.flux ? await flux(apiKey, words, (p) => pieces.push(p), baseUrl) : await nova(apiKey, s, words, (p) => pieces.push(p), baseUrl);
-        return [{ s, ear, pieces }];
+        return [{ s, ear, pieces, pcm: soundAt(s.level ?? LEVEL_DB) }];
       } catch (e) {
         console.error(`${s.name} (${set}): did not open: ${errText(e)}`);
         return [];
@@ -315,12 +351,15 @@ export async function play(apiKey: string, set: SetName, clips: Clip[], terms: s
   const chunk = BYTES_PER_SEC / 10;
   const t0 = performance.now();
   for (let i = 0; i * chunk < pcm.length; i++) {
-    for (const r of runs) r.ear.send(pcm.subarray(i * chunk, (i + 1) * chunk));
+    for (const r of runs) r.ear.send(r.pcm.subarray(i * chunk, (i + 1) * chunk));
     await new Promise((r) => setTimeout(r, Math.max(0, t0 + (i + 1) * 100 - performance.now())));
   }
   await new Promise((r) => setTimeout(r, 2500)); // the last words
   await Promise.all(runs.map((r) => r.ear.close()));
-  const say = (r: (typeof runs)[number]) => `## ${set}, ${r.s.name}\n${r.pieces.map((p) => p.text).join("\n")}\n`;
+  const say = (r: (typeof runs)[number]) =>
+    `## ${set}, ${r.s.name}\n${heardOf(at, r.pieces)
+      .map((h, i) => `${wer(clips[i]!.text, h).errors} wrong\n  said:  ${clips[i]!.text}\n  heard: ${h}`)
+      .join("\n")}\n`;
   writeFileSync(join(OUT, `heard-${set}.md`), runs.map(say).join("\n"));
   return runs.map((r) => score(r.s.name, set, clips, at, r.pieces));
 }
