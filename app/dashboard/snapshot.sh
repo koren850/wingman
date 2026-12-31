@@ -5,7 +5,7 @@
 # Optional 7th to 9th fields: open1:open2 = <callId>:<tab> opens a saved call (golden fixture calls 01SNAPGOLDEN{EN,HE}{A,B}000..., A has no summary, B has one), knows = golden | golden-paused | golden-offline | empty (the live notes).
 # Default set: Home and the Meeting context editor in English and Hebrew, light and dark, and a live call with What Wingman knows.
 HERE="$(cd "$(dirname "$0")" && pwd)"
-# --check [outDir]: the fixed gate matrix (idle, keys sheet, live, golden live, ended, waiting, error; English and Hebrew; light and dark; and 900 px wide),
+# --check [outDir]: the fixed gate matrix (idle, keys sheet, live, golden live, ended, waiting, error; English and Hebrew; light and dark; 900 px wide, and five window sizes from 420 to 2200 px),
 # then snapcheck.cjs reads every result and exits 1 on any clipping, wrapped pill, duplicate waiting row, extra primary button or stray Sample badge.
 if [ "$1" = "--check" ]; then
   OUT="${2:-$(mktemp -d)}"; mkdir -p "$OUT"; GOLD="-:-:-:-:golden"
@@ -38,6 +38,14 @@ if [ "$1" = "--check" ]; then
   # (the state with no keys and no focus is the same window with no fixed example)
   WINGMAN_SNAP_NOCALLS=1 WINGMAN_DASHBOARD_FAKE_KEYS=missing WINGMAN_SNAP_DOCTOR=ready sh "$0" "$OUT" nokeys-en-light:en:light:home:-:- nokeys-he-dark:he:dark:home:-:- >/dev/null || exit 1
   WINGMAN_DASHBOARD_SIZE=900x900 WINGMAN_DASHBOARD_FAKE_KEYS=file WINGMAN_SNAP_DOCTOR=ready sh "$0" "$OUT" narrow-idle-en-light:en:light:home:-:- narrow-live-en-dark:en:dark:home:live:- narrow-live-he-light:he:light:home:live:- narrow-ended-en-dark:en:dark:home:ended:- >/dev/null || exit 1
+  # Every page from the smallest window to a big screen, with long and mixed Hebrew and English names.
+  for size in 420x700 700x800 1040x800 1600x1000 2200x1200; do
+    n="size${size%x*}"
+    WINGMAN_SNAP_MIXED=1 WINGMAN_DASHBOARD_SIZE=$size WINGMAN_DASHBOARD_FAKE_KEYS=file WINGMAN_SNAP_DOCTOR=ready sh "$0" "$OUT" \
+      $n-idle-en-dark:en:dark:home:-:- $n-idle-he-light:he:light:home:-:- $n-live-en-dark:en:dark:home:live-warn:- $n-live-he-dark:he:dark:home:live-warn:- \
+      $n-waiting-he-light:he:light:home:waiting:- $n-calls-en-light:en:light:inbox:-:- $n-settings-en-dark:en:dark:settings:-:- $n-settings-he-light:he:light:settings:-:- \
+      $n-review-he-dark:he:dark:home:-:-:01SNAPGOLDENHEB00000000000:details $n-rate-en-light:en:light:home:-:-:01SNAPGOLDENENB00000000000:rate >/dev/null || exit 1
+  done
   node "$HERE/snapcheck.cjs" "$OUT"; exit $?
 fi
 OUT="${1:-/tmp/wingman-dashboard-snaps}"; shift

@@ -71,18 +71,31 @@
   /** Prepared meetings (shared/plans.js): require() under node, window.WingmanPlans in the page. */
   const Plans = typeof module !== "undefined" && module.exports ? require("../shared/plans.js") : root.WingmanPlans;
 
+  /** A meeting stays with the coming ones for this long after its time (a late or long call); after that it is a past one. */
+  const PAST_AFTER_MS = 2 * 3600_000;
+  /** "Dana Levi (Acme), Ron; טל" as [{ text, name }]: the names, and the separators between them as they were written. */
+  const whoParts = (who) =>
+    String(who || "")
+      .split(/([,;،]\s*)/)
+      .filter((x) => x !== "")
+      .map((text) => ({ text, name: !/^[,;،]\s*$/.test(text) }));
   /**
-   * What the Start card shows for the prepared meetings (list from the main process, already ready ones only, soonest first):
+   * What Home shows for the prepared meetings (list from the main process, already ready ones only): soonest first, then those
+   * without a time, then the past ones (past: true), the latest of them first.
    * { next, rows } where next is the "Next: <who> at 14:30" meeting (timed, not long past) or null, and each row has the texts of one line.
    */
   function startPaths(list, now, t = defaultT, lang = "en") {
     const ready = Plans.ready(list || [], now);
     const next = Plans.nextMeeting(ready, now);
-    const rows = ready.map((m) => ({
+    const isPast = (m) => !!m.at && m.at < now - PAST_AFTER_MS;
+    const sorted = [...ready.filter((m) => !isPast(m)), ...ready.filter(isPast).reverse()];
+    const rows = sorted.map((m) => ({
       id: m.id,
       kind: typeof m.kind === "string" ? m.kind : "",
       name: Plans.label(m),
       sub: m.title ? m.who || m.goal || "" : m.who ? m.goal || "" : "",
+      subIsWho: !!(m.title && m.who), // a list of people, not a sentence
+      past: isPast(m),
       time: m.at ? formatWhen(m.at, now, t, lang) : "",
       timeShort: m.at
         ? formatWhen(m.at, now, t, lang) === t("when.today", { time: Plans.clock(m.at) })
@@ -385,6 +398,7 @@
     aiMode,
     blockedBy,
     startPaths,
+    whoParts,
     nextText,
     formatWhen,
     practiceTarget,

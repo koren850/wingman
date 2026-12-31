@@ -4,7 +4,10 @@ import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { splitBidi } = createRequire(import.meta.url)("../dashboard/bidi.js") as { splitBidi: (s: string) => { text: string; ltr: boolean }[] };
+const { splitBidi, textDir } = createRequire(import.meta.url)("../dashboard/bidi.js") as {
+  splitBidi: (s: string) => { text: string; ltr: boolean }[];
+  textDir: (s: string) => string;
+};
 const ltr = (s: string) =>
   splitBidi(s)
     .filter((x) => x.ltr)
@@ -45,4 +48,14 @@ test("a percent or a currency sign next to a number keeps every character", () =
     assert.ok(splitBidi(s).some((x) => x.ltr));
   }
   assert.deepEqual(ltr("ההנחה היא 100% על המחיר"), ["100%"]); // outside the island the sign showed on the wrong side
+});
+
+test("the direction of a whole text: Hebrew wins, except for an English text with a little Hebrew in it", () => {
+  assert.equal(textDir("Northwind Trust: yearly report"), "ltr");
+  assert.equal(textDir("Northwind Trust (קרן הצפון): Ella Ben-Ami, Tom Halabi, accountant Max Moss"), "ltr");
+  assert.equal(textDir("WordPress לא עולה אחרי העדכון"), "rtl", "a Hebrew sentence that starts with an English word");
+  assert.equal(textDir("ה-API של WordPress מחזיר error 500 בכל request"), "rtl", "more Latin letters than Hebrew, but it starts in Hebrew");
+  assert.equal(textDir("DNS של example.com עבר ל-Cloudflare"), "rtl");
+  assert.equal(textDir("12:30"), "auto");
+  assert.equal(textDir(""), "auto");
 });

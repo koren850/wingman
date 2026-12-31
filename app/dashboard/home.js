@@ -10,7 +10,7 @@
 //   #call-col        during a call the live panel, after it the "call ended" card. updateCallPanel rebuilds it only when the phase changes;
 //                    between that patchLive changes texts in place, so a note being typed is never lost
 //   #side-col        during a call: newest card, "So far", what Wingman knows, the conversation
-//   #ready-slot      with no call: the Start card, the plan editor, readiness, waiting calls. renderSide draws this one and #side-col
+//   #ready-slot      with no call: Start and readiness, and beside them (below them in a narrow window) the meetings. renderSide draws this one and #side-col
 //
 // The way of a click on Start: startFlow -> savePlanFirst (an open editor) -> showStartGate (the last readiness check failed) -> reviewBeforeStart
 // (what Wingman knows) -> api. From then on everything comes back as pushes: onCallState -> renderCallSlot, updateCallPanel, renderSide.
@@ -43,6 +43,7 @@ const H = {
   ai: null,
   recent: [],
   moreOpen: false,
+  pastOpen: false, // the folded list of past meetings
   prepared: null,
   prepNote: "",
   knows: undefined, // the live "What Wingman knows" model: undefined = not asked yet, null = nothing to show
@@ -300,11 +301,10 @@ function renderSide() {
         const f = $("knows-live-" + (v === "folded" ? "show" : v === "edit" ? "done" : "edit"));
         if (f) f.focus();
       };
+      // Two groups: one under the other, or side by side in a very wide window.
       side.append(
-        latestCardPanel(),
-        soFarCard(H.knows, H.kai),
-        knowsPanel(H.knows, { id: "knows-live", onChange: onKnows, ai: H.kai, view: H.knowsView, onView }),
-        liveFeedPanel(),
+        h("div", { class: "hcol" }, latestCardPanel(), soFarCard(H.knows, H.kai)),
+        h("div", { class: "hcol" }, knowsPanel(H.knows, { id: "knows-live", onChange: onKnows, ai: H.kai, view: H.knowsView, onView }), liveFeedPanel()),
       );
       if (H.knows === undefined) loadKnows();
       return;
@@ -315,7 +315,8 @@ function renderSide() {
       slot.append(h("div", { class: "hcol seqcol" }, wz));
       return;
     }
-    // Idle Home is one calm column: Start (the one primary button), the readiness line, then what is waiting.
+    // Idle Home: Start (the one primary button) and the readiness line, and the meetings with what is waiting. Two columns when there is room for them.
+    // In one column the order is the order below, so the Tab key follows what is on screen.
     const d0 = doc();
     const problems = !!d0 && !d0.ok && !checking(); // a failed readiness check goes first: its Fix it buttons are what the user needs
     slot.append(
@@ -324,11 +325,13 @@ function renderSide() {
         { class: "hcol seqcol" },
         h("div", { id: "update-cards" }),
         ...(problems ? [readinessCard()] : []),
-        editorCard(),
-        idleCard(),
-        pastCard(),
-        ...(problems ? [] : [readinessCard()]),
-        waitingCard(),
+        h(
+          "div",
+          { class: "idlegrid" },
+          idleCard(),
+          h("div", { class: "hcol ig-meetings" }, editorCard(), meetingsCard(), waitingCard(), pastCard()),
+          problems ? null : readinessCard(),
+        ),
       ),
     );
     renderUpdateCards();
@@ -494,11 +497,15 @@ function startWhy(ss, t) {
 /** True once the person has at least one saved call. Until then the practice call sits next to Start. */
 const firstCallDone = () => state.calls.length > 0;
 
-/** The Start card: one primary button (Start a call), the keys line when keys are missing, the prepared meetings, and the other ways to start folded below. */
+/** The people of a meeting. Each name keeps its own direction, so Hebrew and English names stay in the order they were written. */
+const whoNodes = (who) => HL.whoParts(who).map((p) => (p.name ? h("bdi", { lang: langOf(p.text) }, p.text) : p.text));
+
+/** People of one language read in the direction of that language; a mixed list follows the window (null). */
+const whoDir = (who) => (HEB.test(who) && /[A-Za-z]/.test(who) ? null : dirOf(who));
+
+/** The Start card: one primary button (Start a call), the keys line when keys are missing, and the other ways to start folded below. */
 function idleCard() {
-  if (!MODE.loaded) modeLoad(() => MODE.custom.length && state.view === "home" && renderSide()); // the custom modes arrive once; the rows are drawn again when there are some
-  const now = Date.now(),
-    paths = HL.startPaths(H.plans, now, T, WingmanI18n.lang);
+  const now = Date.now();
   const ss = startNow();
   const quick = h(
     "button",
@@ -527,7 +534,54 @@ function idleCard() {
     id: "practice",
     onclick: () => act(() => api.practice(target ? { planId: target.id } : { quick: true }), T("home.practice")),
   });
-  const nm = (r) => ({ dir: dirOf(r.name), lang: langOf(r.name) });
+  const missing = keysMissing();
+  return h(
+    "section",
+    { class: "card-big startcard", "aria-labelledby": "start-h" },
+    h("div", { class: "rhead" }, h("h2", { id: "start-h" }, T("home.start")), tip(T("home.startTip"))),
+    h("p", { class: "briefnote faint" }, T("home.quickNote")),
+    h("div", { class: "startrow" }, quick, firstCallDone() ? null : prac),
+    // One readiness area: why Start is off (with Fix it), or the one-line AI status.
+    h(
+      "div",
+      { id: "start-gate" },
+      startWhy(ss, {}),
+      !ss.disabled && missing.length
+        ? h("div", { class: "keysline", id: "keys-line" }, btn(T("keys.add"), { id: "add-keys", icon: "key", onclick: () => openKeysSheet() }))
+        : null,
+    ),
+    !ss.disabled && H.ai
+      ? h(
+          "p",
+          { class: "aimode" + (H.ai.on ? "" : " off"), id: "ai-mode" },
+          ico(H.ai.on ? "check" : "warning"),
+          h("span", {}, H.ai.text, " "),
+          h("button", { type: "button", class: "linkbtn", id: "ai-change", onclick: () => viewSettings() }, T("home.changeAi")),
+        )
+      : null,
+    recordChoice("record-choice"),
+    h(
+      "details",
+      { class: "moreways", id: "more-ways" },
+      h("summary", {}, T("home.moreWays")),
+      h(
+        "div",
+        { class: "startmore" },
+        h("div", { class: "opt" }, noAi, h("p", {}, T("home.noAiNote"))),
+        firstCallDone() ? h("div", { class: "opt" }, prac, h("p", {}, target ? T("home.practiceNoteWith") : T("home.practiceNote"))) : null,
+      ),
+      h("p", { class: "briefnote faint" }, T("home.listenHint1"), kbdCombo("A"), T("home.listenHint2")),
+    ),
+  );
+}
+
+/** The saved meetings: what comes next first, past ones folded at the end. */
+function meetingsCard() {
+  if (!MODE.loaded) modeLoad(() => MODE.custom.length && state.view === "home" && renderSide()); // the custom modes arrive once; the rows are drawn again when there are some
+  const ss = startNow();
+  const { rows } = HL.startPaths(H.plans, Date.now(), T, WingmanI18n.lang);
+  const past = rows.filter((r) => r.past),
+    coming = rows.filter((r) => !r.past);
   const row = (r) =>
     h(
       "li",
@@ -535,9 +589,11 @@ function idleCard() {
       h(
         "div",
         { class: "pm-main" },
-        h("b", { class: "pm-t", ...nm(r) }, r.name),
+        h("b", { class: "pm-t", dir: dirOf(r.name), lang: langOf(r.name) }, rich(r.name)),
         r.isNext ? chip(T("home.nextTag"), "warn") : null,
-        r.sub ? h("span", { class: "faint pm-s", dir: dirOf(r.sub), lang: langOf(r.sub) }, r.sub) : null,
+        r.sub
+          ? h("span", { class: "faint pm-s", dir: r.subIsWho ? whoDir(r.sub) : dirOf(r.sub), lang: langOf(r.sub) }, r.subIsWho ? whoNodes(r.sub) : rich(r.sub))
+          : null,
       ),
       h(
         "div",
@@ -589,60 +645,30 @@ function idleCard() {
         }),
       ),
     );
-  const missing = keysMissing();
+  const list = (l) => h("ul", { class: "pmlist", "aria-labelledby": "pm-h" }, l.map(row));
+  const fold = past.length
+    ? h(
+        "details",
+        { class: "pastmeet", id: "past-meetings", open: H.pastOpen },
+        h("summary", { id: "past-meetings-h" }, T("home.pastMeetings"), chip(String(past.length), "")),
+        list(past),
+      )
+    : null;
+  if (fold) fold.addEventListener("toggle", () => (H.pastOpen = fold.open));
   return h(
     "section",
-    { class: "card-big startcard", "aria-labelledby": "start-h" },
-    h("div", { class: "rhead" }, h("h2", { id: "start-h" }, T("home.start")), tip(T("home.startTip"))),
-    h("p", { class: "briefnote faint" }, T("home.quickNote")),
-    h("div", { class: "startrow" }, quick, firstCallDone() ? null : prac),
-    // One readiness area: why Start is off (with Fix it), or the one-line AI status.
+    { class: "card-big meetings", "aria-labelledby": "pm-h" },
     h(
       "div",
-      { id: "start-gate" },
-      startWhy(ss, {}),
-      !ss.disabled && missing.length
-        ? h("div", { class: "keysline", id: "keys-line" }, btn(T("keys.add"), { id: "add-keys", icon: "key", onclick: () => openKeysSheet() }))
-        : null,
+      { class: "rhead" },
+      h("h2", { id: "pm-h" }, T("home.meetings")),
+      coming.length ? chip(String(coming.length), "") : null,
+      tip(T("home.meetingsTip")),
+      h("span", { class: "grow" }),
+      btn(T("home.addContext"), { id: "plan-open", icon: "plan", onclick: () => openEditor("") }),
     ),
-    !ss.disabled && H.ai
-      ? h(
-          "p",
-          { class: "aimode" + (H.ai.on ? "" : " off"), id: "ai-mode" },
-          ico(H.ai.on ? "check" : "warning"),
-          h("span", {}, H.ai.text, " "),
-          h("button", { type: "button", class: "linkbtn", id: "ai-change", onclick: () => viewSettings() }, T("home.changeAi")),
-        )
-      : null,
-    recordChoice("record-choice"),
-    h(
-      "div",
-      { class: "path prepared", role: "group", "aria-labelledby": "pm-h" },
-      h(
-        "div",
-        { class: "rhead" },
-        h("h3", { id: "pm-h" }, T("home.meetings")),
-        paths.rows.length ? chip(String(paths.rows.length), "") : null,
-        tip(T("home.meetingsTip")),
-        h("span", { class: "grow" }),
-        btn(T("home.addContext"), { id: "plan-open", icon: "plan", onclick: () => openEditor("") }),
-      ),
-      paths.rows.length
-        ? h("ul", { class: "pmlist", "aria-labelledby": "pm-h" }, paths.rows.map(row))
-        : h("p", { class: "briefnote faint", id: "pm-empty" }, T("home.noMeetings")),
-    ),
-    h(
-      "details",
-      { class: "moreways", id: "more-ways" },
-      h("summary", {}, T("home.moreWays")),
-      h(
-        "div",
-        { class: "startmore" },
-        h("div", { class: "opt" }, noAi, h("p", {}, T("home.noAiNote"))),
-        firstCallDone() ? h("div", { class: "opt" }, prac, h("p", {}, target ? T("home.practiceNoteWith") : T("home.practiceNote"))) : null,
-      ),
-      h("p", { class: "briefnote faint" }, T("home.listenHint1"), kbdCombo("A"), T("home.listenHint2")),
-    ),
+    coming.length ? list(coming) : h("p", { class: "briefnote faint", id: "pm-empty" }, T(past.length ? "home.noComing" : "home.noMeetings")),
+    fold,
   );
 }
 
@@ -922,7 +948,12 @@ function livePanel(s) {
   const head = h(
     "div",
     { class: "livehead" },
-    h("div", {}, h("div", { class: "label", id: "live-h" }, s.practice ? T("live.practiceCall") : T("live.call")), h("div", { class: "phase", id: "phase" })),
+    h(
+      "div",
+      { class: "lh-title" },
+      h("div", { class: "label", id: "live-h" }, s.practice ? T("live.practiceCall") : T("live.call")),
+      h("div", { class: "phase", id: "phase" }),
+    ),
     ph === "live"
       ? h(
           "div",
@@ -933,6 +964,10 @@ function livePanel(s) {
       : chip(ph === "waiting" ? T("live.nothingSent") : ph === "stopping" ? T("call.saving") : T("call.starting"), ph === "waiting" ? "good" : "warn", {
           dot: true,
         }),
+    // Stop is the only button here. A call is deleted afterwards, from Calls (it keeps its own confirmation).
+    // It is there from the first moment: a call that cannot get going (no internet) must have a way out.
+    // It stays in this top row, above everything that can appear during a call, so it never moves under the pointer.
+    btn(ph === "stopping" ? T("live.stopping") : T("live.stop"), { id: "stop", icon: "stop", cls: "", onclick: () => stopCall() }),
   );
   wrap.append(head, h("div", { id: "off-banner" }), h("div", { id: "health-box" }));
   if (ph === "starting") wrap.append(h("p", { class: "sub" }, T("live.startingNote")));
@@ -1003,15 +1038,6 @@ function livePanel(s) {
       composerEl(s),
     );
   }
-  // Stop is the only button here. A call is deleted afterwards, from Calls (it keeps its own confirmation).
-  // It is there from the first moment: a call that cannot get going (no internet) must have a way out.
-  wrap.append(
-    h(
-      "div",
-      { class: "stoprow" },
-      btn(ph === "stopping" ? T("live.stopping") : T("live.stop"), { id: "stop", icon: "stop", cls: "", onclick: () => stopCall() }),
-    ),
-  );
   if (ph === "stopping") {
     const sv = h("div", { class: "stopsteps", id: "saving" });
     fillStopSteps(sv, s);

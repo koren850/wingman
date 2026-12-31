@@ -103,7 +103,8 @@ test("Start card: prepared meetings are listed soonest first, the next timed one
   const r = H.startPaths(list, NOW);
   assert.deepEqual(
     r.rows.map((x: any) => x.id),
-    ["mold001", "mused01", "mnext01", "mlate01", "mnoTime0"],
+    ["mused01", "mnext01", "mlate01", "mnoTime0", "mold001"],
+    "the one from 01:00 is over, so it goes to the end",
   );
   assert.equal(r.next.id, "mnext01");
   assert.equal(H.nextText(r.next), "Next: Dana, Acme at 14:30");
@@ -116,6 +117,46 @@ test("Start card: prepared meetings are listed soonest first, the next timed one
   assert.equal(H.startPaths([mt("mnoTime0")], NOW).next, null, "an untimed meeting is never 'Next'");
   assert.deepEqual(H.startPaths([], NOW), { next: null, rows: [] });
   assert.equal(H.startPaths(null, NOW).rows.length, 0);
+});
+
+test("Home: what comes next is first, meetings without a time after it, and past ones last with the latest of them first", () => {
+  const D = 86400_000;
+  const r = H.startPaths(
+    [
+      mt("mweeks", { at: NOW - 30 * D }),
+      mt("mnotime", {}),
+      mt("myester", { at: NOW - D }),
+      mt("mlate", { at: NOW - 90 * 60_000 }),
+      mt("mover", { at: NOW - 2 * 3600_000 - 1 }),
+      mt("mtomor", { at: NOW + D }),
+    ],
+    NOW,
+  );
+  assert.deepEqual(
+    r.rows.map((x: any) => [x.id, x.past]),
+    [
+      ["mlate", false], // started 90 minutes ago: it may still be on, or start late
+      ["mtomor", false],
+      ["mnotime", false],
+      ["mover", true],
+      ["myester", true],
+      ["mweeks", true],
+    ],
+  );
+});
+
+test("Home: the people of a meeting are split into names, and nothing is lost or changed", () => {
+  const who = "Northwind Trust (קרן הצפון): Ella Ben-Ami, Maya; דנה לוי (Acme)";
+  const parts = H.whoParts(who);
+  assert.equal(parts.map((p: any) => p.text).join(""), who);
+  assert.deepEqual(
+    parts.filter((p: any) => p.name).map((p: any) => p.text),
+    ["Northwind Trust (קרן הצפון): Ella Ben-Ami", "Maya", "דנה לוי (Acme)"],
+  );
+  assert.deepEqual(H.whoParts(""), []);
+  const row = (o: object) => H.startPaths([mt("m1", o)], NOW).rows[0];
+  assert.equal(row({ title: "Call", who: "Dana" }).subIsWho, true);
+  assert.equal(row({ title: "Call", who: "", goal: "agree a date" }).subIsWho, false, "a goal is a sentence, not a list of people");
 });
 
 test("Start card: a title wins over who in the row; the subtitle never repeats the name", () => {
