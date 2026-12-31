@@ -316,6 +316,7 @@ test("static: key values can only reach memory; no logging or persistence path t
     "src/cli/pack-cmd.ts",
     "src/cli/digest-cmd.ts",
     "src/prepare-cli.ts",
+    "src/correct-cli.ts", // the Deepgram key goes into the Authorization header of one request to api.deepgram.com (or a test server on this computer), nowhere else (asserted below)
     "tray/app-entry.cjs", // `--wingman-smoke` only: a made-up key in a scratch folder, never the real store (asserted in windows-build.test.ts)
   ]; // cli/digest-cmd.ts and prepare-cli.ts (the window's Prepare): same as pack-cmd, hands the keys to the model registry; cli/status.ts: `wingman keys status`, present/missing only (asserted in cli.test.ts); cli/pack-cmd.ts: hands the keys to the model registry, nothing else
   const walk = (d: string): string[] =>
@@ -332,6 +333,12 @@ test("static: key values can only reach memory; no logging or persistence path t
       !/^dashboard\/(keys-ipc|window)\.cjs$|^src\/(keychain|securestore|keycheck)\.cjs$/.test(f)
     )
       assert.fail(`${f} touches keys and is not on the reviewed list`);
+  }
+  {
+    const t = read("src/correct-cli.ts");
+    assert.equal(t.match(/\$\{key\}/g)?.length, 1, "the key is put into text once: the header");
+    assert.doesNotMatch(t, /console\./);
+    assert.match(t, /\^http:\\\/\\\/127\\\.0\\\.0\\\.1:/, "another address is only accepted on this computer");
   }
   // 2. The key modules never log or persist anything themselves, and the window host never logs IPC args.
   for (const f of ["src/keychain.cjs", "src/securestore.cjs", "src/keycheck.cjs", "dashboard/keys-ipc.cjs"])

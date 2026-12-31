@@ -4,7 +4,7 @@ import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,9 +15,10 @@ const require = createRequire(import.meta.url);
 const HEBREW = /[א-ת]/;
 
 /** window.cjs with stand-ins for Electron: `ask(channel, ...args)` calls a handler of the page and returns the question that was shown. */
-function host(lang: string) {
+function host(lang: string, sys: { save?: object; opened?: string[] } = {}) {
   const handlers = new Map<string, (e: unknown, ...a: unknown[]) => unknown>();
   const shown: { title: string; message: string; detail: string; buttons: string[] }[] = [];
+  const saves: { defaultPath: string; filters: { name: string; extensions: string[] }[] }[] = [];
   const any: unknown = new Proxy(function () {}, {
     get: (_t, k) => (k === "then" ? undefined : k === Symbol.toPrimitive ? () => "" : any),
     apply: () => any,
@@ -34,8 +35,11 @@ function host(lang: string) {
       ipcMain: { handle: (n: string, f: (e: unknown) => unknown) => handlers.set(n, f), on: () => {} },
       screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1200, height: 900 } }) },
       nativeTheme: { on: () => {}, shouldUseDarkColors: false },
-      shell: any,
-      dialog: { showMessageBox: async (_w: unknown, o: (typeof shown)[0]) => (shown.push(o), { response: 0 }) },
+      shell: { openPath: async (f: string) => (sys.opened?.push(f), "") },
+      dialog: {
+        showMessageBox: async (_w: unknown, o: (typeof shown)[0]) => (shown.push(o), { response: 0 }),
+        showSaveDialog: async (_w: unknown, o: (typeof saves)[0]) => (saves.push(o), sys.save ?? { canceled: true }),
+      },
       clipboard: any,
       systemPreferences: any,
       uiLanguage: () => lang,
@@ -43,10 +47,12 @@ function host(lang: string) {
       plans: { get: () => ({ id: "m000001", title: "Orbit renewal" }) },
     })
     .open();
-  return async (channel: string, ...a: unknown[]) => {
-    await handlers.get(channel)!({ sender: webContents, senderFrame: frame }, ...a);
+  const call = async (channel: string, ...a: unknown[]) => handlers.get(channel)!({ sender: webContents, senderFrame: frame }, ...a);
+  const ask = async (channel: string, ...a: unknown[]) => {
+    await call(channel, ...a);
     return shown.at(-1)!;
   };
+  return Object.assign(ask, { call, saves });
 }
 const NAMED = "01KD5V0000AAAAAAAAAAAAAAAA",
   PLAIN = "01KD5V0000BBBBBBBBBBBBBBBB";
@@ -74,6 +80,33 @@ test("the questions before deleting a call or a meeting are in the language of t
       for (const t of [q.title, q.message, q.detail, ...q.buttons]) assert.equal(HEBREW.test(t), lang === "he", t);
     }
   }
+});
+
+test("a saved file gets a name a person knows, in the language of the window, and only a page that was saved here can be opened", async () => {
+  const names = {
+    en: ["Lumen kickoff 2027-03-09 transcript.html", "Wingman 2027-03-09 summary.html"],
+    he: ["Lumen kickoff 2027-03-09 תמלול.html", "Wingman 2027-03-09 סיכום.html"],
+  };
+  for (const lang of ["en", "he"] as const) {
+    const w = host(lang);
+    assert.deepEqual(await w.call("calls:export", NAMED, "transcript", {}), { ok: false, error: "cancelled" });
+    await w.call("calls:export", PLAIN, "summary", {});
+    assert.deepEqual(
+      w.saves.map((s) => s.defaultPath),
+      names[lang],
+    );
+    assert.deepEqual(await w.call("calls:openSaved", "/etc/hosts"), { ok: false }, "nothing was saved, and the page cannot name a file");
+    await assert.rejects(w.call("calls:export", NAMED, "constructor", {}));
+  }
+  const filePath = join(mkdtempSync(join(tmpdir(), "wm-save-")), "page.html");
+  const opened: string[] = [];
+  const w = host("en", { save: { canceled: false, filePath }, opened });
+  assert.deepEqual(await w.call("calls:export", NAMED, "transcript", {}), { ok: false, error: "empty" }, "this call has no transcript");
+  assert.equal(existsSync(filePath), false);
+  writeFileSync(join(CALLS, NAMED, "transcript.jsonl"), JSON.stringify({ t: 1, ch: "me", text: "Hello there" }) + "\n");
+  assert.deepEqual(await w.call("calls:export", NAMED, "transcript", {}), { ok: true, path: "page.html" });
+  assert.deepEqual(await w.call("calls:openSaved"), { ok: true });
+  assert.deepEqual(opened, [filePath]);
 });
 
 test("the question before removing a key is in the language of the window", async () => {

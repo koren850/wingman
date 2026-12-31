@@ -42,8 +42,8 @@ set_key CFBundleExecutable Wingman
 set_key CFBundleIdentifier com.wingman.app
 set_key LSMinimumSystemVersion 14.2
 # The text macOS shows in its permission prompts. Camera and Bluetooth are not used by Wingman: removed.
-set_key NSMicrophoneUsageDescription "Wingman listens to your microphone during a call to follow what you say. Audio is not stored."
-set_key NSAudioCaptureUsageDescription "Wingman listens to the other side of your call (system audio) to follow the conversation. Audio is not stored."
+set_key NSMicrophoneUsageDescription "Wingman listens to your microphone during a call to follow what you say. The sound is saved only on this Mac, and you can turn that off."
+set_key NSAudioCaptureUsageDescription "Wingman listens to the other side of your call (system audio) to follow the conversation. The sound is saved only on this Mac, and you can turn that off."
 del_key NSCameraUsageDescription
 del_key NSBluetoothAlwaysUsageDescription
 del_key NSBluetoothPeripheralUsageDescription
