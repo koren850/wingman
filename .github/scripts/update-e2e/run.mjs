@@ -192,7 +192,7 @@ function variant(name, { file = "", code = "", who }) {
   const app = path.join(dir, "Wingman.app");
   fromDmg(path.resolve(arg("b")), app);
   const f = path.join(app, "Contents", "Resources", "app", "tray", file);
-  if (file) fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace('"use strict";', `"use strict";\n${code}`));
+  if (file) fs.writeFileSync(f, `${code}\n${fs.readFileSync(f, "utf8")}`);
   sign(app, who);
   const dmg = path.join(TMP, `${name}.dmg`);
   sh("hdiutil", ["create", "-srcfolder", dir, "-format", "UDZO", "-volname", "Wingman", dmg]);
@@ -320,8 +320,7 @@ const scenarios = {
     await install(A());
     offer(B(), { mode: "wrong" });
     start();
-    await until("the background download", () => gh.downloads === 1 && state().up?.phase === "available", 60);
-    await sleep(5000);
+    await until("the background download to be refused", () => /background download stopped/.test(fs.readFileSync(path.join(DATA, "calls", "tray.log"), "utf8")), 60);
     eq([state().up.fetched, cached()], [false, []], "not kept");
     eq(await click("update-btn"), "clicked", "the button");
     const s = await until("the reason", () => state().up.phase === "failed" && state(), 60);
