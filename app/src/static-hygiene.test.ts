@@ -106,7 +106,7 @@ test("overlay: preload bridge functions return nothing; page script is external;
     Mod._load = orig;
   }
   const subs = Object.keys(api).filter((k) => k.startsWith("on"));
-  assert.equal(subs.length, 24); // overlay-ux added onRestore and onNote; features added onNudge; the pins channel added onPins
+  assert.equal(subs.length, 25); // overlay-ux added onRestore and onNote; features added onNudge; the pins channel added onPins; onAsked fades an old answer
   assert.deepEqual(
     Object.keys(api).filter((k) => !k.startsWith("on")),
     ["size", "copy", "shown", "places", "act"],
@@ -119,7 +119,7 @@ test("overlay: preload bridge functions return nothing; page script is external;
       "a bridge function must not return the ipcRenderer proxy",
     );
   }
-  assert.equal(Object.keys(registered).length, 24);
+  assert.equal(Object.keys(registered).length, 25);
   const seen: unknown[][] = [];
   const expectSeen = (want: unknown[][], why: string) => assert.deepEqual(seen as unknown[], want as unknown[], why);
   api.onCard!((...a: unknown[]) => seen.push(a));

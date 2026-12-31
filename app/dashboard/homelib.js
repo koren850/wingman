@@ -182,26 +182,105 @@
       /^System Settings → Privacy & Security → Microphone/,
       () => "הגדרות המערכת ← פרטיות ואבטחה ← מיקרופון: אפשר ל-Wingman, ואז הפעל את Wingman מחדש (או בחר התקן אחר בהגדרות)",
     ],
-    [/^mic is quiet/, () => "המיקרופון שקט: הוא עובד, אבל הקול היה חלש"],
     [/^speak normally during the check/, () => "דבר כרגיל במהלך הבדיקה, או התקרב למיקרופון"],
     [/^mic: /, () => "שגיאת מיקרופון: לא ניתן לפתוח את ההתקן"],
-    [/^audio\.system\.source is off/, () => "שמע המערכת כבוי: אי אפשר לשמוע את הצד השני (רק התמלול שלך)"],
     [/^ffmpeg not found/, () => "ffmpeg לא נמצא"],
     [/^install ffmpeg/, () => "התקן את ffmpeg (brew install ffmpeg) והרץ שוב את הבדיקה"],
     [/^macOS ([\d.]+): system audio tap needs/, (m) => `macOS ${m[1]}: הקלטת שמע המערכת דורשת גרסה 14.2 ומעלה`],
-    [/^only one (display|screen)/, () => "יש מסך אחד בלבד: חלון התשובות לא ייפתח (כדי שלא יופיע במסך משותף)"],
-    [/^connect a second screen, or turn on/, () => "חבר מסך שני, או הפעל בהגדרה את האפשרות למסך אחד (ואל תשתף את המסך הזה)"],
-    [/^connect a second screen/, () => "חבר מסך שני לפני השיחה"],
     [/^settings invalid/, () => "ההגדרות לא תקינות"],
     [/^fix the setting above/, () => "תקן את ההגדרה שמוצגת ואז הרץ שוב את בדיקת המוכנות"],
     [/^Bluetooth mic drops/, () => "מיקרופון Bluetooth יורד לאיכות שמע נמוכה"],
     [/^use the Mac microphone/, () => "השתמש במיקרופון של ה-Mac או באוזניות עם חוט"],
-    [/^leftover ffmpeg/, () => "נשאר תהליך ffmpeg או audiotee ישן"],
     [/^quit Wingman from the menu bar/, () => "צא מ-Wingman מסרגל התפריטים ופתח אותו שוב"],
   ];
-  /** A readiness line (text or fix) in the window language: Hebrew for the lines above, otherwise the plain English of niceFix. */
+  /**
+   * Lines of the check that need plain words in both languages: [shape of the line, English, Hebrew]. Read before HE_LINES.
+   * A name from the computer (a headset) and numbers are kept.
+   */
+  const SERVICE = (id, he) => (/^deepgram/i.test(id) ? (he ? "שירות התמלול" : "The speech service") : he ? "שירות ה-AI" : "The AI service");
+  const WHY = {
+    auth: ["the key was not accepted", "המפתח לא התקבל"],
+    quota: ["the account has no credit left", "נגמר הקרדיט בחשבון"],
+    spend_cap: ["the spending limit is reached", "הגעת למגבלת ההוצאה"],
+    rate: ["too many requests right now", "יותר מדי בקשות כרגע"],
+    overload: ["the service is too busy right now", "השירות עמוס כרגע"],
+    network: ["check your internet", "בדוק את האינטרנט"],
+    timeout: ["it took too long", "זה לקח יותר מדי זמן"],
+  };
+  const WHY_ELSE = ["something went wrong there", "משהו השתבש שם"];
+  const PLAIN_LINES = [
+    [
+      /^only one (display|screen)\b(?!.*opens on it)/,
+      () => "You have one screen, so the answers stay hidden during a call. They are saved for after the call.",
+      () => "יש מסך אחד בלבד, ולכן התשובות מוסתרות בזמן השיחה. הן נשמרות לקריאה אחרי השיחה.",
+    ],
+    [
+      /^connect (a|the) second screen/,
+      () => "Connect a second screen, or choose to show the answers on this one.",
+      () => "חבר מסך שני, או בחר להציג את התשובות במסך הזה.",
+    ],
+    [
+      /^(\d+) saved call\(s\) older than (\d+) days/,
+      (m) => `Saved calls older than ${m[2]} days: ${m[1]}.`,
+      (m) => `שיחות שמורות ישנות מ-${m[2]} ימים: ${m[1]}.`,
+    ],
+    [
+      /^nothing is deleted by itself/,
+      () => "Wingman keeps your calls until you delete them. Open Calls and delete the ones you do not need.",
+      () => "השיחות נשמרות עד שתמחק אותן. פתח את השיחות ומחק את מה שלא צריך.",
+    ],
+    [/^battery (\d+)% and not charging/, (m) => `The battery is at ${m[1]}% and is not charging.`, (m) => `הסוללה על ${m[1]}% ולא נטענת.`],
+    [
+      /^the call engine was killed/i,
+      () => "Wingman stopped listening before the call was over. What it heard until then is saved.",
+      () => "Wingman הפסיק להקשיב לפני סוף השיחה. מה שנשמע עד אז נשמר.",
+    ],
+    [/^plug in$/, () => "Plug in the charger.", () => "חבר את המטען."],
+    [/^free disk (\d+) MB/, (m) => `The disk is almost full (${m[1]} MB left).`, (m) => `הדיסק כמעט מלא (נשארו ${m[1]} MB).`],
+    [/^free some space/, () => "Delete files you do not need.", () => "מחק קבצים שלא צריך."],
+    [
+      /^hourly AI cap \S+ USD is below/,
+      () => "Your AI limit per hour is low, so Wingman may give less help in a busy hour.",
+      () => "מגבלת ה-AI לשעה נמוכה, ולכן ייתכן ש-Wingman יעזור פחות בשעה עמוסה.",
+    ],
+    [/^raise budget\.maxLlmUsdPerHour/, () => "Raise it in Settings, or set it to 0 for no limit.", () => "הגדל אותה בהגדרות, או קבע 0 ללא מגבלה."],
+    [
+      /^month-to-date (\$[\d.]+) reached \S+ (\$[\d.]+)/,
+      (m) => `You reached your spending limit for this month (${m[1]} of ${m[2]}).`,
+      (m) => `הגעת למגבלת ההוצאה לחודש הזה (${m[1]} מתוך ${m[2]}).`,
+    ],
+    [/^leftover ffmpeg/, () => "A part of Wingman from an earlier call is still running.", () => "חלק של Wingman משיחה קודמת עדיין פועל."],
+    [
+      /^(.+) is the (?:microphone|speaker output): Bluetooth/,
+      (m) => `${m[1]} is connected by Bluetooth. Calls are written down less accurately with it.`,
+      (m) => `${m[1]} מחובר ב-Bluetooth. התמלול פחות מדויק איתו.`,
+    ],
+    [/^mic is quiet/, () => "The microphone works, but your voice was quiet.", () => "המיקרופון עובד, אבל הקול היה חלש."],
+    [/^client audio is silent/, () => "Wingman could not hear the sound of this computer.", () => "Wingman לא שמע את הקול של המחשב."],
+    [
+      /^volume up, or System Settings/,
+      () => "Turn the volume up and check again. If that does not help, allow System Audio Recording for Wingman in System Settings, then restart Wingman.",
+      () => "הגבר את הקול ובדוק שוב. אם זה לא עוזר, אפשר ל-Wingman הקלטת שמע מערכת בהגדרות המערכת, ואז הפעל את Wingman מחדש.",
+    ],
+    [
+      /^audio\.system\.source is off/,
+      () => "Wingman is set not to hear the other people on the call.",
+      () => "שמע המערכת כבוי: Wingman לא שומע את האנשים האחרים בשיחה.",
+    ],
+    [/^\S+: first tag \d+ ms/, () => "The AI is slow right now, so answers may come late.", () => "ה-AI איטי כרגע, ולכן ייתכן שהתשובות יתעכבו."],
+    [
+      /^((?:deepgram|anthropic)\S*?)(?: \(fallback\))?: .+? \[(\w+)\]/,
+      (m) => `${SERVICE(m[1], false)} did not answer: ${(WHY[m[2]] || WHY_ELSE)[0]}.`,
+      (m) => `${SERVICE(m[1], true)} לא ענה: ${(WHY[m[2]] || WHY_ELSE)[1]}.`,
+    ],
+  ];
+  /** A readiness line (text or fix) in the window language: plain words from the two tables above, otherwise the English of niceFix. */
   function issueText(t, lang) {
     const raw = String(t || "");
+    for (const [re, en, he] of PLAIN_LINES) {
+      const m = re.exec(raw);
+      if (m) return (lang === "he" ? he : en)(m);
+    }
     if (lang === "he") {
       for (const [re, say] of HE_LINES) {
         const m = re.exec(raw);

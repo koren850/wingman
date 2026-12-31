@@ -520,3 +520,38 @@ test("an answer card says who wrote it; other kinds and unknown badges do not", 
   assert.equal(V.answerSource({ kind: "answer", row: { badge: "constructor" } }), "");
   assert.equal(V.answerSource({ kind: "answer" }), "");
 });
+
+test("board: a new question marks the answer to the one before; the same question, a fresh card, a check and a pinned card stay", () => {
+  const seat = (o: Record<string, unknown> = {}) => {
+    const b = new V.Board();
+    b.apply(row({ id: "a", kind: "answer", placement: "hero", question: "How much does the website cost?", ...o }), T0);
+    return b;
+  };
+  const LATER = T0 + 20_000;
+  const NEW = "And how long will the whole project take?";
+  let b = seat();
+  assert.equal(b.asked(NEW, T0 + 3000), false, "may be the line this card answers");
+  assert.equal(b.asked("So?", LATER), false, "asks nothing by itself");
+  assert.equal(b.asked("So how much does the website cost?", LATER), false, "the same question again");
+  assert.equal(b.hero.past, false);
+  assert.equal(b.asked(NEW, LATER), true);
+  assert.equal(b.hero.past, true);
+  assert.equal(b.asked(NEW, LATER + 1), false, "once");
+  b.apply(row({ id: "a", kind: "answer", placement: "hero", say: "Say this again", at: T0 }), LATER + 2);
+  assert.equal(b.hero.past, true, "an update of the old card does not make it new");
+  b.apply(row({ id: "p", kind: "prompt", placement: "hero", at: LATER + 3 }), LATER + 3);
+  assert.equal(b.hero.id, "p", "any newer card takes the seat, also a lower kind");
+  b.promote("a");
+  assert.equal(b.hero.past, false, "the user asked for it back");
+  assert.equal(seat({ kind: "check" }).asked(NEW, LATER), false);
+  b = seat();
+  b.togglePin("a");
+  assert.equal(b.asked(NEW, LATER), false);
+  assert.equal(seat({ question: "כמה עולה האתר?" }).asked("אפשר לחבר את החנות לחשבונית", LATER), true, "Hebrew");
+});
+
+test("quiet mode takes the cards on screen away, and the open More panel keeps the stage at its content height", () => {
+  const css = read("overlay/overlay.css");
+  for (const id of ["hero", "watch", "cards", "morebox"]) assert.ok(css.includes(`body.quiet #${id}`), id);
+  assert.match(css, /body\.fit\.focus\.more-open #stage \{\s*flex: 0 0 auto;/);
+});

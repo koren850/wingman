@@ -14,6 +14,60 @@ function closePrestart() {
   if (psCancel) psCancel();
 }
 
+/** "Show the answers on this screen?" for a computer with one screen. Resolves to "show", "hide" or "cancel" (Escape, Cancel, or the view changed). */
+function oneScreenSheet() {
+  return new Promise((resolve) => {
+    const opener = document.activeElement;
+    let done = false;
+    const finish = (r) => {
+      if (done) return;
+      done = true;
+      psCancel = null;
+      const ov = $("onescreen-sheet");
+      if (ov) ov.remove();
+      if (r === "cancel" && opener && document.contains(opener)) opener.focus();
+      resolve(r);
+    };
+    closePrestart(); // one sheet at a time
+    psCancel = () => finish("cancel");
+    const panel = h(
+      "div",
+      { class: "sheet ps-sheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "os-h", "aria-describedby": "os-why os-warn", tabindex: "-1" },
+      h("div", { class: "sheet-head" }, h("h2", { id: "os-h" }, T("onescreen.title"))),
+      h("p", { id: "os-why" }, T("onescreen.why")),
+      h(
+        "div",
+        { class: "ps-warn", id: "os-warn" },
+        h("div", { class: "sg-h" }, ico("warning"), h("b", {}, T("onescreen.warn"))),
+        h("p", {}, T("onescreen.warnHow")),
+      ),
+      h("p", { class: "sub" }, T("onescreen.later")),
+      h(
+        "div",
+        { class: "actions ps-actions" },
+        btn(T("onescreen.show"), { id: "os-show", cls: "primary", onclick: () => finish("show") }),
+        btn(T("onescreen.hide"), { id: "os-hide", onclick: () => finish("hide") }),
+        btn(T("review.cancel"), { id: "os-cancel", cls: "ghost", onclick: () => finish("cancel") }),
+      ),
+    );
+    const ov = h("div", { class: "sheet-ov", id: "onescreen-sheet" }, panel);
+    ov.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        finish("cancel");
+      } else if (e.key === "Tab") {
+        const els = [...panel.querySelectorAll("button")];
+        const i = els.indexOf(/** @type {any} */ (document.activeElement));
+        e.preventDefault();
+        els[(i + (e.shiftKey ? els.length - 1 : 1) + (i < 0 && e.shiftKey ? 1 : 0)) % els.length].focus();
+      }
+    });
+    $("pop-slot").append(ov);
+    panel.focus();
+    announce(T("onescreen.title"));
+  });
+}
+
 /**
  * Opens the review sheet for a "before the call" model. Resolves to { go: false } (closed, nothing started) or { go: true, ops } (start; ops = the edits to send to the call).
  */

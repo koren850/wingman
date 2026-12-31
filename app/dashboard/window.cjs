@@ -241,7 +241,10 @@ function create(ctx) {
     protect(); // hidden from capture only during a call (see protect())
     // The window only ever shows the local page: no popups, no navigation away (a stray link cannot load remote content).
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    win.webContents.on("will-navigate", (e) => e.preventDefault());
+    // Only loading the same page again is allowed (a change of language).
+    win.webContents.on("will-navigate", (e, url) => {
+      if (url !== win.webContents.getURL()) e.preventDefault();
+    });
     watch(win);
     win.on("closed", () => {
       win = undefined;
