@@ -117,7 +117,10 @@ function linePlay(r, i, time) {
 /** The bar on the call's page, or null when the call has no saved sound. */
 function audioBar(d, id) {
   audioStop();
-  if (!d.audio) return null;
+  if (!d.audio) {
+    const only = correctRow(d, id); // the sound is gone, its corrected transcript stays
+    return only && h("section", { class: "audiobar", "aria-label": T("cor.which") }, only);
+  }
   const bar = h("section", { class: "audiobar", id: "audiobar", "aria-label": T("audio.title") });
   const s = (SND = { id, bar, side: "both", seconds: d.audio.seconds });
   const pos = h("input", {
@@ -214,6 +217,7 @@ function audioBar(d, id) {
       del,
     ),
     until,
+    correctRow(d, id),
   );
   drawKeep();
   return bar;

@@ -169,11 +169,13 @@ A call has five tabs:
 
 <img src="ux/call-detail-followup.png" alt="A finished call on the Summary tab, with the Copy follow-up email and Copy summary buttons and the email draft" width="640">
 
-1. **Summary**: the summary, the decisions, the next steps (tick them off when they are done) and the open questions, with **Copy summary** and **Copy follow-up email**. The email is a draft written by the AI. Read it first. Prices, dates and promises are gaps for you to fill in, such as `[fill in: price]`.
+1. **Summary**: the summary, the decisions, the next steps (tick them off when they are done) and the open questions, with **Copy summary**, **Copy follow-up email** and **Save meeting summary as a file**. The email is a draft written by the AI. Read it first. Prices, dates and promises are gaps for you to fill in, such as `[fill in: price]`.
 2. **Rate**: mark each card useful or not useful. This is optional, and it teaches Wingman what helps you.
-3. **Transcript**: what was said. Parts that were not heard are marked. If the sound was saved, click the time of a line to hear it.
+3. **Transcript**: what was said. Parts that were not heard are marked. **Save transcript as a file** saves it as a chat, with who said what and when. If the sound was saved, click the time of a line to hear it.
 4. **Missed questions**: questions with no card, or a late one.
 5. **Details**: speed, cost, how much you talked, what Wingman learned from your ratings, and **Export as Markdown** or **Export as JSON**.
+
+Both files open in any browser and work without the internet. To make a PDF, print the page and choose **Save as PDF**. The meeting summary has the topic, the decisions, the next steps, the open questions, the key points and, at the end, your own notes. Turn off **Include my notes** before you save a copy for somebody else.
 
 If a summary could not be written, press **Write summary**. If it says that it was made from the call notes, press **Write again with AI**. **Delete call** removes the call and everything saved from it.
 
@@ -182,6 +184,8 @@ If a summary could not be written, press **Write summary**. If it says that it w
 Wingman saves the sound of your calls, so you can listen again or check a line of the transcript. If you want only the transcript, turn off **Save the sound of my calls** on Home, under the Start button (it is also in **Settings, Privacy**). For one call, use **Save the sound** in the call panel or the menu. What was saved before you turned it off stays until you delete it. The answer window then shows **Saving sound**. Tell the people on the call that you record it: in many places the law asks for that.
 
 The page of the call then has a player. **Both**, **Me** and **The other side** choose who you hear. Click the time of a transcript line to play from there. The file stays on your computer, about 30 MB for an hour. It is deleted after 30 days, unless you press **Keep**. **Export sound** saves a copy as an `.opus` file, which opens in a browser or in VLC. **Delete sound** removes the sound and keeps the rest of the call.
+
+**Correct transcript** sends the saved sound to Deepgram once more, as one whole recording, and shows the new text. It costs money, so it never runs by itself: the price is next to the button, up to about $0.80 for an hour of call. The original transcript is kept, and **Corrected** and **Original** switch between them. The search, a summary that you write again and the exported files use the one you chose. Names of speakers stay when the voices match. A correction can also be wrong, mostly when several people talk on the other side, so listen to the lines that matter.
 
 If the disk has less than 300 MB free, saving the sound stops and the call goes on.
 

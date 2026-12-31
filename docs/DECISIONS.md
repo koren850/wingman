@@ -1578,3 +1578,17 @@ Date: 2026-12-30
 **Alternatives.** Off by default (the first version; safer, but the recording is missing when it is needed). WAV during the call and conversion afterwards (large, and a crash leaves the large file). ffmpeg (not in the installed app). Two mono files (they can be parted and need a player that keeps them in step). 24 kbps or less (smaller, but these files are also meant for checking the transcript).
 
 **Consequences.** One more dependency (`@audio/encode-opus`). The files are not encrypted, like the rest of the call. The timeline follows the arrival of the sound, so a line can start a few tenths of a second early or late. Checked with invented sound and a fake microphone; a real call on a Mac was not recorded yet.
+
+## ADR 120: A transcript can be corrected from the saved sound
+
+Date: 2026-12-30
+
+**Context.** The live transcript is made in short pieces while people talk, so it has wrong words and sometimes the wrong speaker. Since [ADR 115](#adr-115-the-sound-of-a-call-is-saved-and-can-be-turned-off) the sound of a call is saved.
+
+**Decision.** A button on the call's page sends the saved file to Deepgram's service for recorded sound (`src/correct.ts`). The two sides are separate channels. The answer becomes a second file with the same rows, `transcript.corrected.jsonl`; the original is never changed, and `correction.json` holds which one the person wants to see. Parts of the call that were not saved keep their live lines. Voices on the other side get the speaker number and name of the live line spoken at the same time. A voice that fits nobody clearly gets a new number and no name. Microphone lines that repeat the other side at that moment are dropped as echo. An answer with less than half of the words is refused.
+
+**Why.** A recorded file gives the service the whole call at once. A button and not automatic, because it costs about $0.62 to $0.78 for an hour of call and sends the sound out a second time. Two files, because the second pass can also be wrong, and cards, ratings and coaching numbers belong to what was heard live.
+
+**Alternatives.** Changing the transcript in place (nothing to compare with, no way back). Correcting the text with a language model (it does not hear the sound and can invent). Correcting only lines with low confidence (cheaper, but the service then has no context, and wrong lines are often confident).
+
+**Consequences.** Coaching numbers and the cards stay on the live transcript. The summary is not written again by itself: the page offers it. The prices are written in `shared/saved-transcript.cjs` and can get old. Checked with a pretend service; how much better the text is on a real call is not measured yet.

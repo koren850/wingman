@@ -10,7 +10,7 @@ import { TUNING } from "./tuning.ts";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { KeyName } from "./env.ts";
-import { existsSync, readFileSync, writeFileSync, appendFileSync, realpathSync, chmodSync } from "node:fs";
+import { existsSync, writeFileSync, appendFileSync, realpathSync, chmodSync } from "node:fs";
 import { join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ModelRegistry, generateOnce, providerOptionsFor, parseModelRef } from "./providers/llm.ts";
@@ -29,6 +29,7 @@ import { CAPS } from "./session/caps.ts";
 import { loadMemory } from "./session/store.ts";
 import { knownKind, type SessionMemory } from "./session/types.ts";
 import { coachingForCall, type Coaching } from "./session/coaching.ts";
+import { readRows, readTranscript } from "./session/transcript.ts";
 
 // System prompt for the summary call. Product behaviour: the no-prices/no-dates/no-promises rules are enforced again in code by guardEmail().
 export const summarySystem = (lang: CallLang = "he"): string => {
@@ -431,24 +432,6 @@ export function formatShort(s: CallSummary, lang?: UiLang): string {
 }
 
 // ---------- saved calls ----------
-type Row = Record<string, unknown>;
-const readRows = (dir: string, f: string): Row[] => {
-  try {
-    return readFileSync(join(dir, f), "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .flatMap((l) => {
-        try {
-          return [JSON.parse(l)];
-        } catch {
-          return [];
-        }
-      });
-  } catch {
-    return [];
-  }
-};
-
 /** What the call memory knows, in the shape the summary reads: the kind, the topic, the other people and the must-cover list. Undefined while the
  *  kind is only unknown and nothing has to be covered. */
 export function frameFromMemory(mem: SessionMemory): Frame | undefined {
@@ -466,26 +449,15 @@ export function frameFromMemory(mem: SessionMemory): Frame | undefined {
 
 /** Rebuilds the model input of a saved call. Uses the context.snapshot event written at the end of the call when there is one. */
 export function loadCallData(dir: string): CallData {
-  // A voice named (or renamed) during the call: the LAST "speaker" row in cards.jsonl decides its name for every line, early ones included.
-  const named = new Map<number, string>();
-  for (const c of readRows(dir, "cards.jsonl"))
-    if (c.type === "speaker" && typeof c.spk === "number") named.set(c.spk, typeof c.name === "string" ? c.name.trim() : "");
-  const whoOf = (r: Row): string | undefined => {
-    if (r.ch !== "them") return undefined;
-    if (typeof r.spk === "number") return (named.has(r.spk) ? named.get(r.spk) : typeof r.name === "string" ? r.name : "") || `Speaker ${r.spk}`;
-    return typeof r.name === "string" && r.name ? r.name : undefined;
-  };
-  const lines = readRows(dir, "transcript.jsonl")
-    .filter((r) => (r.ch === "me" || r.ch === "them") && typeof r.text === "string" && r.text.trim())
-    .map((r) => {
-      const who = whoOf(r);
-      return { ch: r.ch as "me" | "them", text: String(r.text), ...(who ? { who } : {}) };
-    });
+  const said = readTranscript(dir).lines;
+  const lines = said.flatMap((l) => {
+    if (l.kind !== "said") return [];
+    const who = l.name || (l.spk !== undefined ? `Speaker ${l.spk}` : "");
+    return [{ ch: l.ch, text: l.text, ...(who ? { who } : {}) }];
+  });
   const events = readRows(dir, "events.jsonl"),
     cards = readRows(dir, "cards.jsonl");
-  const gaps: Gap[] = readRows(dir, "transcript.jsonl")
-    .filter((r) => r.type === "gap" && typeof r.from === "number" && typeof r.to === "number")
-    .map((r) => ({ ch: r.side === "me" ? "me" : "them", from: r.from as number, to: r.to as number }));
+  const gaps: Gap[] = said.flatMap((l) => (l.kind === "gap" ? [{ ch: l.ch, from: l.from, to: l.to }] : []));
   // calls of older versions logged a "frame" event; newer ones keep the same facts in session.json
   const frame = parseFrame(events.filter((e) => e.type === "frame").at(-1)?.frame) ?? frameFromMemory(loadMemory(dir).mem);
   const snap = events.filter((e) => e.type === "context.snapshot").at(-1);
