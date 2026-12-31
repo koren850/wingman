@@ -32,7 +32,15 @@ cleanup() {
   return 0
 }
 
-fetch() { curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 "$@"; }
+# Not curl's own --retry: with it, the curl of macOS 27 reports success when no connection was possible.
+fetch() {
+  local try
+  for try in 1 2 3; do
+    curl --fail --location --proto '=https' --proto-redir '=https' --connect-timeout 20 "$@" && return 0
+    [ "$try" = 3 ] || sleep 2
+  done
+  return 1
+}
 plist() { plutil -extract "$2" raw -o - "$1/Contents/Info.plist" 2>/dev/null; }
 running() { pgrep -f '/Wingman\.app/Contents/MacOS/Wingman' >/dev/null 2>&1; }
 stop_if_running() {
@@ -68,7 +76,7 @@ choose_place() {
 }
 
 main() {
-  local page tag version name want got file new
+  local page tag version name want got file new need free
   say "Installing Wingman"
   check_mac
   choose_place
@@ -89,7 +97,7 @@ main() {
   fetch --silent --show-error --output "$WORK/sums" "$REPO/releases/download/$tag/SHA256SUMS.txt" || die "The checksum of the download could not be read. Run this again."
   want="$(awk -v n="$name" '$2 == n { print $1 }' "$WORK/sums")"
   [[ "$want" =~ ^[0-9a-f]{64}$ ]] || die "Version $version has no checksum for the Mac file."
-  fetch --progress-bar --output "$file" "$REPO/releases/download/$tag/$name" || die "The download stopped. Run this again."
+  fetch --progress-bar --output "$file" "$REPO/releases/download/$tag/$name" || die "The download stopped. Check the internet connection and the free space on this Mac, and run this again."
 
   say "Checking the download"
   got="$(shasum -a 256 "$file" | awk '{ print $1 }')"
@@ -98,8 +106,14 @@ main() {
   # Ctrl+C waits for this one command (a second or two). Stopped half way, macOS would still open the image, after the cleaning.
   MOUNTED=1
   (trap '' INT TERM HUP; exec hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$WORK/image" "$file") || die "The disk image could not be opened."
+  # Checked before the copy: the ditto of macOS 27 reports success on a full disk.
+  need="$(du -sk "$WORK/image/Wingman.app" | awk '{ print $1 }')"
+  free="$(df -Pk "${DEST%/*}" | awk 'NR == 2 { print $4 }')"
+  if [ "${free:-0}" -lt "$((${need:-0} + 20480))" ]; then
+    die "There is not enough free space for it. Free $((need / 1024 + 20)) MB and run this again."
+  fi
   STAGED="${DEST%/*}/.Wingman-install-$$.app" # next to its place, so that the swap is a rename
-  ditto "$WORK/image/Wingman.app" "$STAGED" || die "The app could not be copied. Is the disk full?"
+  ditto "$WORK/image/Wingman.app" "$STAGED" || die "The app could not be copied to ${DEST%/*}."
   hdiutil detach "$WORK/image" -force >/dev/null 2>&1 && MOUNTED=0
   if [ "$(plist "$STAGED" CFBundleIdentifier)" != com.wingman.app ] || [ "$(plist "$STAGED" CFBundleShortVersionString)" != "$version" ]; then
     die "The disk image holds another app or version."

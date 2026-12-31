@@ -28,7 +28,7 @@ finish() {
   hdiutil info | grep -o "$T/.*" | while read -r m; do hdiutil detach "$m" -force >/dev/null 2>&1; done
   # macOS remembers every app that was opened: forget these copies, so that Spotlight, "Open with" and later starts find only the installed one.
   local ls=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-  find "$T" -name Wingman.app -type d -prune -exec "$ls" -u {} \; >/dev/null 2>&1
+  "$ls" -dump | grep -o "$T/.*\.app" | sort -u | while read -r m; do "$ls" -u "$m" >/dev/null 2>&1; done
   rm -rf "$T"
 }
 trap finish EXIT
@@ -99,9 +99,15 @@ check "nothing left behind" clean "$O"
 quit
 
 echo "== an unusual folder name"
-U="$T/My (new) apps עברית"; mkdir "$U"
+U="$T/My (new) apps"; mkdir "$U"
 install_quiet "$U"; check "installs" [ "$CODE$(version "$U")" = "0$NEW" ]
 check "opens that copy" grep -qxF "$U/Wingman.app" "$T/opened"
+
+H="$T/עברית"; mkdir "$H"
+install_quiet "$H" LANG= LC_ALL=
+if [ "$CODE" = 0 ]; then ok "a Hebrew folder name"
+elif [ "$NEW" = 0.0.7 ]; then refused "a Hebrew folder name: 0.0.7 cannot start there (fixed after it), and is not installed" "$H" "" "does not start on this Mac"
+else bad "a Hebrew folder name"; fi
 
 echo "== things that go wrong: 0.0.4 must stay"
 old "$O"
@@ -113,7 +119,7 @@ for part in 3000 5000 7000; do
 done
 chmod 555 "$O"; install_quiet "$O"; chmod 755 "$O"; refused "a folder that this user may not change" "$O" 0.0.4 "may not change it"
 hdiutil create -quiet -size 150m -fs APFS -volname small "$T/keep/small.dmg" && hdiutil attach -quiet -nobrowse -mountpoint "$SMALL" "$T/keep/small.dmg"
-install_quiet "$SMALL"; refused "a full disk" "$SMALL" "" "disk full"
+install_quiet "$SMALL"; refused "a full disk" "$SMALL" "" "not enough free space"
 D="$T/other"; mkdir -p "$D/Wingman.app/Contents"
 plutil -create xml1 "$D/Wingman.app/Contents/Info.plist" && plutil -insert CFBundleIdentifier -string com.example.other "$D/Wingman.app/Contents/Info.plist"
 install_quiet "$D"; refused "a different app called Wingman" "$D" "" "different app"

@@ -24,15 +24,18 @@ const FAKES: Record<string, string> = {
   pgrep: `[ -n "\${T_RUNNING:-}" ] && exit 0; [ -n "\${T_OPENED_LATER:-}" ] || exit 1; [ -e "$T_DIR/asked" ] && exit 0; touch "$T_DIR/asked"; exit 1`,
   curl: `out=; for a; do [ "$prev" = --output ] && out="$a"; prev="$a"; url="$a"; done
 echo "$url" >>"$T_DIR/urls"
+[ -n "\${T_OFFLINE:-}" ] && exit 7
 case "$url" in
   */releases/latest) printf %s "https://github.com/koren850/wingman/releases/tag/\${T_TAG:-v1.2.3}" ;;
   */SHA256SUMS.txt) printf '%s  Wingman-1.2.3-arm64.dmg\\n%s  Wingman-Setup-1.2.3-x64.exe\\n' "\${T_SHA:-${SHA}}" "${"0".repeat(64)}" >"$out" ;;
-  *) [ -n "\${T_NO_DMG:-}" ] && exit 22; printf %s "${DMG}" >"$out" ;;
+  *) [ -n "\${T_FLAKY:-}" ] && [ "$(grep -c dmg "$T_DIR/urls")" -lt 3 ] && exit 56; [ -n "\${T_NO_DMG:-}" ] && exit 22; printf %s "${DMG}" >"$out" ;;
 esac`,
   hdiutil: `echo "$1" >>"$T_DIR/hdiutil"; [ "$1" = attach ] || exit 0
 for a; do [ "$prev" = -mountpoint ] && m="$a"; prev="$a"; done
 mkdir -p "$m/Wingman.app/Contents/MacOS"; echo com.wingman.app >"$m/Wingman.app/id"; echo "\${T_INSIDE:-1.2.3}" >"$m/Wingman.app/version"
 printf '#!/bin/sh\\nexit %s\\n' "\${T_SMOKE:-0}" >"$m/Wingman.app/Contents/MacOS/Wingman"; chmod +x "$m/Wingman.app/Contents/MacOS/Wingman"`,
+  sleep: ``,
+  df: `echo head; echo "disk 1 1 \${T_FREE:-9000000} 1% /"`,
   ditto: `cp -R "$1" "$2"`,
   plutil: `for f; do :; done; d="\${f%/Contents/Info.plist}"; case "$2" in CFBundleIdentifier) cat "$d/id" ;; *) cat "$d/version" ;; esac`,
   codesign: `exit "\${T_SEAL:-0}"`,
@@ -94,6 +97,12 @@ test("get-wingman.sh: replaces an older Wingman, and says that macOS may ask for
   assert.match(r.out, /microphone/);
 });
 
+test("get-wingman.sh: a connection that drops twice does not stop it", BASH, () => {
+  const r = run({ T_FLAKY: "1" });
+  assert.equal(r.status, 0, r.out);
+  assert.equal(r.version, "1.2.3");
+});
+
 test("get-wingman.sh: whatever stops it, the old app stays, nothing opens and nothing is left behind", BASH, () => {
   const cases: [Record<string, string>, RegExp][] = [
     [{ T_OS: "Linux" }, /for a Mac/],
@@ -102,6 +111,8 @@ test("get-wingman.sh: whatever stops it, the old app stays, nothing opens and no
     [{ T_MACOS: "14" }, /14\.2 or newer/],
     [{ T_RUNNING: "1" }, /Wingman is open/],
     [{ T_OPENED_LATER: "1" }, /Wingman is open/],
+    [{ T_OFFLINE: "1" }, /GitHub could not be reached/],
+    [{ T_FREE: "20000" }, /not enough free space/],
     [{ T_TAG: "releases" }, /No released version/],
     [{ T_SHA: "f".repeat(64) }, /not the file on the release page/],
     [{ T_SHA: "none" }, /no checksum/],
