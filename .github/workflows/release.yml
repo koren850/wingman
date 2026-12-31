@@ -100,6 +100,12 @@ jobs:
       - name: Build the app
         run: pnpm dist
 
+      - name: Check that the app carries our certificate
+        run: |
+          if [ -z "${WINGMAN_SIGN_CERT:-}" ]; then echo "no certificate: ad hoc signature"; exit 0; fi
+          codesign --verify --deep --strict dist/mac-arm64/Wingman.app
+          codesign -d -r- dist/mac-arm64/Wingman.app 2>/dev/null | grep -qi "certificate leaf = H\"$WINGMAN_SIGN_CERT\"" || { echo "the app is not signed with our certificate"; exit 1; }
+
       - name: Check the fuses of the built app
         run: node scripts/set-fuses.cjs dist/mac-arm64/Wingman.app --check
 

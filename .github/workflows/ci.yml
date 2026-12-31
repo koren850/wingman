@@ -242,6 +242,23 @@ jobs:
             [ "${#hash}" = 40 ] && echo "$n=$hash" >> "$GITHUB_ENV"
           done
 
+      # The same steps as release.yml, so that a certificate that does not work shows here and not in a release.
+      - name: Build with the certificate of the releases (Mac)
+        if: matrix.os == 'macos-latest'
+        env:
+          WINGMAN_SIGN_P12: ${{ secrets.WINGMAN_SIGN_P12 }}
+          WINGMAN_SIGN_P12_PASSWORD: ${{ secrets.WINGMAN_SIGN_P12_PASSWORD }}
+        run: |
+          if [ -z "$WINGMAN_SIGN_P12" ]; then echo "no certificate: nothing to check"; exit 0; fi
+          WINGMAN_SIGN_CERT="$(scripts/signing-cert.sh import)"
+          [ -n "$WINGMAN_SIGN_CERT" ]
+          export WINGMAN_SIGN_CERT
+          pnpm dist
+          codesign --verify --deep --strict dist/mac-arm64/Wingman.app
+          codesign -d -r- dist/mac-arm64/Wingman.app 2>/dev/null | grep -qi "certificate leaf = H\"$WINGMAN_SIGN_CERT\"" || { echo "the app is not signed with our certificate"; exit 1; }
+          "$PWD/dist/mac-arm64/Wingman.app/Contents/MacOS/Wingman" --wingman-smoke
+          echo "signed with $WINGMAN_SIGN_CERT, verified, and it starts"
+
       - name: Real updates
         run: node ../.github/scripts/update-e2e/run.mjs --a ../e2e/a/Wingman-* --b ../e2e/b/Wingman-* --old ../e2e/old/Wingman-* --out ../e2e-out
 
