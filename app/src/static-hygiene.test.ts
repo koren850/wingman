@@ -171,7 +171,7 @@ test("installer scripts: syntax, flags, no sudo, and the launcher shows both dia
   for (const f of ["../install.sh", "../get-wingman.sh", "scripts/make-app.sh", "scripts/wingman.sh", "scripts/wingman-cli.sh"])
     assert.equal(spawnSync("bash", ["-n", join(ROOT, f)]).status, 0, f);
   const inst = read("../install.sh");
-  for (const s of [inst, read("../get-wingman.sh")]) assert.doesNotMatch(s, /(^|[;&|(]\s*)sudo\s/m); // no command runs sudo (the word appears in a message only)
+  assert.doesNotMatch(inst, /(^|[;&|(]\s*)sudo\s/m); // no command runs sudo (the word appears in a message only)
   for (const flag of ["--check", "--dry-run", "--yes", "--update", "--uninstall", "--purge"]) assert.ok(inst.includes(flag), flag);
   const mk = read("scripts/make-app.sh");
   for (const needle of [

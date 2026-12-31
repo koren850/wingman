@@ -129,34 +129,23 @@ jobs:
           WINGMAN_DATA_DIR: ${{ runner.temp }}/wingman-data
         run: ./install.sh --dry-run
 
-  # get-wingman.sh as a user runs it, with the newest published release: a first install, a refusal while the app runs, and an update over it.
-  # Gatekeeper must be on, or "it opens without a warning" would prove nothing.
+  # get-wingman.sh with the newest published release on a real Mac: installs, refusals, an update and everything that can go wrong on the way.
   get-wingman:
     name: one-line installer (macOS)
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: macos-26
-    timeout-minutes: 15
+    runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install, refuse while it runs, update
+      - name: Every case, in a test folder
+        run: .github/scripts/mac-installer-test.sh
+
+      - name: As a user, into /Applications
         run: |
-          app=/Applications/Wingman.app
-          up() { pgrep -f "$app/Contents/MacOS/Wingman" >/dev/null; }
-          started() { for _ in $(seq 30); do up && sleep 5 && up && return 0; sleep 1; done; echo "Wingman did not start"; return 1; }
-          sw_vers
-          spctl --status | tee /dev/stderr | grep -q enabled
           cat get-wingman.sh | bash
-          started
-          if xattr -r "$app" | grep com.apple.quarantine; then exit 1; fi
-          echo "== while it runs"
-          if cat get-wingman.sh | bash; then echo "It replaced a running app"; exit 1; fi
-          up
-          echo "== update"
-          pkill -f "$app/Contents/MacOS/Wingman"; sleep 5
-          cat get-wingman.sh | bash
-          started
-          ls -A /Applications | grep '^\.Wingman' && exit 1 || true
+          sleep 10
+          pgrep -f '^/Applications/Wingman.app/Contents/MacOS/Wingman'
 
   # Builds the Windows installer and checks it the way a user meets it: fuses, `Wingman.exe --wingman-smoke` (files, key store, a bundled tool),
   # silent per-user install, Start menu shortcut, tray start, silent uninstall (.github/scripts/windows-smoke.ps1). It runs

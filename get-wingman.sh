@@ -94,8 +94,8 @@ main() {
   got="$(shasum -a 256 "$file" | awk '{ print $1 }')"
   [ "$got" = "$want" ] || die "The download is not the file on the release page. Run this again. If it repeats, report it: $REPO/issues"
   mkdir "$WORK/image"
+  MOUNTED=1 # before the command: when it is stopped half way, the image may be open already
   hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$WORK/image" "$file" || die "The disk image could not be opened."
-  MOUNTED=1
   STAGED="${DEST%/*}/.Wingman-install-$$.app" # next to its place, so that the swap is a rename
   ditto "$WORK/image/Wingman.app" "$STAGED" || die "The app could not be copied. Is the disk full?"
   hdiutil detach "$WORK/image" -force >/dev/null 2>&1 && MOUNTED=0

@@ -38,6 +38,7 @@ printf '#!/bin/sh\\nexit %s\\n' "\${T_SMOKE:-0}" >"$m/Wingman.app/Contents/MacOS
   codesign: `exit "\${T_SEAL:-0}"`,
   shasum: `for f; do :; done; exec node -e 'console.log(require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex") + "  x")' "$f"`,
   xattr: `exit 1`,
+  sudo: `touch "$T_DIR/sudo"; exit 1`,
   open: `echo "$1" >"$T_DIR/opened"`,
   // The move into place fails when asked to; every other move is real.
   mv: `case "\${T_NO_MOVE:-}$1" in 1*.Wingman-install-*) exit 1 ;; esac; exec /bin/mv "$@"`,
@@ -60,6 +61,7 @@ function run(env: Record<string, string> = {}, old: string | null = null, part =
     encoding: "utf8",
     env: { PATH: `${bin}:${process.env.PATH}`, HOME: dir, TMPDIR: temp, WINGMAN_APPS_DIR: apps, T_DIR: dir, ...env },
   });
+  assert.ok(!existsSync(join(dir, "sudo")), "the installer never asks for the administrator password");
   const lines = (f: string) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), "utf8").trim().split("\n") : []);
   return {
     status: r.status,
@@ -133,6 +135,14 @@ test("get-wingman.sh: a script that was cut off in the download does nothing", B
     assert.equal(r.version, "0.0.1");
     assert.deepEqual(r.urls, []);
   }
+});
+
+const NO_APPLICATIONS = { skip: (process.platform === "win32" || existsSync("/Applications")) && "would use the real /Applications" } as const;
+test("get-wingman.sh: a user who may not write to /Applications gets the app in their own Applications folder", NO_APPLICATIONS, () => {
+  const r = run({ WINGMAN_APPS_DIR: "" }); // the test's home folder holds the stand-in Applications folder
+  assert.equal(r.status, 0, r.out);
+  assert.equal(r.version, "1.2.3");
+  assert.ok(r.opened);
 });
 
 test("get-wingman.sh: the guides give the same command", BASH, () => {
