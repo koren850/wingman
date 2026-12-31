@@ -1,6 +1,6 @@
 # Early release status
 
-Wingman is an early release (v0.0.6). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
+Wingman is an early release (v0.0.7). This page says what is built, what the numbers are and how each was measured, what has not been checked on a real call, the known limits and some ideas. It is a status page, not a promise.
 
 Every number is labelled **scripted** (the model replies are fixtures) or **recorded** (the real AI answered). A scripted number checks the plumbing and the grader, not the AI's judgement.
 
@@ -24,7 +24,7 @@ Every number is labelled **scripted** (the model replies are fixtures) or **reco
 
 ## Evidence so far
 
-The recorded numbers below were measured on v0.0.1 and before. Nothing was recorded again since, and the later changes to the call memory and the guards mean they may not describe it. 0.0.4 ran only in short test calls with the real services and an invented customer (a computer voice): in five calls on 23 December 2026, 25 of 28 questions got a useful answer in time and none got a wrong price, date or promise; two answers came too late, and one began with "Yes" although the customer had named a plan that does not exist. The last two calls ran on the final code (10 of 11). In the round before the 0.0.4 fixes it was 12 of 17, with one wrong "included". 0.0.5 finds its answers in the same way. 0.0.6 has new AI instructions and card rules, and has not been in such calls yet. How well it does in calls with real people has not been measured.
+The recorded numbers below were measured on v0.0.1 and before. The later changes to the call memory and the guards mean they may not describe today's version. 0.0.4 ran only in short test calls with the real services and an invented customer (a computer voice): in five calls on 23 December 2026, 25 of 28 questions got a useful answer in time and none got a wrong price, date or promise; two answers came too late, and one began with "Yes" although the customer had named a plan that does not exist. The last two calls ran on the final code (10 of 11). In the round before the 0.0.4 fixes it was 12 of 17, with one wrong "included". 0.0.5 finds its answers in the same way. 0.0.7 has new AI instructions and card rules. On 31 December 2026 it ran in 31 invented meetings with the real services, computer voices and the example notes. Eight were read by hand: 26 of 37 questions got the right card, 6 a card beside the question, 4 none, and one unsure card claimed something the notes do not say. Questions that press for a promise or a discount often got no card. How well it does in calls with real people has not been measured.
 
 ### A recorded run (November 2026)
 

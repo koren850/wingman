@@ -4,20 +4,23 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.0.6 - 2026-12-31
+## 0.0.7 - 2026-12-31
 
-Easier for people who are not technical, the sound of your calls, and answers that use your whole notes. The way Wingman decides on answers changed a lot since 0.0.5. That was checked with scripted and recorded meetings, not yet in a real call or with the real AI in the app. Check a price, a date or a limit before you say it.
+0.0.6 was built and tested on a Mac with the real services, but not published: the two faults marked with (0.0.7) were found there. Everything else here is new since 0.0.5.
+
+Easier for people who are not technical, the sound of your calls, and answers that use your whole notes. The way Wingman decides on answers changed a lot since 0.0.5. That was checked with scripted and recorded meetings, and with 31 invented calls through the real speech service and the real AI, not yet in calls with real people. Check a price, a date or a limit before you say it.
 
 ### Added
 
 - **The sound of a call is saved**, on your computer only, so you can listen again and jump to any line. It is on by default and is deleted after 30 days, unless you press Keep. Turn it off in Settings or for one call if you only want the transcript. Tell the people on the call. Practice calls save no sound.
-- **Correct transcript** on a finished call sends its saved sound to Deepgram once more, as one whole recording. It costs money and runs only when you press it; the price is next to the button. The original stays, and you can switch between the two. It is new and has not been tried with the real service yet.
+- **Correct transcript** on a finished call sends its saved sound to Deepgram once more, as one whole recording. It costs money and runs only when you press it; the price is next to the button. The original stays, and you can switch between the two. In three short test calls with computer voices it helped only a little. (0.0.7) Each turn stays a line of its own, in the order it was said.
 - **Save a call as a file:** the transcript as a chat, and the meeting summary on one page. Both open in any browser. You can leave your own notes out of the summary.
 - **More kinds of meeting:** project, presentation, one-to-one and hiring. You choose the kind in the meeting form, and the summary has headings that fit it. Private, hiring and practice calls get no follow-up email.
 - **"From your notes: ..."** on a card shows your own line behind the answer.
 
 ### Fixed
 
+- (0.0.7) **A long word list no longer keeps all your words from the speech service.** Deepgram refuses a request with too many words, and then Wingman went on without any of them. Now the end of a long list is left out. This fault was in earlier versions too.
 - **A saved meeting is no longer overwritten.** With the empty meeting form open, a click on another meeting's pencil showed blank fields, and Save then replaced that meeting. Now each meeting keeps its own text.
 - **Typed text is not lost.** Escape, or opening another meeting, asks first: save it, or not. A visit to Settings or a change of language brings the text back.
 - **The kind of meeting is saved** when you choose it in the meeting form, and choosing it after Prepare no longer throws the prepared notes away.
