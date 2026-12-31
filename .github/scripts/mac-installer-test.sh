@@ -26,6 +26,9 @@ finish() {
   quit
   hdiutil detach "$SMALL" -force >/dev/null 2>&1
   hdiutil info | grep -o "$T/.*" | while read -r m; do hdiutil detach "$m" -force >/dev/null 2>&1; done
+  # macOS remembers every app that was opened: forget these copies, so that Spotlight, "Open with" and later starts find only the installed one.
+  local ls=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  find "$T" -name Wingman.app -type d -prune -exec "$ls" -u {} \; >/dev/null 2>&1
   rm -rf "$T"
 }
 trap finish EXIT
