@@ -61,7 +61,20 @@
     }
     return merged;
   }
-  const api = { splitBidi };
+  /**
+   * The direction of a whole text. Hebrew text is right to left also when it starts with an English word ("WordPress לא עולה"),
+   * but an English text with a Hebrew name in it ("Northwind Trust (קרן הצפון): yearly report") stays left to right:
+   * it starts with a Latin letter and less than a quarter of its words are Hebrew.
+   */
+  function textDir(text) {
+    const s = String(text);
+    const he = (s.match(/[\u0590-\u05FF]+/g) || []).length,
+      latin = (s.match(/[A-Za-z][A-Za-z0-9@._-]*/g) || []).length;
+    if (!he) return latin ? "ltr" : "auto";
+    const first = /[A-Za-z\u0590-\u05FF]/.exec(s);
+    return first && /[A-Za-z]/.test(first[0]) && he * 4 < he + latin ? "ltr" : "rtl";
+  }
+  const api = { splitBidi, textDir };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WingmanBidi = api;
 })(typeof window !== "undefined" ? window : globalThis);

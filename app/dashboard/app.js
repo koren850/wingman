@@ -295,7 +295,7 @@ function keepFocus(fn) {
 /* ---------- text: bidi + highlight ---------- */
 // Hebrew anywhere in the line = RTL (an English term at the start must not flip the line); no Hebrew = LTR.
 const HEB = /[֐-׿]/;
-const dirOf = (t) => (HEB.test(String(t)) ? "rtl" : /[A-Za-z]/.test(String(t)) ? "ltr" : "auto");
+const dirOf = (t) => window.WingmanBidi.textDir(t);
 const langOf = (t) => (HEB.test(String(t)) ? "he" : null);
 /** Latin/number/email/URL tokens inside Hebrew text keep their own direction (bdi dir=ltr). */
 function rich(text) {
@@ -639,7 +639,7 @@ function callTable(rows, label) {
     { class: "tblwrap" },
     h(
       "table",
-      { "aria-label": label },
+      { "aria-label": label, class: "calltable" },
       h("thead", {}, h("tr", {}, th(T("calls.col.when")), th(T("calls.col.length"), "w-len"), th(T("calls.col.todo")), th(T("calls.col.useful"), "num w-num"))),
       h(
         "tbody",

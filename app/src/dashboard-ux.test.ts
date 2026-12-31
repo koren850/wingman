@@ -157,6 +157,16 @@ test("the snapshot fixtures write no twin calls, and the --check matrix covers E
 });
 
 const SNAP = process.env.WINGMAN_DASH_SNAP === "1" && process.platform === "darwin" && existsSync(join(ROOT, "node_modules", ".bin", "electron"));
+test("Stop call is in the top row of the call card, above everything that can appear during a call", () => {
+  const src = readFileSync(join(ROOT, "dashboard/home.js"), "utf8");
+  const stop = src.indexOf('id: "stop",'),
+    notices = src.indexOf('id: "health-box"');
+  assert.ok(stop > 0 && stop < notices, "a notice would push Stop down");
+  assert.equal(src.indexOf('id: "stop",', stop + 1), -1, "one Stop button");
+  const css = readFileSync(join(ROOT, "dashboard/app.css"), "utf8");
+  assert.match(css, /body:has\(#call-chip\) \.errslot:not\(:empty\) \{\s*position: fixed;/, "an error box must not push the page down during a call");
+});
+
 test("window snapshots: the whole gate (snapshot.sh --check) is green", { skip: !SNAP, timeout: 900_000 }, () => {
   const out = mkdtempSync(join(tmpdir(), "wm-dash-r2-"));
   const log = execFileSync(join(ROOT, "dashboard", "snapshot.sh"), ["--check", out], { timeout: 800_000 }).toString();

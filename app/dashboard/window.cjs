@@ -237,8 +237,8 @@ function create(ctx) {
       y: d.workArea.y + 30,
       width: SIZE ? SIZE[0] : Math.min(1200, d.workArea.width),
       height: SIZE ? SIZE[1] : Math.min(820, d.workArea.height - 40),
-      minWidth: 560,
-      minHeight: 480,
+      minWidth: 420, // narrow enough to stand beside a call; every page is checked at this width
+      minHeight: 420,
       backgroundColor: bgNow(),
       title: "Wingman",
       // Snapshot mode (tests/docs): render hidden, save a PNG, quit. Never steals focus from the user's screen.
