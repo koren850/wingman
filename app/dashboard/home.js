@@ -242,6 +242,8 @@ async function viewHome(focus) {
   H.recent = recent;
   H.soundDue = api.soundDue ? await api.soundDue().catch(() => false) : false;
   if (!current()) return;
+  H.news = api.newsGet ? await api.newsGet().catch(() => null) : null;
+  if (!current()) return;
   renderCallSlot();
   updateCallPanel(true);
   renderSide();
@@ -320,6 +322,7 @@ function renderSide() {
       h(
         "div",
         { class: "hcol seqcol" },
+        h("div", { id: "update-cards" }),
         ...(problems ? [readinessCard()] : []),
         editorCard(),
         idleCard(),
@@ -328,6 +331,7 @@ function renderSide() {
         waitingCard(),
       ),
     );
+    renderUpdateCards();
   });
 }
 /** Asks the main process for the live "What Wingman knows" model (the call memory; a fixture in previews). Later changes arrive by themselves with the live feed (knowsPush). */

@@ -19,13 +19,13 @@ function writeMarker(dataDir, patch) {
 }
 /**
  * The marker, written on the first start: { used } says whether an earlier version had been used here, { sound } the version whose
- * microphone and system sound need no check (a new install does its own in the setup).
+ * microphone and system sound need no check (a new install does its own in the setup), { news } the one whose "What's new" needs no showing.
  */
 function startMarker(dataDir, settingsFile, version) {
   const m = readMarker(dataDir);
   if (m) return m;
   const used = fs.existsSync(settingsFile) || hasUserData(dataDir);
-  const first = { used, sound: used ? "" : version };
+  const first = { used, sound: used ? "" : version, news: used ? "" : version };
   try {
     writeMarker(dataDir, first);
   } catch {
@@ -63,4 +63,17 @@ function soundCheck(o) {
   };
 }
 
-module.exports = { MARKER, readMarker, writeMarker, startMarker, keepHebrew, soundCheck };
+/** "What's new" after an update, however it was installed: due until the person closed it for this version. o: { dataDir, version, news: tray/whats-new.cjs }. */
+function whatsNew(o) {
+  return {
+    due: () => {
+      const m = readMarker(o.dataDir);
+      if (!m || m.news === o.version) return null;
+      const lines = o.news.version === o.version ? o.news : { en: [], he: [] };
+      return { version: o.version, en: lines.en, he: lines.he };
+    },
+    done: () => writeMarker(o.dataDir, { news: o.version }),
+  };
+}
+
+module.exports = { MARKER, readMarker, writeMarker, startMarker, keepHebrew, soundCheck, whatsNew };

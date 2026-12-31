@@ -154,14 +154,21 @@ function create(ctx) {
     }
   }
 
-  // The update button. Snapshots draw a fixed state (WINGMAN_DASHBOARD_FAKE_UPDATE=available|downloading|ready|failed|page); nothing is asked or installed.
+  // The update button. Snapshots draw a fixed state (WINGMAN_DASHBOARD_FAKE_UPDATE=available|fetched|downloading|ready|failed|place|page|news); nothing is asked or installed.
   const fakeUpdate = SNAP ? process.env.WINGMAN_DASHBOARD_FAKE_UPDATE : "";
   const updateView = () =>
     fakeUpdate
-      ? { phase: fakeUpdate === "page" ? "available" : fakeUpdate, version: "0.1.0", percent: 43, error: "download", canInstall: fakeUpdate !== "page" }
+      ? {
+          phase: { page: "available", fetched: "available", place: "failed", news: "none" }[fakeUpdate] || fakeUpdate,
+          version: "0.1.0",
+          percent: 43,
+          error: fakeUpdate === "place" ? "place" : "download",
+          fetched: fakeUpdate === "fetched",
+          canInstall: fakeUpdate !== "page",
+        }
       : ctx.updates
         ? ctx.updates.state()
-        : { phase: "none", version: "", percent: 0, error: "", canInstall: false };
+        : { phase: "none", version: "", percent: 0, error: "", fetched: false, canInstall: false };
   const pushUpdate = () => {
     if (win && !win.isDestroyed()) win.webContents.send("update:state", updateView());
   };
@@ -169,6 +176,8 @@ function create(ctx) {
   handle("update:install", () => {
     if (ctx.updates) void ctx.updates.install();
   });
+  handle("news:get", () => (fakeUpdate === "news" ? require("../tray/whats-new.cjs") : ctx.news ? ctx.news.due() : null));
+  handle("news:done", () => void (ctx.news && ctx.news.done()));
 
   /** Push the controller state to the window. Never shows or focuses the window. */
   function push() {

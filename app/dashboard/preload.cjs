@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld("wingman", {
   // The update button: the page can ask for the state and pass on the click; what is installed is decided in tray/updates.cjs.
   updateGet: () => ipcRenderer.invoke("update:get"),
   updateInstall: () => ipcRenderer.invoke("update:install"),
+  // "What's new" after an update: { version, en, he } or null, and "seen it".
+  newsGet: () => ipcRenderer.invoke("news:get"),
+  newsDone: () => ipcRenderer.invoke("news:done"),
   onUpdate: (cb) => {
     ipcRenderer.on("update:state", (_e, u) => cb(u));
   },

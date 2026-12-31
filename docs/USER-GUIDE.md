@@ -296,10 +296,13 @@ If the settings file has a mistake, Settings names it and offers **Back up and u
 
 ### Update
 
-When a new version is out, a button such as **Update to 0.1.0** shows at the top of the window and in the menu. Press it. Wingman downloads the new version, checks it, installs it and opens again. Your calls, settings and keys stay.
+Wingman looks for a new version by itself and downloads it in the background, never during a call. When it is there, Home shows **A new version of Wingman is ready**. Press **Update now**: Wingman checks the file, installs it and opens again, in under a minute. Your calls, settings and keys stay. After it, Home shows what is new.
+
+- **Later** hides the message until the next day. The button at the top of the window and in the menu, such as **Update to 0.1.0**, stays.
+- Nothing is installed before you press a button.
 
 - You never see the button during a call, and an update never interrupts one.
-- **Update failed. Try again** means that your old version is still there and works. Point at the button to read why.
+- **The update did not work** means that your old version is still there and works. The message says why.
 - **Version x.y.z is out** means that this copy cannot replace itself: it runs from the disk image, it was built from source, or you may not write to its folder. The button opens the download page.
 - On a Mac, macOS can ask for the microphone and the system audio again. Home then shows **Wingman was updated: check the sound again**. Press **Check sound**. It is free and takes about 10 seconds.
 - To stop the question for new versions: **Settings, Advanced, Tell me when there is a new version**.

@@ -1,14 +1,21 @@
 "use strict";
 // electron-builder afterPack hook: turns off the Electron fuses the security notes rely on (RunAsNode, NODE_OPTIONS, --inspect), then,
-// for an unsigned macOS build, signs the app ad hoc. The fuses change the Electron binary, so this runs BEFORE any signature (ours or electron-builder's).
+// for a macOS build without an Apple certificate, signs the app: with our own certificate (WINGMAN_SIGN_CERT, its SHA-1 in the keychain, see
+// scripts/signing-cert.sh) or else ad hoc. The fuses change the Electron binary, so this runs BEFORE any signature (ours or electron-builder's).
 // Windows: only the fuses (the .exe is not signed). Linux has no packaged app.
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
+/** Who signs a build without an Apple certificate: "-" is ad hoc. A wrong value must stop the build, not fall back to ad hoc. */
+function signer(env) {
+  const cert = env.WINGMAN_SIGN_CERT || "";
+  if (cert && !/^[0-9A-Fa-f]{40}$/.test(cert)) throw new Error("WINGMAN_SIGN_CERT must be the SHA-1 of a certificate in the keychain");
+  return cert || "-";
+}
 /** What to do for an electron-builder platform name: the file to flip fuses in and whether to sign ad hoc. Pure, so it is unit-tested. */
 function planFor(platformName, appOutDir, productFilename, env = process.env, join = path.join) {
-  if (platformName === "darwin") return { target: join(appOutDir, `${productFilename}.app`), adHoc: env.WINGMAN_SIGN !== "1" };
+  if (platformName === "darwin") return { target: join(appOutDir, `${productFilename}.app`), adHoc: env.WINGMAN_SIGN !== "1", identity: signer(env) };
   if (platformName === "windows" || platformName === "win32") return { target: join(appOutDir, `${productFilename}.exe`), adHoc: false };
   return null;
 }
@@ -59,6 +66,6 @@ exports.default = async function afterPack(context) {
     copyElectronLicenses(plan.target);
   }
   if (!plan.adHoc) return; // Windows: nothing to sign. macOS with WINGMAN_SIGN=1: electron-builder signs next, with the Developer ID certificate
-  execFileSync("codesign", ["--force", "--deep", "--sign", "-", plan.target], { stdio: "inherit" });
-  process.stdout.write("  • ad hoc signed (unsigned build: macOS asks to confirm the first start)\n");
+  execFileSync("codesign", ["--force", "--deep", "--sign", plan.identity, plan.target], { stdio: "inherit" });
+  process.stdout.write(`  • signed ${plan.identity === "-" ? "ad hoc" : "with our own certificate"} (macOS asks to confirm the first start)\n`);
 };

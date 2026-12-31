@@ -4,7 +4,7 @@ name: CI
 # - A pull request runs the tests on Linux.
 # - main runs nothing: a pull request was tested just before.
 # - A release (release.yml) runs macOS, Linux and Windows, and nothing is built until they pass.
-# - "Run workflow" runs all, or the system you pick.
+# - "Run workflow" runs all, or the system you pick. "update" runs only the real updates (update-e2e), on a Mac and on Windows.
 on:
   pull_request:
   workflow_call: # release.yml: the tagged commit passes the tests before anything is built
@@ -17,7 +17,7 @@ on:
       os:
         description: Which system to run (default all). Windows also runs the packaging smoke job.
         type: choice
-        options: [all, macos, linux, windows]
+        options: [all, macos, linux, windows, update]
         default: all
 
 permissions:
@@ -25,6 +25,7 @@ permissions:
 
 jobs:
   test:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.os != 'update' }}
     name: test (${{ matrix.os }})${{ matrix.os == 'windows-latest' && ' (experimental)' || '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -188,3 +189,99 @@ jobs:
         run: |
           $installer = Get-ChildItem dist/Wingman-Setup-*-x64.exe | Select-Object -First 1
           ../.github/scripts/windows-smoke.ps1 -Unpacked dist/win-unpacked -Installer $installer.FullName
+
+  # A real update from this version (and from the published one) to a pretend 99.0.0: real builds, real installer or swap, real window, pretend GitHub.
+  # Also what goes wrong: no internet, a wrong file, a broken new version, a Mac that refuses the swap, a call (.github/scripts/update-e2e/run.mjs).
+  update-e2e:
+    name: real update (${{ matrix.os }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.os == 'update' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    env:
+      WINGMAN_SKIP_APP: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enable pnpm
+        run: corepack enable
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Enable pnpm for Node 24
+        run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Does macOS keep the permissions when the signature stays the same
+        if: matrix.os == 'macos-latest'
+        continue-on-error: true
+        run: bash ../.github/scripts/update-e2e/signature.sh ../e2e-out
+
+      - name: Build this version, build it again as 99.0.0, and get the published one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ../e2e/a ../e2e/b ../e2e/old
+          if [ "$RUNNER_OS" = macOS ]; then node node_modules/electron/install.js; fi # its license files go into the app
+          pnpm dist
+          mv dist/Wingman-*.dmg dist/Wingman-Setup-*.exe ../e2e/a/ 2>/dev/null || true
+          node -e '
+            const fs = require("node:fs");
+            const p = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const f = "tray/whats-new.cjs";
+            fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(p.version, "99.0.0"));
+            fs.writeFileSync("package.json", JSON.stringify({ ...p, version: "99.0.0" }, null, 2) + "\n");'
+          pnpm dist
+          mv dist/Wingman-*.dmg dist/Wingman-Setup-*.exe ../e2e/b/ 2>/dev/null || true
+          gh release download --repo "$GITHUB_REPOSITORY" --dir ../e2e/old --pattern "${{ matrix.os == 'macos-latest' && '*.dmg' || '*.exe' }}"
+          ls -l ../e2e/*
+
+      - name: Two certificates of our own (Mac)
+        if: matrix.os == 'macos-latest'
+        run: |
+          for n in E2E_CERT E2E_CERT_OTHER; do
+            scripts/signing-cert.sh make "$RUNNER_TEMP/$n"
+            hash="$(WINGMAN_SIGN_P12="$(base64 -i "$RUNNER_TEMP/$n/wingman-signing.p12")" WINGMAN_SIGN_P12_PASSWORD="$(cat "$RUNNER_TEMP/$n/wingman-signing-password.txt")" scripts/signing-cert.sh import)"
+            [ "${#hash}" = 40 ] && echo "$n=$hash" >> "$GITHUB_ENV"
+          done
+
+      # The same steps as release.yml, so that a certificate that does not work shows here and not in a release.
+      - name: Build with the certificate of the releases (Mac)
+        if: matrix.os == 'macos-latest'
+        env:
+          WINGMAN_SIGN_P12: ${{ secrets.WINGMAN_SIGN_P12 }}
+          WINGMAN_SIGN_P12_PASSWORD: ${{ secrets.WINGMAN_SIGN_P12_PASSWORD }}
+        run: |
+          if [ -z "$WINGMAN_SIGN_P12" ]; then echo "no certificate: nothing to check"; exit 0; fi
+          WINGMAN_SIGN_CERT="$(scripts/signing-cert.sh import)"
+          [ -n "$WINGMAN_SIGN_CERT" ]
+          export WINGMAN_SIGN_CERT
+          pnpm dist
+          codesign --verify --deep --strict dist/mac-arm64/Wingman.app
+          codesign -d -r- dist/mac-arm64/Wingman.app 2>/dev/null | grep -qi "certificate leaf = H\"$WINGMAN_SIGN_CERT\"" || { echo "the app is not signed with our certificate"; exit 1; }
+          "$PWD/dist/mac-arm64/Wingman.app/Contents/MacOS/Wingman" --wingman-smoke
+          echo "signed with $WINGMAN_SIGN_CERT, verified, and it starts"
+
+      - name: Real updates
+        run: node ../.github/scripts/update-e2e/run.mjs --a ../e2e/a/Wingman-* --b ../e2e/b/Wingman-* --old ../e2e/old/Wingman-* --out ../e2e-out
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: update-${{ matrix.os }}
+          path: e2e-out

@@ -15,6 +15,7 @@ const path = require("node:path");
 const PANES = Object.freeze({
   mic: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
   audio: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture",
+  apps: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles", // App Management: may Wingman replace itself
 });
 /** The Windows page for the microphone switch. Windows needs no permission for the sound of the call itself. */
 const WIN_PANES = Object.freeze({ mic: "ms-settings:privacy-microphone" });
