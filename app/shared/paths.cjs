@@ -38,6 +38,14 @@ function briefsDir(env = process.env, home = os.homedir(), platform = process.pl
   const d = env.WINGMAN_BRIEFS_DIR;
   return d && d.trim() ? path.resolve(d.trim()) : pathFor(platform).join(dataDir(env, home, platform), "briefs");
 }
+/** Where a downloaded new version waits for the click: a cache folder, so backups leave it out and the system may empty it. */
+function updatesDir(env = process.env, home = os.homedir(), platform = process.platform) {
+  const p = pathFor(platform);
+  if (env.WINGMAN_DATA_DIR && env.WINGMAN_DATA_DIR.trim()) return path.join(dataDir(env, home, platform), "updates");
+  if (platform === "darwin") return p.join(home, "Library", "Caches", "com.wingman.app", "updates");
+  if (platform === "win32") return p.join(env.LOCALAPPDATA || p.join(home, "AppData", "Local"), "wingman-updates");
+  return p.join(defaultDataDir(env, home, platform), "updates");
+}
 const attachDir = (env = process.env, home = os.homedir()) => path.join(briefsDir(env, home), "attachments");
 
 /** The old in-repo locations (before the move to the data folder) inside one app folder. Only the one-time migration reads them. */
@@ -59,6 +67,7 @@ module.exports = {
   defaultDataDir,
   callsDir,
   briefsDir,
+  updatesDir,
   attachDir,
   legacyDirs,
   legacyCandidates,

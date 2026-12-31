@@ -108,6 +108,8 @@ Context for all of them: Wingman was first built around one user's live calls. C
 | [105](#adr-105-tell-the-speech-service-what-to-expect) | Tell the speech service what to expect |
 | [110](#adr-110-more-kinds-of-call-and-limits-for-hiring) | More kinds of call, and limits for hiring |
 | [115](#adr-115-the-sound-of-a-call-is-saved-and-can-be-turned-off) | The sound of a call is saved, and can be turned off |
+| [125](#adr-125-an-update-downloads-by-itself-and-installs-on-one-click) | An update downloads by itself and installs on one click |
+| [126](#adr-126-our-own-certificate-for-the-mac-app) | Our own certificate for the Mac app |
 
 ---
 
@@ -1334,7 +1336,7 @@ Date: 2026-12-22
 
 ## ADR 84: An update button of our own
 
-Date: 2026-12-22
+Date: 2026-12-22 (changed by [ADR 125](#adr-125-an-update-downloads-by-itself-and-installs-on-one-click))
 
 **Context.** Users had to notice a new version, download it and replace the app by hand. The privacy page promised that there is no automatic update check.
 
@@ -1626,3 +1628,31 @@ Date: 2026-12-30
 **Alternatives.** Changing the transcript in place (nothing to compare with, no way back). Correcting the text with a language model (it does not hear the sound and can invent). Correcting only lines with low confidence (cheaper, but the service then has no context, and wrong lines are often confident).
 
 **Consequences.** Coaching numbers and the cards stay on the live transcript. The summary is not written again by itself: the page offers it. The prices are written in `shared/saved-transcript.cjs` and can get old. Checked with a pretend service; how much better the text is on a real call is not measured yet.
+
+## ADR 125: An update downloads by itself and installs on one click
+
+Date: 2026-12-31
+
+**Context.** The button of [ADR 84](#adr-84-an-update-button-of-our-own) was a small label that people miss. The download of about 120 MB began after the click. Wingman looked for a new version only at its start or when its window was opened, and it can stay open for days. When the swap failed, the old version opened again without a word.
+
+**Decision.** Wingman looks every four hours and downloads what it finds into a cache folder, never during a call: a call that starts stops the download. Home then shows one card with **Update now** and **Later** (until the next day). The click does the checks of ADR 84, the swap and the restart. Before the restart the app notes which version it is about to become; the old version that finds this note at its start says what went wrong. After an update, however it was installed, Home shows up to three lines of `tray/whats-new.cjs` once.
+
+**Why.** The owner's choice of three: only the button (people stay on old versions), one click, or an install at quit without a click. A tool for live calls must not change by itself shortly before a meeting, and a bad version must not reach everyone without a choice.
+
+**Alternatives.** Unpacking and test-starting the new app in the background too: the click would be some seconds faster, but it starts a second app at a moment nobody chose and leaves a whole copy in Applications.
+
+**Consequences.** Everyone with the setting on downloads each version once, also people who then press Later. The file is hashed again before use, because it can wait for days. `updates.check` turns off the question and the download.
+
+## ADR 126: Our own certificate for the Mac app
+
+Date: 2026-12-31
+
+**Context.** The owner does not want an Apple Developer account, so the Mac app is signed ad hoc. macOS ties the microphone and system-audio permissions to the signature, and an ad hoc one is new with every build: after each update macOS asked again, and a call could stay silent until somebody noticed.
+
+**Decision.** Releases can be signed with one certificate that we made ourselves (`scripts/signing-cert.sh`). `release.yml` uses it when the repository has the two secrets, and signs ad hoc when it has not. A copy that is signed with it takes only a new version that is signed with it too (`tray/updates.cjs`).
+
+**Why.** Measured on macOS 26.7 with a test app that asked for both permissions (`.github/scripts/update-e2e/signature.sh`): with the same certificate the second version still had both, with ad hoc signatures it had neither. It costs nothing. It also protects installed copies somewhat if a release is replaced by somebody who does not have the certificate.
+
+**Alternatives.** An Apple Developer ID: also removes the warning at the first install, refused by the owner. Staying ad hoc and asking users to check the sound after each update.
+
+**Consequences.** macOS asks one last time at the update to the first version signed like this. A lost or changed certificate means that installed copies refuse the next version, which people then have to install by hand, so a copy of the certificate is kept outside GitHub. The same holds for a later move to a Developer ID. The certificate is valid for 25 years.

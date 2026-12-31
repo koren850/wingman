@@ -61,7 +61,7 @@ const ITEMS = [
     group: "call",
     label: "Tell me when there is a new version",
     kind: "bool",
-    help: "On: when Wingman opens, it asks GitHub for the newest version and shows an Update button when there is one. Nothing is installed before you click. Off: it never asks.",
+    help: "On: Wingman asks GitHub for the newest version, downloads it in the background (about 120 MB, never during a call) and tells you when it is ready. Nothing is installed before you click. Off: it never asks or downloads.",
   },
   {
     key: "budget.idleStopMin",
