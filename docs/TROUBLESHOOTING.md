@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Find your problem, then follow the steps. If you are not sure what is wrong, open Home and press **Run readiness check**. It tests the microphone, the system audio, the keys, the speech service and the AI, and says what to fix.
+Find your problem, then follow the steps. If you are not sure what is wrong, open Home and press **Check again** (the readiness check). It tests the microphone, the system audio, the keys, the speech service and the AI, and says what to fix.
 
 - **Install and start:** [macOS will not open the app](#macos-will-not-open-the-app) · [Windows protected your PC](#windows-shows-windows-protected-your-pc) · [I do not see Wingman on Windows](#windows-i-do-not-see-wingman) · [After an update](#an-update-failed-or-the-new-version-does-not-start) · [Settings file problem](#settings-says-the-settings-file-has-a-problem)
 - **Keys and cost:** [A key is not accepted](#a-key-is-not-accepted) · [AI paused](#a-bar-says-ai-paused) · [The AI is slow](#the-ai-is-slow)
@@ -37,7 +37,7 @@ Wingman lives in the notification area at the bottom right. Press the small arro
 
 ## No sound from the other side on Windows
 
-The app records the sound that the computer plays (loopback). It needs no permission, but it needs the call to play on this computer. If it stays silent, run the Readiness check (Home, **Run readiness check**) and close other programs that take the audio device for themselves. Windows audio capture has been tested with fakes only, so please open an issue and say what you see.
+The app records the sound that the computer plays (loopback). It needs no permission, but it needs the call to play on this computer. If it stays silent, run the Readiness check (Home, **Check again**) and close other programs that take the audio device for themselves. Windows audio capture has been tested with fakes only, so please open an issue and say what you see.
 
 ## A key is not accepted
 
@@ -141,7 +141,7 @@ What you can do:
 
 1. Check your internet. Run the Readiness check and read the model line.
 2. Check the Anthropic status page and your account limits.
-3. For a call that must stay calm, use **Quick call without AI** (Home, **More ways to start**).
+3. For a call that must stay calm, use **Start without AI** (Home, **More ways to start**).
 
 ## The disk is nearly full
 

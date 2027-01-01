@@ -233,7 +233,7 @@ function recordRead(items) {
   if (it && !REC.saving) REC.on = it.value === true;
 }
 /** The switch on the Start card and at the end of the first run. Null until the choice is known. `id` keeps the two apart. */
-function recordChoice(id) {
+function recordChoice(id, short) {
   if (REC.on === undefined) return null;
   const b = h(
     "button",
@@ -247,9 +247,11 @@ function recordChoice(id) {
       onclick: () => recordChoose(!REC.on),
     },
     h("span", { class: "knob", "aria-hidden": "true" }),
-    h("span", { class: "sl" }, T("rec.choice")),
+    h("span", { class: "sl" }, T(short ? "hero.sound" : "rec.choice")),
   );
-  return h("div", { class: "liverow recchoice" }, b, h("p", { class: "sub", id: id + "-note" }, T(REC.on ? "rec.choice.on" : "rec.choice.off")));
+  const note = T(REC.on ? "rec.choice.on" : "rec.choice.off");
+  if (short) return h("span", { class: "hs-sound" }, b, tip(note, true), h("span", { class: "sr", id: id + "-note" }, note)); // on Home the note is behind the "?"
+  return h("div", { class: "liverow recchoice" }, b, h("p", { class: "sub", id: id + "-note" }, note));
 }
 /** Saves the choice. A start waits for it (startFlow), so a call never uses the old one. */
 async function recordChoose(on) {

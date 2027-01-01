@@ -128,14 +128,14 @@ The **Wingman window** has three pages: **Home** (start and follow a call), **Ca
 
 ## Part 3: Start a real call
 
-1. **Check that all is ready.** On Home, press **Run readiness check**. It takes about 20 seconds, costs a few cents and tells you what to fix.
+1. **Check that all is ready.** On Home, press **Run the full check** or **Check again**, at the foot of the big card. It takes about 20 seconds, costs a few cents and tells you what to fix.
 2. **Tell the other people** that you use a call assistant that transcribes the call. Many places require it. See [Privacy and security](PRIVACY-AND-SECURITY.md#your-responsibility).
-3. **Press Start a call**, and join your call as usual. Wingman hears what your computer plays and what you say. The call must run on this computer, not on your phone.
+3. **Press Start listening**, and join your call as usual. Wingman hears what your computer plays and what you say. The call must run on this computer, not on your phone.
 4. **Read the cards** on the second screen. To ask Wingman something, press **Ctrl+Opt+A** (Windows: **Ctrl+Alt+Shift+A**) and say your question.
 5. **Before you share your screen**, press **Hide all** at the top of the window, or **Ctrl+Opt+B** (Windows: **Ctrl+Alt+Shift+B**). Wait until it says **Meeting content is hidden**. [More about Hide all](USER-GUIDE.md#hide-all-before-you-share-your-screen).
 6. **Press Stop call** at the end. The summary and the draft of the follow-up email are under **Calls**. Wingman never sends anything.
 
-**Better answers: add your notes first.** On Home, press **Add meeting context…**, paste an invite, an email or your notes, or add a file, and press **Prepare**. Then press **Start** on that meeting. Wingman suggests a price only when your own notes clearly give it, so it helps to [write notes in a simple form](USER-GUIDE.md#write-notes-so-that-prices-are-found).
+**Better answers: add your notes first.** On Home, press **Add a meeting**, paste an invite, an email or your notes, or add a file, and press **Prepare**. Then start that meeting. Wingman suggests a price only when your own notes clearly give it, so it helps to [write notes in a simple form](USER-GUIDE.md#write-notes-so-that-prices-are-found).
 
 For the day of an important call there is a [checklist](../app/CALL-DAY.md). If something does not work: [Troubleshooting](TROUBLESHOOTING.md).
 
@@ -176,7 +176,7 @@ All of them are explained, with examples, in [EXAMPLES.md](EXAMPLES.md).
 
 ### 4. Run the readiness check
 
-On Home, press **Run readiness check**. It says how many answers were loaded and names a mistake in a file. Changes apply to the next call.
+On Home, press **Check again**. It says how many answers were loaded and names a mistake in a file. Changes apply to the next call.
 
 Developers can also [test which card a sentence finds](PACK-FORMAT.md#check-your-pack), and [let the AI draft cards from an FAQ](PACK-FORMAT.md#build-answers-from-your-notes).
 

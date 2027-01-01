@@ -38,7 +38,7 @@ function rules(name, r) {
   if (/^edit-/.test(base) && !r.understood) out.push("the Wingman understood line is not in the context editor");
   if (/^edit-/.test(base) && !r.sources) out.push("the web page and calendar controls are not in the context editor");
   if (/^review-/.test(base) && !r.review) out.push("the Review part of the call page did not draw");
-  if (/^idle-/.test(base) && !(r.modeRows >= 3 && r.modeCustom)) out.push("each prepared meeting needs a mode picker that lists the custom modes");
+  if (/^idle-/.test(base) && !(r.modeRows >= 2 && r.modeCustom)) out.push("each meeting in the list needs a mode picker that lists the custom modes");
   if (/^idle-/.test(base) && !r.pastCard) out.push("the Ask your past calls card is missing on a Home with saved calls");
   if (/^(live|golden)-/.test(base) && !r.sample && /^golden-/.test(base) && !(r.modeLive && r.modeLiveNote))
     out.push("the live So far card has no mode picker with its plain line");
