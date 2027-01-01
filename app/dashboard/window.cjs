@@ -33,7 +33,7 @@ const execTsx = (args, opts, cb) => {
   const t = binCommand("tsx", args, ROOT);
   return execFile(t.cmd, t.args, opts, cb);
 };
-const BG = { dark: "#120E0B", light: "#FEF7EC" };
+const BG = { dark: "#0F1F1D", light: "#F1F8F4" };
 const SNAP = process.env.WINGMAN_DASHBOARD_SNAPSHOT || "";
 const SIZE = /^(\d{3,4})x(\d{3,4})$/.test(process.env.WINGMAN_DASHBOARD_SIZE || "") ? String(process.env.WINGMAN_DASHBOARD_SIZE).split("x").map(Number) : null;
 

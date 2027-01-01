@@ -138,6 +138,7 @@ function onCallState(s) {
 function renderCallSlot() {
   const slot = $("call-slot");
   slot.textContent = "";
+  document.documentElement.toggleAttribute("data-call", isRunning()); // the window keeps its call look while a call runs (look.css)
   if (!isRunning()) return;
   const s = state.call,
     ph = s.phase;

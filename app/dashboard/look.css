@@ -1,0 +1,545 @@
+/* The look of the main window while no call runs: mint water, the Rubik typeface, larger type and fewer boxes. Loaded after app.css and setup.css.
+   Every rule is inside :root:not([data-call]), so the window during a call keeps the look of app.css (home.js sets data-call when a call starts).
+   The colours of the card types (--t-*) and the answer window stay in ../shared/tokens.css. */
+@font-face {
+  font-family: Rubik;
+  src: url(assets/rubik-hebrew.woff2) format("woff2");
+  font-weight: 300 900;
+  font-display: block;
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: Rubik;
+  src: url(assets/rubik-latin.woff2) format("woff2");
+  font-weight: 300 900;
+  font-display: block;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+
+:root:not([data-call]) {
+  --bg: #0f1f1d;
+  --s1: #18302b;
+  --s2: #1d3833;
+  --s3: #28453e;
+  --line: #28433d;
+  --line2: #34534b;
+  --input-line: #6f8b81;
+  --text: #eef5ef;
+  --muted: #a5bbb1;
+  --faint: #a5bbb1;
+  --good: #7fd9ac;
+  --good-soft: rgba(127, 217, 172, 0.14);
+  --info: #9cc8f2;
+  --bad: #f59d93;
+  --spk-me: #e0a46e;
+  --spk-me-soft: rgba(224, 164, 110, 0.14);
+  --spk-them: #6cc5b2;
+  --hero: #17352f;
+  --water: #1f5a50;
+  --water-img: url(assets/water-dark.svg);
+  --on-water: #e2f6ec;
+  --shadow: none;
+  --r-chip: 10px;
+  --r-md: 12px;
+  --r-card: 16px;
+  --r-lg: 22px;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-call], [data-theme="dark"]) {
+    --bg: #f1f8f4;
+    --s1: #ffffff;
+    --s2: #dbebe2;
+    --s3: #c9dfd3;
+    --line: #c6dcd1;
+    --line2: #b2ccbf;
+    --input-line: #6d8479;
+    --text: #24180e;
+    --muted: #4c5d54;
+    --faint: #4c5d54;
+    --good: #176445;
+    --good-soft: rgba(23, 100, 69, 0.1);
+    --info: #235a98;
+    --bad: #a8241c;
+    --warn: #7a4a00;
+    --spk-me: #874a12;
+    --spk-me-soft: rgba(135, 74, 18, 0.1);
+    --spk-them: #1b6a5d;
+    --hero: #cde8d8;
+    --water: #86c8b8;
+    --water-img: url(assets/water-light.svg);
+    --on-water: #0c312b;
+  }
+}
+/* The same values for a theme that is set by hand. Keep the two in sync. */
+:root[data-theme="light"]:not([data-call]) {
+  --bg: #f1f8f4;
+  --s1: #ffffff;
+  --s2: #dbebe2;
+  --s3: #c9dfd3;
+  --line: #c6dcd1;
+  --line2: #b2ccbf;
+  --input-line: #6d8479;
+  --text: #24180e;
+  --muted: #4c5d54;
+  --faint: #4c5d54;
+  --good: #176445;
+  --good-soft: rgba(23, 100, 69, 0.1);
+  --info: #235a98;
+  --bad: #a8241c;
+  --warn: #7a4a00;
+  --spk-me: #874a12;
+  --spk-me-soft: rgba(135, 74, 18, 0.1);
+  --spk-them: #1b6a5d;
+  --hero: #cde8d8;
+  --water: #86c8b8;
+  --water-img: url(assets/water-light.svg);
+  --on-water: #0c312b;
+}
+
+:root:not([data-call]) {
+  & body {
+    background: none; /* the page colour is on the root, so the water line can lie between the two */
+    position: relative;
+    font:
+      400 15px/24px Rubik,
+      -apple-system,
+      BlinkMacSystemFont,
+      system-ui,
+      sans-serif;
+  }
+  & h1 {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  & h2 {
+    font-size: 17px;
+    line-height: 26px;
+  }
+  &[lang="he"] :is(h1, .wm, .sheet-head h2) {
+    letter-spacing: 0;
+  }
+
+  /* Nothing smaller than 13px, and no capitals or stretched letters as a way to mark a heading: Hebrew has neither. */
+  &
+    :is(
+      .btn.sm,
+      .chip,
+      .chip .gl,
+      .tabs .n,
+      .seg .c,
+      .hints,
+      .card .verdict,
+      .step .when,
+      .emailbox .foot,
+      .fu h2 .n,
+      .audiotime,
+      .kpi .v small,
+      .kpi .s,
+      .ev,
+      .cfg td,
+      .cfg td .src,
+      .startmore .opt p,
+      .help,
+      .pl .k,
+      .issues2 .fix,
+      .unit,
+      .warnline,
+      .errline,
+      .saved,
+      .fr-note,
+      .att-n,
+      .stepn,
+      .pm-s,
+      .ctx-count,
+      .kn-item .kn-src,
+      .kn-add .kn-input,
+      .mode-sel,
+      .pm-meta .mode-sel,
+      .mode-note,
+      .navbtn
+    ) {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  & :is(.nextup .eyebrow, .label, thead th, .kpi .k, .checks h3, .cfg h3, .kb-g h3, tfoot td:first-child, .scale) {
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
+  }
+  & kbd {
+    font-size: 12px;
+  }
+
+  /* ---- header ---- */
+  & #top {
+    height: 64px;
+    border-bottom: 0;
+  }
+  & .mark {
+    width: 30px;
+    height: 34px;
+  }
+  & .wm {
+    font-size: 17px;
+  }
+  & .navbtn {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: var(--r-pill);
+    font-size: 15px;
+  }
+  & .navbtn[aria-current="page"]::after {
+    display: none;
+  }
+  & .navbtn:not([aria-current="page"]):hover {
+    background: none;
+  }
+  & main {
+    max-width: 1240px;
+    padding-top: 16px;
+  }
+  & .topin {
+    max-width: 1240px;
+  }
+
+  /* ---- buttons, inputs, chips ---- */
+  & .btn {
+    height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: var(--r-pill);
+    background: var(--s2);
+    font-size: 14px;
+  }
+  & .btn:hover:not(:disabled) {
+    background: var(--s3);
+    border-color: transparent;
+  }
+  & .btn.sm {
+    height: 30px;
+    padding: 0 12px;
+  }
+  & .btn.icon {
+    width: 36px;
+    padding: 0;
+  }
+  & .btn.icon.sm {
+    width: 30px;
+  }
+  & .btn.lg {
+    height: 52px;
+    padding: 0 28px;
+    font-size: 17px;
+  }
+  & .btn:is(.ghost, .danger) {
+    background: none;
+  }
+  & .btn.danger:hover:not(:disabled) {
+    background: var(--bad-soft);
+  }
+  & .btn.primary {
+    background: var(--accent);
+  }
+  & .btn.primary:hover:not(:disabled) {
+    background: #ffb32e;
+  }
+  & .btn.positive {
+    background: var(--good-soft);
+  }
+  & :is(input[type="text"], input[type="number"], input[type="search"], select) {
+    height: 38px;
+    font-size: 14px;
+  }
+  & select {
+    background-position:
+      calc(100% - 17px) 17px,
+      calc(100% - 12px) 17px;
+  }
+  &[dir="rtl"] select {
+    background-position:
+      12px 17px,
+      17px 17px;
+  }
+  & textarea {
+    font-size: 14px;
+    line-height: 22px;
+  }
+  & .search .ico {
+    top: 11px;
+  }
+  & .chip {
+    height: 24px;
+    border-radius: var(--r-pill);
+  }
+  & button.chip {
+    height: 28px;
+  }
+  & .mode-sel {
+    height: 28px;
+    background-position:
+      calc(100% - 15px) 11px,
+      calc(100% - 10px) 11px;
+  }
+  &[dir="rtl"] .mode-sel {
+    background-position:
+      10px 11px,
+      15px 11px;
+  }
+  & :is(input[type="checkbox"], input[type="radio"], input[type="range"], progress) {
+    accent-color: var(--accent);
+  }
+  & .linkbtn {
+    color: inherit;
+    text-decoration-color: var(--muted);
+  }
+  & .linkbtn:hover {
+    text-decoration-color: currentColor;
+  }
+  & .switch .knob {
+    width: 44px;
+    height: 26px;
+    border-width: 2px;
+    border-radius: var(--r-pill);
+    background: none;
+  }
+  & .switch .knob::after {
+    top: 4px;
+    inset-inline-start: 4px;
+  }
+  & .switch[aria-checked="true"] .knob {
+    background: var(--good);
+    border-color: var(--good);
+  }
+  & .switch[aria-checked="true"] .knob::after {
+    background: var(--s1);
+    transform: translateX(18px);
+  }
+  &[dir="rtl"] .switch[aria-checked="true"] .knob::after {
+    transform: translateX(-18px);
+  }
+  & .tip {
+    width: 24px;
+    height: 24px;
+    margin-inline-start: 4px;
+    border: 0;
+    font:
+      600 13px/1 Rubik,
+      system-ui,
+      sans-serif;
+  }
+  & .tip::after {
+    font:
+      400 13px/20px Rubik,
+      system-ui,
+      sans-serif;
+  }
+
+  /* ---- boxes: a colour step or nothing, no outline ---- */
+  & :is(.card-big, .nextup, .tblwrap, .setlist, .kpi, .card, .emailbox, .wiz-key, .wiz-perm) {
+    border-color: transparent;
+  }
+  & :is(.nextup, .startcard, .setrow.changed)::before {
+    display: none;
+  }
+  & .sheet {
+    border: 0;
+    border-radius: var(--r-lg);
+  }
+
+  /* ---- Home ---- */
+  & .startcard {
+    background: var(--hero);
+    border-radius: 28px;
+  }
+  & .startcard h2 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  & .startcard .btn:not(.primary, .ghost, .danger) {
+    background: var(--s1);
+  }
+  & .idlegrid > .meetings,
+  & .idlegrid .ig-meetings .card-big {
+    background: none;
+  }
+  & .pm.next {
+    background: var(--s2);
+  }
+  & .pm.next .btn:not(.ghost, .danger) {
+    background: var(--bg);
+  }
+
+  /* ---- Calls ---- */
+  & .tblwrap {
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  & thead th {
+    background: none;
+  }
+
+  /* ---- one call ---- */
+  & .tabs [role="tab"] {
+    font-size: 15px;
+  }
+  & .tabs [role="tab"][aria-selected="true"],
+  & .wiz-steps li[aria-current="step"] {
+    border-color: var(--focus);
+  }
+  & .seg button[aria-pressed="true"] {
+    background: var(--s3);
+    border-color: transparent;
+  }
+  & .card .say {
+    font-size: 17px;
+  }
+
+  /* ---- Settings: the control stands at the end of its row ---- */
+  & .set {
+    max-width: 1060px;
+  }
+  & .setlist {
+    background: none;
+    border-radius: 0;
+  }
+  & .setrow,
+  & .keyrow,
+  & .keyfile {
+    padding: 16px 0;
+  }
+  & .setgroup {
+    margin-bottom: 40px;
+  }
+  & .setgroup > .label {
+    font-size: 19px;
+    line-height: 26px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  & .setrow .lab {
+    font-size: 15px;
+  }
+
+  /* ---- the water line at the foot of the window ---- */
+  & body::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    z-index: -1;
+    height: 28px;
+    background: var(--water-img) repeat-x bottom;
+    pointer-events: none;
+  }
+  & main {
+    padding-bottom: 72px;
+  }
+  & main:focus-visible {
+    outline: 0;
+  }
+  scrollbar-width: thin;
+  scrollbar-color: var(--line2) transparent;
+
+  /* ---- lists and panels ---- */
+  & :is(ul.bul, .steps, .waitlist, .gate) {
+    border-color: transparent;
+  }
+  & .waitlist {
+    border-radius: 0;
+  }
+  & .wl {
+    padding-inline: 0;
+  }
+  & button.chip,
+  & button.chip:is(.warn, .info) {
+    border-color: transparent;
+  }
+  & button.chip:hover {
+    border-color: currentColor;
+  }
+  & .actions.stick {
+    background: var(--bg);
+  }
+  & .card-big .actions.stick {
+    background: var(--s1);
+  }
+  & .idlegrid .ig-meetings .card-big .actions.stick {
+    background: var(--bg);
+  }
+  & .field .mode-sel {
+    height: 38px;
+    background-position:
+      calc(100% - 17px) 17px,
+      calc(100% - 12px) 17px;
+  }
+  &[dir="rtl"] .field .mode-sel {
+    background-position:
+      12px 17px,
+      17px 17px;
+  }
+  & .pm-meta {
+    align-items: center;
+  }
+  & .pm-meta .mode-sel {
+    height: 24px;
+    background-position:
+      calc(100% - 15px) 10px,
+      calc(100% - 10px) 10px;
+  }
+  &[dir="rtl"] .pm-meta .mode-sel {
+    background-position:
+      10px 10px,
+      15px 10px;
+  }
+  & .card:is(.careful, .calc, .fix)::before {
+    background: var(--src);
+  }
+  & .card.careful {
+    --src: var(--t-careful);
+  }
+  & .card.calc {
+    --src: var(--t-math);
+  }
+  & .card.fix {
+    --src: var(--t-fix);
+  }
+  & .numwrap {
+    width: auto;
+  }
+  & .setlist > .field {
+    padding-inline: 0;
+  }
+}
+@media (min-width: 821px) {
+  :root:not([data-call]) .setrow {
+    grid-template-columns: minmax(0, 1fr) auto 240px;
+    gap: 24px;
+
+    & .txt {
+      grid-area: 1 / 1;
+    }
+    & .st {
+      grid-area: 1 / 2;
+    }
+    & .ctl {
+      grid-area: 1 / 3;
+      justify-content: flex-end;
+    }
+  }
+}
+/* A window wide enough for the words (app.css hides them at 600px) does not need the icons. */
+@media (min-width: 601px) {
+  :root:not([data-call]) .navbtn .ico {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  :root:not([data-call]) .navbtn {
+    padding: 0 12px;
+  }
+}

@@ -24,9 +24,24 @@ const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
 // Why static: Every window must keep its CSP, sender checks and fixed command lists. A regression here is silent at runtime (the page just becomes less safe), so the check reads the source.
 test("CSP is strict and the page loads only its own files", () => {
   const html = read("dashboard/index.html");
-  assert.match(html, /default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; media-src blob:"/); // blob: = the saved sound, handed over by the main process
+  assert.match(
+    html,
+    /default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; media-src blob:"/,
+  ); // blob: = the saved sound, handed over by the main process
   assert.doesNotMatch(html, /https?:\/\//);
-  assert.doesNotMatch(read("dashboard/app.css"), /https?:\/\/|@import/);
+  for (const css of ["app.css", "setup.css", "look.css"]) assert.doesNotMatch(read("dashboard/" + css), /https?:\/\/|@import/, css);
+});
+
+// Why static: the window during a call must keep its own look, and only a picture of a running call would show a rule that leaks into it.
+test("look.css applies only while no call runs, and its two light themes are the same", () => {
+  const css = read("dashboard/look.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const top = [...css.matchAll(/^(?: {2})?([^\s@}][^{};]*)\{$/gm)].map((m) => String(m[1]).trim()).filter((sel) => !sel.startsWith("&"));
+  assert.ok(top.length > 5);
+  for (const sel of top) assert.match(sel, /^:root\S*:not\(\[data-call\]/, sel);
+  const light = (re: RegExp) => (css.match(re)?.[1] || "").replace(/\s+/g, " ").trim();
+  const system = light(/:root:not\(\[data-call\], \[data-theme="dark"\]\) \{([^}]*)\}/);
+  assert.ok(system.includes("--bg:"));
+  assert.equal(light(/:root\[data-theme="light"\]:not\(\[data-call\]\) \{([^}]*)\}/), system);
 });
 
 // Why static: Every window must keep its CSP, sender checks and fixed command lists. A regression here is silent at runtime (the page just becomes less safe), so the check reads the source.
