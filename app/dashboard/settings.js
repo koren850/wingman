@@ -128,7 +128,7 @@ function SS_search(r) {
 function drawSettings() {
   const body = $("set-body");
   if (!body) return;
-  keepFocus(() => drawSettingsBody(body));
+  keepSwitches(body, () => keepFocus(() => drawSettingsBody(body)));
 }
 function drawSettingsBody(body) {
   body.textContent = "";
@@ -275,8 +275,15 @@ function tabsBar(cur) {
   const rtl = document.documentElement.dir === "rtl";
   const bar = h("div", { class: "tabs settabs", role: "tablist", "aria-label": T("set.tabs") });
   const go = (id, focus) => {
+    const old = $("tab-" + cur),
+      from = old && old.getBoundingClientRect();
     SET.tab = id;
     drawSettings();
+    const t = $("tab-" + id);
+    if (id !== cur && t) {
+      slide(from, t.getBoundingClientRect(), t, { pseudoElement: "::after" });
+      settle($("tabpanel-" + id), 160, 6);
+    }
     if (focus) {
       const b = $("tab-" + id);
       if (b) b.focus();
@@ -347,7 +354,7 @@ function micRow() {
           await loadSetup();
         } else {
           SET.errors["audio.mic.device"] = (res && (res.message || res.error)) || T("set.notSaved");
-          fail(T("set.mic.failed", { why: SET.errors["audio.mic.device"] }));
+          fail(T("set.mic.failed", { why: SET.errors["audio.mic.device"] }), { quiet: true });
         }
         drawSettings();
       },
@@ -511,7 +518,7 @@ async function save(i, v) {
     setTimeout(() => state.view === "settings" && drawSettings(), 4100);
   } else {
     SET.errors[i.key] = (r.message || T("set.notSaved")).replace(/^[^:]+: /, "");
-    fail(`${SL(i, "label") || i.label}: ${SET.errors[i.key]}`);
+    fail(`${SL(i, "label") || i.label}: ${SET.errors[i.key]}`, { quiet: true }); // the row shows it
   }
   drawSettings();
 }

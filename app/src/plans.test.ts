@@ -3,7 +3,7 @@ import "./test-setup.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, utimesSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, readFileSync, utimesSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadBrief, briefNotes } from "./brief.ts";
@@ -149,6 +149,57 @@ test("store: create, list in order, edit, delete; fields are cleaned and capped"
     assert.equal(r.store.remove(c.meeting.id).ok, false);
     assertMode(join(r.store.dirOf(a.meeting.id), "meeting.json"), 0o600);
     assertMode(r.store.dirOf(a.meeting.id), 0o700);
+  } finally {
+    r.done();
+  }
+});
+
+test("store: a deleted meeting is gone from every list at once, comes back whole with Undo, and is erased after that, also from the recent list", () => {
+  const r = rig();
+  try {
+    const recent = join(r.dir, "recent.json");
+    const made = r.store.create({ title: "Delta intro", who: "Dana, Delta", goal: "price" }).meeting;
+    const other = r.store.create({ title: "Gamma sync" }).meeting;
+    const root = join(r.store.dirOf(made.id), "..");
+    const left = () => readdirSync(root).filter((n) => n.includes(made.id));
+    writeFileSync(join(r.store.dirOf(made.id), "extra.txt"), "a file of the meeting");
+    const before = r.store.get(made.id);
+
+    assert.equal(r.store.setAside(made.id).ok, true);
+    assert.deepEqual(
+      r.store.list().map((m: any) => m.id),
+      [other.id],
+    );
+    assert.equal(r.store.get(made.id), null);
+    assert.equal(r.store.setAside(made.id).ok, false, "a second press finds nothing to delete and keeps the copy");
+    assert.equal(r.store.restore(made.id), true);
+    assert.deepEqual(r.store.get(made.id), before);
+    assert.equal(existsSync(join(r.store.dirOf(made.id), "extra.txt")), true);
+    r.store.eraseAside(made.id);
+    assert.ok(r.store.get(made.id), "a late erase does not touch a meeting that is back");
+
+    writeFileSync(recent, JSON.stringify([{ id: made.id, who: "Dana, Delta", goal: "price", notes: "" }]));
+    r.store.setAside(made.id);
+    r.store.eraseAside(made.id);
+    assert.equal(r.store.restore(made.id), false, "too late");
+    assert.deepEqual(left(), []);
+    assert.deepEqual(JSON.parse(readFileSync(recent, "utf8")), []);
+
+    // the app closed before the erase: the next housekeeping does it, but not while Undo may still be on screen
+    r.store.setAside(other.id);
+    createPlanStore({ dir: r.dir, now: r.now, pdftotext: "" }).list();
+    assert.equal(
+      readdirSync(root).some((n) => n.includes(other.id)),
+      true,
+    );
+    r.tick(2 * 60_000);
+    createPlanStore({ dir: r.dir, now: r.now, pdftotext: "" }).list();
+    assert.equal(
+      readdirSync(root).some((n) => n.includes(other.id)),
+      false,
+    );
+    assert.equal(r.store.setAside("../x").ok, false);
+    assert.equal(r.store.restore("../x"), false);
   } finally {
     r.done();
   }

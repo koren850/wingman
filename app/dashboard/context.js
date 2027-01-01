@@ -698,7 +698,7 @@ function editorCard() {
     const plan = await saveFromForm(false);
     if (!plan) return;
     closeEditor(false);
-    announce(T("ctx.saved"));
+    say(T("ctx.saved"));
     const sb = $("pm-start-" + plan.id);
     if (sb) sb.focus();
   });

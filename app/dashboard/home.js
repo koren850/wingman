@@ -467,7 +467,7 @@ const whoNodes = (who) => HL.whoParts(who).map((p) => (p.name ? h("bdi", { lang:
 /** People of one language read in the direction of that language; a mixed list follows the window (null). */
 const whoDir = (who) => (HEB.test(who) && /[A-Za-z]/.test(who) ? null : dirOf(who));
 
-/** Asks first (a native dialog in the main process), deletes the prepared meeting and moves the focus to a button that is still there. */
+/** Deletes the prepared meeting at once. The message offers Undo for a few seconds: the main process keeps the meeting aside that long. */
 async function deletePlan(id, name) {
   let r;
   try {
@@ -476,7 +476,6 @@ async function deletePlan(id, name) {
     showError(String((e && e.message) || "delete"));
     return;
   }
-  if (r && r.cancelled) return;
   if (!r || !r.ok) {
     showError(r && r.error === "preview" ? "preview" : "could not be deleted");
     return;
@@ -484,9 +483,18 @@ async function deletePlan(id, name) {
   H.plans = await api.plansList().catch(() => H.plans.filter((m) => m.id !== id));
   if (H.editId === id) closeEditor(false);
   else renderSide();
-  announce(T("home.deleted", { name }));
+  say(T("home.deleted", { name }), { undo: () => undoDelete(id, name) });
   const o = $("plan-open");
   if (o) o.focus();
+}
+async function undoDelete(id, name) {
+  const r = await api.restorePlan(id).catch(() => null);
+  if (!r || !r.ok) return fail(T("home.undoFailed", { name }));
+  H.plans = await api.plansList().catch(() => H.plans);
+  if (state.view === "home") renderSide();
+  announce(T("home.restored", { name }));
+  const o = $("pm-open-" + id) || $("next-start");
+  if (o) o.focus({ preventScroll: true });
 }
 /** Starting the meeting whose editor is open saves its unsaved edits first. True means go on; false means saving failed (error shown in the form) and the call must not start. */
 async function savePlanFirst(planId) {
@@ -693,7 +701,7 @@ function afterCard(s, kind) {
             return;
           }
           H.dismissed = s.callId;
-          announce(T("call.deleted"));
+          say(T("call.deleted"));
           updateCallPanel(true);
         },
       }),
@@ -1222,6 +1230,7 @@ async function runCheck(offline) {
     else H.fullAt = r.at;
   }
   if (state.view === "home") renderSide();
+  if (r && !offline && r.ok) ripple();
   if (r && !offline) announce(r.ok ? T("ready.announceReady") : T("ready.announceNot", { why: r.failing[0] ? niceFix(r.failing[0].text) : r.verdict }));
 }
 /** At launch, when no recent result exists, run the free offline check (no audio, no network, no cost). */

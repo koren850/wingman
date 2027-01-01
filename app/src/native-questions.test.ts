@@ -44,7 +44,7 @@ function host(lang: string, sys: { save?: object; opened?: string[] } = {}) {
       systemPreferences: any,
       uiLanguage: () => lang,
       controller: { getState: () => require("../tray/lib.cjs").initialState() },
-      plans: { get: () => ({ id: "m000001", title: "Orbit renewal" }) },
+      plans: {},
     })
     .open();
   const call = async (channel: string, ...a: unknown[]) => handlers.get(channel)!({ sender: webContents, senderFrame: frame }, ...a);
@@ -64,18 +64,16 @@ for (const [id, title] of [
   writeFileSync(join(CALLS, id!, "call.json"), JSON.stringify({ id, title, mode: "live", startedAt: new Date(2027, 2, 9, 14, 5).toISOString() }));
 }
 
-test("the questions before deleting a call or a meeting are in the language of the window, and name a call by its title or its date", async () => {
+test("the questions before deleting a call are in the language of the window, and name a call by its title or its date", async () => {
   for (const lang of ["en", "he"]) {
     const ask = host(lang);
     const named = await ask("calls:delete", NAMED),
       dated = await ask("calls:delete", PLAIN),
-      gone = await ask("calls:delete", "01KD5V0000CCCCCCCCCCCCCCCC"),
-      plan = await ask("plans:delete", "m000001");
+      gone = await ask("calls:delete", "01KD5V0000CCCCCCCCCCCCCCCC");
     assert.match(named.message, /Lumen kickoff/);
     assert.match(dated.message, /2027/);
     assert.match(dated.message, /14:05/);
-    assert.match(plan.message, /Orbit renewal/);
-    for (const q of [named, dated, gone, plan]) {
+    for (const q of [named, dated, gone]) {
       assert.doesNotMatch(q.message, /01KD5V/, "never the internal id");
       for (const t of [q.title, q.message, q.detail, ...q.buttons]) assert.equal(HEBREW.test(t), lang === "he", t);
     }

@@ -4875,3 +4875,89 @@ body.covered {
     display: none;
   }
 }
+
+/* ---------- short messages (motion.js): in front of the page and of a sheet, above the problem bar of a call ---------- */
+#toast {
+  position: fixed;
+  inset: auto 0 24px;
+  z-index: 55;
+  display: flex;
+  justify-content: center;
+  padding-inline: 16px;
+  pointer-events: none;
+}
+body:has(#call-chip) #toast {
+  bottom: 112px;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 560px;
+  min-height: 44px;
+  padding: 8px 8px 8px 20px;
+  border-radius: var(--r-lg);
+  background: var(--text);
+  color: var(--bg);
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  pointer-events: auto;
+}
+[dir="rtl"] .toast {
+  padding: 8px 20px 8px 8px;
+}
+.toast.bad {
+  box-shadow:
+    inset 0 0 0 2px var(--bad),
+    0 12px 32px rgba(0, 0, 0, 0.28);
+}
+.toast-undo {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid currentColor;
+  border-radius: var(--r-pill);
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.toast-x {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+}
+.toast-undo:hover,
+.toast-x:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.toast :focus-visible {
+  outline-color: currentColor;
+  outline-offset: 0;
+}
+
+/* ---------- the capybara in two pictures (motion.js) ---------- */
+.capy3 {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.capy3 img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* the root of the ear, in parts of the picture */
+.capy3 .ear {
+  transform-origin: 82% 38%;
+}

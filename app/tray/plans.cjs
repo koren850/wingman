@@ -26,6 +26,8 @@ const FLAT_FILE_RE = /^(a[0-9a-z]{6,12})__(.{1,80})\.txt$/;
 const CHUNKS_RE = attachments.CHUNKS_RE,
   THEIRS_RE = attachments.THEIRS_RE;
 const DRAFT_KEEP_MS = 24 * 3600_000;
+const ASIDE = "_deleted-", // a deleted meeting, kept a moment for Undo
+  ASIDE_KEEP_MS = 60_000;
 const LIMITS = { title: 80, who: 120, goal: 200, topic: 120, item: 200, items: 12 };
 
 /** Plain one-line text: no control or bidi-override characters, trimmed, capped. */
@@ -82,9 +84,9 @@ function createPlanStore(o) {
     fs.writeFileSync(tmp, text, { mode: 0o600 });
     fs.renameSync(tmp, file);
   }
-  function readMeeting(id) {
+  function readMeeting(id, dir = dirOf(id)) {
     try {
-      const j = JSON.parse(fs.readFileSync(fileOf(id), "utf8"));
+      const j = JSON.parse(fs.readFileSync(path.join(dir, "meeting.json"), "utf8"));
       if (!j || typeof j !== "object" || j.id !== id) return null;
       const n = (x) => (Number.isFinite(x) && x > 0 ? Math.round(x) : 0);
       return {
@@ -251,9 +253,9 @@ function createPlanStore(o) {
    * A meeting's text leaves the "recent meetings" list with it. Entries written before they carried an id are matched by who and goal
    * (and by the notes when both are empty).
    */
-  function forgetRecent(id) {
+  function forgetRecent(id, dir) {
     const file = path.join(base, "recent.json"),
-      m = readMeeting(id);
+      m = readMeeting(id, dir);
     let list;
     try {
       list = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -292,6 +294,14 @@ function createPlanStore(o) {
       if (n === DRAFT) {
         try {
           if (t - fs.statSync(dirOf(n)).mtimeMs > DRAFT_KEEP_MS) fs.rmSync(dirOf(n), { recursive: true, force: true });
+        } catch {
+          /* gone */
+        }
+        continue;
+      }
+      if (n.startsWith(ASIDE)) {
+        try {
+          if (t - fs.statSync(path.join(root, n)).mtimeMs > ASIDE_KEEP_MS) eraseAside(n.slice(ASIDE.length));
         } catch {
           /* gone */
         }
@@ -338,7 +348,7 @@ function createPlanStore(o) {
     }
     const all = names
       .filter((n) => ID_RE.test(n))
-      .map(readMeeting)
+      .map((id) => readMeeting(id))
       .filter(Boolean)
       .map(view)
       .filter((m) => m.status === "ready");
@@ -459,6 +469,43 @@ function createPlanStore(o) {
     }
     return { ok: true, id: r.meeting.id };
   }
+  // ---- delete with Undo: the folder is renamed, so every list and every start stops seeing the meeting at once; the erase comes a little later ----
+  const asideOf = (id) => path.join(root, ASIDE + id);
+  /** Takes the meeting away but keeps it for restore(). eraseAside(), or the next housekeeping after a crash, erases it. */
+  function setAside(id) {
+    const m = ID_RE.test(String(id)) ? readMeeting(id) : null;
+    if (!m) return { ok: false, error: "No such prepared meeting." };
+    if (readOnly) return { ok: true };
+    try {
+      fs.rmSync(asideOf(id), { recursive: true, force: true });
+      fs.renameSync(dirOf(id), asideOf(id));
+      fs.utimesSync(asideOf(id), now() / 1000, now() / 1000); // housekeeping counts from here
+    } catch (e) {
+      return { ok: false, error: `This meeting could not be deleted (${(e && /** @type {any} */ (e).code) || "unknown"}).` };
+    }
+    return { ok: true };
+  }
+  /** True when the meeting is back. False when it was erased by then, or its place is taken. */
+  function restore(id) {
+    if (readOnly || !ID_RE.test(String(id)) || fs.existsSync(dirOf(id))) return false;
+    try {
+      fs.renameSync(asideOf(id), dirOf(id));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  /** Erases a meeting that was set aside, and its entry in the recent list. Nothing happens when it was restored. */
+  function eraseAside(id) {
+    if (readOnly || !ID_RE.test(String(id))) return;
+    try {
+      if (!fs.existsSync(asideOf(id))) return;
+      forgetRecent(id, asideOf(id));
+      fs.rmSync(asideOf(id), { recursive: true, force: true });
+    } catch {
+      /* housekeeping tries again */
+    }
+  }
   /**
    * A real call went live with this plan. Records the time and the call id and NOTHING else: no file is deleted, the plan stays ready.
    * Until confirmUsed() runs for the same call, the plan shows as "pending" (a call that crashed before it saved anything leaves it that way).
@@ -577,6 +624,9 @@ function createPlanStore(o) {
     create,
     update,
     remove,
+    setAside,
+    restore,
+    eraseAside,
     getContext,
     markLive,
     confirmUsed,

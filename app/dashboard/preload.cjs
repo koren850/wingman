@@ -88,6 +88,7 @@ contextBridge.exposeInMainWorld("wingman", {
   knowsGet: (mode, lang, planId) => ipcRenderer.invoke("knows:get", String(mode), String(lang || "en"), String(planId || "")),
   // One edit of what Wingman knows: { op: "edit", id, text } | { op: "remove", id } | { op: "add", list, text }. Checked again in main and by the engine.
   knowsEdit: (e) => ipcRenderer.invoke("knows:edit", e && typeof e === "object" ? { ...e } : null),
+  restorePlan: (id) => ipcRenderer.invoke("plans:restore", String(id)), // takes back deletePlan for a few seconds
   deletePlan: (id) => ipcRenderer.invoke("plans:delete", String(id)),
   discardDraft: () => ipcRenderer.invoke("plans:discardDraft"),
   recentPlans: () => ipcRenderer.invoke("brief:recent"),

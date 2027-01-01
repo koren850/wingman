@@ -168,7 +168,7 @@ function heroCard() {
     h(
       "div",
       { class: "hero-foot" },
-      h("img", { class: "capy", src: "assets/capybara" + (stop ? "-awake" : "") + ".svg", alt: "" }),
+      h("div", { class: "capy" }, capybara(stop)),
       Array.from({ length: stop ? 0 : fruit }, (_, i) => h("img", { class: "yuzu y" + i, src: "assets/yuzu.svg", alt: "" })),
       h("div", { class: "hero-water" }),
       heroState(),
@@ -252,6 +252,7 @@ function meetingsCard() {
             onclick: () => {
               H.openPm = open ? "" : r.id;
               renderSide();
+              if (!open) unfold($("pm-more-" + r.id));
             },
           },
           m.at ? h("span", { class: "pm-time" }, window.WingmanPlans.clock(m.at)) : null,
