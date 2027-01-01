@@ -149,11 +149,6 @@ const T = {
     "Only the sound is erased for good. The transcript, cards and summary stay. A copy that you exported stays where you saved it.",
     "רק השמע יימחק לתמיד. התמלול, הכרטיסים והסיכום נשארים. עותק שייצאת נשאר במקום ששמרת אותו.",
   ],
-  qPlanTitle: ["Delete meeting", "מחיקת פגישה"],
-  qPlanDetail: [
-    "The prepared meeting, with its text and files, is erased for good. This cannot be undone.",
-    "הפגישה המוכנה, עם הטקסט והקבצים שלה, תימחק לתמיד. אי אפשר לבטל את זה.",
-  ],
   qKeyTitle: ["Remove key", "הסרת מפתח"],
   qKeyAsk: ["Remove the {name} key from this computer?", "להסיר את המפתח של {name} מהמחשב הזה?"],
   qKeyDetail: ["Calls need it. You can paste it again later.", "השיחות צריכות אותו. אפשר להדביק אותו שוב אחר כך."],

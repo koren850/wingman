@@ -156,7 +156,7 @@ async function wizConnect(p, value) {
   if (onKeys) WZ.pick = "keys"; // stay on this step so the person sees the result, then presses Continue
   const name = WZ_NAMES[p];
   if (result === "ok") announce(T("wiz.ok", { name }));
-  else fail(T(WingmanSetup.keyProblem(result).text, { name }));
+  else fail(T(WingmanSetup.keyProblem(result).text, { name }), { quiet: true });
   wizRedraw();
 }
 /** The saved key checked again (credit added, or an earlier problem). */

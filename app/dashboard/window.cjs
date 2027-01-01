@@ -811,24 +811,38 @@ function create(ctx) {
     controller.refreshPlans();
     return { ok: true, plan: meetingOut(r.meeting), warning: r.warning || "" };
   });
-  handle("plans:delete", async (id) => {
+  // No question first: the page offers Undo, and the meeting is kept aside until that offer is gone. Then it is erased, text and files.
+  const UNDO_MS = 15_000; // a little longer than the message stays (dashboard/motion.js)
+  const erasing = new Map(); // meeting id -> the timer that erases it
+  app.on("will-quit", () => {
+    for (const id of erasing.keys()) plans.eraseAside(id); // closing Wingman ends the offer
+  });
+  handle("plans:delete", (id) => {
     if (typeof id !== "string" || !/^m[0-9a-z]{6,12}$/.test(id)) throw new Error("bad meeting id");
     if (fake || SNAP) return { ok: false, error: "preview" };
-    const m = plans.get(id);
-    if (!m) return { ok: false, error: "No such prepared meeting." };
-    const { response: r } = await dialog.showMessageBox(win, {
-      type: "warning",
-      buttons: [say("cancel"), say("delete")],
-      defaultId: 0,
-      cancelId: 0,
-      title: say("qPlanTitle"),
-      message: say("qCallAsk", { name: Plans.label(m).slice(0, 60) }),
-      detail: say("qPlanDetail"),
-    });
-    if (r !== 1) return { ok: false, cancelled: true };
-    const x = plans.remove(id);
+    const x = plans.setAside(id);
+    if (!x.ok) return { ok: false, error: x.error };
+    clearTimeout(erasing.get(id));
+    erasing.set(
+      id,
+      setTimeout(() => {
+        erasing.delete(id);
+        plans.eraseAside(id);
+      }, UNDO_MS),
+    );
     controller.refreshPlans();
-    return { ok: !!x.ok };
+    return { ok: true };
+  });
+  handle("plans:restore", (id) => {
+    if (typeof id !== "string" || !/^m[0-9a-z]{6,12}$/.test(id)) throw new Error("bad meeting id");
+    if (fake || SNAP) return { ok: false, error: "preview" };
+    const ok = plans.restore(id);
+    if (ok) {
+      clearTimeout(erasing.get(id));
+      erasing.delete(id);
+    }
+    controller.refreshPlans();
+    return { ok };
   });
   handle("plans:discardDraft", () => {
     if (!fake && !SNAP) plans.discardDraft();

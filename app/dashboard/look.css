@@ -193,6 +193,21 @@
     border-radius: var(--r-pill);
     font-size: 15px;
   }
+  /* the pill and the line under a tab are parts of their own, so they can glide to the next place (motion.js) */
+  & header nav {
+    isolation: isolate;
+  }
+  & .navbtn[aria-current="page"] {
+    background: none;
+  }
+  & .navbtn[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--s2);
+  }
   & .navbtn[aria-current="page"]::after {
     display: none;
   }
@@ -695,9 +710,19 @@
   & .tabs [role="tab"] {
     font-size: 15px;
   }
-  & .tabs [role="tab"][aria-selected="true"],
   & .wiz-steps li[aria-current="step"] {
     border-color: var(--focus);
+  }
+  & .tabs [role="tab"][aria-selected="true"] {
+    position: relative;
+    border-color: transparent;
+  }
+  & .tabs [role="tab"][aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -2px;
+    height: 2px;
+    background: var(--focus);
   }
   & .seg button[aria-pressed="true"] {
     background: var(--s3);
@@ -958,6 +983,62 @@
     }
     & .yuzu.y2 {
       inset-inline-end: calc(8% + 200px);
+    }
+  }
+}
+
+/* ---- motion: short, started by a press, never during a call. The moves that need to know where a thing was are in motion.js ---- */
+:root:not([data-call]) .hero-foot .ring {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: calc(8% - 76px);
+  bottom: calc(100% - 64px);
+  width: 360px;
+  height: 52px;
+  border: 2px solid var(--on-water);
+  border-radius: 50%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-call]) {
+    interpolate-size: allow-keywords;
+    & :is(.btn, .chip, .navbtn, .pm-go) {
+      transition:
+        background 0.12s,
+        border-color 0.12s,
+        color 0.12s,
+        scale 0.12s;
+    }
+    & :is(.btn, .chip, .navbtn):active:not(:disabled) {
+      scale: 0.97;
+    }
+    & details::details-content {
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      transition:
+        block-size 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.16s,
+        content-visibility 0.2s allow-discrete;
+    }
+    & details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+      overflow: visible;
+    }
+    & .sheet-ov {
+      transition: opacity 0.14s;
+    }
+    & .sheet {
+      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    @starting-style {
+      & .sheet-ov {
+        opacity: 0;
+      }
+      & .sheet {
+        transform: translateY(16px) scale(0.985);
+      }
     }
   }
 }

@@ -116,7 +116,7 @@ The window fits itself to its size: two columns in a wide window, one in a narro
 
 - **The big card** shows your next meeting: when it is, with whom, and the topics to cover. **Start listening** uses its notes. **Notes and edit** opens it. **Start without a meeting** starts now, with no notes.
 - **The water line** at the foot of the card says if Wingman is ready. **Check again** tests everything. Next to it you see if the AI is on, and the switch that saves the sound of your calls.
-- **Your other meetings** lists the rest by day. Press a meeting to see what Wingman knows about it, choose what kind of meeting it is, edit it or delete it. Press **Start** to use its notes. Meetings that are over are folded under **Past meetings**. A meeting stays until you delete it, and you can use it for many calls. One that you do not touch for 180 days is removed.
+- **Your other meetings** lists the rest by day. Press a meeting to see what Wingman knows about it, choose what kind of meeting it is, edit it or delete it. Press **Start** to use its notes. Meetings that are over are folded under **Past meetings**. A meeting stays until you delete it, and you can use it for many calls. If you delete one by mistake, press **Undo** in the message at the bottom of the window, or Cmd+Z (Ctrl+Z on Windows), within a few seconds. One that you do not touch for 180 days is removed.
 - **Add a meeting** prepares a meeting. See [Meeting context](#meeting-context-what-you-can-add).
 - **Recent calls** opens the summary of a call, or its answers that you have not rated.
 - **More ways to start** holds **Start without AI** (prepared cards only, no summary, and nothing goes to Anthropic) and the practice call, which plays an invented call and is free.

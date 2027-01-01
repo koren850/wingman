@@ -49,7 +49,7 @@ function callHead(s, isLive) {
       if (state.id !== id || !state.detail) return; // another call is open by now
       Object.assign(s, row);
       show(true);
-      announce(T("call.renamed", { name: callTitle(s) }));
+      say(T("call.renamed", { name: callTitle(s) }));
     });
     head.replaceChildren(form, h("p", { class: "statsline", id: "stats" }));
     renderStats();
@@ -171,8 +171,8 @@ function raterStart(d, again) {
   const cards = raterCards(d);
   RATER = { call: state.id, ids: (again ? cards : cards.filter((c) => !d.tags[c.id])).map((c) => c.id), at: 0, busy: false };
 }
-/** Draws the answer that is asked about now, or the end. Focus stays on the same button from one answer to the next. */
-function drawRater() {
+/** Draws the answer that is asked about now, or the end. `by` is the step that led here (1, -1, or 0 for a redraw). Focus stays on the same button from one answer to the next. */
+function drawRater(by = 0) {
   const box = $("rater"),
     d = state.detail;
   if (!box || !d) return;
@@ -185,13 +185,14 @@ function drawRater() {
       h(
         "div",
         { class: "rate-done" },
-        h("img", { class: "donecapy", src: "assets/capybara.svg", alt: "" }),
+        h("div", { class: "donecapy" }, capybara(false)),
         h("h2", { tabindex: "-1" }, T("ans.done")),
         h("p", { class: "muted" }, T("ans.doneNote")),
         again,
       ),
     );
     if (had) (again || box.querySelector("h2")).focus({ preventScroll: true });
+    if (by > 0) hop(box.querySelector(".donecapy"));
     return;
   }
   const t0 = t0Of(d),
@@ -253,10 +254,22 @@ function drawRater() {
     ),
   );
   if (had) (box.querySelector(`[data-v="${CSS.escape(had)}"]`) || box.querySelector('[data-v="y"]')).focus({ preventScroll: true });
+  if (!by) return;
+  const way = (document.documentElement.dir === "rtl" ? -1 : 1) * by;
+  move(
+    body,
+    [
+      { opacity: 0, transform: `translateX(${28 * way}px)` },
+      { opacity: 1, transform: "none" },
+    ],
+    180,
+  );
+  move(bar, [{ transform: `scaleX(${(RATER.at - by) / n})` }, { transform: bar.style.transform }], 240);
 }
 function raterStep(by) {
+  const from = RATER.at;
   RATER.at = Math.max(0, Math.min(RATER.ids.length, RATER.at + by));
-  drawRater();
+  drawRater(RATER.at - from);
 }
 /** Saves the answer to "Did this help?" and goes on. The same answer again keeps it. */
 async function raterVote(v) {

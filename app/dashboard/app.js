@@ -255,12 +255,20 @@ function announce(msg) {
     el.textContent = msg;
   }, 40);
 }
-function fail(msg) {
+/** Something did not work. Shown at the foot of the window and read out; { quiet: true } when the page already shows it where it happened. */
+function fail(msg, o) {
+  if (!o || !o.quiet) toast(msg, { bad: true });
   const el = $("alert");
   el.textContent = "";
   setTimeout(() => {
     el.textContent = msg;
   }, 40);
+}
+
+/** Something is done: shown at the foot of the window and read out. o.undo takes it back. */
+function say(msg, o) {
+  toast(msg, o);
+  announce(msg);
 }
 
 /** Re-render and keep keyboard focus: the focused control (found by id or data-fk) and its caret go to the rebuilt element. */
@@ -426,6 +434,8 @@ const state = {
 const pendingOf = (c) => Math.max(0, c.cardsTotal - c.rated);
 
 /* ---------- shell: nav + global pending chip ---------- */
+// The page on screen, and whether it was just opened.
+const NAV = { page: "", fresh: false };
 /** Mark the current nav button (a call view counts as Calls). */
 function setNav() {
   const defs = [
@@ -434,6 +444,11 @@ function setNav() {
     ["nav-settings", "settings", T("nav.settings"), "settings"],
   ];
   const cur = state.view === "call" ? "inbox" : state.view;
+  const old = document.querySelector('.navbtn[aria-current="page"]'),
+    from = old && old.getBoundingClientRect();
+  const page = state.view + ":" + (state.view === "call" ? state.id : "");
+  if (page !== NAV.page) NAV.fresh = true; // another page, not a redraw of the same one: ready() lets it settle in
+  NAV.page = page;
   for (const [id, v, label, icon] of defs) {
     const b = $(id);
     b.textContent = "";
@@ -441,6 +456,7 @@ function setNav() {
     b.setAttribute("aria-label", label);
     if (cur === v) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
+    if (cur === v && old && old !== b) slide(from, b.getBoundingClientRect(), b, { pseudoElement: "::before" });
   }
 }
 /** Reload the call list from disk. Callers redraw; a rejection means the list could not be read. */
@@ -450,6 +466,10 @@ async function loadList() {
 // body[data-ready] is for snapshot tests: window.cjs waits for "1" before taking the picture.
 const ready = () => {
   document.body.dataset.ready = "1";
+  if (!NAV.fresh) return;
+  NAV.fresh = false;
+  settle($("main"), 200);
+  if (state.view === "home") riseCapybara();
 };
 const busy = () => {
   document.body.dataset.ready = "0";
@@ -787,7 +807,7 @@ async function deleteCurrent() {
     state.lastId = null;
     await loadList();
     viewInbox();
-    announce(T("call.deleted"));
+    say(T("call.deleted"));
   }
 }
 
@@ -820,6 +840,8 @@ function setTab(k, o = {}, focusPane) {
   const d = state.detail;
   if (!d) return;
   if (k === "missed") [k, o] = ["rate", { ...o, missed: true }];
+  const was = state.tab !== k && document.querySelector('#tabs [aria-selected="true"]'),
+    from = was && was.getBoundingClientRect();
   state.tab = k;
   state.filter = o.filter && o.filter !== "unrated" ? o.filter : "all";
   if (o.sub) state.sub = o.sub;
@@ -832,6 +854,11 @@ function setTab(k, o = {}, focusPane) {
   pane.textContent = "";
   pane.setAttribute("aria-labelledby", "tab-" + k);
   ({ followup: tFollowup, rate: tRate, transcript: tTranscript, details: tDetails })[k](pane, d, o);
+  if (was) {
+    const t = $("tab-" + k);
+    slide(from, t.getBoundingClientRect(), t, { pseudoElement: "::after" });
+    settle(pane, 160, 6);
+  }
   if (focusPane === true && document.activeElement && document.activeElement !== document.body && !document.activeElement.closest("#tabs"))
     $("tab-" + k).focus({ preventScroll: true });
 }
@@ -855,7 +882,7 @@ function copyBtn(label, getText, o = {}) {
     b.replaceChildren(ico(ok ? "check" : "warning"), lab);
     lab.textContent = T(ok ? "cv.copied" : "cv.copyFailed");
     if (ok) announce(T("cv.copiedWhat", { what: o.what || T("cv.text") }));
-    else fail(T("cv.copyFailed"));
+    else fail(T("cv.copyFailed"), { quiet: true }); // the button says it
     clearTimeout(timer);
     timer = setTimeout(() => {
       b.replaceChildren(ico("copy"), lab);
