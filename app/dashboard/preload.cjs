@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("wingman", {
   getCall: (id) => ipcRenderer.invoke("calls:get", String(id)),
   searchCalls: (q) => ipcRenderer.invoke("calls:search", String(q)),
   setTag: (id, cardId, useful) => ipcRenderer.invoke("calls:setTag", String(id), String(cardId), useful === null ? null : String(useful)),
+  renameCall: (id, name) => ipcRenderer.invoke("calls:rename", String(id), String(name)),
   deleteCall: (id) => ipcRenderer.invoke("calls:delete", String(id)),
   // The saved sound of a call: its bytes, Keep, a copy where the user chooses, and delete (the main process asks first).
   audioData: (id) => ipcRenderer.invoke("audio:data", String(id)),

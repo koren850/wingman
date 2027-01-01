@@ -1,0 +1,317 @@
+/* The Calls pages (calls.js, callpage.js): how they are laid out, with or without a running call. Loaded after app.css and before look.css, which adds
+   the mint look while no call runs. */
+:root {
+  & .wl {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  & .wl-go {
+    display: grid;
+    gap: 0;
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  /* ---- Calls: by day, a name and one line for each ---- */
+  & .callspage {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  & .callday {
+    margin-top: 28px;
+  }
+  & .callday .waitlist {
+    border: 0;
+  }
+  & .callday > .label {
+    margin: 0 0 4px;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  & .callrow .wl-go {
+    gap: 2px;
+    padding: 10px 0;
+  }
+  & .callrow.sel b {
+    text-decoration: underline;
+    text-decoration-color: var(--focus);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+  & .cl-line {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 15px;
+    line-height: 22px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  &[dir="rtl"] .wl-go .cl-line {
+    text-align: right;
+  }
+  /* ---- one call: the name, who talked when, four tabs ---- */
+  & #callview {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  & .crumb {
+    margin: 0 0 4px;
+  }
+  & :is(.crumb, .ans-more) .btn.ghost.sm {
+    padding-inline-start: 0;
+    background: none;
+  }
+  & :is(.crumb, .ans-more) .btn:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  &[dir="rtl"] .crumb .ico {
+    scale: -1 1;
+  }
+  & .callhead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 16px;
+  }
+  & .callhead .statsline {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 15px;
+    line-height: 24px;
+    color: var(--muted);
+  }
+  & .callhead h1 {
+    overflow-wrap: anywhere;
+  }
+  &[dir="rtl"] .callhead h1 {
+    text-align: right;
+  }
+  & .headacts {
+    display: flex;
+    gap: 4px;
+  }
+  & .renameform {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  & .renameform input {
+    flex: 1 1 260px;
+    min-width: 0;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--input-line);
+    border-radius: 12px;
+    background: var(--s1);
+    color: var(--text);
+    font: 600 20px/26px var(--font);
+  }
+  & .renameform input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  & .talkbar {
+    margin: 22px 0 6px;
+  }
+  & .talkstrip {
+    height: 40px;
+    border-radius: 12px;
+    background: var(--s2);
+    overflow: clip;
+    cursor: pointer;
+  }
+  & .talkstrip svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  &[dir="rtl"] .talkstrip svg {
+    scale: -1 1;
+  }
+  & .talkstrip .me {
+    fill: var(--spk-me);
+  }
+  & .talkstrip .them {
+    fill: var(--spk-them);
+  }
+  & .talkdots {
+    position: relative;
+    height: 18px;
+  }
+  & .talkdots button {
+    position: absolute;
+    inset-block: 0;
+    width: 18px;
+    margin-inline-start: -9px;
+    padding: 4px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  & .talkdots button::before,
+  & .talkkey .k-ans::before {
+    content: "";
+    display: block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  & .talkdots button:hover::before {
+    outline: 3px solid var(--s3);
+  }
+  & .talkkey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 18px;
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--muted);
+  }
+  & .talkkey > :is(.k-me, .k-them, .k-ans) {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  & .talkkey > :is(.k-me, .k-them)::before {
+    content: "";
+    width: 12px;
+    height: 8px;
+    border-radius: 3px;
+    background: var(--spk-me);
+  }
+  & .talkkey > .k-them::before {
+    background: var(--spk-them);
+  }
+  & .tabs {
+    margin-top: 18px;
+  }
+  /* ---- the summary ---- */
+  & .emailbox > .btn {
+    margin: 0 16px 16px;
+  }
+  & .lead p {
+    margin: 0 0 8px;
+    max-width: 62ch;
+    font-size: 19px;
+    line-height: 29px;
+  }
+  /* ---- answers, one at a time ---- */
+  & .rater {
+    max-width: 620px;
+    margin: 20px auto 32px;
+  }
+  & .rate-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  & .rater .rate-top h2 {
+    font-size: 22px;
+    line-height: 30px;
+  }
+  & .rate-prog {
+    height: 6px;
+    margin: 12px 0 18px;
+    border-radius: 3px;
+    background: var(--s2);
+    overflow: clip;
+  }
+  & .rate-prog i {
+    display: block;
+    height: 100%;
+    background: var(--spk-them);
+    transform-origin: left;
+  }
+  &[dir="rtl"] .rate-prog i {
+    transform-origin: right;
+  }
+  & .ans {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    min-height: 190px;
+    padding: 22px 26px;
+    border-radius: 22px;
+    background: var(--s1);
+  }
+  & .ans .ch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  & .ans .ans-q {
+    margin: 0;
+    color: var(--muted);
+  }
+  & .ans .say {
+    font-size: 21px;
+    line-height: 31px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  & .ans ul {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+  & .rate-act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  & .rate-done {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 12px 0;
+    text-align: center;
+  }
+  & .rate-done p {
+    margin: 0 0 12px;
+  }
+  & .donecapy {
+    width: 110px;
+    height: 120px;
+    object-fit: cover;
+    object-position: top;
+  }
+  /* ---- how it went ---- */
+  & .went {
+    max-width: 62ch;
+    margin: 16px 0 32px;
+  }
+  & .went p {
+    margin: 0 0 6px;
+    font-size: 19px;
+    line-height: 29px;
+  }
+  & .wentbar {
+    display: flex;
+    gap: 4px;
+    height: 16px;
+    margin-bottom: 18px;
+  }
+  & .wentbar i {
+    flex: 1 1 0;
+    border-radius: 6px;
+    background: var(--spk-me);
+  }
+  & .wentbar .them {
+    background: var(--spk-them);
+  }
+}

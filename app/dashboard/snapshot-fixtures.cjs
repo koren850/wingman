@@ -35,6 +35,39 @@ function knowsFixture(kind, lang) {
   if (!g || kind === "empty") return { model: null, ai: "ok" };
   return { model: K.fromMemory(withPast(g.mem, lang)), ai: kind === "golden-paused" ? "paused" : kind === "golden-offline" ? "offline" : "ok" };
 }
+/** The start of the invented call, before the lines of the golden run: [second, is it the user, text]. */
+const TALK = {
+  en: [
+    [6, 1, "Hi Lena, good to hear you. I have the ticket open."],
+    [14, 0, "Hi Dan. Since Monday people cannot pay in the shop, and I lose orders every hour."],
+    [31, 1, "I see it. The payment plugin was updated, and the checkout stops at the last step."],
+    [58, 0, "Oh, maybe Tuesday then. It was a crazy week. First of all, is my data safe?"],
+    [74, 1, "Yes. There is a backup of every night, and nothing was deleted."],
+    [96, 0, "Good. The last time somebody promised me a quick fix, the whole site was down for two days. I do not want that again."],
+    [131, 1, "Understood. So I try everything on a copy first, and the live site stays as it is until you say yes."],
+    [172, 0, "How many orders did we lose?"],
+    [188, 1, "Let me look at the log. I count the failed payments since the update."],
+    [236, 0, "And can you promise that it works tonight?"],
+    [255, 1, "I will know after the test on the copy. I write to you as soon as it is done."],
+    [318, 0, "Fine. Please send me a message on the phone, I do not read email in the evening."],
+    [352, 1, "The copy works with the version from before the update. I made a test order and it went through."],
+  ],
+  he: [
+    [6, 1, "היי לנה, טוב לשמוע אותך. הפנייה פתוחה מולי."],
+    [14, 0, "היי דן. מיום שני אנשים לא מצליחים לשלם בחנות, ואני מפסידה הזמנות כל שעה."],
+    [31, 1, "אני רואה. תוסף התשלומים התעדכן, והקופה נעצרת בשלב האחרון."],
+    [58, 0, "אה, אולי יום שלישי. זה היה שבוע מטורף. קודם כול, המידע שלי בטוח?"],
+    [74, 1, "כן. יש גיבוי מכל לילה, ושום דבר לא נמחק."],
+    [96, 0, "טוב. בפעם הקודמת הבטיחו לי תיקון מהיר, והאתר היה למטה יומיים. אני לא רוצה שזה יקרה שוב."],
+    [131, 1, "ברור. לכן הכול נבדק קודם על עותק, והאתר החי נשאר כמו שהוא עד לאישור שלך."],
+    [172, 0, "כמה הזמנות הפסדנו?"],
+    [188, 1, "אני פותח את היומן וסופר את התשלומים שנכשלו מאז העדכון."],
+    [236, 0, "ואפשר להבטיח שזה יעבוד הערב?"],
+    [255, 1, "אדע אחרי הבדיקה על העותק. אכתוב לך ברגע שזה מוכן."],
+    [318, 0, "בסדר. עדיף הודעה לטלפון, אני לא קוראת מיילים בערב."],
+    [352, 1, "העותק עובד עם הגרסה שלפני העדכון. עשיתי הזמנת ניסיון והיא עברה."],
+  ],
+};
 /** A finished call folder from the golden run: transcript, v2 cards, the call memory (session.json), and optionally a summary. Returns the call id. */
 function writeCall(dataDir, lang, o = {}) {
   const g = golden(lang);
@@ -56,15 +89,29 @@ function writeCall(dataDir, lang, o = {}) {
     }),
     { mode: 0o600 },
   );
-  w(
-    "transcript.jsonl",
-    g.lines.map((l) => ({ t: t0 + l.t, ch: l.ch, text: l.text, ...(l.name ? { name: l.name } : {}) })),
-  );
+  const them = (g.lines.find((/** @type {any} */ l) => l.name) || {}).name;
+  w("transcript.jsonl", [
+    ...TALK[lang === "he" ? "he" : "en"].map(([t, me, text]) => ({
+      t: t0 + Number(t) * 1000,
+      ch: me ? "me" : "them",
+      text,
+      ...(me || !them ? {} : { name: them }),
+    })),
+    ...g.lines.map((l) => ({ t: t0 + l.t, ch: l.ch, text: l.text, ...(l.name ? { name: l.name } : {}) })),
+  ]);
+  // the last version of a card replaces the ones before it, so a closing row carries the whole card (as the engine writes it)
+  const whole = new Map();
+  const cards = g.cards.map((/** @type {any} */ c) => {
+    const row = { ...whole.get(c.id), ...c };
+    whole.set(c.id, row);
+    return row;
+  });
   w(
     "cards.jsonl",
     // model cards carry the record of what the model saw (ctx); the first one also lists background pieces with their sources
-    g.cards.map((c, i) => ({
+    cards.map((c, i) => ({
       ...c,
+      t: t0 + c.at,
       at: t0 + c.at,
       ...(c.badge === "ai" || c.kind
         ? {
@@ -203,7 +250,7 @@ if (require.main === module) {
   } else {
     for (const lang of process.env.WINGMAN_SNAP_NOCALLS === "1" ? [] : only) {
       writeCall(dir, lang);
-      writeCall(dir, lang, { summary: true });
+      writeCall(dir, lang, { summary: true, title: lang === "he" ? "תקלה בתשלום אצל לנה" : "Checkout error with Lena" });
     }
   }
 }

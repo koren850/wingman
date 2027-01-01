@@ -322,7 +322,7 @@
   &[dir="rtl"] .switch[aria-checked="true"] .knob::after {
     transform: translateX(-18px);
   }
-  & .tip {
+  & .tip[data-tip] {
     width: 24px;
     height: 24px;
     margin-inline-start: 4px;
@@ -332,7 +332,7 @@
       system-ui,
       sans-serif;
   }
-  & .tip::after {
+  & .tip[data-tip]::after {
     font:
       400 13px/20px Rubik,
       system-ui,
@@ -518,7 +518,7 @@
     color: inherit;
     text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   }
-  & .hero-state .tip {
+  & .hero-state .tip[data-tip] {
     color: inherit;
   }
   & .hs-main {
@@ -683,7 +683,7 @@
     padding: 0;
   }
 
-  /* ---- Calls ---- */
+  /* ---- Calls: what look.css changes on top of calls.css ---- */
   & .tblwrap {
     background: none;
     border: 0;
@@ -692,8 +692,6 @@
   & thead th {
     background: none;
   }
-
-  /* ---- one call ---- */
   & .tabs [role="tab"] {
     font-size: 15px;
   }
@@ -707,6 +705,96 @@
   }
   & .card .say {
     font-size: 17px;
+  }
+  & .fu {
+    gap: 24px 48px;
+  }
+  & .fu :is(ul.bul, .steps) {
+    background: none;
+    border-radius: 0;
+  }
+  & .fu ul.bul > li,
+  & .fu .steps li {
+    padding-inline: 0;
+    border-color: transparent;
+  }
+  & .fu ul.bul > li {
+    padding-block: 4px;
+  }
+  & .fu .step {
+    grid-template-columns: 24px auto minmax(0, 1fr);
+    padding: 6px 0;
+    border-radius: 10px;
+  }
+  & .fu .step:hover {
+    background: none;
+  }
+  & .step input {
+    width: 20px;
+    height: 20px;
+  }
+  & .emailbox {
+    padding: 22px 24px;
+    border-radius: 22px;
+  }
+  & .emailbox :is(.eh, .email, .foot, .warnrow) {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  & .emailbox .email {
+    max-height: none;
+    margin: 12px 0 18px;
+  }
+  & .emailbox > .btn {
+    margin: 0;
+  }
+  & .emailbox .foot {
+    margin-top: 10px;
+  }
+  & .postcall {
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 28px 0;
+  }
+  & .postcall .saverow {
+    margin: 0;
+  }
+  & .chat {
+    max-width: 800px;
+  }
+  & .row {
+    border: 0;
+    padding-inline-start: 0;
+  }
+  & .row .ts {
+    font: 13px/22px var(--font);
+  }
+  & .row .chip:is(.me, .info) {
+    padding-inline: 0;
+    background: none;
+    color: var(--spk-me);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  & .row .chip.info {
+    color: var(--spk-them);
+  }
+  & .row .ex .chip.info {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  & .mk {
+    padding-inline-start: 66px;
+  }
+  & .mk .jump {
+    height: 28px;
+    border: 0;
+    background: color-mix(in srgb, var(--s2) 60%, transparent);
+  }
+  & .answers > .collapsed > summary {
+    font-size: 15px;
   }
 
   /* ---- Settings: the control stands at the end of its row ---- */

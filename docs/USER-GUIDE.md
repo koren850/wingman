@@ -161,22 +161,23 @@ It stays hidden, also for the next call, until you press **Show again** (or the 
 
 ### Calls
 
-<img src="ux/calls-page.png" alt="The Calls page with the next call to review, the card usefulness meter and a table of calls" width="640">
+<img src="ux/calls-page.png" alt="The Calls page: the calls by day, with their names" width="640">
 
-- **Next up** is the call that most needs you. **Review** opens it.
-- **Card usefulness** counts the useful cards per hour in the calls you rated. Practice calls do not count.
-- **Search transcripts** finds a word in all your calls.
-- **To do** shows cards to rate, and **Summary ready**.
+- Your calls are listed by day. Each one shows its name and one line of what it was about. A call without a name takes the name of its meeting, its topic or its time.
+- **Search your calls** finds a word in everything that was said. Press a result to open the transcript at that line.
+- **Rate answers**, at the end of a row, asks about the answers of that call, one at a time.
+- **Practice calls** and **How useful the answers are** (helpful answers per hour, over the calls you rated; practice calls do not count) are folded below.
 
-A call has five tabs:
+On the page of a call, **Rename** changes its name. The bar below the name shows who talked when, with a dot for each answer. Click the bar to read that moment, or a dot to see that answer.
 
-<img src="ux/call-detail-followup.png" alt="A finished call on the Summary tab, with the Copy follow-up email and Copy summary buttons and the email draft" width="640">
+A call has four tabs:
 
-1. **Summary**: the summary, the decisions, the next steps (tick them off when they are done) and the open questions, with **Copy summary**, **Copy follow-up email** and **Save meeting summary as a file**. The email is a draft written by the AI. Read it first. Prices, dates and promises are gaps for you to fill in, such as `[fill in: price]`.
-2. **Rate**: mark each card useful or not useful. This is optional, and it teaches Wingman what helps you.
-3. **Transcript**: what was said. Parts that were not heard are marked. **Save transcript as a file** saves it as a chat, with who said what and when. If the sound was saved, click the time of a line to hear it.
-4. **Missed questions**: questions with no card, or a late one.
-5. **Details**: speed, cost, how much you talked, what Wingman learned from your ratings, and **Export as Markdown** or **Export as JSON**.
+<img src="ux/call-detail-followup.png" alt="A finished call on the Summary tab, with the summary and the email draft" width="640">
+
+1. **Summary**: the summary, the decisions, the next steps (tick them off when they are done) and the open questions, with **Copy summary**, **Copy the email** and **Save meeting summary as a file**. The email is a draft written by the AI. Read it first. Prices, dates and promises are gaps for you to fill in, such as `[fill in: price]`.
+2. **Transcript**: what was said. Parts that were not heard are marked. **Save transcript as a file** saves it as a chat, with who said what and when. If the sound was saved, click the time of a line to hear it.
+3. **Answers**: one answer at a time, with the question "Did this answer help?". This is optional, and it teaches Wingman what helps you. Below it, **All answers** lists them all, with filters, and **Questions without a quick answer** shows what got no answer, or a late one.
+4. **How it went**: how much you talked, how fast the answers came, what Wingman learned from your ratings, and the call as Markdown or JSON. **When Wingman stayed quiet** and **Technical details** (speed, cost, events) are folded.
 
 Both files open in any browser and work without the internet. To make a PDF, print the page and choose **Save as PDF**. The meeting summary has the topic, the decisions, the next steps, the open questions, the key points and, at the end, your own notes. Turn off **Include my notes** before you save a copy for somebody else.
 

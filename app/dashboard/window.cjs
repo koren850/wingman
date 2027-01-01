@@ -380,6 +380,10 @@ function create(ctx) {
   );
   handle("calls:search", (q) => data.searchCalls(CALLS, q));
   handle("calls:setTag", (id, cardId, useful) => data.setTag(CALLS, id, cardId, useful));
+  handle("calls:rename", (id, name) => {
+    if (data.deleteRefusal(controller.getState(), id)) throw new Error("This call is still running. Rename it after it ends."); // its engine still writes call.json
+    return data.renameCall(CALLS, id, name);
+  });
   /** A text of the native questions (tray/menu-text.cjs), in the language of the window. */
   const say = (key, p) => tt(ctx.uiLanguage ? ctx.uiLanguage() : "en", key, p);
   /** The question names the call by its title, else by its date: the id means nothing to a person. */
