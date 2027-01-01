@@ -550,3 +550,20 @@ test("one screen: the first real call asks where the answers go; the answer is s
   assert.deepEqual(await run(one, "hide"), { asked: 1, wrote: [false], started: 1, status: "idle" });
   assert.deepEqual(await run(one, "show"), { asked: 0, wrote: [], started: 1, status: "idle" }, "the no is remembered");
 });
+
+test("the window has its call look exactly while a call runs (look.css steps aside for data-call)", () => {
+  const attrs: Record<string, boolean> = {};
+  const document = {
+    documentElement: { toggleAttribute: (k: string, on: boolean) => void (attrs[k] = on) },
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: () => null,
+    addEventListener() {},
+  };
+  const d = loadDash(["home.js"], { state: { call: { running: false } }, document, $: () => ({ textContent: "", append() {} }) });
+  for (const running of [false, true, false]) {
+    d.g.state.call = { running, phase: running ? "live" : "idle" };
+    d.run("renderCallSlot()");
+    assert.equal(attrs["data-call"], running);
+  }
+});
