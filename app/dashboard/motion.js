@@ -140,7 +140,6 @@ function toast(text, o = {}) {
   const box = document.createElement("div"),
     words = document.createElement("span");
   box.className = "toast" + (o.bad ? " bad" : "");
-  words.dir = "auto";
   words.textContent = text;
   box.append(words);
   const button = (cls, label, run) => {
