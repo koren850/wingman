@@ -92,6 +92,8 @@ async function act(fn, what, failCode) {
   }
   return true;
 }
+/** The heading of Home: a greeting, and plain "Home" while a call runs. */
+const homeTitle = () => T(isRunning() ? "nav.home" : HL.greeting(new Date().getHours()));
 
 /* ---------- header: call chip + live state ---------- */
 /** Handler for every controller state push (from boot.js). Redraws the header chip and, on Home, patches or rebuilds the panels. */
@@ -139,6 +141,7 @@ function renderCallSlot() {
   const slot = $("call-slot");
   slot.textContent = "";
   document.documentElement.toggleAttribute("data-call", isRunning()); // the window keeps its call look while a call runs (look.css)
+  if ($("home-h")) $("home-h").textContent = homeTitle();
   if (!isRunning()) return;
   const s = state.call,
     ph = s.phase;
@@ -208,7 +211,7 @@ async function viewHome(focus) {
   const leftCol = h("div", { class: "hcol" }, h("div", { id: "call-col", class: "hcol" }), h("div", { id: "ready-slot" }));
   const sideCol = h("div", { id: "side-col", class: "hcol" });
   main.append(
-    h("div", { class: "page-head" }, h("h1", {}, T(HL.greeting(new Date().getHours()))), h("span", { class: "grow" }), shortcutsBtn()),
+    h("div", { class: "page-head" }, h("h1", { id: "home-h" }, homeTitle()), h("span", { class: "grow" }), shortcutsBtn()),
     h("div", { class: "home" }, leftCol, sideCol),
   );
   H.panelKey = "";
