@@ -435,7 +435,7 @@ const pendingOf = (c) => Math.max(0, c.cardsTotal - c.rated);
 
 /* ---------- shell: nav + global pending chip ---------- */
 // The page on screen, and whether it was just opened.
-const NAV = { page: "", fresh: false };
+const NAV = { page: "", fresh: false, drawn: false };
 /** Mark the current nav button (a call view counts as Calls). */
 function setNav() {
   const defs = [
@@ -468,7 +468,8 @@ const ready = () => {
   document.body.dataset.ready = "1";
   if (!NAV.fresh) return;
   NAV.fresh = false;
-  settle($("main"), 200);
+  if (NAV.drawn) settle($("main"), 200); // the first page of a window is simply there
+  NAV.drawn = true;
   if (state.view === "home") riseCapybara();
 };
 const busy = () => {
