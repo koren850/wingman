@@ -29,7 +29,7 @@ test("CSP is strict and the page loads only its own files", () => {
     /default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; media-src blob:"/,
   ); // blob: = the saved sound, handed over by the main process
   assert.doesNotMatch(html, /https?:\/\//);
-  for (const css of ["app.css", "setup.css", "look.css"]) assert.doesNotMatch(read("dashboard/" + css), /https?:\/\/|@import/, css);
+  for (const css of ["app.css", "setup.css", "calls.css", "look.css"]) assert.doesNotMatch(read("dashboard/" + css), /https?:\/\/|@import/, css);
 });
 
 // Why static: the window during a call must keep its own look, and only a picture of a running call would show a rule that leaks into it.

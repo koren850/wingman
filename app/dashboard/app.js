@@ -594,314 +594,25 @@ function gatePopover(anchor, trigger, g, ok, none) {
   pop.focus({ preventScroll: true });
 }
 
-/* ---------- inbox ---------- */
-/** What is waiting on a saved call: crashed, cards to rate, summary ready. Each chip is a link into the right tab. */
-function waitingChips(c) {
-  const out = [],
-    p = pendingOf(c);
-  const stop = (fn) => (e) => {
-    e.stopPropagation();
-    fn();
-  };
-  if (c.crashed)
-    out.push(
-      linkChip(
-        [h("span", { class: "dot" }), T("calls.crashed")],
-        "bad",
-        stop(() => openCall(c.id, {})),
-        T("calls.crashedOpen"),
-      ),
-    );
-  if (!c.crashed && p)
-    out.push(
-      linkChip(
-        [h("span", { class: "ctr" }, p), " " + T("calls.toRate")],
-        "warn",
-        stop(() => openCall(c.id, { tab: "rate", filter: "unrated" })),
-        T("calls.toRateOpen", { n: p }),
-      ),
-    );
-  if (!c.crashed && c.hasSummary)
-    out.push(
-      linkChip(
-        T("calls.followReady"),
-        "info",
-        stop(() => openCall(c.id, { tab: "followup" })),
-        T("calls.followReadyOpen"),
-      ),
-    );
-  return out.length ? out : [h("span", { class: "faint" }, "–")];
-}
-function callTable(rows, label) {
-  const th = (t, c) => h("th", { scope: "col", class: c || "" }, t);
-  return h(
-    "div",
-    { class: "tblwrap" },
-    h(
-      "table",
-      { "aria-label": label, class: "calltable" },
-      h("thead", {}, h("tr", {}, th(T("calls.col.when")), th(T("calls.col.length"), "w-len"), th(T("calls.col.todo")), th(T("calls.col.useful"), "num w-num"))),
-      h(
-        "tbody",
-        {},
-        rows.map((c) => {
-          const ph = c.rated ? c.perHour : null;
-          const go = () => openCall(c.id, {});
-          const tr = h(
-            "tr",
-            { class: "go" + (state.lastId === c.id ? " sel" : ""), "data-id": c.id, onclick: go },
-            h(
-              "td",
-              {},
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: "rowlink",
-                  onclick: (e) => {
-                    e.stopPropagation();
-                    go();
-                  },
-                },
-                c.name ? h("span", { class: "cname", dir: "auto" }, c.name) : null,
-                dayLabel(c.startedAt),
-                h("span", { class: "tm" }, tm(c.startedAt)),
-              ),
-            ),
-            h("td", { class: "w-len" }, c.crashed && c.durationMs < 1000 ? h("span", { class: "faint" }, "–") : h("span", { dir: "auto" }, mins(c.durationMs))),
-            h("td", {}, h("div", { class: "wait" }, waitingChips(c))),
-            h(
-              "td",
-              { class: "num val w-num " + (ph == null ? "faint" : c.mode !== "live" ? "muted" : ph >= TARGET ? "good" : "bad") },
-              ph == null ? "–" : ltr(ph.toFixed(1)),
-            ),
-          );
-          return tr;
-        }),
-      ),
-    ),
-  );
-}
-function nextUpCard() {
-  const c = state.calls.find((x) => !x.crashed && (pendingOf(x) > 0 || x.hasSummary));
-  if (!c)
-    return h(
-      "section",
-      { class: "nextup clear", "aria-label": T("calls.nextUp") },
-      h("span", { class: "capy", "aria-hidden": "true" }),
-      h(
-        "div",
-        {},
-        h("div", { class: "eyebrow" }, T("calls.nextUp")),
-        h("div", { class: "title" }, T("calls.caughtUp")),
-        h("div", { class: "sub" }, T("calls.caughtUpNote")),
-      ),
-    );
-  const p = pendingOf(c);
-  const tab = c.hasSummary ? "followup" : "rate";
-  const go = () => openCall(c.id, { tab, filter: tab === "rate" ? "unrated" : undefined });
-  return h(
-    "section",
-    { class: "nextup", "aria-label": T("calls.nextUp") },
-    h(
-      "div",
-      { class: "grow" },
-      h("div", { class: "eyebrow" }, T("calls.nextUp")),
-      h("div", { class: "title", dir: "auto" }, `${c.name ? c.name + " · " : ""}${dayLabel(c.startedAt)} ${tm(c.startedAt)} · ${mins(c.durationMs)}`),
-      h(
-        "div",
-        { class: "why" },
-        p ? chip(TP("cnt.cardToRate", p), "warn", { dot: true }) : null,
-        c.hasSummary ? chip(T("calls.followReady"), "info", { dot: true }) : null,
-      ),
-    ),
-    h("button", { type: "button", class: "btn primary", onclick: go }, T("calls.review"), ico("chevron")),
-  );
-}
-/** The Calls list: next-up card, gate strip, transcript search (debounced; stale answers dropped via state.sq), live and practice tables. restoreFocus puts focus back on the last opened row. */
-function viewInbox(restoreFocus) {
-  state.view = "inbox";
-  closePopover(false);
-  closeSheets();
-  state.gen++;
-  setNav();
-  busy();
-  const main = $("main");
-  main.textContent = "";
-  if (!state.calls.length) {
-    main.append(
-      h("h1", { class: "sr" }, T("calls.title")),
-      h(
-        "div",
-        { class: "empty-big" },
-        h("div", { class: "capy", "aria-hidden": "true" }),
-        h("h2", {}, T("calls.none")),
-        h("span", {}, T("calls.noneNote")),
-        btn(T("calls.goHome"), { icon: "home", cls: "primary", onclick: () => viewHome() }),
-        btn(T("calls.refresh"), {
-          icon: "refresh",
-          onclick: async () => {
-            await loadList();
-            viewInbox();
-            announce(T("calls.refreshed"));
-          },
-        }),
-      ),
-    );
-    return ready();
-  }
-  const input = h("input", {
-    type: "search",
-    id: "q",
-    placeholder: T("calls.search"),
-    value: state.search,
-    "aria-label": T("calls.search"),
-    "aria-keyshortcuts": "/",
-  });
-  const out = h("div", { id: "inbox-out" });
-  const count = h("span", { class: "sub", id: "count" });
-  let timer;
-  input.addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
-      const q = input.value;
-      state.search = q;
-      const my = ++state.sq;
-      if (!q.trim()) {
-        state.hits = null;
-        draw();
-        return;
-      }
-      let hits = [];
-      try {
-        hits = await api.searchCalls(q);
-      } catch (e) {
-        fail(T("calls.searchFailed", { why: e.message }));
-      }
-      if (my !== state.sq) return; // stale response
-      state.hits = hits;
-      draw();
-      announce(TP("cnt.callMatch", hits.length));
-    }, 200);
-  });
-  main.append(
-    h("div", { class: "page-head" }, h("h1", {}, T("calls.title"))),
-    nextUpCard(),
-    ...(gateStats().ph == null ? [] : [gateStrip()]), // shown after the first rating
-    h(
-      "div",
-      { class: "bar" },
-      h("div", { class: "search" }, ico("search"), input),
-      btn("", {
-        icon: "refresh",
-        cls: "icon ghost",
-        aria: T("calls.refreshAria"),
-        title: T("calls.refresh"),
-        onclick: async () => {
-          await loadList();
-          viewInbox();
-          announce(T("calls.refreshed"));
-        },
-      }),
-      count,
-    ),
-    out,
-  );
-  function draw() {
-    out.textContent = "";
-    if (state.hits) {
-      const byId = new Map(state.calls.map((c) => [c.id, c]));
-      const hits = state.hits.filter((x) => byId.has(x.id)).sort((a, b) => byId.get(b.id).startedAt - byId.get(a.id).startedAt);
-      count.textContent = TP("cnt.callMatch", hits.length);
-      if (!hits.length) {
-        out.append(h("div", { class: "tblwrap" }, h("div", { class: "empty", dir: "auto" }, T("calls.noMatch", { q: state.search.trim() }))));
-        return;
-      }
-      out.append(
-        h(
-          "div",
-          { class: "results", role: "list", "aria-label": T("calls.results") },
-          hits.map((x) => {
-            const c = byId.get(x.id);
-            return h(
-              "button",
-              {
-                type: "button",
-                role: "listitem",
-                class: "result",
-                onclick: () => openCall(x.id, { tab: "transcript", line: x.line, hl: state.search.trim() }),
-              },
-              h(
-                "span",
-                { class: "when" },
-                c.name ? h("span", { class: "cname", dir: "auto" }, c.name) : null,
-                dayLabel(c.startedAt),
-                " ",
-                h("span", { class: "tm" }, tm(c.startedAt)),
-              ),
-              textEl("span", "snip", x.text, state.search.trim()),
-              h("span", { class: "chip mono" }, mmss(x.at)),
-            );
-          }),
-        ),
-      );
-      return;
-    }
-    const live = state.calls.filter((c) => c.mode === "live" || c.crashed),
-      practice = state.calls.filter((c) => c.mode !== "live" && !c.crashed);
-    count.textContent = TP("cnt.call", state.calls.length);
-    out.append(live.length ? callTable(live, T("calls.title")) : h("div", { class: "tblwrap" }, h("div", { class: "empty" }, T("calls.noLive"))));
-    if (practice.length) {
-      const d = h(
-        "details",
-        { class: "collapsed" },
-        h("summary", {}, ico("chevron"), T("calls.practiceN", { n: practice.length }), h("span", { class: "faint" }, T("calls.practiceNote"))),
-        callTable(practice, T("calls.practice")),
-      );
-      out.append(d);
-    }
-  }
-  draw();
-  ready();
-  if (restoreFocus && state.lastId) {
-    const r = main.querySelector(`tr[data-id="${state.lastId}"] .rowlink`);
-    if (r) {
-      r.focus();
-      return;
-    }
-  }
-  focusTop();
-}
-
 /* ---------- opening a call ---------- */
-// Old tab names (from earlier versions, links and ?tab= snapshot aids) mapped to the current five.
-const OLD_TABS = { summary: "followup", cards: "rate", side: "rate", speed: "details", cost: "details", events: "details" };
-const TABS = [
-  ["followup", "Summary", "follow"],
-  ["rate", "Rate", "rate"],
-  ["transcript", "Transcript", "transcript"],
-  ["missed", "Missed questions", "missed"],
-  ["details", "Details", "details"],
-];
+// Old tab names (from earlier versions, links and ?tab= snapshot aids) mapped to the current four.
+const OLD_TABS = { summary: "followup", cards: "rate", side: "rate", missed: "rate", speed: "details", cost: "details", events: "details" };
+const TABS = ["followup", "transcript", "rate", "details"]; // Summary, Transcript, Answers, How it went
 /** Turn a tab name plus optional extra (filter, line number or sub-tab) into { tab, filter?, line?, sub? }. tab is null when unknown. */
 function normTab(t, x) {
   if (!t) return { tab: null };
   const o = { tab: OLD_TABS[t] || t };
+  if (t === "missed") o.missed = true;
   if (t === "side") o.filter = "side";
   if (t === "speed" || t === "cost" || t === "events" || t === "review") o.sub = t;
   if (o.tab === "rate" && /^(unrated|side|rated|useful)$/.test(x || "")) o.filter = x;
   if (o.tab === "transcript" && /^\d+$/.test(x || "")) o.line = +x;
   if (o.tab === "details" && /^(review|speed|cost|events)$/.test(x || "")) o.sub = x;
-  if (!TABS.some((x2) => x2[0] === o.tab)) o.tab = null;
+  if (!TABS.includes(o.tab)) o.tab = null;
   return o;
 }
-// The result first: the follow-up if there is a summary. Else Rate if a live call has unrated cards, else the transcript.
-function defaultTab(d) {
-  const s = d.summary;
-  if (d.callSummary) return "followup";
-  if (s.mode === "live" && pendingOf(s) > 0) return "rate";
-  return "transcript";
-}
+// The result first: the summary if there is one (or one is being written), else the transcript.
+const defaultTab = (d) => (d.callSummary || d.summaryPending ? "followup" : "transcript");
 /** Load one call and show it. o: { tab, filter, sub, line, hl }. A newer navigation while loading wins (state.gen). */
 async function openCall(id, o = {}) {
   closePopover(false);
@@ -932,10 +643,10 @@ async function openCall(id, o = {}) {
   }
   if (gen !== state.gen) return;
   state.detail = d;
-  const tab = o.tab && TABS.some((t) => t[0] === o.tab) ? o.tab : defaultTab(d);
-  state.filter = o.filter || (tab === "rate" && pendingOf(d.summary) > 0 ? "unrated" : "all");
-  if (o.sub) state.sub = o.sub;
-  renderCall(tab);
+  const tab = o.tab && TABS.includes(o.tab) ? o.tab : defaultTab(d);
+  state.filter = "all";
+  state.sub = o.sub || "";
+  renderCall(tab, o);
 }
 
 /* ---------- call view shell ---------- */
@@ -958,7 +669,7 @@ function allCards(d) {
 }
 
 /** Draw the call page (header, stats line, tab bar) and open `tab`. Crashed and empty calls get a calm message instead of tabs. */
-function renderCall(tab) {
+function renderCall(tab, o = {}) {
   const d = state.detail,
     s = d.summary,
     main = $("main");
@@ -967,8 +678,7 @@ function renderCall(tab) {
   const back = btn(T("call.back"), { icon: "back", cls: "ghost sm", onclick: backToList, title: T("call.backTitle") });
   // The call that is running right now is deleted with "Delete this call" in the call panel, never from here (the handler refuses it too).
   const isLive = !!(state.call && state.call.running && state.call.callId === state.id && state.call.phase !== "idle");
-  const delBtn = isLive ? null : btn(T("call.delete"), { icon: "trash", cls: "danger sm", onclick: deleteCurrent });
-  const title = s.name ? `${s.name} · ${fullDay(s.startedAt)}, ${tm(s.startedAt)}` : `${fullDay(s.startedAt)}, ${tm(s.startedAt)}`;
+  const title = `${callTitle(s)}, ${callWhen(s)}`;
   if (s.crashed && empty && !d.audio) {
     main.append(
       h("div", { class: "crumb", id: "callview" }, back),
@@ -987,23 +697,16 @@ function renderCall(tab) {
     focusTop();
     return;
   }
-  const chips = h(
-    "span",
-    { class: "chips" },
-    chip(s.mode === "live" ? T("call.real") : T("call.practice"), s.mode === "live" ? "good" : "", { dot: true }),
-    s.profile ? chip(s.profile, "", { mono: true }) : null,
-    s.noAi ? chip(T("call.noAi")) : null,
-  );
   main.append(
     h(
       "div",
       { id: "callview" },
-      h("div", { class: "crumb" }, back, h("span", { class: "grow" }), empty ? null : delBtn),
-      h("div", { class: "callhead" }, h("h1", {}, title), chips),
-      h("p", { class: "statsline", id: "stats" }),
+      h("div", { class: "crumb" }, back),
+      callHead(s, isLive),
       s.crashed
         ? h("div", { class: "afterbar", role: "status", id: "stopped-early" }, ico("warning"), h("div", { class: "grow" }, T("call.stoppedEarly")))
         : null,
+      speakerBar(d),
     ),
   );
   renderStats();
@@ -1027,7 +730,7 @@ function renderCall(tab) {
   const tabs = h(
     "div",
     { class: "tabs", role: "tablist", "aria-label": T("tab.aria"), id: "tabs" },
-    TABS.map(([k, t, ic], i) =>
+    TABS.map((k, i) =>
       h(
         "button",
         {
@@ -1041,14 +744,13 @@ function renderCall(tab) {
           "aria-keyshortcuts": String(i + 1),
           onclick: () => setTab(k, {}, true),
         },
-        ico(ic),
         h("span", {}, T("tab." + k)),
         h("span", { class: "n", "aria-hidden": "true" }),
       ),
     ),
   );
   tabs.addEventListener("keydown", (e) => {
-    const ks = TABS.map((t) => t[0]),
+    const ks = TABS,
       i = ks.indexOf(state.tab);
     let j = -1;
     const next = document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight"; // the next tab is to the left in Hebrew
@@ -1063,7 +765,7 @@ function renderCall(tab) {
     }
   });
   $("callview").append(tabs, h("div", { id: "pane", role: "tabpanel", tabindex: "-1" }));
-  setTab(tab, { line: state.line }, false);
+  setTab(tab, { ...o, line: state.line }, false);
   $("tab-" + tab).focus({ preventScroll: true });
   ready();
 }
@@ -1089,37 +791,14 @@ async function deleteCurrent() {
   }
 }
 
-/** Refresh the stats line and the tab badges after anything changes (a rating, for example). */
+/** Refresh the line under the name and the tab badges after anything changes (a rating, for example). */
 function renderStats() {
   const el = $("stats");
   if (!el) return;
   const d = state.detail,
     s = d.summary,
     p = pendingOf(s);
-  el.textContent = "";
-  const stat = (text, filter, aria) =>
-    h("button", { type: "button", class: "statlink", onclick: () => setTab("rate", { filter }, true), "aria-label": aria }, text);
-  const parts = [h("b", { dir: "auto" }, mins(s.durationMs))];
-  if (s.cardsTotal)
-    parts.push(
-      stat(TP("cnt.card", s.cardsTotal), "all", T("call.cardsAria", { cards: TP("cnt.card", s.cardsTotal) })),
-      stat(T("call.ratedN", { n: s.rated }), "rated", T("call.ratedAria", { n: s.rated })),
-      stat(T("call.usefulN", { n: s.useful }), "useful", T("call.usefulAria", { n: s.useful })),
-    );
-  else parts.push(T("call.noCards"));
-  parts.forEach((x, i) => {
-    if (i) el.append(h("span", { class: "sep", "aria-hidden": "true" }, "·"));
-    el.append(x);
-  });
-  if (p)
-    el.append(
-      linkChip(
-        [h("span", { class: "ctr" }, p), " " + T("calls.toRate")],
-        "warn",
-        () => setTab("rate", { filter: "unrated" }, true),
-        T("call.toRateAria", { n: p }),
-      ),
-    );
+  el.textContent = [callWhen(s), mins(s.durationMs), s.mode === "live" ? "" : T("call.practice"), s.noAi ? T("call.noAi") : ""].filter(Boolean).join(", ");
   const gaps = d.transcript.filter((r) => r.gap);
   if (gaps.length) {
     const line = d.transcript.indexOf(gaps[0]);
@@ -1133,18 +812,16 @@ function renderStats() {
     n.textContent = text == null ? "" : String(text);
     n.className = "n" + (attn ? " attn" : "");
   };
-  set("followup", d.callSummary ? "✓" : null);
-  set("rate", p || (s.cardsTotal ? "✓" : null), !!p);
-  set("missed", missedItems(d).length || null);
+  set("rate", p || null, false);
 }
 
-/** Show tab k in #pane. o: { filter, sub, line, keep }. focusPane true moves focus to the tab button when focus was inside the old pane. */
+/** Show tab k in #pane. o: { filter, sub, line, keep, missed }. "missed" opens Answers at the questions without an answer. focusPane true moves focus to the tab button when focus was inside the old pane. */
 function setTab(k, o = {}, focusPane) {
   const d = state.detail;
   if (!d) return;
+  if (k === "missed") [k, o] = ["rate", { ...o, missed: true }];
   state.tab = k;
-  if (o.filter) state.filter = o.filter;
-  else if (k === "rate" && !o.keep && !document.querySelector("#pane .ratebar")) state.filter = state.filter || "all";
+  state.filter = o.filter && o.filter !== "unrated" ? o.filter : "all";
   if (o.sub) state.sub = o.sub;
   for (const t of document.querySelectorAll("#tabs [role=tab]")) {
     const on = t.dataset.tab === k;
@@ -1154,7 +831,7 @@ function setTab(k, o = {}, focusPane) {
   const pane = $("pane");
   pane.textContent = "";
   pane.setAttribute("aria-labelledby", "tab-" + k);
-  ({ followup: tFollowup, rate: tRate, transcript: tTranscript, missed: tMissed, details: tDetails })[k](pane, d, o);
+  ({ followup: tFollowup, rate: tRate, transcript: tTranscript, details: tDetails })[k](pane, d, o);
   if (focusPane === true && document.activeElement && document.activeElement !== document.body && !document.activeElement.closest("#tabs"))
     $("tab-" + k).focus({ preventScroll: true });
 }
@@ -1345,15 +1022,14 @@ function tFollowup(pane, d) {
         .filter(([, body]) => body)
         .map(([key, body]) => head(key, callLang) + ":\n" + body)
         .join("\n\n");
-    const todo = allCards(d)
-      .filter((c) => rateable(c) && !d.tags[c.id])
-      .slice(0, 3);
+    const todo = pendingOf(d.summary);
     const aside = h(
       "aside",
       { class: "emailbox", "aria-label": T("fu.emailTitle") },
       h("div", { class: "eh" }, h("h2", {}, T("fu.emailTitle"))),
       phN ? h("div", { class: "warnrow" }, chip(TP("cnt.placeholder", phN), "warn", { icon: "warning" })) : null,
       email ? h("div", { class: "email" }, emailLines(email)) : h("div", { class: "email muted" }, T("fu.noDraft")),
+      email ? copyBtn(T("fu.copyEmail"), () => email, { cls: "primary", what: T("cv.email") }) : null,
       s.model === "memory" ? null : h("div", { class: "foot" }, T("fu.aiNote")),
     );
     if (s.model === "memory")
@@ -1369,19 +1045,17 @@ function tFollowup(pane, d) {
     box.append(
       h(
         "div",
-        { class: "postcall" },
-        email ? copyBtn(T("fu.copyEmail"), () => email, { cls: "primary lg", what: T("cv.email") }) : null,
-        copyBtn(T("fu.copySummary"), summaryText, { cls: "lg", what: T("cv.summaryWhat") }),
-        !d.callFrame && WingmanKinds.isKind(kind) ? chip(T("kind." + kind), "info", { dot: true }) : null,
-      ),
-      saveRow(d, "summary"),
-      h(
-        "div",
         { class: "fu" },
         h(
           "div",
           { class: "fu-main" },
-          sec(head("summary"), s.summary.length ? list(s.summary) : none(T("fu.none"))),
+          h(
+            "section",
+            { class: "lead" },
+            h("h2", { class: "sr" }, head("summary")), // the tab says it already
+            s.summary.length ? s.summary.map((t) => h("p", { dir: dirOf(t), lang: langOf(t) }, rich(t))) : none(T("fu.none")),
+            !d.callFrame && WingmanKinds.isKind(kind) ? chip(T("kind." + kind), "info", { dot: true }) : null,
+          ),
           sec(head("decisions"), s.decisions.length ? list(s.decisions) : none(T("fu.noDecisions")), s.decisions.length || null),
           h(
             "section",
@@ -1396,26 +1070,16 @@ function tFollowup(pane, d) {
             s.nextSteps.length ? stepsUl : none(T("fu.noSteps")),
           ),
           sec(head("openQuestions"), s.openQuestions.length ? list(s.openQuestions) : none(T("fu.noOpen")), s.openQuestions.length || null),
+          h(
+            "div",
+            { class: "postcall" },
+            copyBtn(T("fu.copySummary"), summaryText, { what: T("cv.summaryWhat") }),
+            saveRow(d, "summary"),
+            todo ? btn(T("wait.toRate", { n: todo }), { cls: "ghost", onclick: () => setTab("rate", {}, true) }) : null,
+          ),
           frameSection(d),
           typeof afterMemory === "function" ? afterMemory(d) : null, // the notes behind it, after what the user came for
           capturesSection(d),
-          todo.length
-            ? h(
-                "section",
-                { class: "rate-opt" },
-                h("h2", {}, T("fu.rateCards"), h("span", { class: "n" }, T("fu.optional"))),
-                h(
-                  "ul",
-                  { class: "bul" },
-                  todo.map((c) => h("li", { dir: dirOf(c.say || ""), lang: langOf(c.say || "") }, String(c.say || c.question || "").slice(0, 90))),
-                ),
-                btn(T("fu.rateN", { cards: TP("cnt.card", todo.length) }), {
-                  cls: "sm",
-                  icon: "rate",
-                  onclick: () => setTab("rate", { filter: "unrated" }, true),
-                }),
-              )
-            : null,
         ),
         aside,
       ),
@@ -1604,24 +1268,6 @@ function refreshSeg() {
   const cnt = filterCounts(d, all, r);
   for (const b of seg.querySelectorAll("button")) b.querySelector(".c").textContent = cnt[b.dataset.f];
 }
-function tRate(pane, d) {
-  const box = h("div", { class: "pane" });
-  if (!allCards(d).length) {
-    pane.append(
-      h(
-        "div",
-        { class: "empty-big" },
-        h("div", { class: "capy", "aria-hidden": "true" }),
-        h("h2", {}, T("rate.noCards")),
-        h("span", {}, T("rate.noCardsNote")),
-      ),
-    );
-    return;
-  }
-  box.append(ratebar(d), h("div", { class: "cardlist", id: "cardlist", role: "list", "aria-label": T("cv.cards") }));
-  pane.append(box);
-  drawCards();
-}
 /** Open the transcript at the last line spoken at or before this card. */
 function jumpToCardTime(c) {
   const d = state.detail,
@@ -1796,6 +1442,7 @@ async function doRate(c, v, advance) {
   if (el) paintCard(el, c);
   renderStats();
   refreshSeg();
+  drawRater();
   const left = pendingOf(s);
   announce(
     T(next === "y" ? "cv.markedUseful" : next === "n" ? "cv.markedNot" : "cv.cleared") +
@@ -1959,21 +1606,11 @@ function missedItems(d) {
 }
 function tMissed(pane, d) {
   const items = missedItems(d);
-  if (!items.length)
-    return pane.append(
-      h(
-        "div",
-        { class: "empty-big" },
-        h("div", { class: "capy", "aria-hidden": "true" }),
-        h("h2", {}, T(d.latency.length || d.events.length ? "cv.everyGot" : "cv.noQData")),
-        h("span", {}, T(d.latency.length ? "cv.noneMissed" : "cv.noRecorded")),
-      ),
-    );
+  if (!items.length) return pane.append(h("p", { class: "muted" }, T(d.latency.length || d.events.length ? "cv.everyGot" : "cv.noQData")));
   pane.append(
     h(
       "div",
       { class: "pane" },
-      h("div", { class: "section-title" }, h("h2", {}, T("cv.missedTitle")), h("span", { class: "sub" }, items.length)),
       h(
         "div",
         { class: "missed", role: "list" },
@@ -2025,7 +1662,8 @@ function callMetrics(d) {
   const card = d.latency.map((l) => (firstCard(l) && l.speechEnd ? firstCard(l) - l.speechEnd : null));
   return { finP50: pct(fin, 0.5), cardP50: pct(card, 0.5), cardP95: pct(card, 0.95), noCard: d.latency.filter((l) => !firstCard(l)).length };
 }
-function tDetails(pane, d, o) {
+/** The numbers of the call: ratings, speed, cost and the raw events. */
+function techDetails(d) {
   const s = d.summary,
     m = callMetrics(d),
     p = pendingOf(s),
@@ -2033,7 +1671,7 @@ function tDetails(pane, d, o) {
   const st = !s.rated ? "na" : s.perHour >= TARGET ? "pass" : "fail";
   const kpi = (k, v, sub, cls) =>
     h("div", { class: "kpi" }, h("div", { class: "k" }, k), h("div", { class: "v " + (cls || "") }, v), h("div", { class: "s" }, sub));
-  const box = h("div", { class: "pane" });
+  const box = h("div", { class: "tech" });
   box.append(
     h(
       "div",
@@ -2058,7 +1696,6 @@ function tDetails(pane, d, o) {
   const content = h("div", { id: "sub-out" });
   const seg = h("div", { class: "seg subnav", role: "group", "aria-label": T("kpi.detailAria") });
   const subs = [
-    ["review", T("rev.title")],
     ["speed", T("kpi.speed")],
     ["cost", T("kpi.costTab")],
     ["events", T("kpi.events")],
@@ -2067,7 +1704,7 @@ function tDetails(pane, d, o) {
     state.sub = k;
     for (const b of seg.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.k === k ? "true" : "false");
     content.textContent = "";
-    ({ review: subReview, speed: subSpeed, cost: subCost, events: subEvents })[k](content, d);
+    ({ speed: subSpeed, cost: subCost, events: subEvents })[k](content, d);
   };
   for (const [k, t] of subs)
     seg.append(
@@ -2086,8 +1723,8 @@ function tDetails(pane, d, o) {
       ),
     );
   box.append(seg, content);
-  pane.append(box);
-  draw(state.sub || "review");
+  draw(["speed", "cost", "events"].includes(state.sub) ? state.sub : "speed");
+  return box;
 }
 /** Plain names for the cost rows (the file keeps the internal role names). */
 const ROLE_KEYS = { reflex: "reflex", notes: "notes", frame: "frame", tips: "tips", tip: "tips", me: "me", "call-summary": "summary", correct: "correct" };
@@ -2296,7 +1933,7 @@ document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || document.body.classList.contains("covered")) return; // covered ("Hide all"): the page below takes no keys
   const t = e.target;
   if (e.key === "Escape") {
-    if (typingIn(t) || (t.classList && t.classList.contains("tip"))) {
+    if (typingIn(t) || (t.dataset && t.dataset.tip)) {
       t.blur();
       return;
     }
@@ -2321,15 +1958,16 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (state.view !== "call" || !state.detail || !$("tabs")) return;
-  const dig = /^Digit([1-5])$/.exec(e.code);
+  const dig = /^Digit([1-4])$/.exec(e.code);
   if (dig) {
     e.preventDefault();
-    const k = TABS[+dig[1] - 1][0];
+    const k = TABS[+dig[1] - 1];
     setTab(k, {}, false);
     $("tab-" + k).focus({ preventScroll: true });
     return;
   }
   if (state.tab !== "rate" || !$("cardlist")) return;
+  if (raterKey(e)) return; // one answer at a time, unless the person is in the list of all answers
   const els = cardEls();
   if (!els.length) return;
   const ids = els.map((x) => x.dataset.id),

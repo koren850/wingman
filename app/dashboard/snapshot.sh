@@ -21,8 +21,8 @@ if [ "$1" = "--check" ]; then
     settings-adv-en-light:en:light:settings:-:tab-advanced settings-adv-he-light:he:light:settings:-:tab-advanced \
     revstart-en-light:en:light:home:-:review revstart-he-dark:he:dark:home:-:review revstart-en-dark:en:dark:home:-:review revstart-he-light:he:light:home:-:review \
     revconf-en-light:en:light:home:-:review:-:-:conflict revconf-he-dark:he:dark:home:-:review:-:-:conflict \
-    review-en-light:en:light:home:-:-:01SNAPGOLDENENB00000000000:details review-he-dark:he:dark:home:-:-:01SNAPGOLDENHEB00000000000:details \
-    review-en-dark:en:dark:home:-:-:01SNAPGOLDENENB00000000000:details review-he-light:he:light:home:-:-:01SNAPGOLDENHEB00000000000:details \
+    review-en-light:en:light:home:-:-:01SNAPGOLDENENB00000000000:details:review review-he-dark:he:dark:home:-:-:01SNAPGOLDENHEB00000000000:details:review \
+    review-en-dark:en:dark:home:-:-:01SNAPGOLDENENB00000000000:details:review review-he-light:he:light:home:-:-:01SNAPGOLDENHEB00000000000:details:review \
     trust-en-light:en:light:home:-:-:01SNAPGOLDENENB00000000000:rate:saw trust-he-dark:he:dark:home:-:-:01SNAPGOLDENHEB00000000000:rate:saw \
     trust-en-dark:en:dark:home:-:-:01SNAPGOLDENENB00000000000:rate:saw trust-he-light:he:light:home:-:-:01SNAPGOLDENHEB00000000000:rate:saw \
     settings-privacy-en-light:en:light:settings:-:tab-privacy settings-privacy-he-dark:he:dark:settings:-:tab-privacy >/dev/null || exit 1
@@ -44,7 +44,7 @@ if [ "$1" = "--check" ]; then
     WINGMAN_SNAP_MIXED=1 WINGMAN_DASHBOARD_SIZE=$size WINGMAN_DASHBOARD_FAKE_KEYS=file WINGMAN_SNAP_DOCTOR=ready sh "$0" "$OUT" \
       $n-idle-en-dark:en:dark:home:-:- $n-idle-he-light:he:light:home:-:- $n-live-en-dark:en:dark:home:live-warn:- $n-live-he-dark:he:dark:home:live-warn:- \
       $n-waiting-he-light:he:light:home:waiting:- $n-calls-en-light:en:light:inbox:-:- $n-settings-en-dark:en:dark:settings:-:- $n-settings-he-light:he:light:settings:-:- \
-      $n-review-he-dark:he:dark:home:-:-:01SNAPGOLDENHEB00000000000:details $n-rate-en-light:en:light:home:-:-:01SNAPGOLDENENB00000000000:rate >/dev/null || exit 1
+      $n-review-he-dark:he:dark:home:-:-:01SNAPGOLDENHEB00000000000:details:review $n-rate-en-light:en:light:home:-:-:01SNAPGOLDENENB00000000000:rate >/dev/null || exit 1
   done
   node "$HERE/snapcheck.cjs" "$OUT"; exit $?
 fi

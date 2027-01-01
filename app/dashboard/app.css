@@ -3625,7 +3625,7 @@ select:active {
 }
 
 /* ---------- tooltip, sheet and live card base ---------- */
-.tip {
+.tip[data-tip] {
   position: relative;
   display: inline-grid;
   place-items: center;
@@ -3648,12 +3648,12 @@ select:active {
   text-transform: none;
   letter-spacing: 0;
 }
-.tip:hover,
-.tip:focus-visible {
+.tip[data-tip]:hover,
+.tip[data-tip]:focus-visible {
   color: var(--text);
   border-color: var(--muted);
 }
-.tip::after {
+.tip[data-tip]::after {
   content: attr(data-tip);
   /* under the "?", to the side that has room; fixed, so that a hidden one never makes the page wider */
   position: fixed;
@@ -3684,12 +3684,12 @@ select:active {
     opacity 0.12s,
     transform 0.12s;
 }
-.tip:hover::after,
-.tip:focus-visible::after {
+.tip[data-tip]:hover::after,
+.tip[data-tip]:focus-visible::after {
   opacity: 1;
   transform: none;
 }
-.tip.end::after {
+.tip[data-tip].end::after {
   position-area: block-end span-inline-start;
 }
 .waiting .rhead {

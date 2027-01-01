@@ -39,6 +39,7 @@ function node(nodeType = 1, nodeValue = ""): Node {
     querySelector: () => node(),
     querySelectorAll: () => [],
     focus() {},
+    contains: () => false,
     get textContent(): string {
       return n.nodeType === 3 ? (n.nodeValue ?? "") : n.childNodes.map((c) => c.textContent).join("");
     },
@@ -57,7 +58,7 @@ const shown = (n: Node): string[] =>
         ...n.childNodes.flatMap(shown),
       ];
 /** English words that stay as they are in Hebrew. */
-const english = (n: Node) => shown(n).filter((s) => /[A-Za-z]{2}/.test(s.replace(/\b(AI|Wingman|p50|p95|opus|VLC)\b/g, "")));
+const english = (n: Node) => shown(n).filter((s) => /[A-Za-z]{2}/.test(s.replace(/\b(AI|Wingman|p50|p95|opus|VLC|Markdown|JSON)\b/g, "")));
 
 const detail = () => ({
   meta: { startedAt: "2026-05-01T10:00:00Z" },
@@ -92,7 +93,7 @@ function page() {
   const copied: string[] = [];
   const main = node();
   i18n.setLang("he");
-  const dash = loadDash(["app.js", "after.js", "audio.js", "correct.js", "review.js"], {
+  const dash = loadDash(["app.js", "calls.js", "callpage.js", "after.js", "audio.js", "correct.js", "review.js"], {
     WingmanI18n: i18n,
     WingmanBidi: req(`${ROOT}/dashboard/bidi.js`),
     T: (k: string, v?: object) => i18n.t("he", k, v),
@@ -113,6 +114,9 @@ function page() {
     wingman: { copy: async (s: string) => (copied.push(s), true) },
     localStorage: { getItem: () => null, setItem() {} },
     trustButtons: () => node(),
+    WingmanReview: req(`${ROOT}/dashboard/reviewlib.js`),
+    reviewHeld: () => node(),
+    reviewLearning: () => node(),
     setTimeout: () => 0,
     clearTimeout() {},
   });
@@ -130,6 +134,11 @@ test("Hebrew call view: summary, rate, transcript, missed, speed and cost tabs s
     "pane.append(audioBar(detail, state.id))",
     "tTranscript(pane, detail, {})",
     "tMissed(pane, detail)",
+    "tRate(pane, detail, {})",
+    "tDetails(pane, detail)",
+    "pane.append(speakerBar(detail))",
+    "pane.append(callHead({ ...detail.summary, name: '', topic: '', startedAt: 0 }, false))",
+    "pane.append(callRow({ ...detail.summary, id: 'x', name: '', topic: '', line: '', startedAt: 0 }))",
     "pane.append(cardEl(detail.cards[0], detail, 0, 1))",
     "subSpeed(pane, detail)",
     "subCost(pane, detail)",

@@ -1,5 +1,5 @@
 "use strict";
-// Call review (renderer): the "Review" part of a call's Details tab. Three small blocks, all from files that are already on disk:
+// Call review (renderer): the "Review" part of a call's "How it went" tab. Three small blocks, all from files that are already on disk:
 //   Moments    how many moments did not become a card, and why (the moment.* rows of events.jsonl; reviewlib.js counts them)
 //   Coaching   talk share, longest time without a break, questions asked, pace, interruptions (summary.json `coaching`, numbers only, no score)
 //   Export     Markdown or JSON of the call, saved where the user chooses (the main process asks for the place and writes the file)
@@ -126,7 +126,9 @@ function reviewExport() {
   return sec;
 }
 
-/** The Review part of the Details tab. */
+/** The review on the "How it went" tab: how the user talked, what Wingman learned and the files, with the moments it stayed quiet folded away. */
 function subReview(out, d) {
-  out.append(h("div", { class: "review", id: "review" }, reviewMoments(d), reviewHeld(d), reviewCoaching(d), reviewLearning(), reviewExport()));
+  const quiet = h("details", { class: "collapsed", id: "rev-quiet", open: state.sub === "review" });
+  quiet.append(h("summary", {}, ico("chevron"), T("rev.quiet")), reviewMoments(d), reviewHeld(d));
+  out.append(h("div", { class: "review", id: "review" }, reviewCoaching(d), reviewLearning(), reviewExport(), quiet));
 }

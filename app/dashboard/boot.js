@@ -71,6 +71,7 @@ Promise.all([
       // screenshot aid: x=saw opens "What this card saw" on the first card
       if (q.get("x") === "saw")
         return Promise.resolve(opened).then(() => {
+          $("all-answers").open = true;
           const b = document.querySelector("#cardlist .trust-btns button:last-child");
           if (b) b.click();
         });

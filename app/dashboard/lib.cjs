@@ -119,7 +119,18 @@ function summarize(callsDir, id) {
   return { ...row };
 }
 
+/** A text for one line of the list: no line breaks, control or bidi characters, at most n characters. "" for anything else. */
+const oneLine = (v, n) =>
+  typeof v === "string"
+    ? v
+        .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+        .replace(/[\u0000-\u001f\u007f\s]+/g, " ")
+        .trim()
+        .slice(0, n)
+    : "";
+
 function summarizeFiles(dir, id) {
+  const sum = readSummary(dir);
   const meta = readJson(dir, "call.json");
   const events = read(dir, "events.jsonl"),
     lat = read(dir, "latency.jsonl"),
@@ -140,13 +151,15 @@ function summarizeFiles(dir, id) {
   return {
     id,
     name: callName(meta, events),
+    topic: oneLine((readFrame(events) || { frame: {} }).frame.topic, 80), // what the call turned out to be about: the title of a call without a name
+    line: oneLine(((sum && sum.summary) || [])[0], 200), // the first line of the summary, under the title
     startedAt: started,
     durationMs: Math.max(0, ended - started),
     mode: meta.mode || "?",
     profile: meta.profile || "",
     noAi: !!meta.noAi,
     crashed: !!meta.crashed,
-    hasSummary: !!readSummary(dir),
+    hasSummary: !!sum,
     questions: lat.length,
     cardsShown: cards.filter((c) => !c.hidden).length,
     cardsTotal: cards.length,
@@ -355,6 +368,22 @@ function setTag(callsDir, id, cardId, useful) {
   return summarize(callsDir, id);
 }
 
+/** Gives a saved call a name (call.json "title"). An empty name removes it, so the name of its meeting shows again. Every other field is kept. */
+function renameCall(callsDir, id, title) {
+  const dir = callDir(callsDir, id);
+  if (typeof title !== "string") throw new Error("bad call name");
+  const file = path.join(dir, "call.json");
+  const meta = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error("bad call.json");
+  const name = oneLine(title, 80);
+  if (name) meta.title = name;
+  else delete meta.title;
+  const tmp = path.join(dir, `.call.json.${process.pid}.tmp`);
+  fs.writeFileSync(tmp, JSON.stringify(meta, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+  return summarize(callsDir, id);
+}
+
 /** One hit per call whose transcript contains the query (case-insensitive): {id, line, at, ch, text}. text is a snippet around the match; at is ms from call start. Newest call first. */
 function searchCalls(callsDir, q) {
   if (typeof q !== "string") throw new Error("bad query");
@@ -437,6 +466,7 @@ module.exports = {
   summaryPending,
   callSummaryPending,
   setTag,
+  renameCall,
   searchCalls,
   deleteCall,
   deleteRefusal,

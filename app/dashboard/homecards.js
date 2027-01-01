@@ -378,15 +378,15 @@ function recentCard() {
           { class: "waitlist" },
           rows.map((c) => {
             const p = ask.has(c.id) ? pendingOf(c) : 0;
-            const when = `${dayLabel(c.startedAt)}, ${tm(c.startedAt)}`;
+            const when = callWhen(c);
             return h(
               "li",
               { class: "wl" },
               h(
                 "button",
                 { type: "button", class: "wl-go", id: "recent-" + c.id, onclick: () => openCall(c.id, { tab: c.hasSummary ? "followup" : "transcript" }) },
-                h("b", { dir: c.name ? dirOf(c.name) : null, lang: c.name ? langOf(c.name) : null }, c.name ? rich(c.name) : when),
-                h("span", { class: "faint" }, [c.name ? when : "", mins(c.durationMs), c.hasSummary ? T("wait.followReady") : ""].filter(Boolean).join(", ")),
+                h("b", { dir: dirOf(callTitle(c)), lang: langOf(callTitle(c)) }, rich(callTitle(c))),
+                h("span", { class: "faint" }, [when, mins(c.durationMs), c.hasSummary ? T("wait.followReady") : ""].filter(Boolean).join(", ")),
               ),
               p
                 ? h(

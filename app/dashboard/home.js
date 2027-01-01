@@ -1258,7 +1258,7 @@ const shortcuts = () => [
       [["N"], T("kb.notUseful")],
       [["U"], T("kb.clearMark")],
       [["J", "K"], T("kb.nextPrev")],
-      [["1", "…", "5"], T("kb.tab")],
+      [["1", "…", "4"], T("kb.tab")],
       [["/"], T("kb.search")],
       [["Esc"], T("kb.back")],
       [["?"], T("kb.list")],
