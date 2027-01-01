@@ -167,7 +167,7 @@
     liveDelete:
       shown("stop-del") ||
       [...document.querySelectorAll("#livecard button, #livecard .linkbtn")].some((b) => /delete this call|מחק את השיחה/i.test(b.textContent)),
-    startDisabled: !!document.getElementById("start-call") && document.getElementById("start-call").disabled,
+    startDisabled: ["next-start", "start-call"].some((id) => !!document.getElementById(id) && document.getElementById(id).disabled),
     startWhy: shown("start-why"),
     practiceBesideStart: !!document.querySelector(".startrow #start-call") && !!document.querySelector(".startrow #practice"),
     fixIt: visible("#start-why .fixit, #start-why #gate-check"),

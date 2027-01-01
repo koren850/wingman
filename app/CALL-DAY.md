@@ -4,7 +4,7 @@ A checklist for a real call. First time? Do [Getting started](../docs/GETTING-ST
 
 ## The day before
 
-- [ ] Add your notes: Home, **Add meeting context…**, then **Prepare**. Read what Wingman understood and fix it.
+- [ ] Add your notes: Home, **Add a meeting**, then **Prepare**. Read what Wingman understood and fix it.
 - [ ] Look at the files: is **Theirs** ticked for the ones the other side wrote, and only for those?
 - [ ] Are your prices easy to find? One per line, with subject and currency, under "Client: Name" ([how](../docs/USER-GUIDE.md#write-notes-so-that-prices-are-found)).
 - [ ] Do a practice call, so that you know the cards and the keys.
@@ -17,12 +17,12 @@ A checklist for a real call. First time? Do [Getting started](../docs/GETTING-ST
 - [ ] Do Not Disturb is on.
 - [ ] There is credit in your Deepgram and Anthropic accounts, and a spend limit.
 - [ ] If the meeting says **changed: prepare again**, press **Prepare** again.
-- [ ] For a careful first call, use **Quick call without AI** (Home, **More ways to start**): prepared cards only.
+- [ ] For a careful first call, use **Start without AI** (Home, **More ways to start**): prepared cards only.
 
 ## At the start
 
 - [ ] Tell the other people that you use a live assistant that transcribes the call, and follow the recording laws that apply to you.
-- [ ] Press **Start** on the meeting, or **Start a call**. Listening starts at once. To be asked first, turn on **Settings, Privacy, Ask me before listening starts**.
+- [ ] Press **Start listening**. Listening starts at once. To be asked first, turn on **Settings, Privacy, Ask me before listening starts**.
 
 ## During the call
 

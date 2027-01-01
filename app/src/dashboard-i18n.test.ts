@@ -135,7 +135,7 @@ test("plain words: the window no longer says Plan / Prepared meeting; the ended 
 
 test("english text of the home helpers is unchanged (they now read the catalog)", () => {
   assert.equal(HL.stopSteps({ stopPhase: "summary" })[2].label, "Writing the summary");
-  assert.equal(HL.practiceLabel(null), "Practice call (offline, free)");
+  assert.equal(HL.practiceLabel(null), "Try a practice call");
   assert.equal(HL.composer("ask").button, "Ask");
   const t = (k: string, v?: object) => I.t("he", k, v);
   assert.equal(HL.stopSteps({ stopPhase: "summary" }, t)[2].label, "כותב את הסיכום");
@@ -333,7 +333,7 @@ test("first-run readiness lines read in Hebrew (keys, microphone, system audio, 
   const lines: Array<[string, string]> = [
     ["DEEPGRAM_API_KEY missing (STT primary deepgram)", "חסר מפתח Deepgram"],
     ["ANTHROPIC_API_KEY missing (LLM reflex anthropic:claude-haiku)", "חסר מפתח Anthropic"],
-    ["Wingman → Settings → Keys: paste the key (it is stored in the secure key store of this computer)", "הדבק את המפתח"],
+    ["Wingman → Settings → Keys: paste the key (it is stored in the secure key store of this computer)", "להדביק את המפתח"],
     ["no sound from the microphone: it looks blocked", "אין קול מהמיקרופון"],
     ["System Settings → Privacy & Security → Microphone: allow Wingman, then restart Wingman (or choose another device in Settings)", "מיקרופון"],
     ["audio.system.source is off: the client cannot be heard (transcript-only)", "שמע המערכת כבוי"],

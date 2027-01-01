@@ -33,7 +33,7 @@ You can press **Try a practice call first** before anything else. It is free and
 2. **Let Wingman hear.** On a Mac, press **Allow the microphone**. For the other side, press **Open System Audio settings** and switch Wingman on. If Wingman is not in the list, that is normal before your first real call: press **OK, go on**, and choose Allow when macOS asks as that call starts. If the other side is still not heard in that call, quit Wingman and open it again. On Windows only the microphone needs a switch.
 3. **Ready.** Press **Start a practice call**, **Start a real call** or **Look around first**.
 
-**Set up later** takes you to Home. **Start a call** is then off, with the reason and a **Fix it** button. The practice call still works.
+**Set up later** takes you to Home. **Start listening** is then off, with the reason and a button that fixes it. The practice call still works.
 
 With one screen, step 3 also asks if the answer window may open on it.
 
@@ -45,7 +45,7 @@ Nothing else is needed to start. When you want more, open **Settings, Basics**:
 - **Screens.** With one screen: allow the answer window on it, or keep it closed.
 - **Setup guide.** Opens the first window again.
 
-Two choices about your audio are in **Settings, Privacy**: ask before listening starts, and keep your audio out of Deepgram's model training. **Run readiness check** on Home tests the microphone, the system audio, the keys, the speech service and the AI. It takes about 20 seconds and costs a few cents.
+Two choices about your audio are in **Settings, Privacy**: ask before listening starts, and keep your audio out of Deepgram's model training. **Check again** on Home tests the microphone, the system audio, the keys, the speech service and the AI. It takes about 20 seconds and costs a few cents.
 
 <img src="ux/setup-starter-packs.png" alt="Starter answers in Settings, with a Start from list: Sales, Customer support, Job interview practice, Empty and Web hosting (example), and a Copy to my folder button" width="520">
 
@@ -114,12 +114,14 @@ If the answer window has the keyboard, Tab moves between the card, its buttons a
 
 The window fits itself to its size: two columns in a wide window, one in a narrow one. You can make it as narrow as 420 pixels, to stand beside a call.
 
-- **Start a call** starts now, with no notes.
-- **Your meetings** lists the meetings you prepared. Press **Start** on one to use its notes. The next one is first and has a **Next** tag. Meetings that are over are folded under **Past meetings**. A meeting stays until you delete it, and you can use it for many calls. One that you do not touch for 180 days is removed.
-- **Add meeting context…** prepares a meeting. See [Meeting context](#meeting-context-what-you-can-add).
-- **Practice call (offline, free)** plays an invented call. After your first call it moves to **More ways to start**, next to **Quick call without AI** (prepared cards only, no summary, and nothing goes to Anthropic).
+- **The big card** shows your next meeting: when it is, with whom, and the topics to cover. **Start listening** uses its notes. **Notes and edit** opens it. **Start without a meeting** starts now, with no notes.
+- **The water line** at the foot of the card says if Wingman is ready. **Check again** tests everything. Next to it you see if the AI is on, and the switch that saves the sound of your calls.
+- **Your other meetings** lists the rest by day. Press a meeting to see what Wingman knows about it, choose what kind of meeting it is, edit it or delete it. Press **Start** to use its notes. Meetings that are over are folded under **Past meetings**. A meeting stays until you delete it, and you can use it for many calls. One that you do not touch for 180 days is removed.
+- **Add a meeting** prepares a meeting. See [Meeting context](#meeting-context-what-you-can-add).
+- **Recent calls** opens the summary of a call, or its answers that you have not rated.
+- **More ways to start** holds **Start without AI** (prepared cards only, no summary, and nothing goes to Anthropic) and the practice call, which plays an invented call and is free.
 
-If Wingman is not ready, **Start a call** is off, and the line under it says why, with a button that fixes it. After a failed check there is also **Start anyway**.
+If something must be fixed first, the big card says what it is, with a button that fixes it, and **Start listening** is off. After a failed check there is also **Start anyway**.
 
 ### Home, during a call
 
@@ -196,7 +198,7 @@ The Wingman icon in the menu bar (on Windows in the notification area, bottom ri
 
 ## Meeting context: what you can add
 
-On Home, press **Add meeting context…**. Then add any of these:
+On Home, press **Add a meeting**. Then add any of these:
 
 - **Text.** Paste an invite, an email or your notes into the big box.
 - **Files.** `.txt`, `.md`, `.docx`, `.eml`, `.pdf` or `.ics`: up to 12 files, 2 MB each, 40,000 characters in total. A `.pdf` needs a free tool, `pdftotext` (on a Mac: `brew install poppler`). Without it, and on Windows, paste the text instead.
@@ -347,8 +349,8 @@ On a Mac, press Cmd+Shift+G in Finder and paste a path to open it. Every file is
 
 This is a coach for a practice interview: you rehearse with your own notes and look at the result after the call. It is not for a real interview or exam ([why](DECISIONS.md#adr-35-scope-no-real-job-interviews-or-exams)).
 
-1. Press **Add meeting context…** and add your notes. Press **Save** or **Prepare**.
-2. In the list of meetings, choose **Interview practice** for this meeting.
+1. Press **Add a meeting** and add your notes.
+2. Under **What kind of meeting is it?**, choose **Interview practice**. Press **Save** or **Prepare**.
 3. Start the meeting, and let a friend ask the questions.
 
 Every question gets an answer, built from your notes. There are no "Buy time" lines and no cards about what you said. The AI may not write a salary figure, or name a tool that your notes do not mention. Prepared cards for a practice interview need the command line: see [Cards for a practice meeting](PACK-FORMAT.md#cards-for-a-practice-meeting).

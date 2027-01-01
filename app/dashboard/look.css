@@ -351,27 +351,336 @@
     border-radius: var(--r-lg);
   }
 
-  /* ---- Home ---- */
-  & .startcard {
-    background: var(--hero);
+  /* ---- Home: one big card with what comes next. The water at its foot carries the state, and the capybara sits in it. ---- */
+  & .hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-height: 380px;
+    padding: 0;
+    overflow: clip;
+    border: 0;
     border-radius: 28px;
+    background: var(--hero);
   }
-  & .startcard h2 {
-    font-size: 24px;
-    line-height: 30px;
+  & .hero-txt {
+    position: relative;
+    z-index: 3;
+    flex: 1;
+    max-width: 640px;
+    padding: 32px 36px 44px;
   }
-  & .startcard .btn:not(.primary, .ghost, .danger) {
-    background: var(--s1);
+  & .hero p {
+    margin: 0;
   }
-  & .idlegrid > .meetings,
-  & .idlegrid .ig-meetings .card-big {
-    background: none;
+  & .hero-when {
+    font-weight: 500;
+    color: var(--muted);
   }
-  & .pm.next {
-    background: var(--s2);
+  & .hero .hero-t {
+    margin: 6px 0 8px;
+    font-size: 38px;
+    line-height: 44px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
-  & .pm.next .btn:not(.ghost, .danger) {
+  &[lang="he"] .hero .hero-t {
+    letter-spacing: 0;
+  }
+  &[dir="ltr"] .hero :is(.hero-t, .hero-who, .topics li) {
+    text-align: left;
+  }
+  &[dir="rtl"] .hero :is(.hero-t, .hero-who, .topics li) {
+    text-align: right;
+  }
+  & .topics {
+    display: grid;
+    gap: 4px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 16px;
+  }
+  & .topics li:not(.faint)::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-inline-end: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    vertical-align: 2px;
+  }
+  & .hero-flags:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  & .hero-act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 24px;
+  }
+  & .hero .btn:not(.primary, .ghost) {
     background: var(--bg);
+  }
+  & .hero .btn.ghost:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+  }
+  & .hero-fix {
+    margin-top: 12px;
+  }
+  & .hero-fix .fixrow {
+    margin-top: 10px;
+  }
+  & .hero-note {
+    margin-top: 20px;
+  }
+  & .hero .issues2 {
+    margin: 0;
+  }
+  & .hero .moreways {
+    margin-top: 18px;
+  }
+  & .hero .startmore {
+    margin-top: 12px;
+    padding-top: 0;
+    border: 0;
+  }
+  & .hero .startmore .opt p {
+    margin-top: 6px;
+  }
+  & .hero .briefnote {
+    margin-top: 14px;
+  }
+  & .hero-foot {
+    position: relative;
+    isolation: isolate;
+  }
+  & .capy {
+    position: absolute;
+    z-index: 0;
+    inset-inline-end: 8%;
+    bottom: calc(100% - 16px);
+    width: 208px;
+    height: 265px;
+    translate: 0 30px;
+  }
+  & .yuzu {
+    position: absolute;
+    z-index: 0;
+    bottom: calc(100% - 8px);
+    width: 40px;
+    height: 44px;
+  }
+  & .yuzu.y0 {
+    inset-inline-end: calc(8% + 236px);
+  }
+  & .yuzu.y1 {
+    inset-inline-end: calc(8% - 40px);
+  }
+  & .yuzu.y2 {
+    inset-inline-end: calc(8% + 292px);
+    bottom: calc(100% - 14px);
+  }
+  & .hero-water {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: var(--water);
+  }
+  & .hero-water::before {
+    content: "";
+    position: absolute;
+    inset: -10px 0 auto;
+    height: 28px;
+    background: var(--water-img) repeat-x top;
+  }
+  & .hero-state {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 24px;
+    min-height: 72px;
+    padding: 14px 36px;
+    color: var(--on-water);
+  }
+  & .hero-state .linkbtn {
+    min-height: 28px;
+    color: inherit;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  }
+  & .hero-state .tip {
+    color: inherit;
+  }
+  & .hs-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+  & .hs-sound {
+    display: inline-flex;
+    align-items: center;
+  }
+  & .hero-state .switch {
+    color: inherit;
+  }
+  & .hero-state .switch .knob {
+    border-color: currentColor;
+  }
+  & .hero-state .switch .knob::after {
+    background: currentColor;
+  }
+  & .hero-state .switch[aria-checked="true"] .knob {
+    border-color: var(--on-water);
+    background: var(--on-water);
+  }
+  & .hero-state .switch[aria-checked="true"] .knob::after {
+    background: var(--water);
+  }
+
+  & .homecols {
+    display: grid;
+    gap: 36px 56px;
+    margin-top: 20px;
+  }
+  & .homecols .rhead {
+    min-height: 36px;
+    margin: 0 0 8px;
+  }
+  & .homecols h2 {
+    font-size: 19px;
+  }
+  & .pm-day {
+    padding: 12px 0 2px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  & .pm {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+  }
+  /* the tint of a row reaches a little past its text on both sides */
+  & :is(.pm, .wl) {
+    position: relative;
+    isolation: isolate;
+  }
+  & .pm:is(:hover, .open)::before,
+  & .wl:hover::before {
+    content: "";
+    position: absolute;
+    inset: 0 -14px;
+    z-index: -1;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--s2) 70%, transparent);
+  }
+  & .pm.open .btn:not(.danger) {
+    background: var(--bg);
+  }
+  & .pm-line,
+  & .wl {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+  }
+  & .pm-go,
+  & .wl-go {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  & .pm-go {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  & .pm-go .ico {
+    flex: none;
+    color: var(--muted);
+    rotate: 90deg;
+  }
+  & .pm.open .pm-go .ico {
+    rotate: -90deg;
+  }
+  & .pm-time {
+    flex: none;
+    width: 44px;
+    font-weight: 500;
+  }
+  & .pm-main,
+  & .wl-go {
+    display: grid;
+    gap: 0;
+  }
+  & .pm-main {
+    flex: 1;
+    min-width: 0;
+  }
+  & :is(.pm-t, .wl-go b) {
+    font-size: 16px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  & .pm-s {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  & .wl-go .faint {
+    font-size: 14px;
+  }
+  &[dir="rtl"] .wl-go b {
+    text-align: right;
+  }
+  & .pm-more {
+    padding: 0 0 14px;
+  }
+  & .timed .pm-more {
+    padding-inline-start: 58px;
+  }
+  & .pm-more[hidden] {
+    display: none;
+  }
+  & .pm-about {
+    margin: 0 0 10px;
+    max-width: 62ch;
+  }
+  & .pm-meta {
+    gap: 6px 14px;
+  }
+  & .pm-more .pm-act {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  & .waitlist {
+    border: 0;
+    overflow: visible;
+  }
+  & .wl {
+    border: 0;
+    border-radius: 14px;
+  }
+  & .past-card {
+    background: none;
+    padding: 0;
   }
 
   /* ---- Calls ---- */
@@ -449,12 +758,6 @@
   & :is(ul.bul, .steps, .waitlist, .gate) {
     border-color: transparent;
   }
-  & .waitlist {
-    border-radius: 0;
-  }
-  & .wl {
-    padding-inline: 0;
-  }
   & button.chip,
   & button.chip:is(.warn, .info) {
     border-color: transparent;
@@ -467,9 +770,6 @@
   }
   & .card-big .actions.stick {
     background: var(--s1);
-  }
-  & .idlegrid .ig-meetings .card-big .actions.stick {
-    background: var(--bg);
   }
   & .field .mode-sel {
     height: 38px;
@@ -541,5 +841,35 @@
 @media (max-width: 600px) {
   :root:not([data-call]) .navbtn {
     padding: 0 12px;
+  }
+}
+@media (min-width: 900px) {
+  :root:not([data-call]) .homecols {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  :root:not([data-call]) {
+    & .hero-txt {
+      padding: 24px 24px 150px;
+    }
+    & .hero-state {
+      padding-inline: 24px;
+    }
+    & .hero .hero-t {
+      font-size: 30px;
+      line-height: 36px;
+    }
+    & .capy {
+      width: 130px;
+      height: 166px;
+      translate: 0 22px;
+    }
+    & .yuzu.y0 {
+      inset-inline-end: calc(8% + 150px);
+    }
+    & .yuzu.y2 {
+      inset-inline-end: calc(8% + 200px);
+    }
   }
 }

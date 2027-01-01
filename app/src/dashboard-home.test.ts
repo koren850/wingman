@@ -171,8 +171,8 @@ test("Start card: a title wins over who in the row; the subtitle never repeats t
 });
 
 test("practice names the plan it uses (the next meeting, or the only one) and says nothing special otherwise", () => {
-  assert.equal(H.practiceLabel(null), "Practice call (offline, free)");
-  assert.equal(H.practiceLabel(mt("mx", { who: "Dana, Acme" })), 'Practice call · uses "Dana, Acme"');
+  assert.equal(H.practiceLabel(null), "Try a practice call");
+  assert.equal(H.practiceLabel(mt("mx", { who: "Dana, Acme" })), 'Practice with "Dana, Acme"');
   assert.equal(H.practiceTarget([mt("a"), mt("b")], NOW), null);
   assert.equal(H.practiceTarget([mt("a")], NOW).id, "a");
   assert.equal(H.practiceTarget([mt("a"), mt("b", { at: at(14) })], NOW).id, "b");
@@ -297,4 +297,16 @@ test("listCallsAsync returns the same rows as listCalls and yields to the event 
   assert.deepEqual(rows, callsLib.listCalls(dir));
   assert.equal(rows.length, 40);
   assert.ok(ticks > 0, "the event loop ran between chunks");
+});
+
+test("the top of Home: the greeting follows the hour, and the next meeting counts down within the hour", () => {
+  assert.deepEqual(
+    [4, 5, 11, 12, 17, 18, 23].map((x) => H.greeting(x)),
+    ["hello.evening", "hello.morning", "hello.morning", "hello.afternoon", "hello.afternoon", "hello.evening", "hello.evening"],
+  );
+  const in_ = (min: number) => H.nextWhen(NOW + min * 60000, NOW);
+  assert.equal(in_(29), "Next, in 29 minutes");
+  assert.equal(in_(0.5), "Next, in 1 minute");
+  assert.equal(in_(-10), "Now");
+  assert.match(in_(61), /^Next: (Today|Tomorrow) \d\d:\d\d$/);
 });

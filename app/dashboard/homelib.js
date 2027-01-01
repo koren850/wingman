@@ -131,6 +131,15 @@
     }
     return `${date} ${clock}`;
   }
+  /** The greeting of Home for an hour of the day (0 to 23). */
+  const greeting = (hour) => (hour >= 5 && hour < 12 ? "hello.morning" : hour >= 12 && hour < 18 ? "hello.afternoon" : "hello.evening");
+  /** When the next meeting is, for the top line of Home: "Next, in 29 minutes" within the hour, "Now" around its time, else "Next, Today 14:30". */
+  function nextWhen(at, now, t = defaultT, lang = "en") {
+    const min = Math.ceil((at - now) / 60000);
+    if (min <= 0) return t("hero.now");
+    if (min <= 60) return min === 1 ? t("hero.inOne") : t("hero.in", { n: min });
+    return t("hero.nextAt", { when: formatWhen(at, now, t, lang) });
+  }
   /** "Next: Dana at 14:30" */
   const nextText = (row, t = defaultT) =>
     row.time ? t("home.nextAt", { name: row.name, time: row.timeShort || row.time }) : t("home.next", { name: row.name });
@@ -189,22 +198,22 @@
       (m) => `חסר מפתח ${PROVIDER_HE[m[1]] || "של ספק"} (${/STT|speech/i.test(m[2]) ? "תמלול" : "תשובות"}, גיבוי). הגיבוי לא יעבוד`,
     ],
     [/^(\w+_API_KEY) missing \((.*?)\)/, (m) => `חסר מפתח ${PROVIDER_HE[m[1]] || "של ספק"} (${/STT|speech/i.test(m[2]) ? "תמלול הדיבור" : "תשובות ה-AI"})`],
-    [/^Wingman → Settings → Keys: paste the key/, () => "Wingman ← הגדרות ← מפתחות: הדבק את המפתח (הוא נשמר באחסון המפתחות המאובטח של המחשב)"],
+    [/^Wingman → Settings → Keys: paste the key/, () => "Wingman ← הגדרות ← מפתחות: צריך להדביק את המפתח (הוא נשמר באחסון המפתחות המאובטח של המחשב)"],
     [/^no sound from the microphone/, () => "אין קול מהמיקרופון: נראה שהוא חסום"],
     [
       /^System Settings → Privacy & Security → Microphone/,
-      () => "הגדרות המערכת ← פרטיות ואבטחה ← מיקרופון: אפשר ל-Wingman, ואז הפעל את Wingman מחדש (או בחר התקן אחר בהגדרות)",
+      () => "הגדרות המערכת ← פרטיות ואבטחה ← מיקרופון: צריך לאשר את Wingman ואז להפעיל אותו מחדש (או לבחור מיקרופון אחר בהגדרות)",
     ],
     [/^speak normally during the check/, () => "דבר כרגיל במהלך הבדיקה, או התקרב למיקרופון"],
     [/^mic: /, () => "שגיאת מיקרופון: לא ניתן לפתוח את ההתקן"],
     [/^ffmpeg not found/, () => "ffmpeg לא נמצא"],
-    [/^install ffmpeg/, () => "התקן את ffmpeg (brew install ffmpeg) והרץ שוב את הבדיקה"],
+    [/^install ffmpeg/, () => "צריך להתקין את ffmpeg (brew install ffmpeg) ולהריץ שוב את הבדיקה"],
     [/^macOS ([\d.]+): system audio tap needs/, (m) => `macOS ${m[1]}: הקלטת שמע המערכת דורשת גרסה 14.2 ומעלה`],
     [/^settings invalid/, () => "ההגדרות לא תקינות"],
-    [/^fix the setting above/, () => "תקן את ההגדרה שמוצגת ואז הרץ שוב את בדיקת המוכנות"],
+    [/^fix the setting above/, () => "צריך לתקן את ההגדרה שמוצגת ואז להריץ שוב את הבדיקה"],
     [/^Bluetooth mic drops/, () => "מיקרופון Bluetooth יורד לאיכות שמע נמוכה"],
     [/^use the Mac microphone/, () => "השתמש במיקרופון של ה-Mac או באוזניות עם חוט"],
-    [/^quit Wingman from the menu bar/, () => "צא מ-Wingman מסרגל התפריטים ופתח אותו שוב"],
+    [/^quit Wingman from the menu bar/, () => "צריך לצאת מ-Wingman מסרגל התפריטים ולפתוח אותו שוב"],
   ];
   /**
    * Lines of the check that need plain words in both languages: [shape of the line, English, Hebrew]. Read before HE_LINES.
@@ -217,7 +226,7 @@
     spend_cap: ["the spending limit is reached", "הגעת למגבלת ההוצאה"],
     rate: ["too many requests right now", "יותר מדי בקשות כרגע"],
     overload: ["the service is too busy right now", "השירות עמוס כרגע"],
-    network: ["check your internet", "בדוק את האינטרנט"],
+    network: ["check your internet", "כדאי לבדוק את האינטרנט"],
     timeout: ["it took too long", "זה לקח יותר מדי זמן"],
   };
   const WHY_ELSE = ["something went wrong there", "משהו השתבש שם"];
@@ -230,7 +239,7 @@
     [
       /^connect (a|the) second screen/,
       () => "Connect a second screen, or choose to show the answers on this one.",
-      () => "חבר מסך שני, או בחר להציג את התשובות במסך הזה.",
+      () => "אפשר לחבר מסך שני, או להציג את התשובות במסך הזה.",
     ],
     [
       /^(\d+) saved call\(s\) older than (\d+) days/,
@@ -240,7 +249,7 @@
     [
       /^nothing is deleted by itself/,
       () => "Wingman keeps your calls until you delete them. Open Calls and delete the ones you do not need.",
-      () => "השיחות נשמרות עד שתמחק אותן. פתח את השיחות ומחק את מה שלא צריך.",
+      () => "השיחות נשמרות עד שמוחקים אותן. אפשר לפתוח את השיחות ולמחוק את מה שלא צריך.",
     ],
     [/^battery (\d+)% and not charging/, (m) => `The battery is at ${m[1]}% and is not charging.`, (m) => `הסוללה על ${m[1]}% ולא נטענת.`],
     [
@@ -248,7 +257,7 @@
       () => "Wingman stopped listening before the call was over. What it heard until then is saved.",
       () => "Wingman הפסיק להקשיב לפני סוף השיחה. מה שנשמע עד אז נשמר.",
     ],
-    [/^plug in$/, () => "Plug in the charger.", () => "חבר את המטען."],
+    [/^plug in$/, () => "Plug in the charger.", () => "כדאי לחבר את המטען."],
     [/^free disk (\d+) MB/, (m) => `The disk is almost full (${m[1]} MB left).`, (m) => `הדיסק כמעט מלא (נשארו ${m[1]} MB).`],
     [/^free some space/, () => "Delete files you do not need.", () => "מחק קבצים שלא צריך."],
     [
@@ -273,7 +282,7 @@
     [
       /^volume up, or System Settings/,
       () => "Turn the volume up and check again. If that does not help, allow System Audio Recording for Wingman in System Settings, then restart Wingman.",
-      () => "הגבר את הקול ובדוק שוב. אם זה לא עוזר, אפשר ל-Wingman הקלטת שמע מערכת בהגדרות המערכת, ואז הפעל את Wingman מחדש.",
+      () => "כדאי להגביר את הקול ולבדוק שוב. אם זה לא עוזר, צריך לאשר ל-Wingman הקלטת שמע מערכת בהגדרות המערכת, ואז להפעיל אותו מחדש.",
     ],
     [
       /^audio\.system\.source is off/,
@@ -401,6 +410,8 @@
     whoParts,
     nextText,
     formatWhen,
+    greeting,
+    nextWhen,
     practiceTarget,
     practiceLabel,
     composer,

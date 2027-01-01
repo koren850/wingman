@@ -92,6 +92,8 @@ async function act(fn, what, failCode) {
   }
   return true;
 }
+/** The heading of Home: a greeting, and plain "Home" while a call runs. */
+const homeTitle = () => T(isRunning() ? "nav.home" : HL.greeting(new Date().getHours()));
 
 /* ---------- header: call chip + live state ---------- */
 /** Handler for every controller state push (from boot.js). Redraws the header chip and, on Home, patches or rebuilds the panels. */
@@ -139,6 +141,7 @@ function renderCallSlot() {
   const slot = $("call-slot");
   slot.textContent = "";
   document.documentElement.toggleAttribute("data-call", isRunning()); // the window keeps its call look while a call runs (look.css)
+  if ($("home-h")) $("home-h").textContent = homeTitle();
   if (!isRunning()) return;
   const s = state.call,
     ph = s.phase;
@@ -170,7 +173,7 @@ function ensureTick() {
   if (H.tickBound) return;
   H.tickBound = true;
   setInterval(() => {
-    if (!isRunning()) return;
+    if (!isRunning()) return heroTick();
     const c = $("call-chip");
     if (c) {
       const t = c.querySelector(".ctr"),
@@ -208,7 +211,7 @@ async function viewHome(focus) {
   const leftCol = h("div", { class: "hcol" }, h("div", { id: "call-col", class: "hcol" }), h("div", { id: "ready-slot" }));
   const sideCol = h("div", { id: "side-col", class: "hcol" });
   main.append(
-    h("div", { class: "page-head" }, h("h1", {}, T("home.title")), h("span", { class: "grow" }), shortcutsBtn()),
+    h("div", { class: "page-head" }, h("h1", { id: "home-h" }, homeTitle()), h("span", { class: "grow" }), shortcutsBtn()),
     h("div", { class: "home" }, leftCol, sideCol),
   );
   H.panelKey = "";
@@ -316,23 +319,16 @@ function renderSide() {
       slot.append(h("div", { class: "hcol seqcol" }, wz));
       return;
     }
-    // Idle Home: Start (the one primary button) and the readiness line, and the meetings with what is waiting. Two columns when there is room for them.
-    // In one column the order is the order below, so the Tab key follows what is on screen.
-    const d0 = doc();
-    const problems = !!d0 && !d0.ok && !checking(); // a failed readiness check goes first: its Fix it buttons are what the user needs
+    // Idle Home (homecards.js): one big card with what comes next, what to fix and the one Start button; under it the other meetings and the recent calls.
     slot.append(
       h(
         "div",
         { class: "hcol seqcol" },
         h("div", { id: "update-cards" }),
-        ...(problems ? [readinessCard()] : []),
-        h(
-          "div",
-          { class: "idlegrid" },
-          idleCard(),
-          h("div", { class: "hcol ig-meetings" }, editorCard(), meetingsCard(), waitingCard(), pastCard()),
-          problems ? null : readinessCard(),
-        ),
+        H.soundDue ? soundCard() : null,
+        editorCard(),
+        heroCard(),
+        h("div", { class: "homecols" }, meetingsCard(), h("div", { class: "hcol" }, recentCard(), pastCard())),
       ),
     );
     renderUpdateCards();
@@ -460,41 +456,8 @@ const doc = () => (state.call && state.call.doctor) || null;
 const checking = () => !!(state.call && state.call.doctorRunning) || HL.checkRunning(H.check);
 /** A start is under way: every Start button is off. */
 const startHeld = () => HL.startBusy(H.start);
-/** 1 Readiness check, 2 Start: which one needs the user now. */
-function curStep() {
-  const d = doc();
-  return !d || !d.ok || checking() ? 1 : 2;
-}
-const seqCls = (n) => "seq" + (curStep() === n ? " cur" : "");
-const stepHead = (n, id, title, why, ...rest) =>
-  h(
-    "div",
-    { class: "rhead" },
-    n ? h("span", { class: "stepn", "aria-hidden": "true" }, String(n)) : null,
-    h("h2", { id }, title),
-    why ? tip(why) : null,
-    n && curStep() === n ? chip(T("step.next"), "warn") : null,
-    ...rest,
-  );
-
 /** Can the person press Start now? Keys and the last readiness check decide (homelib startState). Checking never blocks. */
 const startNow = () => HL.startState(checking() ? null : doc(), keysMissing(), WingmanI18n.lang);
-/** The line under Start when it is disabled: the reason in plain words, the Fix it button, and (for a failed check only) a way to start anyway. */
-function startWhy(ss, t) {
-  if (!ss.disabled) return null;
-  const code = ss.code || WingmanErrors.classify(ss.rawSource || ss.raw).code;
-  const text = ss.raw ? T("start.why.check", { why: ss.raw }) : T(ss.why);
-  return h(
-    "div",
-    { class: "startwhy", id: "start-why", role: "status" },
-    ico("warning"),
-    h("span", { class: "grow" }, text),
-    fixControl(ss.code ? ss.code : code, {}) ||
-      btn(T("gate.check"), { id: "gate-check", icon: "refresh", cls: "sm", disabled: checking(), onclick: () => runCheck(false) }),
-    ss.raw ? h("button", { type: "button", class: "linkbtn", id: "gate-anyway", onclick: () => startFlow(t, true) }, T("gate.anyway")) : null,
-  );
-}
-
 /** True once the person has at least one saved call. Until then the practice call sits next to Start. */
 const firstCallDone = () => state.calls.length > 0;
 
@@ -503,175 +466,6 @@ const whoNodes = (who) => HL.whoParts(who).map((p) => (p.name ? h("bdi", { lang:
 
 /** People of one language read in the direction of that language; a mixed list follows the window (null). */
 const whoDir = (who) => (HEB.test(who) && /[A-Za-z]/.test(who) ? null : dirOf(who));
-
-/** The Start card: one primary button (Start a call), the keys line when keys are missing, and the other ways to start folded below. */
-function idleCard() {
-  const now = Date.now();
-  const ss = startNow();
-  const quick = h(
-    "button",
-    {
-      type: "button",
-      class: "btn lg primary",
-      id: "start-call",
-      disabled: ss.disabled || startHeld(),
-      "aria-describedby": ss.disabled ? "start-why" : null,
-      onclick: () => startFlow({ noAi: false }),
-    },
-    ico("phone"),
-    h("span", {}, T("home.quickCall")),
-  );
-  const noAi = btn(T("home.quickNoAi"), {
-    icon: "play",
-    cls: "",
-    id: "start-noai",
-    disabled: startHeld() || (ss.disabled && ss.code !== "key-anthropic"), // without the Anthropic key a call can still run without AI
-    onclick: () => startFlow({ noAi: true }),
-  });
-  const target = HL.practiceTarget(H.plans, now);
-  const prac = btn(HL.practiceLabel(target, T), {
-    icon: "play",
-    cls: "",
-    id: "practice",
-    onclick: () => act(() => api.practice(target ? { planId: target.id } : { quick: true }), T("home.practice")),
-  });
-  const missing = keysMissing();
-  return h(
-    "section",
-    { class: "card-big startcard", "aria-labelledby": "start-h" },
-    h("div", { class: "rhead" }, h("h2", { id: "start-h" }, T("home.start")), tip(T("home.startTip"))),
-    h("p", { class: "briefnote faint" }, T("home.quickNote")),
-    h("div", { class: "startrow" }, quick, firstCallDone() ? null : prac),
-    // One readiness area: why Start is off (with Fix it), or the one-line AI status.
-    h(
-      "div",
-      { id: "start-gate" },
-      startWhy(ss, {}),
-      !ss.disabled && missing.length
-        ? h("div", { class: "keysline", id: "keys-line" }, btn(T("keys.add"), { id: "add-keys", icon: "key", onclick: () => openKeysSheet() }))
-        : null,
-    ),
-    !ss.disabled && H.ai
-      ? h(
-          "p",
-          { class: "aimode" + (H.ai.on ? "" : " off"), id: "ai-mode" },
-          ico(H.ai.on ? "check" : "warning"),
-          h("span", {}, H.ai.text, " "),
-          h("button", { type: "button", class: "linkbtn", id: "ai-change", onclick: () => viewSettings() }, T("home.changeAi")),
-        )
-      : null,
-    recordChoice("record-choice"),
-    h(
-      "details",
-      { class: "moreways", id: "more-ways" },
-      h("summary", {}, T("home.moreWays")),
-      h(
-        "div",
-        { class: "startmore" },
-        h("div", { class: "opt" }, noAi, h("p", {}, T("home.noAiNote"))),
-        firstCallDone() ? h("div", { class: "opt" }, prac, h("p", {}, target ? T("home.practiceNoteWith") : T("home.practiceNote"))) : null,
-      ),
-      h("p", { class: "briefnote faint" }, T("home.listenHint1"), kbdCombo("A"), T("home.listenHint2")),
-    ),
-  );
-}
-
-/** The saved meetings: what comes next first, past ones folded at the end. */
-function meetingsCard() {
-  if (!MODE.loaded) modeLoad(() => MODE.custom.length && state.view === "home" && renderSide()); // the custom modes arrive once; the rows are drawn again when there are some
-  const ss = startNow();
-  const { rows } = HL.startPaths(H.plans, Date.now(), T, WingmanI18n.lang);
-  const past = rows.filter((r) => r.past),
-    coming = rows.filter((r) => !r.past);
-  const row = (r) =>
-    h(
-      "li",
-      { class: "pm" + (r.isNext ? " next" : ""), "data-id": r.id, id: r.isNext ? "next-meeting" : null },
-      h(
-        "div",
-        { class: "pm-main" },
-        h("b", { class: "pm-t", dir: dirOf(r.name), lang: langOf(r.name) }, rich(r.name)),
-        r.isNext ? chip(T("home.nextTag"), "warn") : null,
-        r.sub
-          ? h("span", { class: "faint pm-s", dir: r.subIsWho ? whoDir(r.sub) : dirOf(r.sub), lang: langOf(r.sub) }, r.subIsWho ? whoNodes(r.sub) : rich(r.sub))
-          : null,
-      ),
-      h(
-        "div",
-        { class: "pm-meta" },
-        r.time ? chip(r.time, r.isNext ? "warn" : "info") : chip(T("home.noTime"), ""),
-        // The mode of this meeting: Auto (Wingman decides during the call) or a locked kind. The call that starts from this meeting uses it.
-        modePicker({
-          id: "pm-mode-" + r.id,
-          label: T("mode.forMeeting", { name: r.name }),
-          compact: true,
-          view: { kind: r.kind, kindLocked: !!r.kind },
-          onPick: async (v) => {
-            const x = await api.setPlanKind(r.id, v);
-            if (x && x.ok) r.kind = v === "auto" ? "" : v;
-            return x;
-          },
-        }),
-        r.must ? chip(WingmanI18n.plural(WingmanI18n.lang, "home.mustChip", r.must), "") : null,
-        r.files ? chip(WingmanI18n.plural(WingmanI18n.lang, "home.fileChip", r.files), "") : null,
-        r.uses ? chip(WingmanI18n.plural(WingmanI18n.lang, "home.usedChip", r.uses), "") : null,
-        r.pending ? chip(T("home.pendingChip"), "warn") : null,
-        r.stale ? chip(T("home.staleChip"), "warn") : null,
-      ),
-      h(
-        "div",
-        { class: "pm-act" },
-        btn(T("home.start"), {
-          id: "pm-start-" + r.id,
-          cls: "sm",
-          aria: r.startLabel,
-          disabled: ss.disabled || startHeld(),
-          onclick: () => startFlow({ planId: r.id }),
-        }),
-        btn("", {
-          id: "pm-edit-" + r.id,
-          icon: "pencil",
-          cls: "ghost sm icon",
-          aria: T("home.editNamed", { name: r.name }),
-          title: T("home.edit"),
-          onclick: () => openEditor(r.id),
-        }),
-        btn("", {
-          id: "pm-del-" + r.id,
-          icon: "trash",
-          cls: "ghost sm icon",
-          aria: T("home.deleteNamed", { name: r.name }),
-          title: T("home.delete"),
-          onclick: () => deletePlan(r.id, r.name),
-        }),
-      ),
-    );
-  const list = (l) => h("ul", { class: "pmlist", "aria-labelledby": "pm-h" }, l.map(row));
-  const fold = past.length
-    ? h(
-        "details",
-        { class: "pastmeet", id: "past-meetings", open: H.pastOpen },
-        h("summary", { id: "past-meetings-h" }, T("home.pastMeetings"), chip(String(past.length), "")),
-        list(past),
-      )
-    : null;
-  if (fold) fold.addEventListener("toggle", () => (H.pastOpen = fold.open));
-  return h(
-    "section",
-    { class: "card-big meetings", "aria-labelledby": "pm-h" },
-    h(
-      "div",
-      { class: "rhead" },
-      h("h2", { id: "pm-h" }, T("home.meetings")),
-      coming.length ? chip(String(coming.length), "") : null,
-      tip(T("home.meetingsTip")),
-      h("span", { class: "grow" }),
-      btn(T("home.addContext"), { id: "plan-open", icon: "plan", onclick: () => openEditor("") }),
-    ),
-    coming.length ? list(coming) : h("p", { class: "briefnote faint", id: "pm-empty" }, T(past.length ? "home.noComing" : "home.noMeetings")),
-    fold,
-  );
-}
 
 /** Asks first (a native dialog in the main process), deletes the prepared meeting and moves the focus to a button that is still there. */
 async function deletePlan(id, name) {
@@ -714,7 +508,7 @@ const blockedBy = () => HL.blockedBy(doc());
 /** Puts the Start buttons in line with the Start flow state (they are also drawn from it by every redraw). */
 const syncStartButtons = () => {
   const ss = startNow(); // a blocked Start stays off when the busy state ends
-  for (const b of document.querySelectorAll("#start-call, #start-noai, #next-start, .pm-act .primary"))
+  for (const b of document.querySelectorAll("#start-call, #start-noai, #next-start, .pm-start"))
     b.disabled = startHeld() || (ss.disabled && !(b.id === "start-noai" && ss.code === "key-anthropic"));
 };
 /** Moves the Start flow to the next status. A move that is not allowed is ignored. Returns whether it happened. */
@@ -1403,83 +1197,6 @@ function soundCard() {
   );
 }
 
-function readinessCard() {
-  if (H.soundDue) return soundCard();
-  const d = doc(),
-    running = checking();
-  const quick = !!d && d.at === H.quickAt;
-  const sec = h("section", { class: "card-big ready", "aria-labelledby": "ready-h", id: "ready-card" });
-  if (d && d.ok && !d.warnings.length && !running) {
-    // Everything works: one quiet line with a re-check button instead of a card.
-    sec.classList.add("ready-small");
-    sec.append(
-      h(
-        "div",
-        { class: "ready-ok" },
-        h("h2", { id: "ready-h", class: "sr" }, T("ready.title")),
-        chip(T("ready.ready"), "good", { dot: true }),
-        h("p", { class: "sub" }, T("ready.okLine", { when: ago(d.at) })),
-        h("span", { class: "grow" }),
-        h(
-          "button",
-          { type: "button", class: "btn sm ghost", id: "recheck", onclick: () => runCheck(false) },
-          ico("refresh"),
-          h("span", {}, quick ? T("ready.full") : T("ready.recheck")),
-        ),
-      ),
-    );
-    return sec;
-  }
-  const verdict = running
-    ? chip(T("ready.checking"), "warn", { dot: true })
-    : !d
-      ? chip(T("ready.notChecked"), "")
-      : d.ok
-        ? chip(d.verdict === "READY" ? T("ready.ready") : T("ready.readyWarn"), "good", { dot: true })
-        : chip(d.verdict === "BUSY" ? T("ready.busy") : T("ready.notReady"), d.verdict === "BUSY" ? "warn" : "bad", { dot: true });
-  sec.append(
-    stepHead(
-      0,
-      "ready-h",
-      T("ready.title"),
-      T("ready.tip"),
-      verdict,
-      h("span", { class: "grow" }),
-      h(
-        "button",
-        { type: "button", class: "btn", id: "recheck", disabled: running, onclick: () => runCheck(false) },
-        ico("refresh"),
-        h("span", {}, running ? T("ready.checking") : !d ? T("ready.run") : quick ? T("ready.full") : T("ready.recheck")),
-      ),
-    ),
-  );
-  if (running) sec.append(h("p", { class: "sub" }, T("ready.testing")));
-  else if (!d) sec.append(h("p", { class: "sub" }, T("ready.runHint")));
-  else {
-    sec.append(
-      h(
-        "p",
-        { class: "sub" },
-        T("ready.checked", { when: ago(d.at) }) +
-          (quick ? T("ready.quickOnly") : "") +
-          (d.ok ? (d.warnings.length ? T("ready.canCall") : quick ? "" : T("ready.allWorks")) : T("ready.fixFirst")),
-      ),
-    );
-    const list = [...d.failing.map((x) => ["bad", x]), ...d.warnings.map((x) => ["warn", x])];
-    if (list.length) sec.append(issueList(list));
-    if (!d.ok && d.verdict !== "BUSY")
-      sec.append(
-        h(
-          "p",
-          { class: "sub" },
-          T("ready.keysOn"),
-          h("button", { type: "button", class: "linkbtn", id: "to-settings", onclick: () => viewSettings() }, T("ready.settingsPage")),
-          ".",
-        ),
-      );
-  }
-  return sec;
-}
 /** Run the readiness check. offline = the free quick check (keys and settings only). Result lands in state.call.doctor. */
 async function runCheck(offline) {
   const next = HL.checkBegin(H.check, offline === true ? "quick" : "full");
@@ -1514,77 +1231,6 @@ function autoCheck() {
   const d = doc();
   if (checking() || (d && Date.now() - d.at < 6 * 3600 * 1000)) return;
   runCheck(true);
-}
-
-/* ---------- Waiting for you ---------- */
-/** Up to five saved calls with cards to rate or a summary to send. */
-function waitingCard() {
-  const todo = HL.waitingCalls(state.calls, Date.now(), pendingOf);
-  const sec = h("section", { class: "card-big waiting", "aria-labelledby": "wait-h", id: "waiting" });
-  sec.append(
-    h(
-      "div",
-      { class: "rhead" },
-      h("h2", { id: "wait-h" }, ico("inbox"), T("wait.title")),
-      tip(T("wait.tip")),
-      h("span", { class: "grow" }),
-      btn(T("wait.all"), {
-        cls: "ghost sm",
-        onclick: () => {
-          loadList()
-            .then(() => viewInbox())
-            .catch(() => showListError());
-        },
-      }),
-    ),
-  );
-  if (!todo.rows.length) {
-    sec.append(h("p", { class: "sub" }, state.calls.length ? T("wait.caughtUp") : T("wait.first")));
-    return sec;
-  }
-  if (todo.rows.some((c) => pendingOf(c) > 0)) sec.append(h("p", { class: "sub rate-benefit", id: "rate-benefit" }, T("wait.benefit")));
-  sec.append(
-    h(
-      "ul",
-      { class: "waitlist" },
-      todo.rows.map((c) => {
-        const p = pendingOf(c),
-          go = (o) => openCall(c.id, o);
-        const tab = c.mode === "live" && p ? "rate" : c.hasSummary ? "followup" : "rate";
-        return h(
-          "li",
-          {
-            class: "wl go",
-            onclick: (e) => {
-              if (!e.target.closest("button")) go({ tab, filter: tab === "rate" ? "unrated" : undefined });
-            },
-          },
-          h(
-            "button",
-            { type: "button", class: "rowlink", onclick: () => go({ tab, filter: tab === "rate" ? "unrated" : undefined }) },
-            dayLabel(c.startedAt),
-            h("span", { class: "tm" }, tm(c.startedAt)),
-            h("span", { class: "tm" }, mins(c.durationMs)),
-          ),
-          h(
-            "span",
-            { class: "wait" },
-            p
-              ? linkChip(
-                  [h("span", { class: "ctr" }, p), T("wait.toRate")],
-                  "warn",
-                  () => go({ tab: "rate", filter: "unrated" }),
-                  T("wait.toRateAria", { n: p }),
-                )
-              : null,
-            c.hasSummary ? linkChip(T("wait.followReady"), "info", () => go({ tab: "followup" }), T("wait.followAria")) : null,
-          ),
-        );
-      }),
-    ),
-  );
-  if (todo.more > 0) sec.append(h("p", { class: "sub" }, T("wait.more", { n: todo.more })));
-  return sec;
 }
 
 /* ---------- Shortcuts and card types (one place for every key) ---------- */
